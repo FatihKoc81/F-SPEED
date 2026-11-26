@@ -11,8 +11,10 @@ GitHub Pages etkinleştirildikten sonra siteyi telefonda Chrome veya Samsung Int
 - **W / Yukarı:** Gaz
 - **S / Aşağı:** Fren
 - **A-D / Sol-Sağ:** Direksiyon
-- **Bluetooth gamepad:** Sol analog veya D-pad direksiyon; RT/A gaz; LT/B fren
-- **Dokunmatik:** Ekrandaki SOL, SAĞ, FREN, GAZ düğmeleri
+- **Bluetooth gamepad:** Sol analog direksiyon; RT/A gaz; LT/B fren; X nitro; LB el freni
+- **Dokunmatik:** SOL, SAĞ, FREN, EL FRENİ, NİTRO ve GAZ düğmeleri
+- **Nitro:** Shift veya gamepad X; nitro zamanla yeniden dolar
+- **Drift:** Space veya EL FRENİ düğmesi; virajda drift puanı kazan
 
 ## İlk sürüm
 
