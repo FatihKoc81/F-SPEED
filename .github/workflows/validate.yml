@@ -1,0 +1,27 @@
+name: Validate F-SPEED
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract and validate game module
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          page = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r'<script type="module">(.*?)</script>', page, re.S)
+          if len(scripts) != 1:
+              raise SystemExit(f"Expected exactly one module script, found {len(scripts)}")
+          Path("/tmp/f-speed.mjs").write_text(scripts[0], encoding="utf-8")
+          print("Extracted module script successfully")
+          PY
+          node --check /tmp/f-speed.mjs
