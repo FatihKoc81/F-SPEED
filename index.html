@@ -117,7 +117,13 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth
 scene.add(new THREE.HemisphereLight(0x9ebbe0,0x14121b,2.0));
 const moon=new THREE.DirectionalLight(0xc5ddff,2.2);moon.position.set(-45,75,30);moon.castShadow=true;moon.shadow.mapSize.set(2048,2048);moon.shadow.camera.left=-35;moon.shadow.camera.right=35;moon.shadow.camera.top=45;moon.shadow.camera.bottom=-45;scene.add(moon);
 const mat=(c,r=.55,m=.1)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
-const asphalt=mat(0x252b33,.95),mark=mat(0xd7dce1,.8),curb=mat(0x626c78,.8),rubber=mat(0x080a0d,.92),paint=mat(0xd92c20,.23,.68),dark=mat(0x101720,.35,.65),windowMat=new THREE.MeshPhysicalMaterial({color:0x182f43,roughness:.12,metalness:.55,clearcoat:1,clearcoatRoughness:.08}),chrome=mat(0x9aa8b5,.2,.9);
+const asphalt=mat(0x252b33,.95),mark=mat(0xd7dce1,.8),curb=mat(0x626c78,.8),rubber=mat(0x080a0d,.92),paint=new THREE.MeshPhysicalMaterial({color:0xd71920,roughness:.2,metalness:.72,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:1.15}),dark=mat(0x101720,.35,.65),windowMat=new THREE.MeshPhysicalMaterial({color:0x182f43,roughness:.12,metalness:.55,clearcoat:1,clearcoatRoughness:.08}),chrome=mat(0x9aa8b5,.2,.9);
+const roadCanvas=document.createElement('canvas');roadCanvas.width=1024;roadCanvas.height=1024;
+const roadCtx=roadCanvas.getContext('2d');roadCtx.fillStyle='#252a32';roadCtx.fillRect(0,0,1024,1024);
+let roadSeed=918273;const roadRand=()=>{roadSeed=(roadSeed*1664525+1013904223)>>>0;return roadSeed/4294967296};
+for(let i=0;i<42000;i++){const v=roadRand(),a=.025+roadRand()*.12;roadCtx.fillStyle=v>.5?'rgba(210,220,230,'+a+')':'rgba(0,0,0,'+a+')';const x=roadRand()*1024,y=roadRand()*1024,z=.4+roadRand()*2.2;roadCtx.fillRect(x,y,z,z)}
+const roadTexture=new THREE.CanvasTexture(roadCanvas);roadTexture.wrapS=roadTexture.wrapT=THREE.RepeatWrapping;roadTexture.repeat.set(1,46);roadTexture.colorSpace=THREE.SRGBColorSpace;roadTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);asphalt.map=roadTexture;asphalt.needsUpdate=true;
+
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(1800,1800),mat(0x101720,1));floor.rotation.x=-Math.PI/2;floor.position.y=-.24;scene.add(floor);
 const road=new THREE.Mesh(new THREE.PlaneGeometry(34,1400),asphalt);road.rotation.x=-Math.PI/2;road.position.set(0,-.12,-560);scene.add(road);
 for(const x of [-16.8,16.8]){const barrier=new THREE.Mesh(new THREE.BoxGeometry(.6,1.05,1400),curb);barrier.position.set(x,.28,-560);scene.add(barrier);const rail=new THREE.Mesh(new THREE.BoxGeometry(.08,.14,1400),chrome);rail.position.set(x-.36,.83,-560);scene.add(rail)}
@@ -182,9 +188,9 @@ for(const x of [-1,1]){addBox(car,new THREE.BoxGeometry(.08,.18,2.9),dark,[x*1.0
 const wheelUnits=[];
 for(const x of [-.94,.94])for(const z of [-1.38,1.42]){
  const pivot=new THREE.Group();pivot.position.set(x,.49,z);car.add(pivot);
- const tire=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.29,28),rubber);tire.rotation.z=Math.PI/2;tire.castShadow=true;pivot.add(tire);
- const rim=new THREE.Mesh(new THREE.CylinderGeometry(.29,.29,.305,20),chrome);rim.rotation.z=Math.PI/2;pivot.add(rim);
- const hub=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.32,16),dark);hub.rotation.z=Math.PI/2;pivot.add(hub);
+ const tire=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.29,48),rubber);tire.rotation.z=Math.PI/2;tire.castShadow=true;pivot.add(tire);
+ const rim=new THREE.Mesh(new THREE.CylinderGeometry(.29,.29,.305,36),chrome);rim.rotation.z=Math.PI/2;pivot.add(rim);
+ const hub=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.32,24),dark);hub.rotation.z=Math.PI/2;pivot.add(hub);
  for(let a=0;a<5;a++){const spoke=new THREE.Mesh(new THREE.BoxGeometry(.055,.26,.055),chrome);spoke.position.set(0,Math.cos(a*Math.PI*2/5)*.13,Math.sin(a*Math.PI*2/5)*.13);spoke.rotation.x=a*Math.PI*2/5;pivot.add(spoke)}
  wheelUnits.push({pivot,tire,front:z<0});
 }
