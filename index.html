@@ -200,7 +200,7 @@ function makeTraffic(color){const g=new THREE.Group();addBox(g,new THREE.BoxGeom
 const traffic=[];for(let i=0;i<7;i++){const t=makeTraffic([0x2d82ab,0xc6cbd0,0x252b34,0x8b2b35,0xb1a16d,0x2a665b,0xdddddf][i]);t.position.set([-5.8,5.7,-1.9,2.1,-5.6,5.6,0][i],0,-105-i*102);t.userData.speed=20+(i%3)*5;traffic.push(t)}
 // Input state and responsive steering wheel.
 let keys={},wheelSteer=0,wheelActive=false,wheelStartX=0,wheelStartValue=0;
-let speed=0,steer=0,heading=0,lateral=0,nitro=100,elapsed=0,check=0,running=false,finished=false,last=performance.now(),driftPoints=0,audioCtx=null,engineOsc=null,engineGain=null;
+let speed=0,steer=0,heading=0,nitro=100,elapsed=0,check=0,running=false,finished=false,last=performance.now(),driftPoints=0,audioCtx=null,engineOsc=null,engineGain=null;
 const ui={speed:$('#speed'),gear:$('#gear'),checkpoint:$('#checkpoint'),timer:$('#timer'),nitroText:$('#nitroText'),nitroFill:$('#nitroFill'),message:$('#message')};
 const wheel=$('#steeringWheel'),wheelRing=wheel.querySelector('.wheel-ring');
 wheel.addEventListener('pointerdown',e=>{e.preventDefault();wheelActive=true;wheelStartX=e.clientX;wheelStartValue=wheelSteer;wheel.setPointerCapture(e.pointerId)});
@@ -212,7 +212,7 @@ addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['ArrowUp','Arr
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 function gamepad(){const p=navigator.getGamepads?.().find(Boolean);if(!p)return{x:0,gas:0,brake:0,nitro:false,drift:false};return{x:Math.abs(p.axes[0]||0)>.12?p.axes[0]:0,gas:Math.max(p.buttons[7]?.value||0,p.buttons[0]?.pressed?1:0),brake:Math.max(p.buttons[6]?.value||0,p.buttons[1]?.pressed?1:0),nitro:!!p.buttons[2]?.pressed,drift:!!p.buttons[4]?.pressed}}
 function formatTime(t){return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')+'.'+Math.floor(t*10)%10}
-function resetRace(){speed=0;steer=0;heading=0;lateral=0;nitro=100;elapsed=0;check=0;driftPoints=0;car.position.set(0,0,0);car.rotation.set(0,0,0);wheelSteer=0;wheelRing.style.transform='rotate(0deg)';traffic.forEach((t,i)=>t.position.set([-5.8,5.7,-1.9,2.1,-5.6,5.6,0][i],0,-105-i*102));checkpoints.forEach(c=>c.mesh.visible=true);ui.checkpoint.textContent='0 / 5';ui.message.textContent='';$('#finish').classList.add('hidden');running=true;finished=false}
+function resetRace(){speed=0;steer=0;heading=0;nitro=100;elapsed=0;check=0;driftPoints=0;car.position.set(0,0,0);car.rotation.set(0,0,0);wheelSteer=0;wheelRing.style.transform='rotate(0deg)';traffic.forEach((t,i)=>t.position.set([-5.8,5.7,-1.9,2.1,-5.6,5.6,0][i],0,-105-i*102));checkpoints.forEach(c=>c.mesh.visible=true);ui.checkpoint.textContent='0 / 5';ui.message.textContent='';$('#finish').classList.add('hidden');running=true;finished=false}
 function initEngineAudio(){
  if(audioCtx){audioCtx.resume?.();return}
  try{
@@ -231,34 +231,47 @@ function updateGame(dt,now){
  steer=THREE.MathUtils.damp(steer,input,5.2,dt);
  const gas=!!keys.gas||gp.gas>.12,brake=!!keys.brake||gp.brake>.12,drifting=!!keys.drift||!!keys[' ']||gp.drift;
  const boosting=(!!keys.nitro||!!keys.shift||gp.nitro)&&nitro>0&&speed>7;
+ // Signed speed: braking stops the car, then continues into reverse.
  if(boosting){nitro=Math.max(0,nitro-24*dt);speed+=13*dt}else nitro=Math.min(100,nitro+5.5*dt);
- if(gas)speed+=8.5*dt;else speed-=1.15*dt;
- if(brake)speed-=20*dt;
- speed-=.0028*speed*speed*dt;
- if(drifting)speed-=2.2*dt;
- speed=THREE.MathUtils.clamp(speed,0,boosting?78:68);
+ if(gas)speed+=11*dt;
+ if(brake){
+   if(speed>0.35)speed=Math.max(0,speed-27*dt);
+   else speed=Math.max(-13,speed-8*dt);
+ }
+ if(!gas&&!brake){
+   if(speed>0)speed=Math.max(0,speed-1.5*dt);
+   else speed=Math.min(0,speed+1.5*dt);
+ }
+ speed-=.0018*speed*Math.abs(speed)*dt;
+ if(drifting&&speed>0)speed=Math.max(0,speed-2.2*dt);
+ speed=THREE.MathUtils.clamp(speed,-13,boosting?78:68);
+ const movingForward=speed>=0;
  if(audioCtx&&engineOsc&&engineGain){engineOsc.frequency.setTargetAtTime(42+speed*2.15+(boosting?28:0),audioCtx.currentTime,.08);engineGain.gain.setTargetAtTime(.006+speed/68*.014,audioCtx.currentTime,.12)}
  for(const flame of nitroFlames){flame.visible=boosting;if(boosting){const flicker=.82+Math.random()*.28;flame.scale.set(1,flicker,1)}}
  for(const puff of smokePuffs){const show=drifting&&speed>16;puff.visible=show;puff.material.opacity=show?.28:0;puff.scale.setScalar(show?.75+Math.random()*.7:.01)}
 
  const maxSteer=.48;const steerAngle=steer*maxSteer;
- const yawRate=steer*speed*.012;
+ const yawRate=steer*Math.abs(speed)*.0095*(movingForward?1:-1);
  heading-=yawRate*dt*(drifting?1.32:1);
  const forwardX=-Math.sin(heading),forwardZ=-Math.cos(heading);
- lateral+=forwardX*speed*dt;
- car.position.x=THREE.MathUtils.damp(car.position.x,lateral,14,dt);
+ // Move the chassis once in world space; do not accumulate a second lateral offset.
+ car.position.x+=forwardX*speed*dt;
  car.position.z+=forwardZ*speed*dt;
- if(Math.abs(car.position.x)>11.8){speed=Math.max(0,speed-13*dt);lateral=THREE.MathUtils.clamp(lateral,-12.5,12.5)}
+ if(Math.abs(car.position.x)>11.2){
+   car.position.x=THREE.MathUtils.clamp(car.position.x,-11.2,11.2);
+   speed*=Math.max(0,1-7*dt);
+   ui.message.textContent='YOL SINIRI';
+ }
  car.rotation.y=heading;
  car.rotation.z=THREE.MathUtils.damp(car.rotation.z,-steer*(drifting?.16:.07),4,dt);
  for(const w of wheelUnits){w.tire.rotation.x-=speed*dt*1.8;if(w.front)w.pivot.rotation.y=-steerAngle*.72}
  if(boosting){ui.message.textContent='NITRO BOOST';}else if(drifting&&Math.abs(steer)>.16&&speed>12){driftPoints+=Math.abs(steer)*speed*dt*8;ui.message.textContent='DRIFT  '+Math.floor(driftPoints)+' PTS'}else if(ui.message.textContent==='NITRO BOOST'||ui.message.textContent.startsWith('DRIFT'))ui.message.textContent='';
  for(const t of traffic){t.position.z-=t.userData.speed*dt;if(t.position.z>car.position.z+32){t.position.z=car.position.z-520-Math.random()*160;t.position.x=[-5.8,-1.9,2.1,5.7][Math.floor(Math.random()*4)]}
-  if(Math.abs(t.position.z-car.position.z)<3.7&&Math.abs(t.position.x-car.position.x)<2.2){speed=Math.max(0,speed-23*dt-3);lateral+=Math.sign(car.position.x-t.position.x||1)*1.5*dt;ui.message.textContent='ÇARPIŞMA!'}
+  if(Math.abs(t.position.z-car.position.z)<3.7&&Math.abs(t.position.x-car.position.x)<2.2){speed=Math.max(0,speed-23*dt-3);car.position.x+=Math.sign(car.position.x-t.position.x||1)*.7*dt;ui.message.textContent='ÇARPIŞMA!'}
  }
  for(let i=0;i<checkpoints.length;i++){const c=checkpoints[i];if(c.mesh.visible&&car.position.z<c.z){if(Math.abs(car.position.x)<13){c.mesh.visible=false;if(i===check){check++;ui.checkpoint.textContent=check+' / 5';ui.message.textContent='CHECKPOINT '+check;if(check===5){finished=true;running=false;if(engineGain&&audioCtx)engineGain.gain.setTargetAtTime(.0001,audioCtx.currentTime,.15);$('#result').textContent='Tamamlama süresi: '+formatTime(elapsed);$('#finish').classList.remove('hidden')}}else{ui.message.textContent='ROTAYI TAKİP ET'}}}}
  elapsed+=dt;
- const km=Math.round(speed*3.6);ui.speed.textContent=String(km).padStart(3,'0');ui.gear.textContent=speed>1?(boosting?'N₂O':'D'):'N';ui.timer.textContent=formatTime(elapsed);ui.nitroText.textContent=Math.round(nitro)+'%';ui.nitroFill.style.width=nitro+'%';
+ const km=Math.round(Math.abs(speed)*3.6);ui.speed.textContent=String(km).padStart(3,'0');ui.gear.textContent=speed<-.5?'R':speed>1?(boosting?'N₂O':'D'):'N';ui.timer.textContent=formatTime(elapsed);ui.nitroText.textContent=Math.round(nitro)+'%';ui.nitroFill.style.width=nitro+'%';
 }
 const cameraDesired=new THREE.Vector3(),cameraLook=new THREE.Vector3();
 function renderFrame(now){requestAnimationFrame(renderFrame);const dt=Math.min((now-last)/1000,.04);last=now;if(running&&!finished){updateGame(dt,now);elapsed+=0;}
