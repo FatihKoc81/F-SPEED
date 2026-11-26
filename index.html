@@ -100,12 +100,15 @@ function buildTraffic(color){
 }
 const traffic=[];
 for(let i=0;i<5;i++){const t=buildTraffic([0x236b9b,0xd7dce2,0x252b38,0x8e2630,0xb3a47d][i]);t.position.set([-4.4,4.2,-1.9,2.1,-5][i],0,-70-i*68);t.userData.speed=10+i*1.5;traffic.push(t)}
-\n// race gates
+
+// race gates
 const gates=[];for(let i=0;i<6;i++){let z=-48-i*62;let g=new THREE.Group();g.position.set(0,0,z);let gm=new THREE.MeshBasicMaterial({color:0xff572e,transparent:true,opacity:.9});for(let x of [-8,8]){let post=new THREE.Mesh(new THREE.BoxGeometry(.18,5,.18),gm);post.position.set(x,2.5,0);g.add(post)}let bar=new THREE.Mesh(new THREE.BoxGeometry(16,.18,.18),gm);bar.position.y=5;g.add(bar);scene.add(g);gates.push(g)}
 let next=0,speed=0,steer=0,heading=0,elapsed=0,running=false,finished=false,last=performance.now(),keys={},nitro=100,driftScore=0;const ui={speed:document.querySelector('#speed'),gear:document.querySelector('#gear'),cp:document.querySelector('#cp'),time:document.querySelector('#time'),toast:document.querySelector('#toast'),nitroText:document.querySelector('#nitroText'),nitroFill:document.querySelector('#nitroFill')};
 function fmt(t){let m=Math.floor(t/60),s=Math.floor(t%60),d=Math.floor(t*10)%10;return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+d}
 function reset(){car.position.set(0,0,0);car.rotation.set(0,0,0);speed=0;steer=0;heading=0;next=0;elapsed=0;finished=false;nitro=100;driftScore=0;traffic.forEach((t,i)=>{t.position.set([-4.5,4.5,-1.8,2.2,-5][i],0,-65-i*72)});gates.forEach((g,i)=>g.visible=i>=0);ui.cp.textContent='0 / 6';ui.toast.textContent='';document.querySelector('#finish').classList.add('hidden');running=true}
-document.querySelector('#start').onclick=()=>{document.querySelector('#intro').classList.add('hidden');reset()};document.querySelector('#again').onclick=reset;
+function beginRace(){document.querySelector('#intro').classList.add('hidden');document.querySelector('#finish').classList.add('hidden');reset()}
+document.querySelector('#start').addEventListener('click',beginRace);
+document.querySelector('#again').addEventListener('click',reset);
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key==='Enter'&&!running){document.querySelector('#intro').classList.add('hidden');reset()}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 document.querySelectorAll('.ctrl').forEach(b=>{let k=b.dataset.key;const on=e=>{e.preventDefault();keys[k]=true;b.classList.add('active')},off=e=>{e.preventDefault();keys[k]=false;b.classList.remove('active')};b.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,off))});
 function gamepad(){let p=navigator.getGamepads?.().find(x=>x);if(!p)return {x:0,gas:0,brake:0};return{x:Math.abs(p.axes[0]||0)>.12?p.axes[0]:0,gas:Math.max(p.buttons[7]?.value||0,p.buttons[0]?.pressed?1:0),brake:Math.max(p.buttons[6]?.value||0,p.buttons[1]?.pressed?1:0),nitro:!!p.buttons[2]?.pressed,drift:!!p.buttons[4]?.pressed}}
@@ -117,5 +120,7 @@ if(next<6&&car.position.z<gates[next].position.z){if(Math.abs(car.position.x)<7.
 ui.speed.textContent=String(Math.round(km)).padStart(3,'0');ui.gear.textContent=speed>1?(boosting?'N₂O':'D'):'N';ui.time.textContent=fmt(elapsed);ui.nitroText.textContent=Math.round(nitro)+'%';ui.nitroFill.style.width=nitro+'%';if(drifting&&Math.abs(steer)>.15&&speed>12){driftScore+=Math.abs(steer)*speed*dt;ui.toast.textContent='DRIFT  '+Math.floor(driftScore)+' PTS'}}
 let target=new THREE.Vector3(car.position.x+Math.sin(heading)*8,4.7,car.position.z+Math.cos(heading)*11);camera.position.lerp(target,.09);let look=new THREE.Vector3(car.position.x,1.2,car.position.z-8);camera.lookAt(look);camera.fov=THREE.MathUtils.damp(camera.fov,65+Math.min(speed/5,13),2,dt);camera.updateProjectionMatrix();renderer.render(scene,camera)}
 requestAnimationFrame(tick);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.35))});
-document.querySelector('#hint').textContent='WASD / OK TUŞLARI • BLUETOOTH GAMEPAD';\n// Cache-bust the live game shell whenever a new build is committed.\ndocument.documentElement.dataset.build='F-SPEED-2026-11-26-3';
+document.querySelector('#hint').textContent='WASD / OK TUŞLARI • BLUETOOTH GAMEPAD';
+// Cache-bust the live game shell whenever a new build is committed.
+document.documentElement.dataset.build='F-SPEED-2026-11-26-3';
 </script></body></html>
