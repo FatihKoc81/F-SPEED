@@ -85,7 +85,22 @@ const roof=new THREE.Mesh(new THREE.BoxGeometry(1.5,.12,1.4),mat(0x111a28,.25,.5
 const wheels=[];for(let x of [-.88,.88])for(let z of [-1.38,1.38]){let tire=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.3,24),rubber);tire.rotation.z=Math.PI/2;tire.position.set(x,.48,z);car.add(tire);wheels.push(tire);let rim=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.315,16),mat(0x9ba8b8,.25,.85));rim.rotation.z=Math.PI/2;rim.position.set(x*1.015,.48,z);car.add(rim);let hub=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.33,12),mat(0x202a37,.25,.8));hub.rotation.z=Math.PI/2;hub.position.set(x*1.02,.48,z);car.add(hub)}
 for(let x of [-.68,.68]){let head=new THREE.Mesh(new THREE.BoxGeometry(.42,.16,.08),new THREE.MeshBasicMaterial({color:0xd7efff}));head.position.set(x,.85,-2.13);car.add(head);let beam=new THREE.SpotLight(0xc9e6ff,35,55,.35,.5,1.5);beam.position.set(x,.9,-2);beam.target.position.set(x,0,-25);car.add(beam,beam.target)}
 for(let x of [-.7,.7]){let tail=new THREE.Mesh(new THREE.BoxGeometry(.38,.17,.08),new THREE.MeshBasicMaterial({color:0xff1e13}));tail.position.set(x,.85,2.13);car.add(tail)}
-// race gates
+
+// Moving traffic vehicles on the race road
+function buildTraffic(color){
+ const g=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.BoxGeometry(1.9,.58,3.9),mat(color,.3,.45));body.position.y=.72;g.add(body);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.48,.65,1.85),mat(0x20394d,.2,.55));cabin.position.set(0,1.28,-.12);g.add(cabin);
+ for(const x of [-.68,.68]){
+  const rear=new THREE.Mesh(new THREE.BoxGeometry(.38,.17,.06),new THREE.MeshBasicMaterial({color:0xff2419}));rear.position.set(x,.82,1.98);g.add(rear);
+  const front=new THREE.Mesh(new THREE.BoxGeometry(.38,.14,.06),new THREE.MeshBasicMaterial({color:0xffe5ae}));front.position.set(x,.83,-1.98);g.add(front);
+ }
+ for(const x of [-.82,.82])for(const z of [-1.22,1.22]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.23,14),rubber);w.rotation.z=Math.PI/2;w.position.set(x,.42,z);g.add(w)}
+ scene.add(g);return g;
+}
+const traffic=[];
+for(let i=0;i<5;i++){const t=buildTraffic([0x236b9b,0xd7dce2,0x252b38,0x8e2630,0xb3a47d][i]);t.position.set([-4.4,4.2,-1.9,2.1,-5][i],0,-70-i*68);t.userData.speed=10+i*1.5;traffic.push(t)}
+\n// race gates
 const gates=[];for(let i=0;i<6;i++){let z=-48-i*62;let g=new THREE.Group();g.position.set(0,0,z);let gm=new THREE.MeshBasicMaterial({color:0xff572e,transparent:true,opacity:.9});for(let x of [-8,8]){let post=new THREE.Mesh(new THREE.BoxGeometry(.18,5,.18),gm);post.position.set(x,2.5,0);g.add(post)}let bar=new THREE.Mesh(new THREE.BoxGeometry(16,.18,.18),gm);bar.position.y=5;g.add(bar);scene.add(g);gates.push(g)}
 let next=0,speed=0,steer=0,heading=0,elapsed=0,running=false,finished=false,last=performance.now(),keys={},nitro=100,driftScore=0;const ui={speed:document.querySelector('#speed'),gear:document.querySelector('#gear'),cp:document.querySelector('#cp'),time:document.querySelector('#time'),toast:document.querySelector('#toast'),nitroText:document.querySelector('#nitroText'),nitroFill:document.querySelector('#nitroFill')};
 function fmt(t){let m=Math.floor(t/60),s=Math.floor(t%60),d=Math.floor(t*10)%10;return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+d}
@@ -102,5 +117,5 @@ if(next<6&&car.position.z<gates[next].position.z){if(Math.abs(car.position.x)<7.
 ui.speed.textContent=String(Math.round(km)).padStart(3,'0');ui.gear.textContent=speed>1?(boosting?'N₂O':'D'):'N';ui.time.textContent=fmt(elapsed);ui.nitroText.textContent=Math.round(nitro)+'%';ui.nitroFill.style.width=nitro+'%';if(drifting&&Math.abs(steer)>.15&&speed>12){driftScore+=Math.abs(steer)*speed*dt;ui.toast.textContent='DRIFT  '+Math.floor(driftScore)+' PTS'}}
 let target=new THREE.Vector3(car.position.x+Math.sin(heading)*8,4.7,car.position.z+Math.cos(heading)*11);camera.position.lerp(target,.09);let look=new THREE.Vector3(car.position.x,1.2,car.position.z-8);camera.lookAt(look);camera.fov=THREE.MathUtils.damp(camera.fov,65+Math.min(speed/5,13),2,dt);camera.updateProjectionMatrix();renderer.render(scene,camera)}
 requestAnimationFrame(tick);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.35))});
-document.querySelector('#hint').textContent='WASD / OK TUŞLARI • BLUETOOTH GAMEPAD';
+document.querySelector('#hint').textContent='WASD / OK TUŞLARI • BLUETOOTH GAMEPAD';\n// Cache-bust the live game shell whenever a new build is committed.\ndocument.documentElement.dataset.build='F-SPEED-2026-11-26-3';
 </script></body></html>
