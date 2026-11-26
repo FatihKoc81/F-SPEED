@@ -45,10 +45,56 @@ html,body,#game{width:100%;height:100%;height:100dvh;overflow:hidden}
  .bottom{bottom:7px;left:12px;right:12px}
  .ctrl{width:52px;height:52px}
 }
+
+/* Real wheel + separate accelerator and brake pedals */
+.bottom{pointer-events:none}
+.bottom>div:first-child{pointer-events:none}
+.controls{pointer-events:none;display:flex;align-items:flex-end;justify-content:space-between;gap:18px;width:min(66vw,650px)}
+.steer-wrap{display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:auto}
+.steer-wrap small{font-size:9px;letter-spacing:2px;color:#aeb8c6;text-shadow:0 2px 5px #000}
+.steering-wheel{width:clamp(94px,15vw,142px);height:clamp(94px,15vw,142px);border-radius:50%;display:grid;place-items:center;touch-action:none;user-select:none;filter:drop-shadow(0 8px 16px #0009)}
+.wheel-ring{width:100%;height:100%;border-radius:50%;border:clamp(8px,1.3vw,12px) solid #aeb9c8;background:radial-gradient(circle,#26384b 0 17%,#0d1724 18% 100%);box-shadow:inset 0 0 0 4px #e2e8ef55,0 0 0 3px #111a27;position:relative;transition:transform .04s linear}
+.wheel-spoke{position:absolute;display:block;background:linear-gradient(90deg,#7b8998,#dce5ee,#667586);border-radius:5px;box-shadow:0 2px 4px #0008}
+.spoke-v{width:11%;height:49%;left:44.5%;top:47%}
+.spoke-l{width:43%;height:10%;left:5%;top:45%;transform:rotate(24deg);transform-origin:right center}
+.spoke-r{width:43%;height:10%;right:5%;top:45%;transform:rotate(-24deg);transform-origin:left center}
+.wheel-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:25%;height:25%;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#ff744e,#a91e13);border:2px solid #ffb09a;color:white;font-size:clamp(12px,2vw,18px);font-style:italic}
+.pedal-cluster{display:grid;grid-template-columns:repeat(2,minmax(66px,88px));gap:8px;align-items:end;pointer-events:auto}
+.pedal{height:clamp(82px,13vw,112px);border:1px solid #ffffff55;border-radius:15px;background:repeating-linear-gradient(135deg,#263342,#263342 7px,#1a2634 7px,#1a2634 14px);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;box-shadow:0 7px 18px #0008;touch-action:none;user-select:none}
+.pedal span{font-size:24px;color:#cbd6e2}.pedal b{font-size:12px;letter-spacing:1px}
+.gas-pedal{background:repeating-linear-gradient(135deg,#a72c1c,#a72c1c 7px,#712015 7px,#712015 14px);border-color:#ff8a70}
+.brake-pedal{border-color:#9bb0c8}
+.pedal.active,.aux.active{filter:brightness(1.5);transform:translateY(2px);outline:2px solid #fff8}
+.aux-pedals{grid-column:1 / -1;display:flex;gap:7px}
+.aux{flex:1;min-height:34px;border:1px solid #ffffff44;border-radius:9px;background:#172638eF;color:#fff;font-weight:900;font-size:9px;letter-spacing:.5px;touch-action:none}
+.aux.nitro{border-color:#ff794d;color:#ff9875}
+@media(max-width:700px),(orientation:portrait){
+ .bottom{left:12px;right:12px;bottom:max(10px,env(safe-area-inset-bottom));display:block;height:165px}
+ .bottom>div:first-child{position:absolute;left:4px;top:-58px}
+ .speed{font-size:clamp(40px,10vw,54px)}
+ .controls{position:absolute;inset:0;width:100%;display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+ .steer-wrap{margin-left:2px}
+ .steering-wheel{width:clamp(94px,25vw,124px);height:clamp(94px,25vw,124px)}
+ .pedal-cluster{grid-template-columns:repeat(2,clamp(58px,17vw,78px));gap:6px}
+ .pedal{height:clamp(76px,19vh,104px);border-radius:12px}
+ .pedal b{font-size:11px}
+ .aux{min-height:30px;font-size:8px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .bottom{bottom:7px;left:14px;right:14px}
+ .controls{width:min(60vw,540px)}
+ .steering-wheel{width:90px;height:90px}
+ .pedal-cluster{grid-template-columns:repeat(2,64px)}
+ .pedal{height:72px}
+ .bottom>div:first-child{position:static}
+}
 </style>
 </head>
 <body><div id="game"></div>
-<div id="hud"><div class="top"><div class="brand">F<span style="color:#ff4c27">•</span>SPEED</div><div class="race"><div class="metric"><small>CHECKPOINT</small><b id="cp">0 / 6</b></div><div class="metric"><small>TIME</small><b id="time">00:00.0</b></div><div class="metric"><small>NITRO</small><b id="nitroText">100%</b><div class="nitrobar"><i id="nitroFill"></i></div></div></div></div><div id="toast"></div><div class="bottom"><div><div><span class="speed" id="speed">000</span> <span class="gear" id="gear">N</span><small style="color:#aeb8c6"> KM/H</small></div><div class="hint" id="hint">WASD / OK TUŞLARI • GAMEPAD HAZIR</div></div><div class="controls"><button class="ctrl" data-key="left">SOL</button><button class="ctrl" data-key="right">SAĞ</button><button class="ctrl" data-key="brake">FREN</button><button class="ctrl" data-key="drift">EL FRENİ</button><button class="ctrl nitro" data-key="nitro">NİTRO</button><button class="ctrl gas" data-key="gas">GAZ</button></div></div></div>
+<div id="hud"><div class="top"><div class="brand">F<span style="color:#ff4c27">•</span>SPEED</div><div class="race"><div class="metric"><small>CHECKPOINT</small><b id="cp">0 / 6</b></div><div class="metric"><small>TIME</small><b id="time">00:00.0</b></div><div class="metric"><small>NITRO</small><b id="nitroText">100%</b><div class="nitrobar"><i id="nitroFill"></i></div></div></div></div><div id="toast"></div><div class="bottom"><div><div><span class="speed" id="speed">000</span> <span class="gear" id="gear">N</span><small style="color:#aeb8c6"> KM/H</small></div><div class="hint" id="hint">WASD / OK TUŞLARI • GAMEPAD HAZIR</div></div><div class="controls">
+ <div class="steer-wrap"><div id="steeringWheel" class="steering-wheel" aria-label="Direksiyon"><div class="wheel-ring"><i class="wheel-spoke spoke-v"></i><i class="wheel-spoke spoke-l"></i><i class="wheel-spoke spoke-r"></i><b class="wheel-hub">F</b></div></div><small>DİREKSİYON</small></div>
+ <div class="pedal-cluster"><button class="pedal brake-pedal" data-key="brake"><span>Ⅱ</span><b>FREN</b></button><button class="pedal gas-pedal" data-key="gas"><span>▲</span><b>GAZ</b></button><div class="aux-pedals"><button class="aux" data-key="drift">EL FRENİ</button><button class="aux nitro" data-key="nitro">NİTRO</button></div></div>
+</div></div></div>
 <div class="center" id="intro"><div class="panel"><h1>F<span>•</span>SPEED</h1><p>GECE SENİN. ŞEHİR SENİN. SINIRLARI ZORLA.</p><p class="sub">3D STREET RACING • GAMEPAD READY • MOBILE</p><button class="start" id="start">YARIŞA BAŞLA</button><p class="sub">Bluetooth gamepad: sol analog / D-pad • A: gaz • B: fren</p></div></div>
 <div class="center hidden" id="finish"><div class="panel"><h1>YARIŞ <span>BİTTİ</span></h1><p id="result">Süre: 00:00</p><button class="start" id="again">TEKRAR YARIŞ</button></div></div>
 <script type="module">
@@ -103,16 +149,22 @@ for(let i=0;i<5;i++){const t=buildTraffic([0x236b9b,0xd7dce2,0x252b38,0x8e2630,0
 
 // race gates
 const gates=[];for(let i=0;i<6;i++){let z=-48-i*62;let g=new THREE.Group();g.position.set(0,0,z);let gm=new THREE.MeshBasicMaterial({color:0xff572e,transparent:true,opacity:.9});for(let x of [-8,8]){let post=new THREE.Mesh(new THREE.BoxGeometry(.18,5,.18),gm);post.position.set(x,2.5,0);g.add(post)}let bar=new THREE.Mesh(new THREE.BoxGeometry(16,.18,.18),gm);bar.position.y=5;g.add(bar);scene.add(g);gates.push(g)}
-let next=0,speed=0,steer=0,heading=0,elapsed=0,running=false,finished=false,last=performance.now(),keys={},nitro=100,driftScore=0;const ui={speed:document.querySelector('#speed'),gear:document.querySelector('#gear'),cp:document.querySelector('#cp'),time:document.querySelector('#time'),toast:document.querySelector('#toast'),nitroText:document.querySelector('#nitroText'),nitroFill:document.querySelector('#nitroFill')};
+let next=0,speed=0,steer=0,heading=0,elapsed=0,running=false,finished=false,last=performance.now(),keys={},nitro=100,driftScore=0,wheelSteer=0,wheelPointer=null;const ui={speed:document.querySelector('#speed'),gear:document.querySelector('#gear'),cp:document.querySelector('#cp'),time:document.querySelector('#time'),toast:document.querySelector('#toast'),nitroText:document.querySelector('#nitroText'),nitroFill:document.querySelector('#nitroFill')};
 function fmt(t){let m=Math.floor(t/60),s=Math.floor(t%60),d=Math.floor(t*10)%10;return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+d}
-function reset(){car.position.set(0,0,0);car.rotation.set(0,0,0);speed=0;steer=0;heading=0;next=0;elapsed=0;finished=false;nitro=100;driftScore=0;traffic.forEach((t,i)=>{t.position.set([-4.5,4.5,-1.8,2.2,-5][i],0,-65-i*72)});gates.forEach((g,i)=>g.visible=i>=0);ui.cp.textContent='0 / 6';ui.toast.textContent='';document.querySelector('#finish').classList.add('hidden');running=true}
+function reset(){car.position.set(0,0,0);car.rotation.set(0,0,0);speed=0;steer=0;heading=0;wheelSteer=0;wheelRing.style.transform='rotate(0deg)';next=0;elapsed=0;finished=false;nitro=100;driftScore=0;traffic.forEach((t,i)=>{t.position.set([-4.5,4.5,-1.8,2.2,-5][i],0,-65-i*72)});gates.forEach((g,i)=>g.visible=i>=0);ui.cp.textContent='0 / 6';ui.toast.textContent='';document.querySelector('#finish').classList.add('hidden');running=true}
 function beginRace(){document.querySelector('#intro').classList.add('hidden');document.querySelector('#finish').classList.add('hidden');reset()}
 document.querySelector('#start').addEventListener('click',beginRace);
 document.querySelector('#again').addEventListener('click',reset);
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key==='Enter'&&!running){document.querySelector('#intro').classList.add('hidden');reset()}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 document.querySelectorAll('.ctrl').forEach(b=>{let k=b.dataset.key;const on=e=>{e.preventDefault();keys[k]=true;b.classList.add('active')},off=e=>{e.preventDefault();keys[k]=false;b.classList.remove('active')};b.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,off))});
+const steeringWheel=document.querySelector('#steeringWheel'),wheelRing=steeringWheel.querySelector('.wheel-ring');
+function updateWheel(e){const r=steeringWheel.getBoundingClientRect(),cx=r.left+r.width/2;wheelSteer=THREE.MathUtils.clamp((e.clientX-cx)/(r.width*.38),-1,1);wheelRing.style.transform='rotate('+wheelSteer*145+'deg)'}
+steeringWheel.addEventListener('pointerdown',e=>{e.preventDefault();wheelPointer=e.pointerId;steeringWheel.setPointerCapture(e.pointerId);updateWheel(e)});
+steeringWheel.addEventListener('pointermove',e=>{if(e.pointerId===wheelPointer){e.preventDefault();updateWheel(e)}});
+function releaseWheel(e){if(e.pointerId===wheelPointer){wheelPointer=null;wheelSteer=0;wheelRing.style.transform='rotate(0deg)'}}
+steeringWheel.addEventListener('pointerup',releaseWheel);steeringWheel.addEventListener('pointercancel',releaseWheel);
 function gamepad(){let p=navigator.getGamepads?.().find(x=>x);if(!p)return {x:0,gas:0,brake:0};return{x:Math.abs(p.axes[0]||0)>.12?p.axes[0]:0,gas:Math.max(p.buttons[7]?.value||0,p.buttons[0]?.pressed?1:0),brake:Math.max(p.buttons[6]?.value||0,p.buttons[1]?.pressed?1:0),nitro:!!p.buttons[2]?.pressed,drift:!!p.buttons[4]?.pressed}}
-function tick(now){requestAnimationFrame(tick);let dt=Math.min((now-last)/1000,.04);last=now;if(running&&!finished){let gp=gamepad(),left=keys.arrowleft||keys.a||keys.left,right=keys.arrowright||keys.d||keys.right,gas=keys.arrowup||keys.w||keys.gas||gp.gas>0.1,brake=keys.arrowdown||keys.s||keys.brake||gp.brake>.1;let turn=(right?1:0)-(left?1:0);if(Math.abs(gp.x)>.12)turn=gp.x;steer=THREE.MathUtils.damp(steer,turn,5,dt);let drifting=!!keys.drift||!!keys[' ']||gp.drift;let boosting=(!!keys.nitro||!!keys.shift||gp.nitro)&&nitro>0&&speed>8;if(boosting){nitro=Math.max(0,nitro-24*dt);speed+=42*dt}else nitro=Math.min(100,nitro+5*dt);speed+= (gas?27:0)*dt-(brake?55:0)*dt-(gas?0:7)*dt; speed=THREE.MathUtils.clamp(speed,0,boosting?112:82);let km=speed*3.6;heading-=steer*dt*(.25+speed*.014)*(drifting?1.65:1);car.rotation.y=heading+(drifting?-steer*.13:0);car.position.x+=Math.sin(heading)*speed*dt;car.position.y=Math.sin(now*.012)*Math.min(speed/500,.035);for(const w of wheels)w.rotation.x-=speed*dt*1.8;car.position.z-=Math.cos(heading)*speed*dt;if(Math.abs(car.position.x)>10)speed*=.975;car.position.x=THREE.MathUtils.clamp(car.position.x,-13,13);
+function tick(now){requestAnimationFrame(tick);let dt=Math.min((now-last)/1000,.04);last=now;if(running&&!finished){let gp=gamepad(),left=keys.arrowleft||keys.a||keys.left,right=keys.arrowright||keys.d||keys.right,gas=keys.arrowup||keys.w||keys.gas||gp.gas>0.1,brake=keys.arrowdown||keys.s||keys.brake||gp.brake>.1;let turn=(right?1:0)-(left?1:0);if(wheelPointer!==null)turn=wheelSteer;else if(Math.abs(gp.x)>.12)turn=gp.x;steer=THREE.MathUtils.damp(steer,turn,5,dt);let drifting=!!keys.drift||!!keys[' ']||gp.drift;let boosting=(!!keys.nitro||!!keys.shift||gp.nitro)&&nitro>0&&speed>8;if(boosting){nitro=Math.max(0,nitro-24*dt);speed+=42*dt}else nitro=Math.min(100,nitro+5*dt);speed+= (gas?27:0)*dt-(brake?55:0)*dt-(gas?0:7)*dt; speed=THREE.MathUtils.clamp(speed,0,boosting?112:82);let km=speed*3.6;heading-=steer*dt*(.25+speed*.014)*(drifting?1.65:1);car.rotation.y=heading+(drifting?-steer*.13:0);car.position.x+=Math.sin(heading)*speed*dt;car.position.y=Math.sin(now*.012)*Math.min(speed/500,.035);for(const w of wheels)w.rotation.x-=speed*dt*1.8;car.position.z-=Math.cos(heading)*speed*dt;if(Math.abs(car.position.x)>10)speed*=.975;car.position.x=THREE.MathUtils.clamp(car.position.x,-13,13);
 for(const t of traffic){t.position.z+=t.userData.speed*dt;if(t.position.z>car.position.z+35)t.position.z=car.position.z-330-Math.random()*100;
 if(Math.abs(t.position.z-car.position.z)<3.1&&Math.abs(t.position.x-car.position.x)<2.1){speed=Math.max(0,speed-38*dt-8);ui.toast.textContent='ÇARPIŞMA!';car.position.x+=Math.sign(car.position.x-t.position.x||1)*.18}}
 elapsed+=dt;
