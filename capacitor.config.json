@@ -1,0 +1,11 @@
+{
+  "appId": "com.fspeed.racing",
+  "appName": "F-SPEED",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
