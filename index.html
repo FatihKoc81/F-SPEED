@@ -243,15 +243,15 @@ function updateGame(dt,now){
 
  const maxSteer=.48;const steerAngle=steer*maxSteer;
  const yawRate=steer*speed*.012;
- heading+=yawRate*dt*(drifting?1.32:1);
- const forwardX=Math.sin(heading),forwardZ=-Math.cos(heading);
+ heading-=yawRate*dt*(drifting?1.32:1);
+ const forwardX=-Math.sin(heading),forwardZ=-Math.cos(heading);
  lateral+=forwardX*speed*dt;
  car.position.x=THREE.MathUtils.damp(car.position.x,lateral,14,dt);
  car.position.z+=forwardZ*speed*dt;
  if(Math.abs(car.position.x)>11.8){speed=Math.max(0,speed-13*dt);lateral=THREE.MathUtils.clamp(lateral,-12.5,12.5)}
  car.rotation.y=heading;
  car.rotation.z=THREE.MathUtils.damp(car.rotation.z,-steer*(drifting?.16:.07),4,dt);
- for(const w of wheelUnits){w.tire.rotation.x-=speed*dt*1.8;if(w.front)w.pivot.rotation.y=steerAngle*.72}
+ for(const w of wheelUnits){w.tire.rotation.x-=speed*dt*1.8;if(w.front)w.pivot.rotation.y=-steerAngle*.72}
  if(boosting){ui.message.textContent='NITRO BOOST';}else if(drifting&&Math.abs(steer)>.16&&speed>12){driftPoints+=Math.abs(steer)*speed*dt*8;ui.message.textContent='DRIFT  '+Math.floor(driftPoints)+' PTS'}else if(ui.message.textContent==='NITRO BOOST'||ui.message.textContent.startsWith('DRIFT'))ui.message.textContent='';
  for(const t of traffic){t.position.z-=t.userData.speed*dt;if(t.position.z>car.position.z+32){t.position.z=car.position.z-520-Math.random()*160;t.position.x=[-5.8,-1.9,2.1,5.7][Math.floor(Math.random()*4)]}
   if(Math.abs(t.position.z-car.position.z)<3.7&&Math.abs(t.position.x-car.position.x)<2.2){speed=Math.max(0,speed-23*dt-3);lateral+=Math.sign(car.position.x-t.position.x||1)*1.5*dt;ui.message.textContent='ÇARPIŞMA!'}
