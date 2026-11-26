@@ -251,23 +251,17 @@ function updateGame(dt,now){
  for(const puff of smokePuffs){const show=drifting&&speed>16;puff.visible=show;puff.material.opacity=show?.28:0;puff.scale.setScalar(show?.75+Math.random()*.7:.01)}
 
  const maxSteer=.48;const steerAngle=steer*maxSteer;
- const yawRate=steer*Math.abs(speed)*.0095*(movingForward?1:-1);
- heading-=yawRate*dt*(drifting?1.32:1);
- const forwardX=-Math.sin(heading),forwardZ=-Math.cos(heading);
- // Move the chassis once in world space; do not accumulate a second lateral offset.
- car.position.x+=forwardX*speed*dt;
- car.position.z+=forwardZ*speed*dt;
- if(Math.abs(car.position.x)>11.2){
-   car.position.x=THREE.MathUtils.clamp(car.position.x,-11.2,11.2);
-   speed*=Math.max(0,1-7*dt);
-   ui.message.textContent='YOL SINIRI';
- }
+ // Stable arcade handling: lateral steering, straight forward/reverse travel.
+ const lateralRate=steer*(2.8+Math.min(Math.abs(speed),42)*.22)*(drifting?1.18:1);
+ car.position.x=THREE.MathUtils.clamp(car.position.x+lateralRate*dt,-12.1,12.1);
+ car.position.z-=speed*dt;
+ heading=THREE.MathUtils.damp(heading,-steer*.13,7,dt);
  car.rotation.y=heading;
- car.rotation.z=THREE.MathUtils.damp(car.rotation.z,-steer*(drifting?.16:.07),4,dt);
+ car.rotation.z=THREE.MathUtils.damp(car.rotation.z,-steer*(drifting?.13:.055),5,dt);
  for(const w of wheelUnits){w.tire.rotation.x-=speed*dt*1.8;if(w.front)w.pivot.rotation.y=-steerAngle*.72}
  if(boosting){ui.message.textContent='NITRO BOOST';}else if(drifting&&Math.abs(steer)>.16&&speed>12){driftPoints+=Math.abs(steer)*speed*dt*8;ui.message.textContent='DRIFT  '+Math.floor(driftPoints)+' PTS'}else if(ui.message.textContent==='NITRO BOOST'||ui.message.textContent.startsWith('DRIFT'))ui.message.textContent='';
  for(const t of traffic){t.position.z-=t.userData.speed*dt;if(t.position.z>car.position.z+32){t.position.z=car.position.z-520-Math.random()*160;t.position.x=[-5.8,-1.9,2.1,5.7][Math.floor(Math.random()*4)]}
-  if(Math.abs(t.position.z-car.position.z)<3.7&&Math.abs(t.position.x-car.position.x)<2.2){speed=Math.max(0,speed-23*dt-3);car.position.x+=Math.sign(car.position.x-t.position.x||1)*.7*dt;ui.message.textContent='ÇARPIŞMA!'}
+  if(Math.abs(t.position.z-car.position.z)<3.7&&Math.abs(t.position.x-car.position.x)<2.2){speed=Math.max(0,speed-23*dt-3);ui.message.textContent='ÇARPIŞMA!'}
  }
  for(let i=0;i<checkpoints.length;i++){const c=checkpoints[i];if(c.mesh.visible&&car.position.z<c.z){if(Math.abs(car.position.x)<13){c.mesh.visible=false;if(i===check){check++;ui.checkpoint.textContent=check+' / 5';ui.message.textContent='CHECKPOINT '+check;if(check===5){finished=true;running=false;if(engineGain&&audioCtx)engineGain.gain.setTargetAtTime(.0001,audioCtx.currentTime,.15);$('#result').textContent='Tamamlama süresi: '+formatTime(elapsed);$('#finish').classList.remove('hidden')}}else{ui.message.textContent='ROTAYI TAKİP ET'}}}}
  elapsed+=dt;
@@ -275,12 +269,12 @@ function updateGame(dt,now){
 }
 const cameraDesired=new THREE.Vector3(),cameraLook=new THREE.Vector3();
 function renderFrame(now){requestAnimationFrame(renderFrame);const dt=Math.min((now-last)/1000,.04);last=now;if(running&&!finished){updateGame(dt,now);elapsed+=0;}
- const offset=new THREE.Vector3(0,4.9,10.8).applyAxisAngle(new THREE.Vector3(0,1,0),heading);
+ const offset=new THREE.Vector3(0,4.9,10.8);
  cameraDesired.set(car.position.x+offset.x,car.position.y+offset.y,car.position.z+offset.z);
  camera.position.lerp(cameraDesired,1-Math.exp(-4.5*dt));
- const lookOffset=new THREE.Vector3(0,1.25,-8.5).applyAxisAngle(new THREE.Vector3(0,1,0),heading);
+ const lookOffset=new THREE.Vector3(0,1.25,-8.5);
  cameraLook.set(car.position.x+lookOffset.x,car.position.y+lookOffset.y,car.position.z+lookOffset.z);
- camera.lookAt(cameraLook);camera.fov=THREE.MathUtils.damp(camera.fov,62+Math.min(speed*.16,10),2.8,dt);camera.updateProjectionMatrix();
+ camera.lookAt(cameraLook);camera.fov=THREE.MathUtils.damp(camera.fov,62+Math.min(Math.abs(speed)*.16,10),2.8,dt);camera.updateProjectionMatrix();
  renderer.render(scene,camera)
 }
 function resize(){const w=innerWidth,h=innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))}
