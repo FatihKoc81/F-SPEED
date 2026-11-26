@@ -1,26 +1,34 @@
 # F-SPEED
 
-Mobil öncelikli, yatay ekranda oynanabilen 3D sokak yarışı prototipi.
+Mobil odaklı 3D gece sokak yarışı. Telefon dikey ve yatay konumda çalışır; yatay görünüm daha geniş görüş alanı sağlar.
 
 ## Çalıştırma
 
-GitHub Pages etkinleştirildikten sonra siteyi telefonda Chrome veya Samsung Internet ile açın. En iyi deneyim için telefonu yatay çevirin ve tam ekran kullanın. Three.js CDN kullanıldığı için internet bağlantısı gerekir.
+GitHub Pages üzerinden açılır. Three.js CDN kullanıldığı için internet bağlantısı gerekir.
 
-## Kontroller
+## Mobil kontroller
+
+- **Direksiyon:** Sol taraftaki sanal direksiyona dokunup sağa/sola sürükle.
+- **Gaz:** Sağ pedala basılı tut.
+- **Fren:** Sol pedala basılı tut.
+- **El freni:** Drift düğmesi.
+- **Nitro:** Nitro düğmesi; nitro zamanla dolar.
+
+## Klavye ve gamepad
 
 - **W / Yukarı:** Gaz
 - **S / Aşağı:** Fren
 - **A-D / Sol-Sağ:** Direksiyon
 - **Bluetooth gamepad:** Sol analog direksiyon; RT/A gaz; LT/B fren; X nitro; LB el freni
-- **Dokunmatik:** SOL, SAĞ, FREN, EL FRENİ, NİTRO ve GAZ düğmeleri
-- **Nitro:** Shift veya gamepad X; nitro zamanla yeniden dolar
-- **Drift:** Space veya EL FRENİ düğmesi; virajda drift puanı kazan
 
-## İlk sürüm
+## Bu sürümde
 
-- Prosedürel gece şehri ve aydınlatma
-- 3D araç ve takip kamerası
-- 6 kontrol noktası ve süreli yarış
-- Klavye, dokunmatik ve Gamepad API desteği
+- Şekillendirilmiş spor coupe gövdesi, camlar, jantlar ve aerodinamik detaylar
+- Takip kamerası ve hıza göre görüş açısı
+- Gece şehir blokları, yol aydınlatmaları, bariyerler ve şerit çizgileri
+- Trafik araçları ve çarpışma etkisi
+- Nitro alevi, drift dumanı ve sentetik motor sesi
+- 5 kontrol noktalı yarış
+- Dikey/yatay telefon ekranına uyumlu direksiyon ve ayrı gaz-fren pedalları
 
-Bu sürüm oynanabilir ilk prototiptir; araç modelleri, trafik, garaj, ses ve daha gelişmiş pistler sonraki geliştirme aşamalarıdır.
+Bu, gelişmiş bir oynanabilir prototiptir. Tam kapsamlı AAA/Need for Speed ölçeğinde açık dünya oyunu değildir; yeni araçlar, rakip yarışçılar, garaj, modifiye ve daha kapsamlı yarış modları sonraki geliştirmelerdir.
