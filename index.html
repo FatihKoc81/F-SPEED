@@ -242,7 +242,7 @@ function updateGame(dt,now){
  for(const puff of smokePuffs){const show=drifting&&speed>16;puff.visible=show;puff.material.opacity=show?.28:0;puff.scale.setScalar(show?.75+Math.random()*.7:.01)}
 
  const maxSteer=.48;const steerAngle=steer*maxSteer;
- const yawRate=(speed/5.5)*Math.tan(steerAngle)*.32;
+ const yawRate=steer*speed*.012;
  heading+=yawRate*dt*(drifting?1.32:1);
  const forwardX=Math.sin(heading),forwardZ=-Math.cos(heading);
  lateral+=forwardX*speed*dt;
