@@ -172,7 +172,7 @@ function beginRace(){document.querySelector('#intro').classList.add('hidden');do
 document.querySelector('#start').addEventListener('click',beginRace);
 document.querySelector('#again').addEventListener('click',reset);
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key==='Enter'&&!running){document.querySelector('#intro').classList.add('hidden');reset()}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-document.querySelectorAll('.ctrl').forEach(b=>{let k=b.dataset.key;const on=e=>{e.preventDefault();keys[k]=true;b.classList.add('active')},off=e=>{e.preventDefault();keys[k]=false;b.classList.remove('active')};b.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,off))});
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;const on=e=>{e.preventDefault();keys[k]=true;b.classList.add('active')},off=e=>{e.preventDefault();keys[k]=false;b.classList.remove('active')};b.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,off))});
 const steeringWheel=document.querySelector('#steeringWheel'),wheelRing=steeringWheel.querySelector('.wheel-ring');
 function updateWheel(e){const r=steeringWheel.getBoundingClientRect(),cx=r.left+r.width/2;wheelSteer=THREE.MathUtils.clamp((e.clientX-cx)/(r.width*.38),-1,1);wheelRing.style.transform='rotate('+wheelSteer*145+'deg)'}
 steeringWheel.addEventListener('pointerdown',e=>{e.preventDefault();wheelPointer=e.pointerId;steeringWheel.setPointerCapture(e.pointerId);updateWheel(e)});
