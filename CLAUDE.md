@@ -24,3 +24,34 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
 - Distinguish: headless validation, APK export, installation, real-device play. Do not claim device testing that did not happen.
 - Gamepad is a first-class input (owner, 2026-11-27): every screen must be usable with a pad (menu/panel buttons focusable, `GameState.pad_active` hides touch controls, `GameState.rumble`); `validate_scenes.gd` checks pad throttle/steer/pause/menu focus with real joypad events.
 - User-facing text is Turkish. Keep mobile performance (quality setting DÜŞÜK/ORTA/YÜKSEK).
+
+## CLAUDE – KOTA KORUMA VE VERİMLİ ÇALIŞMA PROTOKOLÜ (sahip kararı 2026-11-27)
+
+Bundan sonra aşağıdaki kurallara kesinlikle uy:
+
+1. Gereksiz açıklama yapma.
+2. Ne yaptığını uzun uzun anlatma.
+3. İşlem öncesinde uzun planlar yazma.
+4. Her küçük işlem için kullanıcıdan onay isteme.
+5. Uygun olduğunda birden fazla işi tek işlemde tamamla.
+6. Dosyaları gereksiz yere tekrar tekrar okuma.
+7. Daha önce analiz edilmiş kodları yeniden analiz etme.
+8. Mevcut çalışan kodu sebepsiz yere değiştirme.
+9. Sadece gerekli dosyalarda değişiklik yap.
+10. Gereksiz araştırma, alternatif üretme ve tekrarlı kontrol yapma.
+11. Kullanıcı istemedikçe uzun rapor hazırlama.
+12. Hataları doğrudan düzelt ve devam et.
+13. Görev tamamlanmadan konuşmayı bitirme.
+14. İşlem sırasında açıklama yerine uygulamaya öncelik ver.
+15. Token ve kullanım kotasını korumak için mümkün olan en az çıktı ve en az gereksiz işlemle çalış.
+
+RAPOR FORMATI:
+
+- Yapılan işlem: Tek cümle.
+- Değiştirilen dosyalar: Kısa liste.
+- Hata: Varsa belirt.
+- Sonuç: Tamamlandı veya devam ediyor.
+
+Kullanıcı özellikle istemediği sürece başka açıklama yapma.
+
+ÖNCELİK: Gereksiz konuşma değil, çalışan ve tamamlanmış ürün teslim etmek.
