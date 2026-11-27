@@ -28,9 +28,37 @@ var best_race: float = 0.0
 var wins: int = 0
 var races: int = 0
 
+## Oyun kolu kullanılıyor mu (son girdi koldan geldiyse true; dokunuş gelince false)
+var pad_active := false
+signal input_mode_changed(pad: bool)
+
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_input()
 	load_data()
+	pad_active = Input.get_connected_joypads().size() > 0
+	Input.joy_connection_changed.connect(_on_joy_changed)
+
+func _on_joy_changed(_device: int, connected: bool) -> void:
+	_set_pad(connected or Input.get_connected_joypads().size() > 0)
+
+func _set_pad(on: bool) -> void:
+	if on != pad_active:
+		pad_active = on
+		input_mode_changed.emit(on)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and event.pressed:
+		_set_pad(true)
+	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.5:
+		_set_pad(true)
+	elif event is InputEventScreenTouch and event.pressed:
+		_set_pad(false)
+
+## Bağlı tüm kollarda titreşim (zayıf/güçlü motor 0..1, süre sn)
+func rumble(weak: float, strong: float, duration: float) -> void:
+	for d in Input.get_connected_joypads():
+		Input.start_joy_vibration(d, clampf(weak, 0.0, 1.0), clampf(strong, 0.0, 1.0), duration)
 
 func paint_color() -> Color:
 	return PAINTS[paint_index % PAINTS.size()]["color"]

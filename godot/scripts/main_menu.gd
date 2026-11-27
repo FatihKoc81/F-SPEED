@@ -10,6 +10,7 @@ var _quality_btn: Button
 var _laps_btn: Button
 var _rivals_btn: Button
 var _stats: Label
+var _first_btn: Button
 
 func _ready() -> void:
 	GameState.apply_quality(get_viewport())
@@ -166,6 +167,7 @@ func _build_ui() -> void:
 	spacer.custom_minimum_size = Vector2(0, 30)
 	col.add_child(spacer)
 	var race_btn := _menu_button("YARIŞ", 52, Vector2(620, 112), Color(1.0, 0.38, 0.14))
+	_first_btn = race_btn
 	race_btn.pressed.connect(func(): _start(GameState.MODE_RACE))
 	col.add_child(race_btn)
 	var free_btn := _menu_button("SERBEST SÜRÜŞ", 40, Vector2(620, 92), Color(0.43, 0.91, 1.0))
@@ -195,19 +197,26 @@ func _build_ui() -> void:
 	_stats.add_theme_color_override("font_color", Color(0.75, 0.8, 0.9))
 	col.add_child(_stats)
 	var hint := Label.new()
-	hint.text = "Klavye: W/S gaz-fren · A/D direksiyon · Shift nitro · Boşluk drift · C kamera"
+	hint.text = "Kol: sol analog direksiyon · RT gaz · LT fren · X nitro · LB drift · RB kamera · Y kurtar · Start duraklat\nKlavye: W/S gaz-fren · A/D direksiyon · Shift nitro · Boşluk drift · C kamera"
 	hint.add_theme_font_override("font", GameState.ui_font(600))
 	hint.add_theme_font_size_override("font_size", 22)
 	hint.add_theme_color_override("font_color", Color(0.55, 0.6, 0.7))
-	hint.visible = not (DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"))
+	hint.visible = true
 	col.add_child(hint)
 	_refresh()
+	if GameState.pad_active:
+		_first_btn.call_deferred("grab_focus")
+	GameState.input_mode_changed.connect(_on_input_mode)
+
+func _on_input_mode(pad: bool) -> void:
+	if pad and get_viewport().gui_get_focus_owner() == null:
+		_first_btn.grab_focus()
 
 func _menu_button(text: String, size_px: int, min_size: Vector2, accent: Color) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = min_size
-	b.focus_mode = Control.FOCUS_NONE
+	b.focus_mode = Control.FOCUS_ALL
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	RaceHUD.style_button(b, size_px, accent)
 	return b

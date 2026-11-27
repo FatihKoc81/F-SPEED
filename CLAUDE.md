@@ -22,4 +22,5 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
 - Run `godot --headless --editor --path godot --quit` and the validation script before each commit.
 - Never commit API keys, signing keys or personal data. The debug signing key is created in CI and kept in the Actions cache (`fspeed-godot-pkcs12-debug-v1`); if the cache is evicted the signature changes and the app must be reinstalled once. A real release key belongs in GitHub Secrets.
 - Distinguish: headless validation, APK export, installation, real-device play. Do not claim device testing that did not happen.
+- Gamepad is a first-class input (owner, 2026-11-27): every screen must be usable with a pad (menu/panel buttons focusable, `GameState.pad_active` hides touch controls, `GameState.rumble`); `validate_scenes.gd` checks pad throttle/steer/pause/menu focus with real joypad events.
 - User-facing text is Turkish. Keep mobile performance (quality setting DÜŞÜK/ORTA/YÜKSEK).

@@ -16,6 +16,7 @@ var _wheel_angle := 0.0
 var _rects := {}
 var _wheel_center := Vector2.ZERO
 var _wheel_radius := 100.0
+var _hidden_for_pad := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -122,11 +123,19 @@ func _is_held(id: String) -> bool:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	# Oyun kolu kullanılırken ekran temiz kalsın; ekrana dokununca kontroller geri gelir
+	var pad: bool = GameState.pad_active
+	if pad != _hidden_for_pad:
+		_hidden_for_pad = pad
+		if pad:
+			release_all()
 	_layout()
 	_wheel_angle = lerpf(_wheel_angle, steer * deg_to_rad(110.0), clampf(delta * 14.0, 0.0, 1.0))
 	queue_redraw()
 
 func _draw() -> void:
+	if _hidden_for_pad:
+		return
 	_layout()
 	var s := _area()
 	var u := s.y / 1080.0

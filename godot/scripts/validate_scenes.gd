@@ -8,6 +8,21 @@ const SIM_SECONDS := 75.0
 func _initialize() -> void:
 	call_deferred("_run")
 
+func _pad_axis(axis: int, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = 0
+	e.axis = axis
+	e.axis_value = v
+	Input.parse_input_event(e)
+
+func _pad_button(b: int) -> void:
+	for pressed in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.device = 0
+		e.button_index = b
+		e.pressed = pressed
+		Input.parse_input_event(e)
+
 func _fail(failures: Array) -> void:
 	for f in failures:
 		printerr("FAIL: ", f)
@@ -24,6 +39,13 @@ func _run() -> void:
 	for i in 5:
 		await process_frame
 	print("SCENE OK: MainMenu")
+	_pad_button(JOY_BUTTON_X)
+	await process_frame
+	var focused := root.gui_get_focus_owner()
+	if focused == null or not (focused is Button):
+		_fail(["Ana menüde kol için odaklı düğme yok"])
+		return
+	print("MENU PAD OK: odak '%s'" % focused.text)
 	menu.queue_free()
 	await process_frame
 
@@ -82,7 +104,34 @@ func _run() -> void:
 	if absf(tc.steer) > 0.01 or tc.throttle > 0.0:
 		failures.append("Dokunmatik kontroller bırakılınca sıfırlanmıyor")
 	print("TOUCH OK: gaz, direksiyon ve bırakma")
+	# Oyun kolu testi: gerçek joypad olayları (RT gaz, sol analog sağa), Start ile duraklat/devam
 	var player = race.player
+	for c in race.cars:
+		c.frozen = false
+	race.state = "racing"
+	_pad_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_pad_axis(JOY_AXIS_LEFT_X, 0.9)
+	for i in 4:
+		await process_frame
+	if player.in_throttle < 0.9:
+		failures.append("Kol RT gaz vermiyor (%.2f)" % player.in_throttle)
+	if player.in_steer < 0.6:
+		failures.append("Kol sol analog direksiyon çalışmıyor (%.2f)" % player.in_steer)
+	_pad_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	_pad_axis(JOY_AXIS_LEFT_X, 0.0)
+	_pad_button(JOY_BUTTON_START)
+	await process_frame
+	if not paused or not race.hud.is_paused_panel():
+		failures.append("Kol Start ile oyun duraklamadı")
+	elif root.gui_get_focus_owner() == null:
+		failures.append("Duraklatma panelinde kol için odaklı düğme yok")
+	_pad_button(JOY_BUTTON_START)
+	await process_frame
+	if paused:
+		failures.append("Kol Start ile oyun devam etmedi")
+	if not root.get_node("GameState").pad_active:
+		failures.append("Kol kullanımı algılanmadı")
+	print("GAMEPAD OK: RT gaz, analog direksiyon, Start duraklat/devam, menü odağı")
 	player.autopilot = true
 	var max_kmh := 0.0
 	var resets := 0

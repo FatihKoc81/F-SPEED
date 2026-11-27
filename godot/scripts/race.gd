@@ -163,8 +163,6 @@ func _start_race() -> void:
 func _read_input() -> void:
 	if player == null:
 		return
-	if Input.is_action_just_pressed("pause"):
-		_toggle_pause()
 	if Input.is_action_just_pressed("camera"):
 		camera.cycle_mode()
 	if player.autopilot or state == "finished":
@@ -181,7 +179,23 @@ func _read_input() -> void:
 	if Input.is_action_just_pressed("reset_car"):
 		player.reset_to_track()
 
+var _prev_speed := 0.0
+
+## Oyun kolu titreşimi: çarpışma (ani hız kaybı), nitro, drift
+func _rumble(delta: float) -> void:
+	if not GameState.pad_active or player == null:
+		return
+	var drop := (_prev_speed - player.speed) / maxf(delta, 0.001)
+	_prev_speed = player.speed
+	if drop > 45.0 and player.speed > 3.0:
+		GameState.rumble(0.6, clampf(drop / 120.0, 0.3, 1.0), 0.25)
+	elif player.nitro_active:
+		GameState.rumble(0.25, 0.0, 0.1)
+	elif player.drifting:
+		GameState.rumble(0.18 * player.drift_amount + 0.05, 0.0, 0.1)
+
 func _check_messages(delta: float) -> void:
+	_rumble(delta)
 	if player.wrong_way_time > 1.2 and _wrong_shown <= 0.0:
 		hud.flash("TERS YÖN!", Color(1, 0.2, 0.2), 1.0)
 		_wrong_shown = 2.5

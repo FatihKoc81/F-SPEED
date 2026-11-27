@@ -175,7 +175,12 @@ static func style_button(b: Button, size_px: int, accent := ORANGE) -> void:
 		sb.content_margin_top = 10
 		sb.content_margin_bottom = 10
 		if state == "focus":
-			sb.bg_color = Color(0, 0, 0, 0)
+			# Oyun kolu ile seçilen düğme: belirgin parlak çerçeve
+			sb.bg_color = Color(accent.r * 0.3, accent.g * 0.3, accent.b * 0.3, 0.9)
+			sb.border_color = accent.lightened(0.25)
+			sb.set_border_width_all(6)
+			sb.shadow_color = Color(accent.r, accent.g, accent.b, 0.55)
+			sb.shadow_size = 18
 		b.add_theme_stylebox_override(state, sb)
 	b.add_theme_color_override("font_color", Color.WHITE)
 	b.add_theme_color_override("font_pressed_color", Color.WHITE)
@@ -210,7 +215,10 @@ func _make_panel(title: String, actions: Array) -> Control:
 	box.add_child(body)
 	for a in actions:
 		var b := _button(a[0], 40, Vector2(560, 96))
+		b.focus_mode = Control.FOCUS_ALL
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		if not shade.has_meta("first"):
+			shade.set_meta("first", b)
 		b.pressed.connect(a[1])
 		box.add_child(b)
 	shade.set_meta("title", t)
@@ -274,6 +282,29 @@ func flash(text: String, color := ORANGE, duration := 1.6, sub := "") -> void:
 func show_pause(on: bool) -> void:
 	_pause_panel.visible = on
 	touch.release_all()
+	if on:
+		_pause_panel.get_meta("first").grab_focus()
+	else:
+		var f := get_viewport().gui_get_focus_owner()
+		if f:
+			f.release_focus()
+
+func is_paused_panel() -> bool:
+	return _pause_panel.visible
+
+## Duraklatma girişi burada (HUD duraklatmada da çalışır): Start/Esc aç-kapa, B/geri devam
+func _input(event: InputEvent) -> void:
+	if _result_panel.visible:
+		return
+	if event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		if _pause_panel.visible:
+			resume_pressed.emit()
+		else:
+			pause_pressed.emit()
+	elif _pause_panel.visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		resume_pressed.emit()
 
 func show_results(title: String, body: String) -> void:
 	_result_panel.get_meta("title").text = title
@@ -282,6 +313,7 @@ func show_results(title: String, body: String) -> void:
 	b.visible = true
 	_result_panel.visible = true
 	touch.release_all()
+	_result_panel.get_meta("first").grab_focus()
 
 func _process(_d: float) -> void:
 	if player == null or not is_instance_valid(player):
