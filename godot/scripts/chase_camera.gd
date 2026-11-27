@@ -7,7 +7,7 @@ var mode := 0
 var _shake := 0.0
 var _look := Vector3.ZERO
 const MODES := [
-	{"back": 6.4, "up": 2.55, "look_up": 0.45, "fov": 66.0},
+	{"back": 6.6, "up": 2.85, "look_up": 0.25, "fov": 66.0},
 	{"back": 9.5, "up": 3.4, "look_up": 1.2, "fov": 62.0},
 	{"back": -0.35, "up": 1.12, "look_up": 1.05, "fov": 74.0},
 ]

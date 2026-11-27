@@ -122,7 +122,7 @@ func _build_fx() -> void:
 	for p in exhausts:
 		var f := CPUParticles3D.new()
 		f.emitting = false
-		f.amount = 28
+		f.amount = 18
 		f.lifetime = 0.16
 		f.local_coords = false
 		f.direction = Vector3(0, 0, -1)

@@ -5,35 +5,108 @@ extends RefCounted
 
 # z, yarı genişlik, alt, üst
 const BODY := [
-	[2.28, 0.70, 0.20, 0.40],
-	[2.15, 0.86, 0.12, 0.50],
-	[1.85, 0.95, 0.10, 0.58],
-	[1.35, 0.9, 0.12, 0.64],
-	[0.80, 0.98, 0.10, 0.69],
-	[0.00, 0.97, 0.10, 0.70],
-	[-0.80, 0.98, 0.10, 0.72],
-	[-1.35, 0.92, 0.12, 0.74],
-	[-1.90, 0.95, 0.12, 0.75],
-	[-2.18, 0.90, 0.20, 0.72],
-	[-2.26, 0.80, 0.28, 0.66],
+	[2.31, 0.62, 0.24, 0.40],
+	[2.24, 0.80, 0.15, 0.47],
+	[2.08, 0.92, 0.12, 0.53],
+	[1.88, 0.98, 0.18, 0.58],
+	[1.70, 1.02, 0.36, 0.63],
+	[1.50, 1.04, 0.47, 0.66],
+	[1.38, 1.045, 0.50, 0.665],
+	[1.24, 1.035, 0.47, 0.67],
+	[1.06, 1.01, 0.32, 0.68],
+	[0.88, 0.97, 0.15, 0.69],
+	[0.50, 0.95, 0.12, 0.70],
+	[0.00, 0.94, 0.12, 0.71],
+	[-0.50, 0.96, 0.12, 0.73],
+	[-0.86, 1.00, 0.15, 0.75],
+	[-1.03, 1.04, 0.32, 0.765],
+	[-1.20, 1.065, 0.47, 0.775],
+	[-1.33, 1.07, 0.50, 0.78],
+	[-1.47, 1.065, 0.47, 0.78],
+	[-1.64, 1.045, 0.33, 0.78],
+	[-1.86, 1.0, 0.2, 0.77],
+	[-2.06, 0.95, 0.18, 0.755],
+	[-2.20, 0.88, 0.22, 0.72],
+	[-2.29, 0.78, 0.30, 0.66],
 ]
 # z, yarı genişlik, taban, tavan
 const CABIN := [
-	[0.95, 0.86, 0.64, 0.66],
-	[0.55, 0.80, 0.66, 0.92],
-	[0.15, 0.72, 0.68, 1.10],
-	[-0.25, 0.70, 0.69, 1.14],
-	[-0.70, 0.70, 0.70, 1.12],
-	[-1.15, 0.74, 0.71, 0.98],
-	[-1.65, 0.82, 0.72, 0.78],
-	[-1.85, 0.86, 0.73, 0.74],
+	[1.00, 0.84, 0.645, 0.665],
+	[0.70, 0.80, 0.66, 0.84],
+	[0.35, 0.74, 0.675, 1.02],
+	[0.00, 0.69, 0.685, 1.105],
+	[-0.40, 0.68, 0.695, 1.12],
+	[-0.80, 0.70, 0.71, 1.09],
+	[-1.20, 0.75, 0.725, 0.98],
+	[-1.60, 0.82, 0.74, 0.82],
+	[-1.90, 0.86, 0.75, 0.76],
 ]
+const STRIPE_X := [0.11, 0.27]
+
+## Süperelipsin üst yüzeyinde x yatay konumundaki yükseklik
+static func _top_y(hw: float, y0: float, y1: float, x: float, expo: float, top_only: bool) -> float:
+	var c := pow(clampf(absf(x) / hw, 0.0, 0.999), expo * 0.5)
+	var sn := sqrt(maxf(0.0, 1.0 - c * c))
+	var e := pow(sn, 2.0 / expo)
+	if top_only:
+		return y0 + (y1 - y0) * e
+	return (y0 + y1) * 0.5 + (y1 - y0) * 0.5 * e
+
+## Kaput, tavan ve bagaj üstünde çift yarış şeridi
+static func _stripes(root: Node3D, mat: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var parts := [[BODY, 3.2, false, 2.2, 0.95, 0.006], [CABIN, 3.0, true, 0.2, -0.95, 0.022], [BODY, 3.2, false, -1.95, -2.24, 0.006]]
+	for part in parts:
+		var secs: Array = part[0]
+		var expo: float = part[1]
+		var top: bool = part[2]
+		var z_from: float = part[3]
+		var z_to: float = part[4]
+		var lift: float = part[5]
+		var steps := 24
+		for side: float in [-1.0, 1.0]:
+			for k in steps:
+				var za := lerpf(z_from, z_to, float(k) / steps)
+				var zb := lerpf(z_from, z_to, float(k + 1) / steps)
+				var qa := _section_at(secs, za)
+				var qb := _section_at(secs, zb)
+				var xi: float = STRIPE_X[0] * side
+				var xo: float = STRIPE_X[1] * side
+				var p1 := Vector3(xi, _top_y(qa[0], qa[1], qa[2], xi, expo, top) + lift, za)
+				var p2 := Vector3(xo, _top_y(qa[0], qa[1], qa[2], xo, expo, top) + lift, za)
+				var p3 := Vector3(xo, _top_y(qb[0], qb[1], qb[2], xo, expo, top) + lift, zb)
+				var p4 := Vector3(xi, _top_y(qb[0], qb[1], qb[2], xi, expo, top) + lift, zb)
+				if side > 0:
+					st.add_vertex(p1); st.add_vertex(p3); st.add_vertex(p2)
+					st.add_vertex(p1); st.add_vertex(p4); st.add_vertex(p3)
+				else:
+					st.add_vertex(p1); st.add_vertex(p2); st.add_vertex(p3)
+					st.add_vertex(p1); st.add_vertex(p3); st.add_vertex(p4)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "Stripes"
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+
+## Kesit dizisinde z konumundaki (yarı genişlik, alt, üst) doğrusal ara değer
+static func _section_at(secs: Array, z: float) -> Array:
+	for i in secs.size() - 1:
+		var a: Array = secs[i]
+		var b: Array = secs[i + 1]
+		if z <= a[0] and z >= b[0]:
+			var t: float = (a[0] - z) / maxf(a[0] - b[0], 0.0001)
+			return [lerpf(a[1], b[1], t), lerpf(a[2], b[2], t), lerpf(a[3], b[3], t)]
+	var l: Array = secs[0] if z > secs[0][0] else secs[secs.size() - 1]
+	return [l[1], l[2], l[3]]
 
 static func paint_material(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
-	m.metallic = 0.3
-	m.roughness = 0.28
+	m.metallic = 0.45
+	m.roughness = 0.2
 	m.clearcoat_enabled = true
 	m.clearcoat = 1.0
 	m.clearcoat_roughness = 0.04
@@ -146,7 +219,7 @@ static func build(root: Node3D, color: Color, with_lights: bool) -> Dictionary:
 	root.add_child(cabin)
 	# Gövde renginde tavan paneli (A/C sütunları hissi)
 	var roof_secs := []
-	for sec in CABIN.slice(1, 7):
+	for sec in CABIN.slice(1, 8):
 		roof_secs.append([sec[0] - 0.04, sec[1] * 0.86, sec[3] - 0.05, sec[3] + 0.012])
 	var roof := MeshInstance3D.new()
 	roof.mesh = _loft(roof_secs, 16, 3.0, true)
@@ -155,9 +228,9 @@ static func build(root: Node3D, color: Color, with_lights: bool) -> Dictionary:
 
 	# Ön tampon ayırıcı, arka difüzör, yan etekler
 	_box(root, Vector3(1.6, 0.05, 0.3), Vector3(0, 0.12, 2.1), carbon)
-	_box(root, Vector3(1.7, 0.16, 0.3), Vector3(0, 0.22, -2.14), carbon)
+	_box(root, Vector3(1.7, 0.16, 0.3), Vector3(0, 0.22, -2.18), carbon)
 	for sx: float in [-1.0, 1.0]:
-		_box(root, Vector3(0.08, 0.1, 2.3), Vector3(sx * 0.99, 0.16, -0.1), carbon)
+		_box(root, Vector3(0.06, 0.07, 1.75), Vector3(sx * 0.95, 0.15, 0.02), carbon)
 		# Ayna
 		_box(root, Vector3(0.16, 0.09, 0.2), Vector3(sx * 0.92, 0.8, 0.62), paint)
 		# Yan hava girişi
@@ -179,35 +252,46 @@ static func build(root: Node3D, color: Color, with_lights: bool) -> Dictionary:
 	_box(root, Vector3(0.9, 0.12, 0.04), Vector3(0, 0.3, 2.25), carbon, Vector3.ZERO, false)
 	# Stop lambası: tam genişlik şerit
 	var tail := _glow(Color(1.0, 0.04, 0.05), 2.5)
-	_box(root, Vector3(1.62, 0.05, 0.04), Vector3(0, 0.6, -2.25), tail, Vector3.ZERO, false)
+	_box(root, Vector3(1.62, 0.05, 0.04), Vector3(0, 0.6, -2.29), tail, Vector3.ZERO, false)
 	for sx: float in [-1.0, 1.0]:
-		_box(root, Vector3(0.34, 0.09, 0.05), Vector3(sx * 0.68, 0.6, -2.235), tail, Vector3.ZERO, false)
+		_box(root, Vector3(0.34, 0.09, 0.05), Vector3(sx * 0.68, 0.6, -2.28), tail, Vector3.ZERO, false)
 	# Egzoz çıkışları
 	var exhausts: Array[Vector3] = []
-	for sx: float in [-0.38, 0.38]:
+	for sx: float in [-0.46, -0.32, 0.32, 0.46]:
 		var ex := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
-		cm.top_radius = 0.065
-		cm.bottom_radius = 0.065
+		cm.top_radius = 0.055
+		cm.bottom_radius = 0.055
 		cm.height = 0.18
 		ex.mesh = cm
 		ex.material_override = chrome
-		ex.position = Vector3(sx, 0.24, -2.25)
+		ex.position = Vector3(sx, 0.24, -2.29)
 		ex.rotation = Vector3(PI * 0.5, 0, 0)
 		root.add_child(ex)
-		exhausts.append(Vector3(sx, 0.24, -2.36))
+		exhausts.append(Vector3(sx, 0.24, -2.4))
 	# Plaka
-	var plate := Label3D.new()
-	plate.text = "F-SPEED"
-	plate.font_size = 64
-	plate.pixel_size = 0.004
-	plate.modulate = Color(0.08, 0.1, 0.14)
-	plate.outline_size = 0
-	plate.position = Vector3(0, 0.4, -2.27)
-	plate.rotation = Vector3(0, PI, 0)
-	root.add_child(plate)
-	_box(root, Vector3(0.52, 0.12, 0.01), Vector3(0, 0.4, -2.262), Track.pbr(Color(0.92, 0.92, 0.88), 0.5), Vector3.ZERO, false)
+	_box(root, Vector3(0.52, 0.12, 0.01), Vector3(0, 0.42, -2.3), Track.pbr(Color(0.92, 0.92, 0.88), 0.5), Vector3.ZERO, false)
 
+	# Yarış şeritleri (açık renkte siyah, koyu renkte beyaz)
+	var stripe_col := Color(0.05, 0.05, 0.06) if color.get_luminance() > 0.6 else Color(0.93, 0.94, 0.96)
+	var stripe := StandardMaterial3D.new()
+	stripe.albedo_color = stripe_col
+	stripe.roughness = 0.22
+	stripe.metallic = 0.2
+	stripe.clearcoat_enabled = true
+	stripe.clearcoat_roughness = 0.04
+	_stripes(root, stripe)
+	# Ön hava girişleri (orta ızgara + yan girişler, ön dudak)
+	_box(root, Vector3(0.86, 0.13, 0.08), Vector3(0, 0.27, 2.24), carbon, Vector3(deg_to_rad(-12), 0, 0), false)
+	for sx: float in [-1.0, 1.0]:
+		_box(root, Vector3(0.3, 0.1, 0.08), Vector3(sx * 0.62, 0.24, 2.17), carbon, Vector3(0, sx * deg_to_rad(-18), 0), false)
+		# Yan kanat çizgisi (krom)
+		_box(root, Vector3(0.012, 0.018, 1.5), Vector3(sx * 0.958, 0.52, -0.05), chrome, Vector3.ZERO, false)
+		# Pencere alt krom çıtası
+		_box(root, Vector3(0.012, 0.012, 1.7), Vector3(sx * 0.84, 0.68, -0.4), chrome, Vector3(0, sx * deg_to_rad(1.5), 0), false)
+	# Arka difüzör kanatçıkları
+	for k in 5:
+		_box(root, Vector3(0.025, 0.12, 0.28), Vector3(-0.5 + k * 0.25, 0.17, -2.16), carbon, Vector3.ZERO, false)
 	var lights := {}
 	if with_lights:
 		for sx: float in [-0.6, 0.6]:

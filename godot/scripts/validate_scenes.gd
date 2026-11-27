@@ -52,6 +52,36 @@ func _run() -> void:
 	if failures.size() > 0:
 		_fail(failures)
 		return
+	# Dokunmatik kontrol testi: pedal ve direksiyon gerçek dokunuş olaylarıyla
+	var tc = race.hud.touch
+	tc.visible = true
+	tc._layout()
+	var gas_rect: Rect2 = tc._rects["gas"]
+	var ev := InputEventScreenTouch.new()
+	ev.index = 3
+	ev.position = gas_rect.get_center()
+	ev.pressed = true
+	tc._input(ev)
+	if tc.throttle < 1.0:
+		failures.append("Dokunmatik GAZ pedalı çalışmıyor")
+	ev.pressed = false
+	tc._input(ev)
+	var wt := InputEventScreenTouch.new()
+	wt.index = 4
+	wt.position = tc._wheel_center
+	wt.pressed = true
+	tc._input(wt)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 4
+	drag.position = tc._wheel_center + Vector2(tc._wheel_radius * 0.9, 0)
+	tc._input(drag)
+	if tc.steer < 0.8:
+		failures.append("Dokunmatik direksiyon sağa dönmüyor (%.2f)" % tc.steer)
+	wt.pressed = false
+	tc._input(wt)
+	if absf(tc.steer) > 0.01 or tc.throttle > 0.0:
+		failures.append("Dokunmatik kontroller bırakılınca sıfırlanmıyor")
+	print("TOUCH OK: gaz, direksiyon ve bırakma")
 	var player = race.player
 	player.autopilot = true
 	var max_kmh := 0.0

@@ -5,7 +5,7 @@ extends Control
 var car: RaceCar
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(360, 300)
+	custom_minimum_size = Vector2(280, 230)
 
 func _process(_d: float) -> void:
 	queue_redraw()
@@ -30,11 +30,11 @@ func _draw() -> void:
 		var a := lerpf(a0, a1, t)
 		var dir := Vector2(cos(a), sin(a))
 		var major := k % 2 == 0
-		draw_line(c + dir * (r - 30), c + dir * (r - (44 if major else 37)), Color(1, 1, 1, 0.7 if major else 0.35), 3 if major else 2, true)
+		draw_line(c + dir * (r * 0.8), c + dir * (r * (0.7 if major else 0.75)), Color(1, 1, 1, 0.7 if major else 0.35), 3 if major else 2, true)
 	# Devir (iç yay)
 	var rp := clampf((car.rpm - 800.0) / 6800.0, 0.0, 1.0)
-	draw_arc(c, r - 58, a0, a1, 64, Color(1, 1, 1, 0.08), 6, true)
-	draw_arc(c, r - 58, a0, lerpf(a0, a1, rp), 64, Color(0.43, 0.91, 1.0, 0.9) if rp < 0.86 else Color(1, 0.2, 0.2), 6, true)
+	draw_arc(c, r * 0.6, a0, a1, 64, Color(1, 1, 1, 0.08), 6, true)
+	draw_arc(c, r * 0.6, a0, lerpf(a0, a1, rp), 64, Color(0.43, 0.91, 1.0, 0.9) if rp < 0.86 else Color(1, 0.2, 0.2), 6, true)
 	# Nitro (alt yay)
 	var na0 := deg_to_rad(60)
 	var na1 := deg_to_rad(120)
@@ -43,11 +43,13 @@ func _draw() -> void:
 	var big := GameState.ui_font(900, true)
 	var small := GameState.ui_font(700)
 	var txt := "%d" % int(round(kmh))
-	var ts := big.get_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, -1, 92)
-	draw_string(big, c + Vector2(-ts.x * 0.5, 24), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 92, Color.WHITE)
+	var bs := int(r * 0.62)
+	var ts := big.get_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, -1, bs)
+	draw_string(big, c + Vector2(-ts.x * 0.5, bs * 0.26), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, bs, Color.WHITE)
 	var u := "KM/SA"
-	var us := small.get_string_size(u, HORIZONTAL_ALIGNMENT_LEFT, -1, 22)
-	draw_string(small, c + Vector2(-us.x * 0.5, 58), u, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.7, 0.76, 0.85))
+	var ss := int(r * 0.15)
+	var us := small.get_string_size(u, HORIZONTAL_ALIGNMENT_LEFT, -1, ss)
+	draw_string(small, c + Vector2(-us.x * 0.5, r * 0.4), u, HORIZONTAL_ALIGNMENT_LEFT, -1, ss, Color(0.7, 0.76, 0.85))
 	var g := car.gear_name()
-	draw_string(big, c + Vector2(-16, -r * 0.42), g, HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color(1.0, 0.4, 0.15))
-	draw_string(small, c + Vector2(-34, r + 52), "NİTRO", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0.6, 0.8, 1.0))
+	draw_string(big, c + Vector2(-r * 0.1, -r * 0.5), g, HORIZONTAL_ALIGNMENT_LEFT, -1, int(r * 0.3), Color(1.0, 0.4, 0.15))
+	draw_string(small, c + Vector2(-r * 0.24, r + r * 0.36), "NİTRO", HORIZONTAL_ALIGNMENT_LEFT, -1, int(r * 0.13), Color(0.6, 0.8, 1.0))

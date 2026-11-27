@@ -106,8 +106,8 @@ func _ready() -> void:
 	# Alt orta: hız göstergesi
 	speedo = Speedometer.new()
 	speedo.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	speedo.position = Vector2(-200, -330)
-	speedo.size = Vector2(400, 320)
+	speedo.position = Vector2(-170, -282)
+	speedo.size = Vector2(340, 272)
 	speedo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(speedo)
 
@@ -140,9 +140,8 @@ func _ready() -> void:
 		_lights.append(p)
 
 	touch = TouchControls.new()
-	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+	touch.visible = TouchControls.should_show()
 	root.add_child(touch)
-	touch.set_anchors_preset(Control.PRESET_FULL_RECT)
 
 	_pause_panel = _make_panel("DURAKLATILDI", [["DEVAM", func(): resume_pressed.emit()], ["YENİDEN BAŞLA", func(): restart_pressed.emit()], ["ANA MENÜ", func(): menu_pressed.emit()]])
 	root.add_child(_pause_panel)
