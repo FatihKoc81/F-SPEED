@@ -1,0 +1,25 @@
+# F-SPEED — Claude Code Primary Developer (Direct Main Workflow)
+
+You are the primary developer and implementation owner of F-SPEED. The repository owner explicitly authorizes direct commits to the default `main` branch and does not want routine pull-request approval gates (same workflow as RESET NIGHT, owner decision 2026-11-27).
+
+## Required delivery workflow
+- Work directly on `main`. Do not create feature branches or pull requests for ordinary implementation tasks.
+- Commit each coherent, tested increment to `main` with a clear message and push it.
+- `.github/workflows/godot-android.yml` validates the Godot project (headless race simulation) and publishes the landscape Android APK to release `godot-android-latest` when `godot/**` changes on `main`.
+- Inspect the workflow result; report a download URL only after the build and upload succeeded. If it fails, read the logs, fix in a separate commit, verify the next run. Do not retry endlessly.
+
+## Project
+- `godot/` — Godot 4.3 native 3D game (Mobile/Vulkan renderer), landscape only (`window/handheld/orientation=4` sensor landscape), base 1920x1080, package `com.fatihkoc.fspeed`.
+  - `scripts/track.gd` — closed 2.3 km night circuit from Catmull-Rom points: road shader (wet asphalt, lane lines), curbs, barriers with trimesh collision and neon strips, street lights, procedural city (MultiMesh + window shader), billboards, start gate. Samples every 2 m with AI target speeds.
+  - `scripts/car.gd` — `VehicleBody3D` with arcade assists (lateral grip, downforce, yaw assist), nitro, handbrake drift, lap/position tracking, auto recovery, AI driver. Car front is +Z, +X is the car's left; positive `steering` turns left.
+  - `scripts/car_visual.gd` — lofted sports coupe body, glass cabin, wheels, lights, spoiler.
+  - `scripts/race.gd`, `hud.gd`, `touch_controls.gd`, `speedometer.gd`, `minimap.gd`, `chase_camera.gd`, `engine_audio.gd`, `main_menu.gd`, `game_state.gd` (autoload: settings, records in `user://fspeed.cfg`, input map).
+  - `scripts/validate_scenes.gd` — CI check: loads scenes, runs 75 s of race with the player on autopilot; every car must finish a lap, the player must pass 150 km/h.
+  - `scripts/screenshot.gd` — dev tool (not exported): `xvfb-run godot --rendering-method gl_compatibility --path godot --script res://scripts/screenshot.gd` with `SHOT_DIR`.
+- `index.html` — older Three.js web prototype (Capacitor workflow `android-apk.yml`); kept, not the main product.
+
+## Quality and safety
+- Run `godot --headless --editor --path godot --quit` and the validation script before each commit.
+- Never commit API keys, signing keys or personal data. The debug signing key is created in CI and kept in the Actions cache (`fspeed-godot-pkcs12-debug-v1`); if the cache is evicted the signature changes and the app must be reinstalled once. A real release key belongs in GitHub Secrets.
+- Distinguish: headless validation, APK export, installation, real-device play. Do not claim device testing that did not happen.
+- User-facing text is Turkish. Keep mobile performance (quality setting DÜŞÜK/ORTA/YÜKSEK).

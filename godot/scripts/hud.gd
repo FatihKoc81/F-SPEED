@@ -1,0 +1,324 @@
+class_name RaceHUD
+extends CanvasLayer
+## Yarış arayüzü: sıra, tur, süreler, hız göstergesi, mini harita, sıralama listesi, mesajlar,
+## duraklatma ve sonuç panelleri. Tümü koddan kurulur, 1920x1080 tabanında ölçeklenir.
+
+signal pause_pressed
+signal resume_pressed
+signal restart_pressed
+signal menu_pressed
+signal camera_pressed
+
+var player: RaceCar
+var cars: Array = []
+var total_laps := 3
+var race_mode := "race"
+
+var touch: TouchControls
+var speedo: Speedometer
+var minimap: Minimap
+var _pos_label: Label
+var _pos_total: Label
+var _lap_label: Label
+var _time_label: Label
+var _lap_time_label: Label
+var _best_label: Label
+var _board: VBoxContainer
+var _msg: Label
+var _sub_msg: Label
+var _pause_panel: Control
+var _result_panel: Control
+var _result_title: Label
+var _result_body: Label
+var _lights: Array[Panel] = []
+var _light_box: HBoxContainer
+var _msg_tween: Tween
+
+const ORANGE := Color(1.0, 0.38, 0.14)
+const CYAN := Color(0.43, 0.91, 1.0)
+
+func _ready() -> void:
+	layer = 5
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	# Sol üst: sıra ve tur
+	var tl := VBoxContainer.new()
+	tl.position = Vector2(44, 30)
+	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(tl)
+	var pos_row := HBoxContainer.new()
+	pos_row.add_theme_constant_override("separation", 6)
+	tl.add_child(pos_row)
+	_pos_label = _label("1", 104, Color.WHITE, 900, true)
+	pos_row.add_child(_pos_label)
+	_pos_total = _label("/4", 46, Color(0.75, 0.8, 0.9), 800, true)
+	_pos_total.size_flags_vertical = Control.SIZE_SHRINK_END
+	pos_row.add_child(_pos_total)
+	_lap_label = _label("TUR 1/3", 36, ORANGE, 900, true)
+	tl.add_child(_lap_label)
+	_board = VBoxContainer.new()
+	_board.add_theme_constant_override("separation", 2)
+	tl.add_child(_board)
+
+	# Üst orta: süreler
+	var tc := VBoxContainer.new()
+	tc.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	tc.position = Vector2(-200, 26)
+	tc.size = Vector2(400, 150)
+	tc.alignment = BoxContainer.ALIGNMENT_BEGIN
+	tc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(tc)
+	_time_label = _label("0:00.00", 58, Color.WHITE, 900, true)
+	_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tc.add_child(_time_label)
+	_lap_time_label = _label("TUR  0:00.00", 28, Color(0.8, 0.86, 0.95), 700)
+	_lap_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tc.add_child(_lap_time_label)
+	_best_label = _label("EN İYİ  --:--.--", 26, CYAN, 700)
+	_best_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tc.add_child(_best_label)
+
+	# Sağ üst: kamera, duraklat, mini harita
+	var top_right := HBoxContainer.new()
+	top_right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	top_right.position = Vector2(-330, 30)
+	top_right.size = Vector2(290, 90)
+	top_right.alignment = BoxContainer.ALIGNMENT_END
+	top_right.add_theme_constant_override("separation", 16)
+	root.add_child(top_right)
+	var cam_btn := _button("KAMERA", 26, Vector2(150, 84))
+	cam_btn.pressed.connect(func(): camera_pressed.emit())
+	top_right.add_child(cam_btn)
+	var pause_btn := _button("II", 34, Vector2(96, 84))
+	pause_btn.pressed.connect(func(): pause_pressed.emit())
+	top_right.add_child(pause_btn)
+	minimap = Minimap.new()
+	minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	minimap.position = Vector2(-330, 136)
+	minimap.size = Vector2(290, 290)
+	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(minimap)
+
+	# Alt orta: hız göstergesi
+	speedo = Speedometer.new()
+	speedo.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	speedo.position = Vector2(-200, -330)
+	speedo.size = Vector2(400, 320)
+	speedo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(speedo)
+
+	# Mesajlar ve start ışıkları
+	_msg = _label("", 120, ORANGE, 900, true)
+	_msg.set_anchors_preset(Control.PRESET_CENTER)
+	_msg.position = Vector2(-700, -170)
+	_msg.size = Vector2(1400, 160)
+	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_msg.pivot_offset = Vector2(700, 80)
+	root.add_child(_msg)
+	_sub_msg = _label("", 40, Color.WHITE, 800, true)
+	_sub_msg.set_anchors_preset(Control.PRESET_CENTER)
+	_sub_msg.position = Vector2(-700, -20)
+	_sub_msg.size = Vector2(1400, 60)
+	_sub_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(_sub_msg)
+	_light_box = HBoxContainer.new()
+	_light_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_light_box.position = Vector2(-190, 230)
+	_light_box.size = Vector2(380, 100)
+	_light_box.add_theme_constant_override("separation", 26)
+	_light_box.visible = false
+	root.add_child(_light_box)
+	for i in 3:
+		var p := Panel.new()
+		p.custom_minimum_size = Vector2(100, 100)
+		_set_light(p, Color(0.15, 0.03, 0.03))
+		_light_box.add_child(p)
+		_lights.append(p)
+
+	touch = TouchControls.new()
+	touch.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+	root.add_child(touch)
+	touch.set_anchors_preset(Control.PRESET_FULL_RECT)
+
+	_pause_panel = _make_panel("DURAKLATILDI", [["DEVAM", func(): resume_pressed.emit()], ["YENİDEN BAŞLA", func(): restart_pressed.emit()], ["ANA MENÜ", func(): menu_pressed.emit()]])
+	root.add_child(_pause_panel)
+	_result_panel = _make_panel("YARIŞ BİTTİ", [["TEKRAR YARIŞ", func(): restart_pressed.emit()], ["ANA MENÜ", func(): menu_pressed.emit()]])
+	root.add_child(_result_panel)
+
+func _label(text: String, size_px: int, color: Color, weight := 800, italic := false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", GameState.ui_font(weight, italic))
+	l.add_theme_font_size_override("font_size", size_px)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 4)
+	l.add_theme_constant_override("shadow_outline_size", 10)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+static func style_button(b: Button, size_px: int, accent := ORANGE) -> void:
+	b.add_theme_font_override("font", GameState.ui_font(900, true))
+	b.add_theme_font_size_override("font_size", size_px)
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.03, 0.05, 0.09, 0.78) if state != "pressed" else Color(accent.r, accent.g, accent.b, 0.85)
+		sb.border_color = accent if state != "normal" else Color(accent.r, accent.g, accent.b, 0.7)
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(18)
+		sb.content_margin_left = 24
+		sb.content_margin_right = 24
+		sb.content_margin_top = 10
+		sb.content_margin_bottom = 10
+		if state == "focus":
+			sb.bg_color = Color(0, 0, 0, 0)
+		b.add_theme_stylebox_override(state, sb)
+	b.add_theme_color_override("font_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+
+func _button(text: String, size_px: int, min_size: Vector2) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = min_size
+	b.focus_mode = Control.FOCUS_NONE
+	style_button(b, size_px)
+	return b
+
+func _make_panel(title: String, actions: Array) -> Control:
+	var shade := ColorRect.new()
+	shade.color = Color(0.0, 0.01, 0.03, 0.72)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.visible = false
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.position = Vector2(-380, -330)
+	box.size = Vector2(760, 660)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 22)
+	shade.add_child(box)
+	var t := _label(title, 84, ORANGE, 900, true)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(t)
+	var body := _label("", 34, Color.WHITE, 700)
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.visible = false
+	box.add_child(body)
+	for a in actions:
+		var b := _button(a[0], 40, Vector2(560, 96))
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		b.pressed.connect(a[1])
+		box.add_child(b)
+	shade.set_meta("title", t)
+	shade.set_meta("body", body)
+	return shade
+
+func _set_light(p: Panel, c: Color) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = c
+	sb.set_corner_radius_all(50)
+	sb.border_color = Color(0.05, 0.05, 0.07)
+	sb.set_border_width_all(6)
+	if c.get_luminance() > 0.3:
+		sb.shadow_color = Color(c.r, c.g, c.b, 0.6)
+		sb.shadow_size = 24
+	p.add_theme_stylebox_override("panel", sb)
+
+func bind(p: RaceCar, all: Array, track: Track, laps: int, mode: String) -> void:
+	player = p
+	cars = all
+	total_laps = laps
+	race_mode = mode
+	speedo.car = p
+	minimap.cars = all
+	minimap.player = p
+	minimap.set_track(track)
+	_pos_total.text = "/%d" % all.size()
+	var single := all.size() <= 1
+	_pos_label.visible = not single
+	_pos_total.visible = not single
+
+func set_countdown(step: int) -> void:
+	# step: 3,2,1 = kırmızı ışık sayısı; 0 = yeşil; -1 gizle
+	_light_box.visible = step >= 0
+	for i in 3:
+		var on := step > 0 and i < 4 - step
+		_set_light(_lights[i], Color(1.0, 0.1, 0.08) if on else Color(0.15, 0.03, 0.03))
+		if step == 0:
+			_set_light(_lights[i], Color(0.15, 1.0, 0.35))
+	if step > 0:
+		flash(str(step), Color.WHITE, 0.8)
+	elif step == 0:
+		flash("BAŞLA!", Color(0.25, 1.0, 0.45), 1.0)
+
+func flash(text: String, color := ORANGE, duration := 1.6, sub := "") -> void:
+	_msg.text = text
+	_msg.add_theme_color_override("font_color", color)
+	_sub_msg.text = sub
+	_msg.modulate.a = 1.0
+	_sub_msg.modulate.a = 1.0
+	_msg.scale = Vector2(1.35, 1.35)
+	if _msg_tween:
+		_msg_tween.kill()
+	_msg_tween = create_tween()
+	_msg_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_msg_tween.tween_property(_msg, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_msg_tween.tween_interval(duration)
+	_msg_tween.tween_property(_msg, "modulate:a", 0.0, 0.35)
+	_msg_tween.parallel().tween_property(_sub_msg, "modulate:a", 0.0, 0.35)
+
+func show_pause(on: bool) -> void:
+	_pause_panel.visible = on
+	touch.release_all()
+
+func show_results(title: String, body: String) -> void:
+	_result_panel.get_meta("title").text = title
+	var b: Label = _result_panel.get_meta("body")
+	b.text = body
+	b.visible = true
+	_result_panel.visible = true
+	touch.release_all()
+
+func _process(_d: float) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var shown_lap := clampi(player.lap, 1, total_laps)
+	if race_mode == GameState.MODE_FREE:
+		_lap_label.text = "TUR %d" % maxi(player.lap, 1)
+	else:
+		_lap_label.text = "TUR %d/%d" % [shown_lap, total_laps]
+	_time_label.text = GameState.format_time(player.race_time) if player.race_time > 0.0 else "0:00.00"
+	var lt := player.race_time - player.lap_start if player.lap > 0 else 0.0
+	_lap_time_label.text = "TUR  " + GameState.format_time(lt) if lt > 0.0 else "TUR  0:00.00"
+	var best := player.best_lap
+	if GameState.best_lap > 0.0 and (best <= 0.0 or GameState.best_lap < best):
+		best = GameState.best_lap
+	_best_label.text = "EN İYİ  " + GameState.format_time(best)
+	if cars.size() > 1:
+		var order := standings()
+		_pos_label.text = str(order.find(player) + 1)
+		_update_board(order)
+
+func standings() -> Array:
+	var order := cars.duplicate()
+	order.sort_custom(func(a, b):
+		if a.is_finished and b.is_finished:
+			return a.finish_time < b.finish_time
+		if a.is_finished != b.is_finished:
+			return a.is_finished
+		return a.progress() > b.progress())
+	return order
+
+func _update_board(order: Array) -> void:
+	while _board.get_child_count() < order.size():
+		_board.add_child(_label("", 26, Color.WHITE, 700))
+	for i in order.size():
+		var c: RaceCar = order[i]
+		var l: Label = _board.get_child(i)
+		l.text = "%d  %s" % [i + 1, c.driver_name]
+		l.add_theme_color_override("font_color", ORANGE if c == player else Color(0.85, 0.9, 1.0, 0.85))

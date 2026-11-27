@@ -1,0 +1,88 @@
+extends SceneTree
+## CI doğrulaması: sahneler yüklenir, yarış başlatılır; oyuncu otomatik pilotla sürülür, araçların
+## gerçekten ilerlediği, devrilmediği ve tur sayımının çalıştığı kontrol edilir.
+## Çalıştırma: godot --headless --fixed-fps 120 --path godot --script res://scripts/validate_scenes.gd
+
+const SIM_SECONDS := 75.0
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _fail(failures: Array) -> void:
+	for f in failures:
+		printerr("FAIL: ", f)
+	quit(1)
+
+func _run() -> void:
+	var failures: Array = []
+	var menu_ps := load("res://scenes/MainMenu.tscn") as PackedScene
+	if menu_ps == null:
+		_fail(["MainMenu.tscn yüklenemedi"])
+		return
+	var menu := menu_ps.instantiate()
+	root.add_child(menu)
+	for i in 5:
+		await process_frame
+	print("SCENE OK: MainMenu")
+	menu.queue_free()
+	await process_frame
+
+	var gs = root.get_node("GameState")
+	gs.mode = "race"
+	gs.laps = 3
+	gs.rivals = 3
+	var race_ps := load("res://scenes/Race.tscn") as PackedScene
+	if race_ps == null:
+		_fail(["Race.tscn yüklenemedi"])
+		return
+	var race := race_ps.instantiate()
+	race.skip_intro = true
+	root.add_child(race)
+	current_scene = race
+	await process_frame
+	var track = race.track
+	if track == null or track.count() < 800:
+		failures.append("Pist üretilemedi")
+	else:
+		print("TRACK OK: %d örnek, %.0f m, %d bina" % [track.count(), track.length, track.building_count])
+	if race.cars.size() != 4:
+		failures.append("Araç sayısı 4 değil: %d" % race.cars.size())
+	if race.hud == null or race.hud.speedo == null or race.hud.touch == null:
+		failures.append("HUD kurulmadı")
+	if failures.size() > 0:
+		_fail(failures)
+		return
+	var player = race.player
+	player.autopilot = true
+	var max_kmh := 0.0
+	var resets := 0
+	var t := 0.0
+	var last_report := 0.0
+	var frames := int(SIM_SECONDS * 120.0)
+	for f in frames:
+		await physics_frame
+		t += 1.0 / 120.0
+		max_kmh = maxf(max_kmh, player.kmh())
+		if t - last_report > 10.0:
+			last_report = t
+			var line := "t=%4.0fs " % t
+			for c in race.cars:
+				line += "| %s tur%d idx%d %3.0fkm/s " % [c.driver_name, c.lap, c.track_idx, c.kmh()]
+			print(line)
+	print("Oyuncu en yüksek hız: %.0f km/s, en iyi tur: %.2f s" % [max_kmh, player.best_lap])
+	if race.state != "racing" and race.state != "finished":
+		failures.append("Yarış başlamadı (durum: %s)" % race.state)
+	if max_kmh < 150.0:
+		failures.append("Oyuncu aracı yeterince hızlanmadı: %.0f km/s" % max_kmh)
+	for c in race.cars:
+		if c.lap < 2:
+			failures.append("%s bir turu tamamlayamadı (tur %d, idx %d)" % [c.driver_name, c.lap, c.track_idx])
+		if c.global_transform.basis.y.dot(Vector3.UP) < 0.5:
+			failures.append("%s devrik" % c.driver_name)
+	if player.best_lap <= 0.0 or player.best_lap > 70.0:
+		failures.append("Tur süresi beklenmedik: %.2f" % player.best_lap)
+	if failures.size() > 0:
+		_fail(failures)
+		return
+	print("VALIDATION OK")
+	quit(0)

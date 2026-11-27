@@ -1,0 +1,599 @@
+class_name Track
+extends Node3D
+## Kapalı gece pisti: Catmull-Rom merkez hattından yol, şeritler, bordür, bariyer, aydınlatma ve şehir üretir.
+## Yapay zekâ ve ilerleme takibi için örnek noktaları (2 m aralık) ve viraj hız sınırlarını sağlar.
+
+const ROAD_WIDTH := 16.0
+const LANES := 4
+const CURB_WIDTH := 1.3
+const WALL_OFFSET := 11.2
+const SPACING := 2.0
+const CHUNK := 40
+
+const CONTROL_POINTS := [
+	Vector2(0, 0), Vector2(0, -260), Vector2(40, -400), Vector2(160, -470), Vector2(300, -440),
+	Vector2(370, -330), Vector2(340, -200), Vector2(250, -140), Vector2(230, -40), Vector2(300, 60),
+	Vector2(330, 200), Vector2(250, 320), Vector2(110, 360), Vector2(-30, 330), Vector2(-120, 250),
+	Vector2(-150, 130), Vector2(-80, 60),
+]
+
+var points := PackedVector3Array()
+var tangents := PackedVector3Array()
+var rights := PackedVector3Array()
+var radii := PackedFloat32Array()
+var target_speed := PackedFloat32Array()
+var length := 0.0
+var lights_enabled := true
+var building_count := 0
+
+var _noise_tex: NoiseTexture2D
+var _noise_nrm: NoiseTexture2D
+
+func build(quality: int = 2) -> void:
+	_compute_samples()
+	_compute_speeds()
+	_make_noise()
+	_build_ground()
+	_build_road()
+	_build_curbs()
+	_build_walls()
+	_build_start_line()
+	_build_lights(quality)
+	_build_city(quality)
+	_build_billboards()
+
+func count() -> int:
+	return points.size()
+
+func widx(i: int) -> int:
+	var n := points.size()
+	return ((i % n) + n) % n
+
+## Konuma en yakın örnek; ipucu verilirse yalnızca çevresinde arar (hızlı).
+func nearest_index(pos: Vector3, hint: int = -1, window: int = 40) -> int:
+	var n := points.size()
+	var best := 0
+	var best_d := INF
+	if hint < 0:
+		for i in range(0, n, 2):
+			var d := _flat_dist2(points[i], pos)
+			if d < best_d:
+				best_d = d
+				best = i
+		hint = best
+		window = 4
+	for k in range(-window, window + 1):
+		var i := widx(hint + k)
+		var d := _flat_dist2(points[i], pos)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+func lateral_offset(pos: Vector3, idx: int) -> float:
+	return (pos - points[idx]).dot(rights[idx])
+
+func transform_at(idx: int, lateral: float = 0.0, height: float = 0.0) -> Transform3D:
+	idx = widx(idx)
+	var t := tangents[idx]
+	var basis := Basis.looking_at(-t, Vector3.UP) # araç ön yüzü +Z
+	return Transform3D(basis, points[idx] + rights[idx] * lateral + Vector3.UP * height)
+
+func _flat_dist2(a: Vector3, b: Vector3) -> float:
+	var dx := a.x - b.x
+	var dz := a.z - b.z
+	return dx * dx + dz * dz
+
+# ---------------------------------------------------------------- merkez hattı
+
+func _catmull(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
+	var t2 := t * t
+	var t3 := t2 * t
+	return 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
+
+func _compute_samples() -> void:
+	var dense: Array[Vector2] = []
+	var n := CONTROL_POINTS.size()
+	for i in n:
+		var p0: Vector2 = CONTROL_POINTS[(i - 1 + n) % n]
+		var p1: Vector2 = CONTROL_POINTS[i]
+		var p2: Vector2 = CONTROL_POINTS[(i + 1) % n]
+		var p3: Vector2 = CONTROL_POINTS[(i + 2) % n]
+		for k in 80:
+			dense.append(_catmull(p0, p1, p2, p3, k / 80.0))
+	# Yay uzunluğuna göre eşit aralıklı yeniden örnekleme
+	var total := 0.0
+	var cum: Array[float] = [0.0]
+	for i in range(1, dense.size() + 1):
+		total += dense[i % dense.size()].distance_to(dense[i - 1])
+		cum.append(total)
+	length = total
+	var count_samples := int(round(total / SPACING))
+	var step := total / count_samples
+	var j := 0
+	points.resize(count_samples)
+	for s in count_samples:
+		var target := s * step
+		while j < dense.size() - 1 and cum[j + 1] < target:
+			j += 1
+		var a := dense[j]
+		var b := dense[(j + 1) % dense.size()]
+		var seg := cum[j + 1] - cum[j]
+		var f := 0.0 if seg <= 0.0001 else (target - cum[j]) / seg
+		var p := a.lerp(b, f)
+		points[s] = Vector3(p.x, 0.0, p.y)
+	tangents.resize(count_samples)
+	rights.resize(count_samples)
+	for s in count_samples:
+		var t := (points[widx(s + 1)] - points[widx(s - 1)]).normalized()
+		tangents[s] = t
+		rights[s] = t.cross(Vector3.UP).normalized()
+
+func _compute_speeds() -> void:
+	var n := points.size()
+	radii.resize(n)
+	target_speed.resize(n)
+	for i in n:
+		var a := points[widx(i - 4)]
+		var b := points[i]
+		var c := points[widx(i + 4)]
+		var ab := a.distance_to(b)
+		var bc := b.distance_to(c)
+		var ca := c.distance_to(a)
+		var s := (ab + bc + ca) * 0.5
+		var area := sqrt(maxf(0.0, s * (s - ab) * (s - bc) * (s - ca)))
+		radii[i] = 9999.0 if area < 0.001 else ab * bc * ca / (4.0 * area)
+		target_speed[i] = minf(sqrt(15.0 * radii[i]), 82.0)
+	# Fren mesafesi: virajdan geriye doğru yavaşlama yayılır
+	for pass_i in 2:
+		for k in range(n * 2, 0, -1):
+			var i := widx(k)
+			var nxt := target_speed[widx(i + 1)]
+			target_speed[i] = minf(target_speed[i], sqrt(nxt * nxt + 2.0 * 13.0 * SPACING))
+
+# ---------------------------------------------------------------- malzemeler
+
+func _make_noise() -> void:
+	var fn := FastNoiseLite.new()
+	fn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	fn.frequency = 0.012
+	fn.fractal_octaves = 5
+	_noise_tex = NoiseTexture2D.new()
+	_noise_tex.width = 512
+	_noise_tex.height = 512
+	_noise_tex.seamless = true
+	_noise_tex.noise = fn
+	_noise_tex.generate_mipmaps = true
+	var fn2 := FastNoiseLite.new()
+	fn2.noise_type = FastNoiseLite.TYPE_CELLULAR
+	fn2.frequency = 0.05
+	_noise_nrm = NoiseTexture2D.new()
+	_noise_nrm.width = 512
+	_noise_nrm.height = 512
+	_noise_nrm.seamless = true
+	_noise_nrm.as_normal_map = true
+	_noise_nrm.bump_strength = 6.0
+	_noise_nrm.noise = fn2
+	_noise_nrm.generate_mipmaps = true
+
+static func pbr(color: Color, rough: float, metal: float = 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = rough
+	m.metallic = metal
+	return m
+
+static func glow(color: Color, energy: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = energy
+	return m
+
+# ---------------------------------------------------------------- geometri
+
+func _build_ground() -> void:
+	var body := StaticBody3D.new()
+	body.name = "Ground"
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(3000, 2, 3000)
+	shape.shape = box
+	shape.position = Vector3(100, -1, -60)
+	body.add_child(shape)
+	add_child(body)
+	var mi := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(2400, 2400)
+	mi.mesh = plane
+	mi.position = Vector3(100, -0.02, -60)
+	var m := pbr(Color(0.045, 0.05, 0.06), 0.95)
+	m.albedo_texture = _noise_tex
+	m.uv1_scale = Vector3(60, 60, 1)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+## Yan bantları parçalara bölerek üretir (mobil renderer ışık sınırı nesne başına uygulanır).
+func _strip(from_off: float, to_off: float, y0: float, y1: float, mat: Material, uv_across := Vector2(0, 1), name_prefix := "Strip") -> void:
+	var n := points.size()
+	var start := 0
+	while start < n:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var end := mini(start + CHUNK, n)
+		for i in range(start, end):
+			var i2 := widx(i + 1)
+			var v0 := i * SPACING
+			var v1 := (i + 1) * SPACING
+			var a0 := points[i] + rights[i] * from_off + Vector3.UP * y0
+			var b0 := points[i] + rights[i] * to_off + Vector3.UP * y1
+			var a1 := points[i2] + rights[i2] * from_off + Vector3.UP * y0
+			var b1 := points[i2] + rights[i2] * to_off + Vector3.UP * y1
+			_quad(st, a0, b0, b1, a1, Vector2(uv_across.x, v0), Vector2(uv_across.y, v0), Vector2(uv_across.y, v1), Vector2(uv_across.x, v1))
+		st.generate_normals()
+		st.generate_tangents()
+		var mi := MeshInstance3D.new()
+		mi.name = "%s%d" % [name_prefix, start / CHUNK]
+		mi.mesh = st.commit()
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		start = end
+
+func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2) -> void:
+	# a-b-c-d saat yönünün tersi (yukarıdan bakınca), normal yukarı/dışarı
+	st.set_uv(ua); st.add_vertex(a)
+	st.set_uv(uc); st.add_vertex(c)
+	st.set_uv(ub); st.add_vertex(b)
+	st.set_uv(ua); st.add_vertex(a)
+	st.set_uv(ud); st.add_vertex(d)
+	st.set_uv(uc); st.add_vertex(c)
+
+func _build_road() -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/road.gdshader")
+	mat.set_shader_parameter("noise_tex", _noise_tex)
+	mat.set_shader_parameter("noise_normal", _noise_nrm)
+	mat.set_shader_parameter("lanes", float(LANES))
+	_strip(-ROAD_WIDTH * 0.5, ROAD_WIDTH * 0.5, 0.012, 0.012, mat, Vector2(0, 1), "Road")
+
+func _build_curbs() -> void:
+	var red := pbr(Color(0.75, 0.06, 0.08), 0.5)
+	var white := pbr(Color(0.86, 0.87, 0.9), 0.5)
+	var n := points.size()
+	for side: float in [-1.0, 1.0]:
+		var st_r := SurfaceTool.new()
+		var st_w := SurfaceTool.new()
+		st_r.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st_w.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var inner := side * ROAD_WIDTH * 0.5
+		var outer := side * (ROAD_WIDTH * 0.5 + CURB_WIDTH)
+		for i in n:
+			var i2 := widx(i + 1)
+			var a0 := points[i] + rights[i] * inner + Vector3.UP * 0.02
+			var b0 := points[i] + rights[i] * outer + Vector3.UP * 0.09
+			var a1 := points[i2] + rights[i2] * inner + Vector3.UP * 0.02
+			var b1 := points[i2] + rights[i2] * outer + Vector3.UP * 0.09
+			var st := st_r if (i / 2) % 2 == 0 else st_w
+			if side > 0:
+				_quad(st, a0, b0, b1, a1, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
+			else:
+				_quad(st, b0, a0, a1, b1, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
+		for pair in [[st_r, red], [st_w, white]]:
+			var st2: SurfaceTool = pair[0]
+			st2.generate_normals()
+			var mi := MeshInstance3D.new()
+			mi.mesh = st2.commit()
+			mi.material_override = pair[1]
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+	# Kaldırım (bordür ile bariyer arası)
+	var walk := pbr(Color(0.16, 0.165, 0.18), 0.85)
+	walk.albedo_texture = _noise_tex
+	walk.uv1_scale = Vector3(0.5, 0.05, 1)
+	_strip(ROAD_WIDTH * 0.5 + CURB_WIDTH, WALL_OFFSET, 0.09, 0.09, walk, Vector2(0, 1), "WalkR")
+	_strip(-WALL_OFFSET, -ROAD_WIDTH * 0.5 - CURB_WIDTH, 0.09, 0.09, walk, Vector2(0, 1), "WalkL")
+
+func _build_walls() -> void:
+	var concrete := pbr(Color(0.34, 0.35, 0.38), 0.7)
+	concrete.albedo_texture = _noise_tex
+	concrete.uv1_scale = Vector3(0.2, 0.2, 1)
+	var neon_colors := [Color(1.0, 0.33, 0.12), Color(0.2, 0.85, 1.0)]
+	var n := points.size()
+	var h := 1.15
+	for side: float in [-1.0, 1.0]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var neon := SurfaceTool.new()
+		neon.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var faces := PackedVector3Array()
+		var off := side * WALL_OFFSET
+		var th := side * 0.45
+		for i in n:
+			var i2 := widx(i + 1)
+			var r0 := rights[i]
+			var r1 := rights[i2]
+			var p0 := points[i] + r0 * off
+			var p1 := points[i2] + r1 * off
+			var u0 := i * SPACING * 0.25
+			var u1 := (i + 1) * SPACING * 0.25
+			# İç yüz (yola bakan) ve üst yüz
+			var a := p0
+			var b := p0 + Vector3.UP * h
+			var c := p1 + Vector3.UP * h
+			var d := p1
+			var a2 := p0 + r0 * th + Vector3.UP * h
+			var d2 := p1 + r1 * th + Vector3.UP * h
+			if side > 0:
+				_quad(st, a, b, c, d, Vector2(u0, 1), Vector2(u0, 0), Vector2(u1, 0), Vector2(u1, 1))
+				_quad(st, b, a2, d2, c, Vector2(u0, 0), Vector2(u0, 0.2), Vector2(u1, 0.2), Vector2(u1, 0))
+			else:
+				_quad(st, d, c, b, a, Vector2(u1, 1), Vector2(u1, 0), Vector2(u0, 0), Vector2(u0, 1))
+				_quad(st, c, d2, a2, b, Vector2(u1, 0), Vector2(u1, 0.2), Vector2(u0, 0.2), Vector2(u0, 0))
+			faces.append_array([a, b, c, a, c, d])
+			# Neon şerit (bariyer üstü, yola bakan kenar)
+			var nb := points[i] + r0 * (off + side * 0.02) + Vector3.UP * (h - 0.06)
+			var nc := points[i2] + r1 * (off + side * 0.02) + Vector3.UP * (h - 0.06)
+			var nb2: Vector3 = nb + Vector3.UP * 0.07
+			var nc2: Vector3 = nc + Vector3.UP * 0.07
+			if side > 0:
+				_quad(neon, nb, nb2, nc2, nc, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
+			else:
+				_quad(neon, nc, nc2, nb2, nb, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = concrete
+		add_child(mi)
+		var nmi := MeshInstance3D.new()
+		nmi.mesh = neon.commit()
+		nmi.material_override = glow(neon_colors[0 if side > 0 else 1], 4.0)
+		nmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(nmi)
+		var body := StaticBody3D.new()
+		body.name = "Wall%s" % ("R" if side > 0 else "L")
+		var shape := ConcavePolygonShape3D.new()
+		shape.backface_collision = true
+		shape.set_faces(faces)
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		body.add_child(cs)
+		body.physics_material_override = PhysicsMaterial.new()
+		body.physics_material_override.friction = 0.25
+		body.physics_material_override.bounce = 0.15
+		add_child(body)
+
+func _build_start_line() -> void:
+	var t := transform_at(0)
+	# Damalı çizgi
+	var checker := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;\nvoid fragment(){ vec2 c = floor(UV * vec2(16.0, 2.0)); float k = mod(c.x + c.y, 2.0); ALBEDO = vec3(mix(0.03, 0.9, k)); ROUGHNESS = 0.5; }"
+	checker.shader = sh
+	var q := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(ROAD_WIDTH, 2.0)
+	q.mesh = pm
+	q.material_override = checker
+	q.transform = t
+	q.position += Vector3.UP * 0.02
+	add_child(q)
+	# Başlangıç kapısı
+	var dark := pbr(Color(0.08, 0.09, 0.11), 0.35, 0.8)
+	for side: float in [-1.0, 1.0]:
+		var pillar := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.9, 8.5, 0.9)
+		pillar.mesh = bm
+		pillar.material_override = dark
+		pillar.transform = t
+		pillar.position += t.basis.x * side * (WALL_OFFSET + 0.8) + Vector3.UP * 4.25
+		add_child(pillar)
+	var beam := MeshInstance3D.new()
+	var bb := BoxMesh.new()
+	bb.size = Vector3(WALL_OFFSET * 2 + 2.5, 1.6, 0.8)
+	beam.mesh = bb
+	beam.material_override = dark
+	beam.transform = t
+	beam.position += Vector3.UP * 8.0
+	add_child(beam)
+	var strip := MeshInstance3D.new()
+	var sb := BoxMesh.new()
+	sb.size = Vector3(WALL_OFFSET * 2 + 2.5, 0.12, 0.85)
+	strip.mesh = sb
+	strip.material_override = glow(Color(1.0, 0.35, 0.12), 5.0)
+	strip.transform = t
+	strip.position += Vector3.UP * 7.15
+	add_child(strip)
+	for face: float in [1.0, -1.0]:
+		var lbl := Label3D.new()
+		lbl.text = "F-SPEED  ·  GECE YARIŞI"
+		lbl.font_size = 160
+		lbl.pixel_size = 0.006
+		lbl.modulate = Color(1.0, 0.9, 0.8)
+		var lb := t.basis if face > 0 else t.basis.rotated(Vector3.UP, PI)
+		lbl.transform = Transform3D(lb, t.origin + Vector3.UP * 8.0 + lb.z * 0.42)
+		lbl.double_sided = false
+		add_child(lbl)
+
+func _build_lights(quality: int) -> void:
+	var pole_mat := pbr(Color(0.1, 0.11, 0.13), 0.4, 0.7)
+	var lamp_mat := glow(Color(1.0, 0.82, 0.58), 6.0)
+	var pole_mesh := CylinderMesh.new()
+	pole_mesh.top_radius = 0.09
+	pole_mesh.bottom_radius = 0.14
+	pole_mesh.height = 9.0
+	var arm_mesh := BoxMesh.new()
+	arm_mesh.size = Vector3(2.6, 0.12, 0.14)
+	var head_mesh := BoxMesh.new()
+	head_mesh.size = Vector3(0.9, 0.12, 0.38)
+	var poles := MultiMesh.new()
+	poles.transform_format = MultiMesh.TRANSFORM_3D
+	poles.mesh = pole_mesh
+	var arms := MultiMesh.new()
+	arms.transform_format = MultiMesh.TRANSFORM_3D
+	arms.mesh = arm_mesh
+	var heads := MultiMesh.new()
+	heads.transform_format = MultiMesh.TRANSFORM_3D
+	heads.mesh = head_mesh
+	var every := int(42.0 / SPACING)
+	var list: Array[Transform3D] = []
+	var sides: Array[float] = []
+	var side := 1.0
+	for i in range(0, points.size(), every):
+		var t := transform_at(i)
+		var base := points[i] + rights[i] * side * (WALL_OFFSET + 0.7)
+		var tr := Transform3D(t.basis, base)
+		list.append(tr)
+		sides.append(side)
+		side = -side
+	poles.instance_count = list.size()
+	arms.instance_count = list.size()
+	heads.instance_count = list.size()
+	var light_every := 1 if quality >= 2 else 2
+	for k in list.size():
+		var tr := list[k]
+		var right_dir := tr.basis.x * sides[k]
+		poles.set_instance_transform(k, Transform3D(tr.basis, tr.origin + Vector3.UP * 4.5))
+		arms.set_instance_transform(k, Transform3D(tr.basis, tr.origin + right_dir * 1.2 + Vector3.UP * 8.9))
+		var head_pos := tr.origin + right_dir * 2.3 + Vector3.UP * 8.78
+		heads.set_instance_transform(k, Transform3D(tr.basis, head_pos))
+		if lights_enabled and k % light_every == 0:
+			var l := OmniLight3D.new()
+			l.light_color = Color(1.0, 0.8, 0.58)
+			l.light_energy = 2.4
+			l.omni_range = 24.0
+			l.omni_attenuation = 1.2
+			l.shadow_enabled = false
+			l.distance_fade_enabled = true
+			l.distance_fade_begin = 140.0
+			l.distance_fade_length = 40.0
+			l.position = head_pos - Vector3.UP * 0.6
+			add_child(l)
+	for pair in [[poles, pole_mat], [arms, pole_mat], [heads, lamp_mat]]:
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = pair[0]
+		mmi.material_override = pair[1]
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mmi)
+
+func _min_track_dist(p: Vector3) -> float:
+	var best := INF
+	for i in range(0, points.size(), 3):
+		best = minf(best, _flat_dist2(points[i], p))
+	return sqrt(best)
+
+func _build_city(quality: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7741
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/building.gdshader")
+	var boxes: Array = []
+	var cell := 34.0
+	var x := -420.0
+	while x <= 640.0:
+		var z := -760.0
+		while z <= 640.0:
+			var p := Vector3(x + rng.randf_range(-6, 6), 0, z + rng.randf_range(-6, 6))
+			var w := rng.randf_range(16, 28)
+			var d := rng.randf_range(16, 28)
+			var dist := _min_track_dist(p)
+			var clear := sqrt(w * w + d * d) * 0.5 + WALL_OFFSET + 5.0
+			if dist > clear and dist < 330.0:
+				var near := clampf(1.0 - (dist - clear) / 240.0, 0.0, 1.0)
+				var h := rng.randf_range(14, 40) + near * rng.randf_range(10, 90) * (1.0 if rng.randf() > 0.35 else 0.35)
+				boxes.append([p, Vector3(w, h, d), rng.randf(), rng.randf()])
+			z += cell
+		x += cell
+	if quality <= 0:
+		boxes = boxes.filter(func(b): return _min_track_dist(b[0]) < 160.0)
+	building_count = boxes.size()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	var cube := BoxMesh.new()
+	cube.size = Vector3.ONE
+	mm.mesh = cube
+	mm.instance_count = boxes.size()
+	var neon := MultiMesh.new()
+	neon.transform_format = MultiMesh.TRANSFORM_3D
+	neon.use_colors = true
+	neon.mesh = cube
+	var neon_list: Array = []
+	var palette := [Color(1.0, 0.2, 0.5), Color(0.2, 0.9, 1.0), Color(1.0, 0.55, 0.1), Color(0.6, 0.3, 1.0), Color(0.3, 1.0, 0.5)]
+	for k in boxes.size():
+		var b: Array = boxes[k]
+		var pos: Vector3 = b[0]
+		var size: Vector3 = b[1]
+		var basis := Basis().scaled(size)
+		mm.set_instance_transform(k, Transform3D(basis, pos + Vector3.UP * size.y * 0.5))
+		mm.set_instance_custom_data(k, Color(b[2], rng.randf(), rng.randf(), rng.randf()))
+		# Çatı kenarı neon şeridi veya kırmızı uçak ikaz lambası
+		if rng.randf() < 0.45:
+			var col: Color = palette[rng.randi() % palette.size()]
+			neon_list.append([Transform3D(Basis().scaled(Vector3(size.x + 0.3, 0.35, size.z + 0.3)), pos + Vector3.UP * (size.y - 0.6)), col])
+		if size.y > 60.0:
+			neon_list.append([Transform3D(Basis().scaled(Vector3(0.6, 0.6, 0.6)), pos + Vector3.UP * (size.y + 0.5)), Color(1, 0.05, 0.05)])
+	neon.instance_count = neon_list.size()
+	for k in neon_list.size():
+		neon.set_instance_transform(k, neon_list[k][0])
+		neon.set_instance_color(k, neon_list[k][1])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "City"
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	var nm := ShaderMaterial.new()
+	nm.shader = load("res://shaders/glow_color.gdshader")
+	nm.set_shader_parameter("energy", 3.2)
+	var nmi := MultiMeshInstance3D.new()
+	nmi.name = "CityNeon"
+	nmi.multimesh = neon
+	nmi.material_override = nm
+	nmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(nmi)
+
+func _build_billboards() -> void:
+	var texts := ["NİTRO", "HIZ SINIRI YOK", "F-SPEED", "GECE KRALI", "DRIFT BÖLGESİ", "TURBO"]
+	var colors := [Color(1.0, 0.3, 0.12), Color(0.2, 0.85, 1.0), Color(1.0, 0.85, 0.2), Color(0.85, 0.3, 1.0)]
+	var frame := pbr(Color(0.05, 0.055, 0.07), 0.4, 0.6)
+	var k := 0
+	for i in range(60, points.size(), 150):
+		var side := 1.0 if k % 2 == 0 else -1.0
+		var t := transform_at(i)
+		var pos := points[i] + rights[i] * side * (WALL_OFFSET + 5.0) + Vector3.UP * 9.0
+		var col: Color = colors[k % colors.size()]
+		var board := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(14.0, 4.2, 0.4)
+		board.mesh = bm
+		board.material_override = frame
+		var face := Basis.looking_at(-(rights[i] * -side * 0.8 - tangents[i] * 0.6).normalized(), Vector3.UP)
+		board.transform = Transform3D(face, pos)
+		add_child(board)
+		var edge := MeshInstance3D.new()
+		var em := BoxMesh.new()
+		em.size = Vector3(14.4, 4.6, 0.3)
+		edge.mesh = em
+		edge.material_override = glow(col, 3.0)
+		edge.transform = Transform3D(face, pos - face.z * 0.12)
+		add_child(edge)
+		var lbl := Label3D.new()
+		lbl.text = texts[k % texts.size()]
+		lbl.font_size = 220
+		lbl.pixel_size = 0.012
+		lbl.modulate = col.lightened(0.35)
+		lbl.transform = Transform3D(face, pos + face.z * 0.22)
+		add_child(lbl)
+		for leg: float in [-4.5, 4.5]:
+			var post := MeshInstance3D.new()
+			var pm := BoxMesh.new()
+			pm.size = Vector3(0.35, 7.0, 0.35)
+			post.mesh = pm
+			post.material_override = frame
+			post.transform = Transform3D(face, pos + face.x * leg - Vector3.UP * 5.6)
+			add_child(post)
+		k += 1

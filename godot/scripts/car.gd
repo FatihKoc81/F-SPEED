@@ -1,0 +1,415 @@
+class_name RaceCar
+extends VehicleBody3D
+## Oyuncu ve yapay zekâ için ortak araç: VehicleBody3D fiziği + arcade yardımları (yanal tutuş, downforce,
+## hıza göre direksiyon), nitro, drift, yarış ilerleme takibi ve otomatik kurtarma.
+
+signal lap_completed(car: RaceCar, lap_time: float)
+signal finished(car: RaceCar)
+
+const WHEEL_RADIUS := 0.35
+const TOP_SPEED := 72.0      # m/s ≈ 260 km/h
+const NITRO_TOP := 84.0      # m/s ≈ 300 km/h
+const ENGINE_FORCE := 6800.0
+const NITRO_FORCE := 3800.0
+const BRAKE_FORCE := 32.0
+const GEAR_SPEEDS := [0.0, 14.0, 25.0, 36.0, 48.0, 61.0, 999.0]
+
+@export var is_ai := false
+@export var driver_name := "SEN"
+@export var paint := Color("#d4141f")
+@export var ai_skill := 0.92
+@export var lane := 0.0
+
+var track: Track
+# Girdi (-1..1)
+var in_throttle := 0.0
+var in_brake := 0.0
+var in_steer := 0.0
+var in_nitro := false
+var in_handbrake := false
+var autopilot := false
+var frozen := true
+
+var speed := 0.0
+var forward_speed := 0.0
+var lateral_speed := 0.0
+var rpm := 900.0
+var gear := 1
+var nitro := 1.0
+var nitro_active := false
+var drifting := false
+var drift_amount := 0.0
+var steer_angle := 0.0
+
+var track_idx := -1
+var lap := 0
+var halfway := false
+var lap_start := 0.0
+var last_lap := 0.0
+var best_lap := 0.0
+var race_time := 0.0
+var finish_time := 0.0
+var is_finished := false
+var wrong_way_time := 0.0
+var _upside_time := 0.0
+var _stuck_time := 0.0
+var _ai_lane_target := 0.0
+var _ai_avoid := 0.0
+
+var wheels: Array[VehicleWheel3D] = []
+var visual: Dictionary = {}
+var flames: Array[CPUParticles3D] = []
+var smoke: Array[CPUParticles3D] = []
+
+func setup(p_track: Track, color: Color, ai: bool, name_text: String) -> void:
+	track = p_track
+	paint = color
+	is_ai = ai
+	driver_name = name_text
+
+func _ready() -> void:
+	mass = 1180.0
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = Vector3(0, -0.12, 0.05)
+	angular_damp = 1.2
+	linear_damp = 0.02
+	continuous_cd = true
+	contact_monitor = true
+	max_contacts_reported = 4
+	can_sleep = false
+	physics_material_override = PhysicsMaterial.new()
+	physics_material_override.friction = 0.35
+	physics_material_override.bounce = 0.05
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.9, 0.62, 4.45)
+	shape.shape = box
+	shape.position = Vector3(0, 0.42, 0)
+	add_child(shape)
+	var cab_shape := CollisionShape3D.new()
+	var cab := BoxShape3D.new()
+	cab.size = Vector3(1.4, 0.4, 2.0)
+	cab_shape.shape = cab
+	cab_shape.position = Vector3(0, 0.92, -0.4)
+	add_child(cab_shape)
+	var vis := Node3D.new()
+	vis.name = "Visual"
+	add_child(vis)
+	visual = CarVisual.build(vis, paint, not is_ai)
+	var rim_col := Color(0.12, 0.12, 0.13) if paint.get_luminance() > 0.5 else Color(0.78, 0.8, 0.84)
+	for spec in [[0.93, 1.38, true, false], [-0.93, 1.38, true, false], [0.95, -1.33, false, true], [-0.95, -1.33, false, true]]:
+		var w := VehicleWheel3D.new()
+		w.position = Vector3(spec[0], 0.35, spec[1])
+		w.wheel_radius = WHEEL_RADIUS
+		w.wheel_rest_length = 0.16
+		w.suspension_travel = 0.18
+		w.suspension_stiffness = 58.0
+		w.suspension_max_force = 16000.0
+		w.damping_compression = 0.55
+		w.damping_relaxation = 0.75
+		w.wheel_friction_slip = 4.2
+		w.wheel_roll_influence = 0.08
+		w.use_as_steering = spec[2]
+		w.use_as_traction = spec[3]
+		add_child(w)
+		CarVisual.build_wheel(w, WHEEL_RADIUS, spec[0] > 0, rim_col)
+		wheels.append(w)
+	_build_fx()
+	_ai_lane_target = lane
+
+func _build_fx() -> void:
+	var exhausts: Array = visual.get("exhausts", [])
+	for p in exhausts:
+		var f := CPUParticles3D.new()
+		f.emitting = false
+		f.amount = 28
+		f.lifetime = 0.16
+		f.local_coords = false
+		f.direction = Vector3(0, 0, -1)
+		f.spread = 6.0
+		f.initial_velocity_min = 9.0
+		f.initial_velocity_max = 13.0
+		f.gravity = Vector3.ZERO
+		f.scale_amount_min = 0.5
+		f.scale_amount_max = 0.9
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.22, 0.22)
+		var fm := StandardMaterial3D.new()
+		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		fm.vertex_color_use_as_albedo = true
+		fm.albedo_color = Color(1, 1, 1)
+		qm.material = fm
+		f.mesh = qm
+		var g := Gradient.new()
+		g.set_color(0, Color(0.5, 0.75, 1.0, 1.0))
+		g.set_color(1, Color(1.0, 0.35, 0.05, 0.0))
+		g.add_point(0.35, Color(1.0, 0.75, 0.35, 0.9))
+		f.color_ramp = g
+		f.position = p
+		add_child(f)
+		flames.append(f)
+	for sx: float in [0.95, -0.95]:
+		var s := CPUParticles3D.new()
+		s.emitting = false
+		s.amount = 40
+		s.lifetime = 1.4
+		s.local_coords = false
+		s.direction = Vector3(0, 1, 0)
+		s.spread = 40.0
+		s.initial_velocity_min = 0.6
+		s.initial_velocity_max = 1.8
+		s.gravity = Vector3(0, 0.6, 0)
+		s.damping_min = 0.5
+		s.damping_max = 1.0
+		s.scale_amount_min = 1.2
+		s.scale_amount_max = 2.4
+		var curve := Curve.new()
+		curve.add_point(Vector2(0, 0.4))
+		curve.add_point(Vector2(1, 1.6))
+		s.scale_amount_curve = curve
+		var qm := QuadMesh.new()
+		qm.size = Vector2(1.1, 1.1)
+		var sm := StandardMaterial3D.new()
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.vertex_color_use_as_albedo = true
+		qm.material = sm
+		s.mesh = qm
+		var g := Gradient.new()
+		g.set_color(0, Color(0.75, 0.78, 0.85, 0.35))
+		g.set_color(1, Color(0.5, 0.52, 0.6, 0.0))
+		s.color_ramp = g
+		s.position = Vector3(sx, 0.1, -1.33)
+		add_child(s)
+		smoke.append(s)
+
+func gear_name() -> String:
+	if forward_speed < -0.5:
+		return "R"
+	if speed < 0.5 and in_throttle <= 0.0:
+		return "N"
+	return str(gear)
+
+func kmh() -> float:
+	return absf(forward_speed) * 3.6
+
+func progress() -> float:
+	if track == null:
+		return 0.0
+	return float(lap * track.count() + (track_idx if track_idx >= 0 else 0))
+
+func _physics_process(delta: float) -> void:
+	if track == null:
+		return
+	var vel := linear_velocity
+	var b := global_transform.basis
+	speed = vel.length()
+	forward_speed = vel.dot(b.z)
+	lateral_speed = vel.dot(b.x)
+	_update_progress(delta)
+	if is_ai or autopilot:
+		_ai_drive(delta)
+	if frozen:
+		engine_force = 0.0
+		brake = BRAKE_FORCE
+		steering = 0.0
+		_update_audio_state(delta)
+		return
+	# Direksiyon: hızla azalan açı, yumuşak geçiş
+	var max_steer := lerpf(0.62, 0.16, clampf(speed / 62.0, 0.0, 1.0))
+	if in_handbrake:
+		max_steer = maxf(max_steer, 0.42)
+	var target := -in_steer * max_steer
+	steer_angle = move_toward(steer_angle, target, delta * (3.2 if absf(target) > absf(steer_angle) else 5.0))
+	steering = steer_angle
+	# Nitro
+	nitro_active = in_nitro and nitro > 0.02 and in_throttle > 0.1 and not is_finished
+	if nitro_active:
+		nitro = maxf(0.0, nitro - delta * 0.28)
+	else:
+		nitro = minf(1.0, nitro + delta * (0.035 + drift_amount * 0.22))
+	# Motor / fren / geri vites
+	var top := NITRO_TOP if nitro_active else TOP_SPEED
+	var power := ENGINE_FORCE * clampf(1.15 - pow(maxf(forward_speed, 0.0) / top, 2.2), 0.0, 1.15)
+	var ef := 0.0
+	var br := 0.0
+	if in_brake > 0.1 and forward_speed > 1.5:
+		br = BRAKE_FORCE * in_brake
+	elif in_brake > 0.1:
+		ef = -2800.0 * in_brake if forward_speed > -14.0 else 0.0
+	if in_throttle > 0.05:
+		ef = power * in_throttle
+		if nitro_active:
+			ef += NITRO_FORCE
+		if forward_speed < -1.0:
+			br = BRAKE_FORCE * 0.6
+	elif in_brake <= 0.1:
+		br = 1.2 # motor freni
+	if in_handbrake:
+		br = maxf(br, 8.0)
+	engine_force = ef
+	brake = br
+	# Drift: el freninde arka tutuş düşer
+	var rear_slip := 1.55 if in_handbrake else 3.9
+	for w in wheels:
+		if w.use_as_traction:
+			w.wheel_friction_slip = lerpf(w.wheel_friction_slip, rear_slip, clampf(delta * 8.0, 0.0, 1.0))
+	drift_amount = clampf((absf(lateral_speed) - 3.0) / 8.0, 0.0, 1.0) if speed > 9.0 else 0.0
+	drifting = drift_amount > 0.15
+	# Arcade yardımları
+	var on_ground := _grounded()
+	if on_ground:
+		var assist := 2.6 if not in_handbrake else 0.55
+		apply_central_force(-b.x * lateral_speed * mass * assist * clampf(speed / 12.0, 0.2, 1.0) * 0.5)
+		apply_central_force(-b.y * speed * speed * 2.2)
+		# Virajda dönüşü destekleyen hafif yaw momenti
+		var yaw := -in_steer * clampf(speed / 25.0, 0.0, 1.0) * mass * (1.6 if in_handbrake else 0.9)
+		apply_torque(b.y * yaw * signf(forward_speed + 0.01))
+	apply_central_force(-vel * speed * 0.34)
+	_update_audio_state(delta)
+	_recover(delta)
+
+func _grounded() -> bool:
+	for w in wheels:
+		if w.is_in_contact():
+			return true
+	return false
+
+func _update_audio_state(delta: float) -> void:
+	var s := absf(forward_speed)
+	var g := 1
+	while g < GEAR_SPEEDS.size() - 1 and s > GEAR_SPEEDS[g]:
+		g += 1
+	gear = clampi(g, 1, 6)
+	var lo: float = GEAR_SPEEDS[gear - 1]
+	var hi: float = GEAR_SPEEDS[gear] if gear < 6 else NITRO_TOP
+	var f := clampf((s - lo) / maxf(hi - lo, 1.0), 0.0, 1.0)
+	var target_rpm := 1500.0 + f * 5800.0 if s > 1.0 else 900.0 + in_throttle * 5200.0
+	if frozen:
+		target_rpm = 900.0 + in_throttle * 5600.0
+	rpm = lerpf(rpm, target_rpm, clampf(delta * 9.0, 0.0, 1.0))
+	for fl in flames:
+		fl.emitting = nitro_active
+	var smoking := drifting or (in_brake > 0.5 and forward_speed > 20.0 and false)
+	for sm in smoke:
+		sm.emitting = smoking and _grounded()
+	var tail: StandardMaterial3D = visual.get("tail")
+	if tail:
+		tail.emission_energy_multiplier = 7.0 if (in_brake > 0.1 or frozen) else 2.4
+	var rear: OmniLight3D = visual.get("lights", {}).get("rear")
+	if rear:
+		rear.light_energy = 1.6 if in_brake > 0.1 else 0.35
+
+func _update_progress(delta: float) -> void:
+	var prev := track_idx
+	track_idx = track.nearest_index(global_position, track_idx, 30)
+	var n := track.count()
+	if prev >= 0:
+		if prev > n * 0.75 and track_idx < n * 0.25:
+			if halfway or lap == 0:
+				_cross_line()
+		elif prev < n * 0.25 and track_idx > n * 0.75:
+			pass # ters yönde çizgiyi geçti; sayılmaz
+		if track_idx > n * 0.4 and track_idx < n * 0.6:
+			halfway = true
+	if not frozen and not is_finished:
+		race_time += delta
+	# Ters yön algısı
+	if speed > 6.0 and linear_velocity.dot(track.tangents[track_idx]) < -4.0:
+		wrong_way_time += delta
+	else:
+		wrong_way_time = 0.0
+
+func _cross_line() -> void:
+	var had_lap := lap > 0
+	var lt := race_time - lap_start
+	lap += 1
+	lap_start = race_time
+	halfway = false
+	if had_lap:
+		last_lap = lt
+		if best_lap <= 0.0 or lt < best_lap:
+			best_lap = lt
+		lap_completed.emit(self, lt)
+
+func mark_finished() -> void:
+	if is_finished:
+		return
+	is_finished = true
+	finish_time = race_time
+	finished.emit(self)
+
+func reset_to_track() -> void:
+	var idx := track_idx if track_idx >= 0 else 0
+	var t := track.transform_at(idx, clampf(track.lateral_offset(global_position, idx), -5.0, 5.0), 0.6)
+	global_transform = t
+	linear_velocity = track.tangents[idx] * 8.0
+	angular_velocity = Vector3.ZERO
+	steer_angle = 0.0
+	_upside_time = 0.0
+	_stuck_time = 0.0
+
+func _recover(delta: float) -> void:
+	if global_transform.basis.y.dot(Vector3.UP) < 0.35:
+		_upside_time += delta
+	else:
+		_upside_time = 0.0
+	if not frozen and in_throttle > 0.5 and speed < 1.2:
+		_stuck_time += delta
+	else:
+		_stuck_time = 0.0
+	var off_track := absf(track.lateral_offset(global_position, track_idx)) > Track.WALL_OFFSET + 3.0
+	if _upside_time > 1.4 or _stuck_time > (2.5 if is_ai else 4.0) or off_track or global_position.y < -5.0:
+		reset_to_track()
+
+# ---------------------------------------------------------------- yapay zekâ
+
+var ai_neighbors: Array = []
+
+func _ai_drive(delta: float) -> void:
+	var n := track.count()
+	if track_idx < 0:
+		return
+	var look := int((9.0 + speed * 0.55) / Track.SPACING)
+	var ti := track.widx(track_idx + look)
+	# Önündeki araçtan kaçınmak için şerit değiştir
+	_ai_avoid = move_toward(_ai_avoid, 0.0, delta * 1.5)
+	for other in ai_neighbors:
+		if other == self or not is_instance_valid(other):
+			continue
+		var rel: Vector3 = other.global_position - global_position
+		var ahead := rel.dot(global_transform.basis.z)
+		var side := rel.dot(global_transform.basis.x)
+		if ahead > 0.0 and ahead < 14.0 and absf(side) < 2.6 and speed > other.speed - 2.0:
+			_ai_avoid = clampf(_ai_avoid + (-1.0 if side > 0.0 else 1.0) * delta * 6.0, -4.5, 4.5)
+	var lat := clampf(_ai_lane_target + _ai_avoid, -5.6, 5.6)
+	# Virajın iç tarafına doğru hafif çizgi
+	var curve_dir := track.tangents[track_idx].cross(track.tangents[track.widx(track_idx + 20)]).y
+	lat = clampf(lat + clampf(curve_dir * 18.0, -2.5, 2.5), -5.8, 5.8)
+	var target := track.points[ti] + track.rights[ti] * lat
+	var to := target - global_position
+	var b := global_transform.basis
+	var ang := atan2(to.dot(b.x), to.dot(b.z))
+	in_steer = clampf(-ang * 2.4, -1.0, 1.0)
+	# Hız hedefi
+	var vmax := 999.0
+	for k in range(0, 18, 3):
+		vmax = minf(vmax, track.target_speed[track.widx(track_idx + k * 2)])
+	vmax *= ai_skill
+	if speed < vmax - 1.5:
+		in_throttle = 1.0
+		in_brake = 0.0
+	elif speed > vmax + 3.0:
+		in_throttle = 0.0
+		in_brake = clampf((speed - vmax) / 8.0, 0.3, 1.0)
+	else:
+		in_throttle = 0.45
+		in_brake = 0.0
+	in_handbrake = false
+	in_nitro = is_ai and nitro > 0.6 and vmax > 60.0 and absf(in_steer) < 0.15
+	if wrong_way_time > 1.0:
+		reset_to_track()

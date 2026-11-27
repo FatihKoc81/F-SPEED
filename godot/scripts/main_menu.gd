@@ -1,0 +1,244 @@
+extends Node3D
+## Ana menü: neon ışıklı showroom'da dönen araç; YARIŞ, SERBEST SÜRÜŞ, TUR, RAKİP, RENK, GRAFİK.
+
+var _car_root: Node3D
+var _car_paint: StandardMaterial3D
+var _cam: Camera3D
+var _angle := 0.0
+var _paint_btn: Button
+var _quality_btn: Button
+var _laps_btn: Button
+var _rivals_btn: Button
+var _stats: Label
+
+func _ready() -> void:
+	GameState.apply_quality(get_viewport())
+	_build_scene()
+	_build_ui()
+
+func _build_scene() -> void:
+	var we := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.015, 0.02, 0.04)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.25, 0.28, 0.4)
+	e.ambient_light_energy = 0.5
+	e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.glow_enabled = true
+	e.glow_intensity = 0.9
+	e.glow_hdr_threshold = 0.9
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	e.fog_enabled = true
+	e.fog_light_color = Color(0.05, 0.04, 0.1)
+	e.fog_density = 0.02
+	we.environment = e
+	add_child(we)
+	# Parlak zemin ve neon halkalar
+	var floor_mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(80, 80)
+	floor_mi.mesh = pm
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(0.03, 0.035, 0.05)
+	fm.roughness = 0.08
+	fm.metallic = 0.4
+	floor_mi.material_override = fm
+	add_child(floor_mi)
+	var disc := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 3.6
+	cm.bottom_radius = 3.7
+	cm.height = 0.12
+	cm.radial_segments = 96
+	disc.mesh = cm
+	disc.material_override = Track.pbr(Color(0.06, 0.065, 0.08), 0.2, 0.8)
+	disc.position.y = 0.06
+	add_child(disc)
+	for r: float in [3.75, 5.2]:
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = r
+		tm.outer_radius = r + 0.06
+		tm.rings = 128
+		ring.mesh = tm
+		ring.material_override = Track.glow(Color(1.0, 0.35, 0.12) if r < 4.0 else Color(0.2, 0.8, 1.0), 4.0)
+		ring.position.y = 0.04
+		add_child(ring)
+	# Arka planda neon çizgiler
+	for i in 9:
+		var bar := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.12, 6.0, 0.12)
+		bar.mesh = bm
+		bar.material_override = Track.glow(Color(1.0, 0.3, 0.1) if i % 2 == 0 else Color(0.2, 0.75, 1.0), 3.5)
+		var a := -1.3 + i * 0.32
+		bar.position = Vector3(sin(a) * 14.0, 3.0, -cos(a) * 14.0)
+		add_child(bar)
+	_car_root = Node3D.new()
+	add_child(_car_root)
+	_rebuild_car()
+	for p in [[Vector3(5, 6, 5), Color(1.0, 0.55, 0.35), 40.0], [Vector3(-6, 5, 3), Color(0.4, 0.7, 1.0), 40.0], [Vector3(0, 7, -6), Color(1, 1, 1), 30.0]]:
+		var l := SpotLight3D.new()
+		l.position = p[0]
+		l.light_color = p[1]
+		l.light_energy = p[2] * 0.12
+		l.spot_range = 20.0
+		l.spot_angle = 35.0
+		l.shadow_enabled = true
+		add_child(l)
+		l.look_at(Vector3(0, 0.5, 0), Vector3.UP)
+	_cam = Camera3D.new()
+	_cam.fov = 40.0
+	add_child(_cam)
+	_cam.make_current()
+	_place_camera()
+
+func _rebuild_car() -> void:
+	for c in _car_root.get_children():
+		c.queue_free()
+	var vis := Node3D.new()
+	_car_root.add_child(vis)
+	var d := CarVisual.build(vis, GameState.paint_color(), false)
+	_car_paint = d["paint"]
+	var rim_col := Color(0.12, 0.12, 0.13) if GameState.paint_color().get_luminance() > 0.5 else Color(0.78, 0.8, 0.84)
+	for spec in [[0.93, 1.38], [-0.93, 1.38], [0.95, -1.33], [-0.95, -1.33]]:
+		var w := Node3D.new()
+		w.position = Vector3(spec[0], 0.35, spec[1])
+		CarVisual.build_wheel(w, RaceCar.WHEEL_RADIUS, spec[0] > 0, rim_col)
+		vis.add_child(w)
+	vis.position.y = 0.12
+	_car_root.position = Vector3(1.6, 0, 0)
+
+func _place_camera() -> void:
+	_cam.position = Vector3(-1.5, 2.2, 10.8)
+	_cam.look_at(Vector3(0.6, 0.7, 0), Vector3.UP)
+
+func _process(delta: float) -> void:
+	_angle += delta * 0.35
+	_car_root.rotation.y = _angle
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+	var grad := TextureRect.new()
+	var gt := GradientTexture2D.new()
+	var g := Gradient.new()
+	g.set_color(0, Color(0.01, 0.015, 0.03, 0.92))
+	g.set_color(1, Color(0.01, 0.015, 0.03, 0.0))
+	gt.gradient = g
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(1, 0)
+	grad.texture = gt
+	grad.stretch_mode = TextureRect.STRETCH_SCALE
+	grad.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	grad.size = Vector2(1100, 1080)
+	grad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(grad)
+
+	var col := VBoxContainer.new()
+	col.position = Vector2(110, 90)
+	col.size = Vector2(760, 900)
+	col.add_theme_constant_override("separation", 14)
+	root.add_child(col)
+	var title := RichTextLabel.new()
+	title.bbcode_enabled = true
+	title.fit_content = true
+	title.scroll_active = false
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.custom_minimum_size = Vector2(760, 170)
+	title.add_theme_font_override("normal_font", GameState.ui_font(900, true))
+	title.add_theme_font_size_override("normal_font_size", 150)
+	title.text = "F-[color=#ff5a24]SPEED[/color]"
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(title)
+	var sub := Label.new()
+	sub.text = "GECE SOKAK YARIŞI"
+	sub.add_theme_font_override("font", GameState.ui_font(800, true))
+	sub.add_theme_font_size_override("font_size", 36)
+	sub.add_theme_color_override("font_color", Color(0.43, 0.91, 1.0))
+	col.add_child(sub)
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 30)
+	col.add_child(spacer)
+	var race_btn := _menu_button("YARIŞ", 52, Vector2(620, 112), Color(1.0, 0.38, 0.14))
+	race_btn.pressed.connect(func(): _start(GameState.MODE_RACE))
+	col.add_child(race_btn)
+	var free_btn := _menu_button("SERBEST SÜRÜŞ", 40, Vector2(620, 92), Color(0.43, 0.91, 1.0))
+	free_btn.pressed.connect(func(): _start(GameState.MODE_FREE))
+	col.add_child(free_btn)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	col.add_child(row)
+	_laps_btn = _menu_button("", 30, Vector2(303, 80), Color(0.8, 0.85, 0.95))
+	_laps_btn.pressed.connect(_cycle_laps)
+	row.add_child(_laps_btn)
+	_rivals_btn = _menu_button("", 30, Vector2(303, 80), Color(0.8, 0.85, 0.95))
+	_rivals_btn.pressed.connect(_cycle_rivals)
+	row.add_child(_rivals_btn)
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 14)
+	col.add_child(row2)
+	_paint_btn = _menu_button("", 30, Vector2(303, 80), GameState.paint_color().lightened(0.25))
+	_paint_btn.pressed.connect(_cycle_paint)
+	row2.add_child(_paint_btn)
+	_quality_btn = _menu_button("", 30, Vector2(303, 80), Color(0.8, 0.85, 0.95))
+	_quality_btn.pressed.connect(_cycle_quality)
+	row2.add_child(_quality_btn)
+	_stats = Label.new()
+	_stats.add_theme_font_override("font", GameState.ui_font(700))
+	_stats.add_theme_font_size_override("font_size", 28)
+	_stats.add_theme_color_override("font_color", Color(0.75, 0.8, 0.9))
+	col.add_child(_stats)
+	var hint := Label.new()
+	hint.text = "Klavye: W/S gaz-fren · A/D direksiyon · Shift nitro · Boşluk drift · C kamera"
+	hint.add_theme_font_override("font", GameState.ui_font(600))
+	hint.add_theme_font_size_override("font_size", 22)
+	hint.add_theme_color_override("font_color", Color(0.55, 0.6, 0.7))
+	hint.visible = not (DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"))
+	col.add_child(hint)
+	_refresh()
+
+func _menu_button(text: String, size_px: int, min_size: Vector2, accent: Color) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = min_size
+	b.focus_mode = Control.FOCUS_NONE
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	RaceHUD.style_button(b, size_px, accent)
+	return b
+
+func _refresh() -> void:
+	_laps_btn.text = "TUR: %d" % GameState.laps
+	_rivals_btn.text = "RAKİP: %d" % GameState.rivals
+	_paint_btn.text = "RENK: " + GameState.paint_name().to_upper()
+	_quality_btn.text = "GRAFİK: " + GameState.quality_name()
+	_stats.text = "En iyi tur %s   ·   Galibiyet %d / %d" % [GameState.format_time(GameState.best_lap), GameState.wins, GameState.races]
+
+func _cycle_laps() -> void:
+	var opts := [1, 3, 5]
+	GameState.laps = opts[(opts.find(GameState.laps) + 1) % opts.size()]
+	_refresh()
+
+func _cycle_rivals() -> void:
+	GameState.rivals = (GameState.rivals % 5) + 1
+	_refresh()
+
+func _cycle_paint() -> void:
+	GameState.next_paint()
+	_rebuild_car()
+	RaceHUD.style_button(_paint_btn, 30, GameState.paint_color().lightened(0.25))
+	_refresh()
+
+func _cycle_quality() -> void:
+	GameState.cycle_quality()
+	GameState.apply_quality(get_viewport())
+	_refresh()
+
+func _start(mode: String) -> void:
+	GameState.mode = mode
+	get_tree().change_scene_to_file("res://scenes/Race.tscn")

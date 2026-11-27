@@ -1,5 +1,18 @@
 # F-SPEED
 
+## Godot 4 sürümü (ana oyun, yatay ekran APK)
+
+`godot/` klasöründe Godot 4.3 ile yazılmış yerel 3D gece sokak yarışı. Yatay ekran, 1920x1080 taban çözünürlük,
+MSAA, glow ve ıslak asfalt yansımaları. 2,3 km kapalı şehir pisti, 3 tur, en fazla 5 yapay zekâ rakip,
+nitro, drift, 3 kamera, mini harita, hız göstergesi, sentetik motor sesi, rekor kaydı.
+
+- APK: Releases → **F-SPEED Godot 3D Android (yatay)** → `F-SPEED-Android.apk` (her `main` push'unda yeniden üretilir).
+- Dokunmatik: solda ◀ ▶ direksiyon, sağda GAZ / FREN / NİTRO / DRİFT.
+- Klavye: W/S gaz-fren, A/D direksiyon, Shift nitro, Boşluk drift, C kamera, R araç kurtar, Esc duraklat.
+- Gamepad: sol analog, RT gaz, LT fren, X nitro, LB drift, Y kurtar.
+
+## Eski web prototipi
+
 Mobil odaklı 3D gece sokak yarışı. Telefon dikey ve yatay konumda çalışır; yatay görünüm daha geniş görüş alanı sağlar.
 
 ## Çalıştırma

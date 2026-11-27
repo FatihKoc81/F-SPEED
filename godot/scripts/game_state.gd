@@ -1,0 +1,164 @@
+extends Node
+## Oyun durumu: seçilen mod, araç rengi, grafik kalitesi ve kayıtlı rekorlar.
+
+const SAVE_PATH := "user://fspeed.cfg"
+
+const MODE_RACE := "race"
+const MODE_FREE := "free"
+
+const PAINTS := [
+	{"name": "Kızıl Alev", "color": Color("#d4141f")},
+	{"name": "Gece Mavisi", "color": Color("#1546d6")},
+	{"name": "Zehir Yeşili", "color": Color("#22c55e")},
+	{"name": "Altın Turuncu", "color": Color("#ff7a12")},
+	{"name": "Kar Beyazı", "color": Color("#e8edf2")},
+	{"name": "Siyah İnci", "color": Color("#121418")},
+	{"name": "Neon Mor", "color": Color("#8b2cf5")},
+]
+
+const RIVAL_NAMES := ["KARTAL", "GÖLGE", "FIRTINA", "TURBO", "ŞİMŞEK"]
+
+var mode: String = MODE_RACE
+var laps: int = 3
+var rivals: int = 3
+var paint_index: int = 0
+var quality: int = 2 # 0 düşük, 1 orta, 2 yüksek
+var best_lap: float = 0.0
+var best_race: float = 0.0
+var wins: int = 0
+var races: int = 0
+
+func _ready() -> void:
+	_setup_input()
+	load_data()
+
+func paint_color() -> Color:
+	return PAINTS[paint_index % PAINTS.size()]["color"]
+
+func paint_name() -> String:
+	return PAINTS[paint_index % PAINTS.size()]["name"]
+
+func next_paint() -> void:
+	paint_index = (paint_index + 1) % PAINTS.size()
+	save_data()
+
+func quality_name() -> String:
+	return ["DÜŞÜK", "ORTA", "YÜKSEK"][clampi(quality, 0, 2)]
+
+func cycle_quality() -> void:
+	quality = (quality + 1) % 3
+	save_data()
+
+## Grafik kalitesini viewport'a uygular (MSAA, gölge, çözünürlük ölçeği).
+func apply_quality(vp: Viewport) -> void:
+	if vp == null:
+		return
+	match quality:
+		0:
+			vp.msaa_3d = Viewport.MSAA_DISABLED
+			vp.scaling_3d_scale = 0.75
+		1:
+			vp.msaa_3d = Viewport.MSAA_2X
+			vp.scaling_3d_scale = 0.9
+		_:
+			vp.msaa_3d = Viewport.MSAA_4X
+			vp.scaling_3d_scale = 1.0
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+
+func record_lap(t: float) -> bool:
+	if t <= 0.0:
+		return false
+	if best_lap <= 0.0 or t < best_lap:
+		best_lap = t
+		save_data()
+		return true
+	return false
+
+func record_race(total: float, position: int) -> bool:
+	races += 1
+	if position == 1:
+		wins += 1
+	var record := false
+	if position == 1 and (best_race <= 0.0 or total < best_race):
+		best_race = total
+		record = true
+	save_data()
+	return record
+
+func load_data() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return
+	paint_index = int(cfg.get_value("car", "paint", 0))
+	quality = int(cfg.get_value("settings", "quality", 2))
+	best_lap = float(cfg.get_value("records", "best_lap", 0.0))
+	best_race = float(cfg.get_value("records", "best_race", 0.0))
+	wins = int(cfg.get_value("records", "wins", 0))
+	races = int(cfg.get_value("records", "races", 0))
+
+func save_data() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("car", "paint", paint_index)
+	cfg.set_value("settings", "quality", quality)
+	cfg.set_value("records", "best_lap", best_lap)
+	cfg.set_value("records", "best_race", best_race)
+	cfg.set_value("records", "wins", wins)
+	cfg.set_value("records", "races", races)
+	cfg.save(SAVE_PATH)
+
+static func format_time(t: float) -> String:
+	if t <= 0.0:
+		return "--:--.--"
+	var m := int(t / 60.0)
+	var s := fmod(t, 60.0)
+	return "%d:%05.2f" % [m, s]
+
+func _setup_input() -> void:
+	_bind("throttle", [KEY_W, KEY_UP], [JOY_BUTTON_A], JOY_AXIS_TRIGGER_RIGHT)
+	_bind("brake", [KEY_S, KEY_DOWN], [JOY_BUTTON_B], JOY_AXIS_TRIGGER_LEFT)
+	_bind("steer_left", [KEY_A, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT], -1, JOY_AXIS_LEFT_X, -1.0)
+	_bind("steer_right", [KEY_D, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT], -1, JOY_AXIS_LEFT_X, 1.0)
+	_bind("nitro", [KEY_SHIFT, KEY_N], [JOY_BUTTON_X], -1)
+	_bind("handbrake", [KEY_SPACE], [JOY_BUTTON_LEFT_SHOULDER], -1)
+	_bind("reset_car", [KEY_R], [JOY_BUTTON_Y], -1)
+	_bind("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], -1)
+	_bind("camera", [KEY_C], [JOY_BUTTON_RIGHT_SHOULDER], -1)
+
+func _bind(action: String, keys: Array, buttons: Array, trigger_axis: int, stick_axis: int = -1, stick_dir: float = 0.0) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action, 0.2)
+	for k in keys:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = k
+		InputMap.action_add_event(action, ev)
+	for b in buttons:
+		var jb := InputEventJoypadButton.new()
+		jb.button_index = b
+		InputMap.action_add_event(action, jb)
+	if trigger_axis >= 0:
+		var ja := InputEventJoypadMotion.new()
+		ja.axis = trigger_axis
+		ja.axis_value = 1.0
+		InputMap.action_add_event(action, ja)
+	if stick_axis >= 0:
+		var js := InputEventJoypadMotion.new()
+		js.axis = stick_axis
+		js.axis_value = stick_dir
+		InputMap.action_add_event(action, js)
+
+var _fonts := {}
+
+## Sistem fontu (Android'de Roboto); başlıklar için kalın + italik.
+func ui_font(weight: int = 800, italic: bool = false) -> Font:
+	var key := "%d_%s" % [weight, italic]
+	if _fonts.has(key):
+		return _fonts[key]
+	var f := SystemFont.new()
+	f.font_names = PackedStringArray(["Roboto", "Noto Sans", "DejaVu Sans", "sans-serif"])
+	f.font_weight = weight
+	f.font_italic = italic
+	f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	f.oversampling = 1.0
+	_fonts[key] = f
+	return f
