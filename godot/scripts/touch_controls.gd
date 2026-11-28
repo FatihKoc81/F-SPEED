@@ -100,7 +100,7 @@ func _update_wheel(p: Vector2) -> void:
 	var v := clampf(dx, -1.0, 1.0)
 	if absf(v) < 0.08:
 		v = 0.0
-	steer = signf(v) * pow(absf(v), 1.25)
+	steer = signf(v) * pow(absf(v), 1.0)
 
 func release_all() -> void:
 	_touch.clear()
