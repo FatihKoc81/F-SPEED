@@ -224,6 +224,8 @@ func _physics_process(delta: float) -> void:
 	if in_handbrake:
 		max_steer = maxf(max_steer, 0.42)
 	var s_in := signf(in_steer) * pow(absf(in_steer), 1.8)
+if is_ai or autopilot:
+    s_in = in_steer
 var target := -s_in * max_steer
 	steer_angle = move_toward(steer_angle, target, delta * (2.2 if absf(target) > absf(steer_angle) else 4.5))
 	steering = steer_angle
