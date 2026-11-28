@@ -270,7 +270,7 @@ func _physics_process(delta: float) -> void:
 		apply_central_force(-b.x * lateral_speed * mass * assist * clampf(speed / 12.0, 0.2, 1.0) * 0.5)
 		apply_central_force(-b.y * speed * speed * 2.2)
 		# Virajda dönüşü destekleyen hafif yaw momenti
-		var yaw := -in_steer * clampf(speed / 25.0, 0.0, 1.0) * mass * (1.6 if in_handbrake else 0.9)
+		var yaw := -in_steer * clampf(speed / 25.0, 0.0, 1.0) * mass * (1.6 if in_handbrake else (0.9 if is_ai or autopilot else 0.45))
 		apply_torque(b.y * yaw * signf(forward_speed + 0.01))
 	apply_central_force(-vel * speed * 0.34)
 	_update_audio_state(delta)
