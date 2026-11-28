@@ -220,11 +220,14 @@ func _physics_process(delta: float) -> void:
 		_update_audio_state(delta)
 		return
 	# Direksiyon: hızla azalan açı, yumuşak geçiş
-	var max_steer := lerpf(0.62, 0.16, clampf(speed / 62.0, 0.0, 1.0))
+	var max_steer := lerpf(0.50, 0.075, clampf(speed / 55.0, 0.0, 1.0))
 	if in_handbrake:
 		max_steer = maxf(max_steer, 0.42)
-	var target := -in_steer * max_steer
-	steer_angle = move_toward(steer_angle, target, delta * (3.2 if absf(target) > absf(steer_angle) else 5.0))
+	var s_in := signf(in_steer) * pow(absf(in_steer), 1.8)
+if is_ai or autopilot:
+    s_in = in_steer
+var target := -s_in * max_steer
+	steer_angle = move_toward(steer_angle, target, delta * (2.2 if absf(target) > absf(steer_angle) else 4.5))
 	steering = steer_angle
 	# Nitro
 	nitro_active = in_nitro and nitro > 0.02 and in_throttle > 0.1 and not is_finished
@@ -267,7 +270,7 @@ func _physics_process(delta: float) -> void:
 		apply_central_force(-b.x * lateral_speed * mass * assist * clampf(speed / 12.0, 0.2, 1.0) * 0.5)
 		apply_central_force(-b.y * speed * speed * 2.2)
 		# Virajda dönüşü destekleyen hafif yaw momenti
-		var yaw := -in_steer * clampf(speed / 25.0, 0.0, 1.0) * mass * (1.6 if in_handbrake else 0.9)
+		var yaw := -signf(in_steer) * pow(absf(in_steer), 1.8) * clampf(speed / 25.0, 0.0, 1.0) * mass * (1.6 if in_handbrake else 0.45)
 		apply_torque(b.y * yaw * signf(forward_speed + 0.01))
 	apply_central_force(-vel * speed * 0.34)
 	_update_audio_state(delta)

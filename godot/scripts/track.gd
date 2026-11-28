@@ -257,6 +257,8 @@ func _build_road() -> void:
 	mat.set_shader_parameter("noise_tex", _noise_tex)
 	mat.set_shader_parameter("noise_normal", _noise_nrm)
 	mat.set_shader_parameter("lanes", float(LANES))
+	mat.set_shader_parameter("roughness", 0.25)
+	mat.set_shader_parameter("metallic", 0.1)
 	_strip(-ROAD_WIDTH * 0.5, ROAD_WIDTH * 0.5, 0.012, 0.012, mat, Vector2(0, 1), "Road")
 
 func _build_curbs() -> void:
@@ -419,6 +421,14 @@ func _build_start_line() -> void:
 		add_child(lbl)
 
 func _build_lights(quality: int) -> void:
+	# ReflectionProbe YÜKSEK kalitede
+	if quality == 2:
+		var probe := ReflectionProbe.new()
+		probe.update_mode = ReflectionProbe.UPDATE_ONCE
+		probe.box_projection = true
+		probe.extents = Vector3(200, 200, 200)
+		add_child(probe)
+
 	var pole_mat := pbr(Color(0.1, 0.11, 0.13), 0.4, 0.7)
 	var lamp_mat := glow(Color(1.0, 0.82, 0.58), 6.0)
 	var pole_mesh := CylinderMesh.new()
