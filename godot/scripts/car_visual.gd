@@ -301,7 +301,7 @@ static func build(root: Node3D, color: Color, with_lights: bool) -> Dictionary:
 			sl.spot_range = 60.0
 			sl.spot_angle = 26.0
 			sl.spot_attenuation = 0.8
-			sl.shadow_enabled = false
+			sl.shadow_enabled = GameState.quality >= 2
 			sl.position = Vector3(sx, 0.5, 2.25)
 			sl.rotation = Vector3(deg_to_rad(-4), PI, 0)
 			root.add_child(sl)
