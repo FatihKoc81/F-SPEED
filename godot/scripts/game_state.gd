@@ -91,7 +91,7 @@ func apply_quality(vp: Viewport) -> void:
 		_:
 			vp.msaa_3d = Viewport.MSAA_4X
 			vp.scaling_3d_scale = 1.0
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality >= 2 else Viewport.SCREEN_SPACE_AA_DISABLED
 
 func record_lap(t: float) -> bool:
 	if t <= 0.0:
