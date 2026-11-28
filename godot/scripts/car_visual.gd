@@ -297,7 +297,7 @@ static func build(root: Node3D, color: Color, with_lights: bool) -> Dictionary:
 		for sx: float in [-0.6, 0.6]:
 			var sl := SpotLight3D.new()
 			sl.light_color = Color(0.9, 0.95, 1.0)
-			sl.light_energy = 7.0
+			sl.light_energy = 9.0
 			sl.spot_range = 60.0
 			sl.spot_angle = 26.0
 			sl.spot_attenuation = 0.8
