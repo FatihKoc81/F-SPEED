@@ -39,6 +39,12 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   style)` reshapes the loft sections and scales the root; `RaceCar.setup(..., spec, stats, style)` uses the stats
   (rivals get a car near the player's class). Menu: GARAJ replaces RENK; garage panel with ◀ ▶, stat bars, buy/select,
   style and upgrade buttons, GERİ / pad B. Validation checks buy/upgrade and builds every body.
+- Graphics and effects (phase 2, 2026-11-29): `post_fx.gd` + `shaders/post_fx.gdshader` (CanvasLayer 1, under the HUD at 5):
+  speed radial blur, nitro chromatic aberration and speed lines, vignette, impact flash; samples 0/4/6/8 by quality, off
+  on DÜŞÜK. `skid_marks.gd` (MultiMesh ring buffer 0/500/900/1400 marks) fed by rear wheels while drifting, handbraking
+  or braking hard. Car sparks (`_integrate_forces` side contacts) and `impact` → camera shake (`ChaseCamera.impact`) and
+  flash. Weather AÇIK/YAĞMUR (menu, `GameState.weather`): GPU rain on the camera, road `rain_wet`, denser fog.
+  Quality ULTRA (3): MSAA 4x + FXAA + 1.25× supersampling. Not measured on a device (FPS unknown).
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

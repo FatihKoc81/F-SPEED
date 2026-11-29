@@ -68,6 +68,13 @@ var _ai_avoid := 0.0
 var wheels: Array[VehicleWheel3D] = []
 var visual: Dictionary = {}
 var flames: Array[CPUParticles3D] = []
+## 2. aşama efektleri: bariyere sürtünme kıvılcımı, lastik izi, çarpma şiddeti (kamera/ekran için)
+var sparks: CPUParticles3D
+var skid: SkidMarks
+var impact := 0.0
+var _scrape_pos := Vector3.ZERO
+var _scrape_time := 0.0
+var _skid_dist := 0.0
 var smoke: Array[CPUParticles3D] = []
 
 func setup(p_track: Track, color: Color, ai: bool, name_text: String, spec: Dictionary = {}, stats: Dictionary = {}, style: Dictionary = {}) -> void:
@@ -210,6 +217,44 @@ func _build_fx() -> void:
 		s.position = Vector3(sx, 0.1, -1.33)
 		add_child(s)
 		smoke.append(s)
+	if GameState.quality > 0:
+		sparks = CPUParticles3D.new()
+		sparks.emitting = false
+		sparks.amount = 60 if GameState.quality >= 2 else 30
+		sparks.lifetime = 0.45
+		sparks.local_coords = false
+		sparks.direction = Vector3(0, 1, 0)
+		sparks.spread = 70.0
+		sparks.initial_velocity_min = 4.0
+		sparks.initial_velocity_max = 11.0
+		sparks.gravity = Vector3(0, -14, 0)
+		sparks.scale_amount_min = 0.5
+		sparks.scale_amount_max = 1.0
+		var sq := QuadMesh.new()
+		sq.size = Vector2(0.05, 0.22)
+		var spm := StandardMaterial3D.new()
+		spm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		spm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		spm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		spm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		spm.vertex_color_use_as_albedo = true
+		sq.material = spm
+		sparks.mesh = sq
+		var sg := Gradient.new()
+		sg.set_color(0, Color(1.0, 0.95, 0.7, 1.0))
+		sg.set_color(1, Color(1.0, 0.35, 0.05, 0.0))
+		sparks.color_ramp = sg
+		add_child(sparks)
+
+## Gövdenin dokunduğu yerler: yana bakan temaslar (bariyer, başka araç) sürtünme sayılır.
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	for i in state.get_contact_count():
+		var n := state.get_contact_local_normal(i)
+		if absf(n.y) < 0.6 and speed > 6.0:
+			_scrape_pos = state.get_contact_collider_position(i)
+			_scrape_time = 0.12
+			impact = maxf(impact, clampf(state.get_contact_impulse(i).length() / (mass * 6.0), 0.0, 1.0))
+			return
 
 func gear_name() -> String:
 	if forward_speed < -0.5:
@@ -325,6 +370,26 @@ func _update_audio_state(delta: float) -> void:
 	var smoking := drifting or (in_brake > 0.5 and forward_speed > 20.0 and false)
 	for sm in smoke:
 		sm.emitting = smoking and _grounded()
+	# Kıvılcım: sürtünme sürerken temas noktasında
+	_scrape_time = maxf(0.0, _scrape_time - delta)
+	impact = maxf(0.0, impact - delta * 2.0)
+	if sparks:
+		sparks.emitting = _scrape_time > 0.0
+		if sparks.emitting:
+			sparks.global_position = _scrape_pos
+	# Lastik izi: drift, el freni ya da sert fren; ~0,35 m'de bir
+	if skid and _grounded():
+		var marking := drifting or (in_handbrake and speed > 5.0) or (in_brake > 0.6 and forward_speed > 14.0)
+		if marking:
+			_skid_dist += speed * delta
+			if _skid_dist > 0.35:
+				_skid_dist = 0.0
+				var up := global_transform.basis.y
+				for w in wheels:
+					if w.use_as_traction and w.is_in_contact():
+						skid.add_mark(w.global_position - up * (WHEEL_RADIUS + 0.0), linear_velocity, up)
+		else:
+			_skid_dist = 0.35
 	var tail: StandardMaterial3D = visual.get("tail")
 	if tail:
 		tail.emission_energy_multiplier = 7.0 if (in_brake > 0.1 or frozen) else 2.4

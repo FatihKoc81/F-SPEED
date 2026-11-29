@@ -26,7 +26,11 @@ var paint_index: int = 0
 var money: int = 8000
 var car_id: String = "kivilcim"
 var garage := {}
-var quality: int = 2 # 0 düşük, 1 orta, 2 yüksek
+var quality: int = 2 # 0 düşük, 1 orta, 2 yüksek, 3 ultra
+## Hava (2. aşama)
+const WEATHER_CLEAR := 0
+const WEATHER_RAIN := 1
+var weather: int = WEATHER_CLEAR
 ## Direksiyon kontrolü (sahip 2026-11-29: "Seçenek, Direksiyon, Jiroskop veya gamepad")
 const CONTROL_WHEEL := 0
 const CONTROL_TILT := 1
@@ -155,7 +159,14 @@ func next_paint() -> void:
 	cycle_style("paint")
 
 func quality_name() -> String:
-	return ["DÜŞÜK", "ORTA", "YÜKSEK"][clampi(quality, 0, 2)]
+	return ["DÜŞÜK", "ORTA", "YÜKSEK", "ULTRA"][clampi(quality, 0, 3)]
+
+func weather_name() -> String:
+	return ["AÇIK", "YAĞMUR"][clampi(weather, 0, 1)]
+
+func cycle_weather() -> void:
+	weather = (weather + 1) % 2
+	save_data()
 
 func control_name() -> String:
 	return ["DİREKSİYON", "JİROSKOP", "OYUN KOLU"][clampi(control, 0, 2)]
@@ -205,7 +216,7 @@ func tilt_steer(delta: float) -> float:
 	return _tilt_smooth
 
 func cycle_quality() -> void:
-	quality = (quality + 1) % 3
+	quality = (quality + 1) % 4
 	save_data()
 
 ## Grafik kalitesini viewport'a uygular (MSAA, gölge, çözünürlük ölçeği).
@@ -219,9 +230,13 @@ func apply_quality(vp: Viewport) -> void:
 		1:
 			vp.msaa_3d = Viewport.MSAA_2X
 			vp.scaling_3d_scale = 0.9
-		_:
+		2:
 			vp.msaa_3d = Viewport.MSAA_4X
 			vp.scaling_3d_scale = 1.0
+		_:
+			# ULTRA: ekran çözünürlüğünün üstünde çizip küçültür (süper örnekleme), en keskin görüntü
+			vp.msaa_3d = Viewport.MSAA_4X
+			vp.scaling_3d_scale = 1.25
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality >= 2 else Viewport.SCREEN_SPACE_AA_DISABLED
 
 func record_lap(t: float) -> bool:
@@ -255,6 +270,7 @@ func load_data() -> void:
 	wins = int(cfg.get_value("records", "wins", 0))
 	races = int(cfg.get_value("records", "races", 0))
 	control = int(cfg.get_value("settings", "control", CONTROL_WHEEL))
+	weather = int(cfg.get_value("settings", "weather", WEATHER_CLEAR))
 	money = int(cfg.get_value("garage", "money", 8000))
 	car_id = str(cfg.get_value("garage", "car", "kivilcim"))
 	var g = cfg.get_value("garage", "cars", {})
@@ -271,6 +287,7 @@ func save_data() -> void:
 	cfg.set_value("car", "paint", paint_index)
 	cfg.set_value("settings", "quality", quality)
 	cfg.set_value("settings", "control", control)
+	cfg.set_value("settings", "weather", weather)
 	cfg.set_value("garage", "money", money)
 	cfg.set_value("garage", "car", car_id)
 	cfg.set_value("garage", "cars", garage)

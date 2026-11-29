@@ -29,6 +29,8 @@ var building_count := 0
 var _noise_tex: NoiseTexture2D
 var _noise_nrm: NoiseTexture2D
 
+var road_mat: ShaderMaterial
+
 func build(quality: int = 2) -> void:
 	_compute_samples()
 	_compute_speeds()
@@ -253,6 +255,7 @@ func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ua: 
 
 func _build_road() -> void:
 	var mat := ShaderMaterial.new()
+	road_mat = mat
 	mat.shader = load("res://shaders/road.gdshader")
 	mat.set_shader_parameter("noise_tex", _noise_tex)
 	mat.set_shader_parameter("noise_normal", _noise_nrm)

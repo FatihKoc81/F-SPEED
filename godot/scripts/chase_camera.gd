@@ -6,6 +6,11 @@ var target: RaceCar
 var mode := 0
 var _shake := 0.0
 var _look := Vector3.ZERO
+var _hit := 0.0
+
+## Çarpışma sarsıntısı (0..1)
+func impact(amount: float) -> void:
+	_hit = maxf(_hit, clampf(amount, 0.0, 1.0))
 const MODES := [
 	{"back": 6.6, "up": 2.85, "look_up": 0.25, "fov": 66.0},
 	{"back": 9.5, "up": 3.4, "look_up": 1.2, "fov": 62.0},
@@ -56,7 +61,8 @@ func _physics_process(delta: float) -> void:
 		global_position.y = maxf(global_position.y, target.global_position.y + 0.9)
 		_look = target.global_position + _fwd * (4.0 + spd * 0.05) + Vector3.UP * look_up
 	_shake = lerpf(_shake, (0.05 if target.nitro_active else 0.0) + clampf((spd - 50.0) / 500.0, 0.0, 0.02), delta * 4.0)
-	var jitter := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake
+	_hit = maxf(0.0, _hit - delta * 2.5)
+	var jitter := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * (_shake + _hit * 0.35)
 	if global_position.distance_squared_to(_look) > 0.01:
 		look_at(_look + jitter, Vector3.UP)
 	var target_fov: float = float(m["fov"]) + clampf(spd / 75.0, 0.0, 1.0) * 14.0 + (8.0 if target.nitro_active else 0.0)

@@ -5,6 +5,7 @@ uniform sampler2D noise_tex : hint_default_white, filter_linear_mipmap, repeat_e
 uniform sampler2D noise_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float lanes = 4.0;
 uniform float dash_length = 12.0;
+uniform float rain_wet = 0.0; // yağmurda tüm yol ıslak ve aynalı
 
 varying vec2 wxz;
 
@@ -33,6 +34,7 @@ void fragment() {
 	float paint = clamp(edge + lane_lines * dash, 0.0, 1.0) * mix(0.75, 1.0, grain);
 
 	float wet = smoothstep(0.52, 0.72, texture(noise_tex, wxz * 0.018 + vec2(13.0, 7.0)).r);
+	wet = max(wet, rain_wet * (0.72 + 0.28 * coarse));
 	float damp = 0.35 + 0.65 * wet;
 
 	ALBEDO = mix(asphalt * (1.0 - wet * 0.45), vec3(0.88, 0.88, 0.84), paint);

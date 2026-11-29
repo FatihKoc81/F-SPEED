@@ -7,6 +7,9 @@ var track: Track
 var player: RaceCar
 var cars: Array = []
 var camera: ChaseCamera
+var post_fx: PostFX
+var skid_marks: SkidMarks
+var rain: GPUParticles3D
 var hud: RaceHUD
 var audio: EngineAudio
 var env: WorldEnvironment
@@ -24,12 +27,19 @@ func _ready() -> void:
 	track.name = "Track"
 	add_child(track)
 	track.build(GameState.quality)
+	skid_marks = SkidMarks.new()
+	add_child(skid_marks)
 	_spawn_cars()
 	camera = ChaseCamera.new()
 	camera.target = player
 	add_child(camera)
 	camera.make_current()
 	camera.snap()
+	post_fx = PostFX.new()
+	post_fx.target = player
+	add_child(post_fx)
+	if GameState.weather == GameState.WEATHER_RAIN:
+		_build_rain()
 	audio = EngineAudio.new()
 	audio.car = player
 	add_child(audio)
@@ -98,6 +108,43 @@ func _build_environment() -> void:
 	moon.shadow_blur = 1.2
 	add_child(moon)
 
+## Yağmur (2. aşama): kameraya bağlı yağmur çizgileri, ıslak yol ve daha yoğun sis
+func _build_rain() -> void:
+	rain = GPUParticles3D.new()
+	var amt: int = [600, 900, 1600, 2600][clampi(GameState.quality, 0, 3)]
+	rain.amount = amt
+	rain.lifetime = 0.9
+	rain.local_coords = false
+	rain.visibility_aabb = AABB(Vector3(-40, -30, -40), Vector3(80, 60, 80))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(22, 2, 22)
+	pm.direction = Vector3(0.05, -1, 0)
+	pm.spread = 3.0
+	pm.initial_velocity_min = 26.0
+	pm.initial_velocity_max = 32.0
+	pm.gravity = Vector3.ZERO
+	rain.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.012, 0.75)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.75, 0.82, 0.95, 0.38)
+	# Kameraya çok yakın damlalar kalın çubuk gibi görünmesin: yakında saydam
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	m.distance_fade_min_distance = 2.0
+	m.distance_fade_max_distance = 7.0
+	q.material = m
+	rain.draw_pass_1 = q
+	rain.position = Vector3(0, 14, 0)
+	camera.add_child(rain)
+	if track.road_mat:
+		track.road_mat.set_shader_parameter("rain_wet", 1.0)
+	env.environment.fog_density *= 1.9
+	env.environment.fog_light_color = Color(0.11, 0.12, 0.17)
+
 func _spawn_cars() -> void:
 	var rivals := GameState.rivals if GameState.mode == GameState.MODE_RACE else 0
 	var total := rivals + 1
@@ -126,6 +173,7 @@ func _spawn_cars() -> void:
 		add_child(car)
 		var idx := track.widx(-5 - row * 6)
 		car.global_transform = track.transform_at(idx, lateral, 0.55)
+		car.skid = skid_marks
 		car.track_idx = idx
 		cars.append(car)
 		if is_player:
@@ -192,10 +240,18 @@ var _prev_speed := 0.0
 
 ## Oyun kolu titreşimi: çarpışma (ani hız kaybı), nitro, drift
 func _rumble(delta: float) -> void:
-	if not GameState.pad_active or player == null:
+	if player == null:
 		return
 	var drop := (_prev_speed - player.speed) / maxf(delta, 0.001)
 	_prev_speed = player.speed
+	# Çarpışma: kamera sarsıntısı ve ekran parlaması (kol olmasa da)
+	if (drop > 45.0 and player.speed > 3.0) or player.impact > 0.5:
+		var amt := maxf(clampf(drop / 140.0, 0.0, 1.0), player.impact)
+		camera.impact(amt)
+		post_fx.impact(amt * 0.6)
+		player.impact = 0.0
+	if not GameState.pad_active:
+		return
 	if drop > 45.0 and player.speed > 3.0:
 		GameState.rumble(0.6, clampf(drop / 120.0, 0.3, 1.0), 0.25)
 	elif player.nitro_active:
