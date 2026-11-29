@@ -350,6 +350,9 @@ func _physics_process(delta: float) -> void:
 	var target := -s_in * max_steer
 	steer_angle = move_toward(steer_angle, target, delta * (3.0 if absf(target) > absf(steer_angle) else 5.0))
 	steering = steer_angle
+	var sw = visual.get("steering_wheel")
+	if sw:
+		sw.rotation.y = clampf(steer_angle * 6.0, -2.6, 2.6)
 	# Nitro
 	nitro_active = in_nitro and nitro > 0.02 and in_throttle > 0.1 and not is_finished
 	if nitro_active:
@@ -517,6 +520,13 @@ func _recover(delta: float) -> void:
 # ---------------------------------------------------------------- yapay zekâ
 
 var ai_neighbors: Array = []
+
+## Araç içi kamera: sürücü göz hizası (yerel koordinat, gövde ölçeğine göre)
+func cockpit_eye() -> Vector3:
+	var body: Dictionary = car_spec.get("body", {})
+	var cab: float = body.get("cab", 0.0)
+	var top: float = CarVisual._section_at(CarVisual.cabin_sections(body), -0.4 + cab)[2]
+	return Vector3(0.38 * body.get("W", 1.0), (top - 0.2) * body.get("H", 1.0), (-0.42 + cab) * body.get("L", 1.0))
 
 ## Yolun bu anda istediği dönüş (-1..1, + = sağ); jiroskop yönünü otomatik bulmak için
 func road_steer() -> float:

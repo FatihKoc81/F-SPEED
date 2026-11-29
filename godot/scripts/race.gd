@@ -70,7 +70,7 @@ func _ready() -> void:
 	hud.resume_pressed.connect(_toggle_pause)
 	hud.restart_pressed.connect(_restart)
 	hud.menu_pressed.connect(_to_menu)
-	hud.camera_pressed.connect(func(): camera.cycle_mode())
+	hud.camera_pressed.connect(_cycle_camera)
 	state = "intro"
 	_timer = 0.0 if not skip_intro else 1.2
 
@@ -365,7 +365,7 @@ func _read_input() -> void:
 	if player == null:
 		return
 	if Input.is_action_just_pressed("camera"):
-		camera.cycle_mode()
+		_cycle_camera()
 	if player.autopilot or state == "finished":
 		if state == "finished":
 			player.autopilot = true
@@ -403,6 +403,10 @@ func _check_tilt_direction(tilt: float) -> void:
 			GameState.tilt_invert = not GameState.tilt_invert
 			GameState.save_data()
 			hud.flash("JİROSKOP YÖNÜ DÜZELTİLDİ", Color(0.43, 0.91, 1.0), 1.6)
+
+func _cycle_camera() -> void:
+	camera.cycle_mode()
+	hud.flash(ChaseCamera.MODE_NAMES[camera.mode], Color.WHITE, 0.7, "KAMERA")
 
 var _prev_speed := 0.0
 

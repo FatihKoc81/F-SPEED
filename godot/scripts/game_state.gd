@@ -25,7 +25,9 @@ var laps: int = 3
 var rivals: int = 3
 var paint_index: int = 0
 ## Garaj (1. aşama): para, seçili araç ve araç başına ayarlar/parçalar
-var money: int = 8000
+## Deneme için (sahip 2026-11-29: "başlangıçta tüm arabaları alacak param olsun"): tüm araçlar + tüm parçalar ≈ 1,07 milyon
+const START_MONEY := 1500000
+var money: int = START_MONEY
 var car_id: String = "kivilcim"
 var garage := {}
 var quality: int = 2 # 0 düşük, 1 orta, 2 yüksek, 3 ultra
@@ -165,7 +167,7 @@ func next_paint() -> void:
 	cycle_style("paint")
 
 func quality_name() -> String:
-	return ["DÜŞÜK", "ORTA", "YÜKSEK", "ULTRA"][clampi(quality, 0, 3)]
+	return ["DÜŞÜK", "ORTA", "YÜKSEK", "ULTRA", "MAKSİMUM"][clampi(quality, 0, 4)]
 
 func weather_name() -> String:
 	return ["AÇIK", "YAĞMUR"][clampi(weather, 0, 1)]
@@ -238,7 +240,7 @@ func tilt_steer(delta: float) -> float:
 	return _tilt_smooth
 
 func cycle_quality() -> void:
-	quality = (quality + 1) % 4
+	quality = (quality + 1) % 5
 	save_data()
 
 ## Grafik kalitesini viewport'a uygular (MSAA, gölge, çözünürlük ölçeği).
@@ -255,10 +257,17 @@ func apply_quality(vp: Viewport) -> void:
 		2:
 			vp.msaa_3d = Viewport.MSAA_4X
 			vp.scaling_3d_scale = 1.0
-		_:
-			# ULTRA: ekran çözünürlüğünün üstünde çizip küçültür (süper örnekleme), en keskin görüntü
+		3:
+			# ULTRA: ekran çözünürlüğünün %25 üstünde çizip küçültür (süper örnekleme)
 			vp.msaa_3d = Viewport.MSAA_4X
 			vp.scaling_3d_scale = 1.25
+		_:
+			# MAKSİMUM (sahip: "çözünürlük çok yüksek olsun"): 1,5 kat süper örnekleme, büyük gölge haritası
+			vp.msaa_3d = Viewport.MSAA_4X
+			vp.scaling_3d_scale = 1.5
+	var shadow := 4096 if quality >= 3 else 2048
+	RenderingServer.directional_shadow_atlas_set_size(shadow, true)
+	vp.positional_shadow_atlas_size = shadow
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality >= 2 else Viewport.SCREEN_SPACE_AA_DISABLED
 
 func record_lap(t: float) -> bool:
@@ -296,7 +305,9 @@ func load_data() -> void:
 	assist = int(cfg.get_value("settings", "assist", 2))
 	tilt_invert = bool(cfg.get_value("settings", "tilt_invert", false))
 	weather = int(cfg.get_value("settings", "weather", WEATHER_CLEAR))
-	money = int(cfg.get_value("garage", "money", 8000))
+	money = int(cfg.get_value("garage", "money", START_MONEY))
+	if not bool(cfg.get_value("garage", "test_bonus", false)):
+		money = maxi(money, START_MONEY)
 	car_id = str(cfg.get_value("garage", "car", "kivilcim"))
 	var g = cfg.get_value("garage", "cars", {})
 	garage = g if g is Dictionary else {}
@@ -316,6 +327,7 @@ func save_data() -> void:
 	cfg.set_value("settings", "tilt_invert", tilt_invert)
 	cfg.set_value("settings", "weather", weather)
 	cfg.set_value("garage", "money", money)
+	cfg.set_value("garage", "test_bonus", true)
 	cfg.set_value("garage", "car", car_id)
 	cfg.set_value("garage", "cars", garage)
 	cfg.set_value("settings", "steer_sens", steer_sens)

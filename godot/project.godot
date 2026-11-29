@@ -33,6 +33,7 @@ common/max_physics_steps_per_frame=8
 [rendering]
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
+gl_compatibility/fallback_to_gles=true
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/size=2048

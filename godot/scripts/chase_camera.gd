@@ -15,7 +15,9 @@ const MODES := [
 	{"back": 6.6, "up": 2.85, "look_up": 0.25, "fov": 66.0},
 	{"back": 9.5, "up": 3.4, "look_up": 1.2, "fov": 62.0},
 	{"back": -0.35, "up": 1.12, "look_up": 1.05, "fov": 74.0},
+	{"back": 0.0, "up": 0.0, "look_up": 0.0, "fov": 70.0}, # 3: araç içi (sürücü koltuğu)
 ]
+const MODE_NAMES := ["YAKIN", "UZAK", "KAPUT", "ARAÇ İÇİ"]
 
 func _ready() -> void:
 	near = 0.08
@@ -52,6 +54,13 @@ func _physics_process(delta: float) -> void:
 	var back: float = float(m["back"]) + clampf(spd / 70.0, 0.0, 1.0) * (0.9 if mode < 2 else 0.0)
 	var up: float = m["up"]
 	var look_up: float = m["look_up"]
+	if mode == 3:
+		var eye := target.cockpit_eye()
+		global_position = target.to_global(eye)
+		_look = target.to_global(eye + Vector3(0, -0.05, 12.0))
+		look_at(_look, target.global_transform.basis.y)
+		fov = lerpf(fov, 70.0 + clampf(spd / 75.0, 0.0, 1.0) * 6.0, clampf(delta * 3.0, 0.0, 1.0))
+		return
 	if mode == 2:
 		global_position = target.global_position - b.z * back + b.y * up
 		_look = target.global_position + b.z * 20.0 + b.y * 0.9

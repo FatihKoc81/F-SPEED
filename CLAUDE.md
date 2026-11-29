@@ -59,6 +59,16 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   two-tone siren by nearest police. Tilt direction auto-fix: `_check_tilt_direction` compares tilt with
   `RaceCar.road_steer()` for 4 s of clear input; mostly opposite → flips `tilt_invert` and saves.
   Validation runs 25 s of chase (police must come within 60 m).
+- 2026-11-29 (1.8.0, owner: "çözünürlük çok yüksek", "gerçek arabalara çok benzesin", "tüm arabaları alacak para", "araç içi kamera",
+  TCL Google TV "uyumlu değil"): quality MAKSİMUM (4) = 1.5× supersampling, ULTRA+ 4096 shadow atlas; cars get 48/32 loft
+  segments on ULTRA+, dark wheel-arch liners, door seams and handles, brake discs, 10-spoke rims (YÜKSEK+). Cars stay
+  original designs described by real-world archetype ("Amerikan muscle car tarzı" …) — no real brand/model replicas
+  (trade dress). START_MONEY 1.500.000 ₺ (all cars + all parts ≈ 1,07 M), existing saves topped up once (`test_bonus`).
+  Camera mode 3 ARAÇ İÇİ: `CarVisual.build_interior` (dash, dim gauges, turning steering wheel `steering_wheel`, A-pillars,
+  headliner, seats, door cards; player only), `RaceCar.cockpit_eye()`; camera name flashes on switch. TV: armeabi-v7a
+  added (32-bit TV userland), `rendering/gl_compatibility/fallback_to_gles`, and `godot/tools/tv_manifest_patch.py`
+  (run by build_android.sh) sets the Vulkan uses-features required=false and turns the main activity's DEFAULT category
+  into LEANBACK_LAUNCHER (Godot's non-gradle export ignores show_in_android_tv), then zipalign + re-sign.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

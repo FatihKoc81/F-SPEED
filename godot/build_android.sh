@@ -53,6 +53,13 @@ export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="fspeed-ci-debug"
 "$GODOT_BIN" --headless --path "$GODOT_PROJECT" --export-debug "Android" "$OUTPUT_APK" --verbose
 test -s "$OUTPUT_APK"
 
+# Google TV uyumu (2026-11-29, TCL Google TV "uyumlu değil"): Vulkan zorunluluğunu kaldır (OpenGL'e düşer), TV ana ekranı
+# kaydı ekle; sonra yeniden hizala ve aynı anahtarla imzala.
+BT_DIR="$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)")"
+python3 -I "$GODOT_PROJECT/tools/tv_manifest_patch.py" "$OUTPUT_APK" "$RUNNER_TEMP/fspeed-tv.apk"
+"$BT_DIR/zipalign" -f -p 4 "$RUNNER_TEMP/fspeed-tv.apk" "$OUTPUT_APK"
+"$BT_DIR/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:fspeed-ci-debug --ks-key-alias fspeeddebug --key-pass pass:fspeed-ci-debug "$OUTPUT_APK"
+
 APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
 [[ -n "$APKSIGNER" ]] || { echo "apksigner missing" >&2; exit 2; }
 "$APKSIGNER" verify --verbose "$OUTPUT_APK"

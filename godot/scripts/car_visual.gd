@@ -239,12 +239,13 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 
 	var body_mi := MeshInstance3D.new()
 	body_mi.name = "Body"
-	body_mi.mesh = _loft(body_secs, 28, expo, false)
+	var hi := GameState.quality >= 3
+	body_mi.mesh = _loft(body_secs, 48 if hi else 28, expo, false)
 	body_mi.material_override = paint
 	root.add_child(body_mi)
 	var cabin := MeshInstance3D.new()
 	cabin.name = "Cabin"
-	cabin.mesh = _loft(cab_secs, 20, 3.0, true)
+	cabin.mesh = _loft(cab_secs, 32 if hi else 20, 3.0, true)
 	cabin.material_override = glass
 	root.add_child(cabin)
 	# Gövde renginde tavan paneli (A/C sütunları hissi)
@@ -341,6 +342,35 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		nl.position = Vector3(0, 0.05, 0)
 		nl.shadow_enabled = false
 		root.add_child(nl)
+	# Gerçekçilik ayrıntıları: koyu çamurluk içleri, kapı çizgileri ve kolları
+	var liner := StandardMaterial3D.new()
+	liner.albedo_color = Color(0.015, 0.015, 0.018)
+	liner.roughness = 0.95
+	for wp: Vector3 in [Vector3(0.9, 0.35, 1.38), Vector3(-0.9, 0.35, 1.38), Vector3(0.92, 0.35, -1.33), Vector3(-0.92, 0.35, -1.33)]:
+		var arch := MeshInstance3D.new()
+		var am := CylinderMesh.new()
+		am.top_radius = 0.43
+		am.bottom_radius = 0.43
+		am.height = 0.26
+		am.radial_segments = 24
+		arch.mesh = am
+		arch.material_override = liner
+		arch.rotation = Vector3(0, 0, PI * 0.5)
+		arch.position = wp
+		arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(arch)
+	var seam := StandardMaterial3D.new()
+	seam.albedo_color = Color(0.02, 0.02, 0.025)
+	var cab_shift: float = body.get("cab", 0.0)
+	for sx: float in [-1.0, 1.0]:
+		for zz: float in [0.95 + cab_shift, -0.72 + cab_shift]:
+			var sec := _section_at(body_secs, zz)
+			_box(root, Vector3(0.012, maxf(sec[2] - sec[1] - 0.12, 0.1), 0.012), Vector3(sx * (sec[0] + 0.002), (sec[1] + sec[2]) * 0.5 + 0.03, zz), seam, Vector3.ZERO, false)
+		var hs := _section_at(body_secs, -0.45 + cab_shift)
+		_box(root, Vector3(0.025, 0.035, 0.18), Vector3(sx * (hs[0] + 0.01), hs[2] - 0.12, -0.45 + cab_shift), chrome, Vector3.ZERO, false)
+	var interior := {}
+	if with_lights:
+		interior = build_interior(root, body_secs, cab_secs, body, paint)
 	var lights := {}
 	if with_lights:
 		for sx: float in [-0.6, 0.6]:
@@ -373,7 +403,89 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	var ex_scaled: Array[Vector3] = []
 	for e in exhausts:
 		ex_scaled.append(e * sc)
-	return {"paint": paint, "tail": tail, "exhausts": ex_scaled, "lights": lights}
+	return {"paint": paint, "tail": tail, "exhausts": ex_scaled, "lights": lights, "steering_wheel": interior.get("wheel")}
+
+## Araç içi (yalnız oyuncu): torpido, gösterge ışığı, dönen direksiyon simidi, A sütunları, tavan döşemesi, kapılar, koltuklar.
+## Sürücü solda (+X). Kabin camı dışa dönük olduğu için içeriden şeffaf görünür.
+static func build_interior(root: Node3D, body_secs: Array, cab_secs: Array, body: Dictionary, paint: Material) -> Dictionary:
+	var cs: float = body.get("cab", 0.0)
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.035, 0.036, 0.04)
+	dark.roughness = 0.75
+	var leather := StandardMaterial3D.new()
+	leather.albedo_color = Color(0.08, 0.06, 0.055)
+	leather.roughness = 0.6
+	var alu := StandardMaterial3D.new()
+	alu.albedo_color = Color(0.6, 0.62, 0.66)
+	alu.metallic = 0.9
+	alu.roughness = 0.3
+	var base_y: float = _section_at(body_secs, 0.6 + cs)[2]
+	# Torpido ve gösterge
+	_box(root, Vector3(1.62, 0.2, 0.5), Vector3(0, base_y - 0.02, 0.62 + cs), dark, Vector3(deg_to_rad(-8), 0, 0), false)
+	_box(root, Vector3(0.44, 0.13, 0.04), Vector3(0.38, base_y + 0.09, 0.45 + cs), _glow(Color(0.05, 0.18, 0.3), 0.5), Vector3(deg_to_rad(-20), 0, 0), false)
+	_box(root, Vector3(0.12, 0.07, 0.03), Vector3(0.38, base_y + 0.1, 0.43 + cs), _glow(Color(1.0, 0.45, 0.12), 0.9), Vector3(deg_to_rad(-20), 0, 0), false)
+	_box(root, Vector3(0.26, 0.14, 0.03), Vector3(0.0, base_y + 0.03, 0.5 + cs), _glow(Color(0.04, 0.06, 0.1), 0.4), Vector3(deg_to_rad(-25), 0, 0), false)
+	# Orta konsol, koltuklar, kapı panelleri
+	_box(root, Vector3(0.22, 0.2, 1.1), Vector3(0, base_y - 0.22, -0.05 + cs), dark, Vector3.ZERO, false)
+	for sx: float in [0.38, -0.38]:
+		_box(root, Vector3(0.5, 0.12, 0.55), Vector3(sx, base_y - 0.3, -0.35 + cs), leather, Vector3.ZERO, false)
+		_box(root, Vector3(0.5, 0.65, 0.12), Vector3(sx, base_y + 0.03, -0.66 + cs), leather, Vector3(deg_to_rad(12), 0, 0), false)
+	for sx: float in [-1.0, 1.0]:
+		var ds := _section_at(body_secs, -0.1 + cs)
+		_box(root, Vector3(0.05, 0.32, 1.5), Vector3(sx * (ds[0] - 0.1), base_y - 0.12, -0.1 + cs), dark, Vector3.ZERO, false)
+	# A sütunları (gövde renginde) ve tavan döşemesi
+	var front_z: float = cab_secs[1][0]
+	var top_z: float = cab_secs[3][0]
+	var fs := _section_at(cab_secs, front_z)
+	var ts := _section_at(cab_secs, top_z)
+	for sx: float in [-1.0, 1.0]:
+		var a := Vector3(sx * fs[0] * 0.98, fs[1] + 0.02, front_z)
+		var b := Vector3(sx * ts[0] * 0.95, ts[2] - 0.03, top_z)
+		var pillar := MeshInstance3D.new()
+		var pm := BoxMesh.new()
+		pm.size = Vector3(0.05, 0.04, a.distance_to(b))
+		pillar.mesh = pm
+		pillar.material_override = dark
+		root.add_child(pillar)
+		pillar.position = (a + b) * 0.5
+		pillar.look_at_from_position(pillar.position, b, Vector3.UP)
+	var roof_y: float = _section_at(cab_secs, -0.4 + cs)[2] - 0.035
+	_box(root, Vector3(1.25, 0.025, 1.3), Vector3(0, roof_y, -0.5 + cs), dark, Vector3.ZERO, false)
+	_box(root, Vector3(0.26, 0.06, 0.03), Vector3(0, roof_y - 0.06, top_z + 0.02), dark, Vector3.ZERO, false)
+	# Direksiyon simidi: kolon eğimli; "Turn" düğümü direksiyonla döner
+	var column := Node3D.new()
+	column.position = Vector3(0.38, base_y + 0.06, 0.3 + cs)
+	column.rotation = Vector3(deg_to_rad(68), 0, 0)
+	root.add_child(column)
+	var turn := Node3D.new()
+	turn.name = "Turn"
+	column.add_child(turn)
+	var rim := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.165
+	tm.outer_radius = 0.195
+	tm.rings = 32
+	rim.mesh = tm
+	rim.material_override = leather
+	turn.add_child(rim)
+	for a2: float in [0.0, PI * 0.5, PI]:
+		var sp := MeshInstance3D.new()
+		var sb := BoxMesh.new()
+		sb.size = Vector3(0.16, 0.02, 0.035)
+		sp.mesh = sb
+		sp.material_override = alu
+		sp.position = Vector3(cos(a2) * 0.09, 0, sin(a2) * 0.09)
+		sp.rotation = Vector3(0, -a2, 0)
+		turn.add_child(sp)
+	var hub := MeshInstance3D.new()
+	var hc := CylinderMesh.new()
+	hc.top_radius = 0.06
+	hc.bottom_radius = 0.06
+	hc.height = 0.04
+	hub.mesh = hc
+	hub.material_override = dark
+	turn.add_child(hub)
+	return {"wheel": turn}
 
 ## Tekerlek görseli (lastik + jant + kaliper); VehicleWheel3D'nin çocuğu olarak döner.
 static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Color) -> void:
@@ -389,7 +501,7 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	tm.top_radius = radius
 	tm.bottom_radius = radius
 	tm.height = 0.27
-	tm.radial_segments = 32
+	tm.radial_segments = 48 if GameState.quality >= 3 else 32
 	tire.mesh = tm
 	tire.material_override = rubber
 	tire.rotation = Vector3(0, 0, PI * 0.5)
@@ -416,13 +528,29 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	hub.rotation = Vector3(0, 0, PI * 0.5)
 	hub.position = Vector3(side * 0.145, 0, 0)
 	wheel.add_child(hub)
-	for k in 5:
+	# Fren diski (jantların arkasında)
+	var disc_m := StandardMaterial3D.new()
+	disc_m.albedo_color = Color(0.45, 0.46, 0.48)
+	disc_m.metallic = 0.8
+	disc_m.roughness = 0.35
+	var brake := MeshInstance3D.new()
+	var bdm := CylinderMesh.new()
+	bdm.top_radius = radius * 0.56
+	bdm.bottom_radius = radius * 0.56
+	bdm.height = 0.025
+	brake.mesh = bdm
+	brake.material_override = disc_m
+	brake.rotation = Vector3(0, 0, PI * 0.5)
+	brake.position = Vector3(side * 0.1, 0, 0)
+	wheel.add_child(brake)
+	var n_spokes := 10 if GameState.quality >= 2 else 5
+	for k in n_spokes:
 		var spoke := MeshInstance3D.new()
 		var sm := BoxMesh.new()
 		sm.size = Vector3(0.03, radius * 0.62, 0.055)
 		spoke.mesh = sm
 		spoke.material_override = rim
-		var a := TAU * k / 5.0
+		var a := TAU * k / float(n_spokes)
 		spoke.position = Vector3(side * 0.142, cos(a) * radius * 0.33, sin(a) * radius * 0.33)
 		spoke.rotation = Vector3(-a, 0, 0)
 		wheel.add_child(spoke)
