@@ -38,8 +38,12 @@ const CONTROL_PAD := 2
 var control: int = CONTROL_WHEEL
 ## Direksiyon hassasiyeti (sahip: "az çevirince çok dönüyor"): 0 düşük, 1 orta, 2 yüksek
 var steer_sens: int = 1
-const STEER_SENS := [0.6, 0.8, 1.0]
+## Sürüş yardımı: 0 kapalı, 1 orta, 2 yüksek (varsayılan yüksek; sahip: "yolda tutamıyorum")
+var assist: int = 2
+const STEER_SENS := [0.7, 0.85, 1.0]
 var _tilt_zero := 0.0
+## Jiroskop yönü ters mi (telefona göre değişebilir; menüden seçilir)
+var tilt_invert := false
 var _tilt_smooth := 0.0
 var best_lap: float = 0.0
 var best_race: float = 0.0
@@ -169,10 +173,18 @@ func cycle_weather() -> void:
 	save_data()
 
 func control_name() -> String:
+	if control == CONTROL_TILT and tilt_invert:
+		return "JİROSKOP (TERS)"
 	return ["DİREKSİYON", "JİROSKOP", "OYUN KOLU"][clampi(control, 0, 2)]
 
+## Döngü: DİREKSİYON → JİROSKOP → JİROSKOP (TERS) → OYUN KOLU
 func cycle_control() -> void:
-	control = (control + 1) % 3
+	if control == CONTROL_TILT and not tilt_invert:
+		tilt_invert = true
+	else:
+		if control == CONTROL_TILT:
+			tilt_invert = false
+		control = (control + 1) % 3
 	save_data()
 
 func sens_name() -> String:
@@ -180,6 +192,13 @@ func sens_name() -> String:
 
 func cycle_sens() -> void:
 	steer_sens = (steer_sens + 1) % 3
+	save_data()
+
+func assist_name() -> String:
+	return ["KAPALI", "ORTA", "YÜKSEK"][clampi(assist, 0, 2)]
+
+func cycle_assist() -> void:
+	assist = (assist + 2) % 3
 	save_data()
 
 func steer_scale() -> float:
@@ -197,7 +216,7 @@ func tilt_roll() -> float:
 		g = Input.get_accelerometer()
 	if g.length() < 1.0:
 		return 0.0
-	return asin(clampf(g.x / g.length(), -1.0, 1.0))
+	return asin(clampf(g.x / g.length(), -1.0, 1.0)) * (-1.0 if tilt_invert else 1.0)
 
 ## Yarış başında telefonun o anki duruşu düz kabul edilir.
 func calibrate_tilt() -> void:
@@ -207,12 +226,13 @@ func calibrate_tilt() -> void:
 ## Jiroskop direksiyonu -1..1: 30° yatırma tam dönüş, küçük titremeler ölü bölgede.
 func tilt_steer(delta: float) -> float:
 	var a := tilt_roll() - _tilt_zero
-	var v := clampf(a / deg_to_rad(30.0), -1.0, 1.0)
-	if absf(v) < 0.05:
+	# 40° tam dönüş, %8 ölü bölge, titremeye karşı yumuşatma (sahip: "jiroskop çok kötü")
+	var v := clampf(a / deg_to_rad(40.0), -1.0, 1.0)
+	if absf(v) < 0.08:
 		v = 0.0
 	else:
-		v = signf(v) * (absf(v) - 0.05) / 0.95
-	_tilt_smooth = lerpf(_tilt_smooth, v, clampf(delta * 12.0, 0.0, 1.0))
+		v = signf(v) * (absf(v) - 0.08) / 0.92
+	_tilt_smooth = lerpf(_tilt_smooth, v, clampf(delta * 7.0, 0.0, 1.0))
 	return _tilt_smooth
 
 func cycle_quality() -> void:
@@ -270,6 +290,8 @@ func load_data() -> void:
 	wins = int(cfg.get_value("records", "wins", 0))
 	races = int(cfg.get_value("records", "races", 0))
 	control = int(cfg.get_value("settings", "control", CONTROL_WHEEL))
+	assist = int(cfg.get_value("settings", "assist", 2))
+	tilt_invert = bool(cfg.get_value("settings", "tilt_invert", false))
 	weather = int(cfg.get_value("settings", "weather", WEATHER_CLEAR))
 	money = int(cfg.get_value("garage", "money", 8000))
 	car_id = str(cfg.get_value("garage", "car", "kivilcim"))
@@ -287,6 +309,8 @@ func save_data() -> void:
 	cfg.set_value("car", "paint", paint_index)
 	cfg.set_value("settings", "quality", quality)
 	cfg.set_value("settings", "control", control)
+	cfg.set_value("settings", "assist", assist)
+	cfg.set_value("settings", "tilt_invert", tilt_invert)
 	cfg.set_value("settings", "weather", weather)
 	cfg.set_value("garage", "money", money)
 	cfg.set_value("garage", "car", car_id)

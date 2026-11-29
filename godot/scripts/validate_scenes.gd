@@ -198,6 +198,25 @@ func _run() -> void:
 			failures.append("%s devrik" % c.driver_name)
 	if player.best_lap <= 0.0 or player.best_lap > 70.0:
 		failures.append("Tur süresi beklenmedik: %.2f" % player.best_lap)
+	# Sürüş yardımı: oyuncu direksiyona hiç dokunmadan tam gaz giderse araç yolda kalmalı (sahip: "yolda tutamıyorum")
+	player.autopilot = false
+	Input.action_press("throttle", 1.0)
+	var start_prog: float = player.progress()
+	var wall := 0
+	var worst_lat := 0.0
+	var af := 25 * 120
+	for f2 in af:
+		await physics_frame
+		if player._scrape_time > 0.0:
+			wall += 1
+		worst_lat = maxf(worst_lat, absf(race.track.lateral_offset(player.global_position, player.track_idx)))
+	Input.action_release("throttle")
+	var gained: float = (player.progress() - start_prog) * 2.0
+	print("ASSIST: 25 sn elsiz sürüş %.0f m, duvar temas %.1f%%, en çok yanal %.1f m" % [gained, 100.0 * wall / af, worst_lat])
+	if gained < 700.0:
+		failures.append("Sürüş yardımı: elsiz sürüşte araç ilerleyemedi (%.0f m)" % gained)
+	if wall > af * 0.08:
+		failures.append("Sürüş yardımı: araç duvara sürtünüyor (%%%.1f)" % (100.0 * wall / af))
 	if failures.size() > 0:
 		_fail(failures)
 		return

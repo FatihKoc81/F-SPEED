@@ -30,6 +30,12 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   yaw assist uses the same curved value. Tilt: `Input.get_gravity()` (accelerometer fallback) roll angle, calibrated when the
   countdown starts, 30° = full lock, 5 % dead zone; the wheel then only shows the tilt. OYUN KOLU hides all touch controls.
   Tilt direction assumes Godot's Android sensor values (gravity pointing down, screen axes); not yet checked on a device.
+- Driving assist (owner 2026-11-29 after 1.5.0: "Direksiyon kötü, jiroskop çok kötü, yolda tutamıyorum"): `RaceCar._driving_assist`
+  — with little player input the car aligns to the track ahead at its current lane (kept ≥1 m from the edge), fading out as
+  input grows; outward steer near the wall is cut; yaw-rate damping and stronger lateral grip for the player.
+  `GameState.assist` YARDIM KAPALI/ORTA/YÜKSEK (default YÜKSEK, menu). Player curve now ^1.4, sensitivity 0.7/0.85/1.0,
+  faster steer rate. Tilt: 40° full lock, 8 % dead zone, smoother; KONTROL cycle adds JİROSKOP (TERS) (`tilt_invert`).
+  Validation: 25 s hands-off full throttle must cover ≥700 m with <8 % wall contact (was 1228 m, 0 %).
 - Cars and garage (owner 2026-11-29, phase 1 of "Need for Speed gibi" — original cars only, no real brands/models):
   `scripts/cars.gd` (`CarCatalog`): 7 cars D→S class (KIVILCIM S free … EFSANE ZERO 180.000 ₺) with stats (top m/s, power,
   grip, steer, nitro, mass) and body shape params (L/W/H scale, cabin shift/height, nose, tail, expo, default wing); rims,

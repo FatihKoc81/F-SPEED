@@ -292,12 +292,14 @@ func _physics_process(delta: float) -> void:
 	var max_steer := lerpf(0.50, 0.075, clampf(speed / 55.0, 0.0, 1.0)) * steer_mult
 	if in_handbrake:
 		max_steer = maxf(max_steer, 0.42)
-	# Oyuncu: küçük çevirmede az, sonuna doğru çok döner (eğri) ve hassasiyet ayarı (sahip: "az çevirince çok dönüyor")
-	var s_in := signf(in_steer) * pow(absf(in_steer), 2.0) * GameState.steer_scale()
+	# Oyuncu: hafif eğri (küçük çevirmede az) ve hassasiyet ayarı; sürüş yardımı (sahip 2026-11-29: "yolda tutamıyorum")
+	var s_in := signf(in_steer) * pow(absf(in_steer), 1.4) * GameState.steer_scale()
 	if is_ai or autopilot:
 		s_in = in_steer
+	else:
+		s_in = _driving_assist(s_in)
 	var target := -s_in * max_steer
-	steer_angle = move_toward(steer_angle, target, delta * (2.2 if absf(target) > absf(steer_angle) else 4.5))
+	steer_angle = move_toward(steer_angle, target, delta * (3.0 if absf(target) > absf(steer_angle) else 5.0))
 	steering = steer_angle
 	# Nitro
 	nitro_active = in_nitro and nitro > 0.02 and in_throttle > 0.1 and not is_finished
@@ -336,12 +338,16 @@ func _physics_process(delta: float) -> void:
 	# Arcade yardımları
 	var on_ground := _grounded()
 	if on_ground:
-		var assist := 2.6 if not in_handbrake else 0.55
+		var player_drive := not (is_ai or autopilot)
+		var assist := (2.6 if not player_drive else 2.6 + 0.8 * GameState.assist) if not in_handbrake else 0.55
 		apply_central_force(-b.x * lateral_speed * mass * assist * clampf(speed / 12.0, 0.2, 1.0) * 0.5)
 		apply_central_force(-b.y * speed * speed * 2.2)
 		# Virajda dönüşü destekleyen hafif yaw momenti
 		var yaw := -s_in * clampf(speed / 25.0, 0.0, 1.0) * mass * (1.6 if in_handbrake else (0.9 if is_ai or autopilot else 0.45))
 		apply_torque(b.y * yaw * signf(forward_speed + 0.01))
+		# Oyuncu: savrulmayı önleyen dönme sönümü (drift/el freni hariç)
+		if player_drive and not in_handbrake and GameState.assist > 0:
+			apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 0.55 * GameState.assist * clampf(speed / 20.0, 0.0, 1.0))
 	apply_central_force(-vel * speed * 0.34)
 	_update_audio_state(delta)
 	_recover(delta)
@@ -462,6 +468,31 @@ func _recover(delta: float) -> void:
 # ---------------------------------------------------------------- yapay zekâ
 
 var ai_neighbors: Array = []
+
+## Sürüş yardımı (oyuncu): parmak/telefon az çevrildiğinde araç yolun gidişine göre kendini hizalar, duvara yaklaşınca
+## içeri döner. Oyuncunun girdisi büyüdükçe yardım azalır (tam çevirmede tamamen oyuncu). GameState.assist 0 kapalı, 1 orta, 2 yüksek.
+## Dönüş: s_in cinsinden (AI ile aynı işaret, + = sağa).
+func _driving_assist(s_in: float) -> float:
+	var level := GameState.assist
+	if level <= 0 or track_idx < 0 or speed < 4.0 or in_handbrake:
+		return s_in
+	var look := int((8.0 + speed * 0.45) / Track.SPACING)
+	var ti := track.widx(track_idx + look)
+	# Oyuncunun şeridini koru; yol kenarına 1,2 m'den fazla yaklaşma
+	var lat := clampf(track.lateral_offset(global_position, track_idx), -5.0, 5.0)
+	var target := track.points[ti] + track.rights[ti] * lat
+	var to := target - global_position
+	var b := global_transform.basis
+	var ang := atan2(to.dot(b.x), to.dot(b.z))
+	var auto := clampf(-ang * 2.2, -1.0, 1.0)
+	var k := 0.45 if level == 1 else 0.8
+	var free := 1.0 - clampf(absf(s_in) * 1.6, 0.0, 1.0)
+	var out := s_in + auto * k * free
+	# Duvar koruması: yolun kenarındayken dışarı doğru çevirme kısılır
+	var cur_lat := track.lateral_offset(global_position, track_idx)
+	if absf(cur_lat) > 5.4 and signf(out) == signf(-cur_lat) * -1.0:
+		out *= 0.4
+	return clampf(out, -1.0, 1.0)
 
 func _ai_drive(delta: float) -> void:
 	var n := track.count()

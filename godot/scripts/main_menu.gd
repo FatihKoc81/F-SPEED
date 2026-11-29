@@ -8,6 +8,7 @@ var _angle := 0.0
 var _quality_btn: Button
 var _control_btn: Button
 var _sens_btn: Button
+var _assist_btn: Button
 var _laps_btn: Button
 var _rivals_btn: Button
 var _weather_btn: Button
@@ -230,12 +231,15 @@ func _build_ui() -> void:
 	var row3 := HBoxContainer.new()
 	row3.add_theme_constant_override("separation", 14)
 	col.add_child(row3)
-	_control_btn = _menu_button("", 28, Vector2(303, 80), Color(1.0, 0.62, 0.15))
+	_control_btn = _menu_button("", 22, Vector2(250, 80), Color(1.0, 0.62, 0.15))
 	_control_btn.pressed.connect(func(): GameState.cycle_control(); _refresh())
 	row3.add_child(_control_btn)
-	_sens_btn = _menu_button("", 28, Vector2(303, 80), Color(1.0, 0.62, 0.15))
+	_sens_btn = _menu_button("", 22, Vector2(176, 80), Color(1.0, 0.62, 0.15))
 	_sens_btn.pressed.connect(func(): GameState.cycle_sens(); _refresh())
 	row3.add_child(_sens_btn)
+	_assist_btn = _menu_button("", 22, Vector2(176, 80), Color(0.5, 1.0, 0.6))
+	_assist_btn.pressed.connect(func(): GameState.cycle_assist(); _refresh())
+	row3.add_child(_assist_btn)
 	_stats = Label.new()
 	_stats.add_theme_font_override("font", GameState.ui_font(700))
 	_stats.add_theme_font_size_override("font_size", 28)
@@ -272,8 +276,9 @@ func _refresh() -> void:
 	_rivals_btn.text = "RAKİP: %d" % GameState.rivals
 	_quality_btn.text = "GRAFİK: " + GameState.quality_name()
 	_weather_btn.text = GameState.weather_name()
-	_control_btn.text = "KONTROL: " + GameState.control_name()
-	_sens_btn.text = "HASSASİYET: " + GameState.sens_name()
+	_control_btn.text = "KONTROL\n" + GameState.control_name()
+	_sens_btn.text = "HASSASİYET\n" + GameState.sens_name()
+	_assist_btn.text = "YARDIM\n" + GameState.assist_name()
 	_stats.text = "%s  ·  %s ₺  ·  En iyi tur %s  ·  Galibiyet %d / %d" % [GameState.car()["name"], GameState.format_money(GameState.money),
 		GameState.format_time(GameState.best_lap), GameState.wins, GameState.races]
 
