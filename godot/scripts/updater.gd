@@ -1,0 +1,187 @@
+class_name Updater
+extends CanvasLayer
+## Uygulama içi güncelleme (sahip 2026-11-29: "tıpkı APEX'te olduğu gibi"): GitHub'daki F-SPEED sürümlerine bakar; APK'sı olan
+## ve gövdesinde "versionCode=N" (N > bu sürüm) yazan sürüm varsa APEX/ARENA tarzı kart gösterir: İNDİR VE KUR / ŞİMDİ DEĞİL.
+## İndirme oyun içinde (yüzde ve çubuk), sonra Android kurulum ekranı açılır (Godot dosyayı FileProvider ile verir).
+## Hesap kısıtlıyken GitHub 404 döner; kart çıkmaz.
+
+const RELEASES_URL := "https://api.github.com/repos/FatihKoc81/F-SPEED/releases?per_page=20"
+const APK_PATH := "user://fspeed-update.apk"
+
+var _http: HTTPRequest
+var _dl: HTTPRequest
+var _panel: PanelContainer
+var _msg: Label
+var _bar: ProgressBar
+var _ok: Button
+var _no: Button
+var _apk_url := ""
+var _new_name := ""
+var _state := "idle" # idle, offer, downloading, ready
+static var checked_once := false
+
+func _ready() -> void:
+	layer = 20
+	_http = HTTPRequest.new()
+	_http.timeout = 15.0
+	add_child(_http)
+	_http.request_completed.connect(_on_releases)
+	_dl = HTTPRequest.new()
+	_dl.download_file = APK_PATH
+	_dl.use_threads = true
+	add_child(_dl)
+	_dl.request_completed.connect(_on_downloaded)
+	_build_card()
+	if not checked_once and OS.has_feature("android"):
+		checked_once = true
+		check()
+
+func check() -> void:
+	_http.request(RELEASES_URL, ["Accept: application/vnd.github+json", "User-Agent: F-SPEED"])
+
+func _on_releases(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		return
+	var list = JSON.parse_string(body.get_string_from_utf8())
+	if not list is Array:
+		return
+	var best := 0
+	for rel in list:
+		if not rel is Dictionary or rel.get("draft", false):
+			continue
+		var m := RegEx.create_from_string("versionCode=(\\d+)").search(str(rel.get("body", "")))
+		if m == null:
+			continue
+		var vc := int(m.get_string(1))
+		if vc <= GameState.VERSION_CODE or vc <= best:
+			continue
+		for a in rel.get("assets", []):
+			if str(a.get("name", "")).to_lower().ends_with(".apk"):
+				best = vc
+				_apk_url = str(a.get("browser_download_url", ""))
+				_new_name = str(rel.get("name", "yeni sürüm"))
+	if best > 0 and _apk_url != "":
+		_show_offer()
+
+func _build_card() -> void:
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0.01, 0.03, 0.6)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.visible = false
+	shade.name = "Shade"
+	add_child(shade)
+	_panel = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.09, 0.2, 0.98)
+	sb.border_color = Color(0.25, 0.55, 1.0)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(24)
+	sb.set_content_margin_all(36)
+	_panel.add_theme_stylebox_override("panel", sb)
+	_panel.position = Vector2(480, 300)
+	_panel.custom_minimum_size = Vector2(960, 0)
+	_panel.visible = false
+	add_child(_panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 22)
+	_panel.add_child(col)
+	var title := Label.new()
+	title.text = "F-SPEED güncellemesi"
+	title.add_theme_font_override("font", GameState.ui_font(900, true))
+	title.add_theme_font_size_override("font_size", 46)
+	col.add_child(title)
+	_msg = Label.new()
+	_msg.add_theme_font_override("font", GameState.ui_font(600))
+	_msg.add_theme_font_size_override("font_size", 30)
+	_msg.add_theme_color_override("font_color", Color(0.8, 0.85, 0.95))
+	_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_msg)
+	_bar = ProgressBar.new()
+	_bar.min_value = 0
+	_bar.max_value = 100
+	_bar.show_percentage = false
+	_bar.custom_minimum_size = Vector2(0, 16)
+	_bar.visible = false
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.1, 0.14, 0.25)
+	bg.set_corner_radius_all(8)
+	var fg := StyleBoxFlat.new()
+	fg.bg_color = Color(0.25, 0.55, 1.0)
+	fg.set_corner_radius_all(8)
+	_bar.add_theme_stylebox_override("background", bg)
+	_bar.add_theme_stylebox_override("fill", fg)
+	col.add_child(_bar)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	col.add_child(row)
+	_ok = Button.new()
+	_ok.custom_minimum_size = Vector2(420, 84)
+	RaceHUD.style_button(_ok, 30, Color(0.3, 0.6, 1.0))
+	_ok.pressed.connect(_on_ok)
+	row.add_child(_ok)
+	_no = Button.new()
+	_no.text = "ŞİMDİ DEĞİL"
+	_no.custom_minimum_size = Vector2(380, 84)
+	RaceHUD.style_button(_no, 30, Color(0.6, 0.63, 0.7))
+	_no.pressed.connect(_close)
+	row.add_child(_no)
+
+func _show_offer() -> void:
+	_state = "offer"
+	_msg.text = "%s indirilsin ve kurulsun mu?" % (_new_name if _new_name.begins_with("F-SPEED") else "F-SPEED " + _new_name)
+	_ok.text = "İNDİR VE KUR"
+	_ok.disabled = false
+	_bar.visible = false
+	get_node("Shade").visible = true
+	_panel.visible = true
+	_ok.grab_focus()
+
+func _close() -> void:
+	if _state == "downloading":
+		_dl.cancel_request()
+	_state = "idle"
+	_panel.visible = false
+	get_node("Shade").visible = false
+
+func _on_ok() -> void:
+	match _state:
+		"offer":
+			_state = "downloading"
+			_ok.disabled = true
+			_bar.visible = true
+			_bar.value = 0
+			var err := _dl.request(_apk_url, ["User-Agent: F-SPEED"])
+			if err != OK:
+				_fail()
+		"ready":
+			_install()
+
+func _process(_d: float) -> void:
+	if _state == "downloading":
+		var total := _dl.get_body_size()
+		var got := _dl.get_downloaded_bytes()
+		var pct := int(100.0 * got / total) if total > 0 else 0
+		_bar.value = pct
+		_ok.text = "İNDİRİLİYOR %%%d" % pct
+
+func _on_downloaded(result: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		_fail()
+		return
+	_state = "ready"
+	_bar.value = 100
+	_ok.text = "KUR"
+	_ok.disabled = false
+	_ok.grab_focus()
+	_install()
+
+func _install() -> void:
+	# Bilinmeyen kaynak izni yoksa Android önce izin ekranını gösterir; izin verilince KUR'a tekrar basılır.
+	if OS.shell_open(ProjectSettings.globalize_path(APK_PATH)) != OK:
+		_msg.text = "Kurulum ekranı açılamadı. Ayarlar → Uygulamalar → F-SPEED → Bilinmeyen uygulamaları yükle iznini verip KUR'a basın."
+
+func _fail() -> void:
+	_state = "offer"
+	_ok.disabled = false
+	_ok.text = "TEKRAR DENE"
+	_msg.text = "İndirilemedi. İnternet bağlantısını kontrol edip tekrar deneyin."

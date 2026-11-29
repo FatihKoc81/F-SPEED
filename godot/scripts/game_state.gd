@@ -2,6 +2,9 @@ extends Node
 ## Oyun durumu: seçilen mod, araç rengi, grafik kalitesi ve kayıtlı rekorlar.
 
 const SAVE_PATH := "user://fspeed.cfg"
+## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
+const VERSION_CODE := 13
+const VERSION_NAME := "1.9.0"
 
 const MODE_RACE := "race"
 const MODE_FREE := "free"

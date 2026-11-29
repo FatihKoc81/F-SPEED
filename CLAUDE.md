@@ -84,6 +84,16 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   `content_scale_factor` = h/1080 so the 1920x1080 UI layout is kept, MSAA/FXAA off (2x only on ULTRA+), small shadow
   atlas, no positional shadows, menu spot shadows off; first launch on such a device sets DÜŞÜK (`tv_tuned`).
   Software-render check (xvfb, llvmpipe): race 1.1 fps → 5.3 fps. Real TV fps unknown.
+- 1.9.0 (owner: "uygulama içi güncelleme, tıpkı APEX gibi" + "Logo bu olsun" with their own image): `scripts/updater.gd`
+  (`Updater`, added by the main menu, checks once per launch on Android) reads GitHub releases of FatihKoc81/F-SPEED,
+  takes the highest `versionCode=N` in a release body (CI now writes it from export_presets) above
+  `GameState.VERSION_CODE` that has an .apk asset, shows the APEX/ARENA-style card (İNDİR VE KUR / ŞİMDİ DEĞİL,
+  İNDİRİLİYOR %N bar), downloads with HTTPRequest to user://fspeed-update.apk and opens it with `OS.shell_open`
+  (Godot 4.3 serves file paths through its FileProvider). Permissions INTERNET + REQUEST_INSTALL_PACKAGES. Keep
+  `VERSION_CODE/VERSION_NAME` equal to export_presets (build_android.sh fails otherwise). While the GitHub account is
+  flagged the API 404s and no card appears. Icons come from the owner's logo `assets/fspeed_logo_source.png`
+  (`tools/owner_logo.py`: rounded full icon, adaptive foreground in the safe zone over a blurred background,
+  monochrome from its bright parts). Menu corner shows the version.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

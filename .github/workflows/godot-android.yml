@@ -83,12 +83,17 @@ jobs:
           GODOT_BIN=godot ANDROID_HOME="$ANDROID_HOME" RUNNER_TEMP="$RUNNER_TEMP" godot/build_android.sh
           cp F-SPEED-GODOT.apk F-SPEED-Android.apk
 
+      - name: Read version code
+        id: ver
+        shell: bash
+        run: echo "code=$(grep '^version/code=' godot/export_presets.cfg | head -1 | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+
       - name: Publish APK release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: godot-android-latest
           name: F-SPEED Godot 3D Android (yatay)
-          body: "Godot 4.3 yerel 3D Android APK, yatay ekran. Paket: com.fatihkoc.fspeed. Commit ${{ github.sha }}."
+          body: "Godot 4.3 yerel 3D Android APK, yatay ekran. Paket: com.fatihkoc.fspeed. versionCode=${{ steps.ver.outputs.code }}. Commit ${{ github.sha }}."
           files: F-SPEED-Android.apk
           make_latest: true
           fail_on_unmatched_files: true

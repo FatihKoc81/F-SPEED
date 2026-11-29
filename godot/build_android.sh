@@ -16,6 +16,11 @@ command -v keytool >/dev/null || { echo "JDK keytool missing" >&2; exit 2; }
 [[ -n "$ANDROID_HOME" && -d "$ANDROID_HOME" ]] || { echo "ANDROID_HOME invalid: $ANDROID_HOME" >&2; exit 2; }
 [[ -s "$KEYSTORE" ]] || { echo "Debug keystore missing: $KEYSTORE" >&2; exit 2; }
 
+# Oyundaki sürüm sabiti dışa aktarım sürümüyle aynı olmalı (uygulama içi güncelleme bunu karşılaştırır)
+PRESET_CODE="$(grep '^version/code=' "$GODOT_PROJECT/export_presets.cfg" | head -1 | cut -d= -f2)"
+GAME_CODE="$(grep '^const VERSION_CODE := ' "$GODOT_PROJECT/scripts/game_state.gd" | awk '{print $4}')"
+[[ "$PRESET_CODE" == "$GAME_CODE" ]] || { echo "Sürüm uyuşmuyor: export $PRESET_CODE, oyun $GAME_CODE" >&2; exit 2; }
+
 keytool -list -keystore "$KEYSTORE" -storetype PKCS12 -storepass fspeed-ci-debug -alias fspeeddebug >/dev/null
 
 GODOT_VERSION="$("$GODOT_BIN" --version)"

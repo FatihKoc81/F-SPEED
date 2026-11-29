@@ -260,6 +260,7 @@ func _build_ui() -> void:
 	col.add_child(hint)
 	_build_garage(root)
 	_build_diag(root)
+	add_child(Updater.new())
 	Input.joy_connection_changed.connect(func(_d, _c): _diag_refresh())
 	_refresh()
 	if GameState.pad_active:
@@ -437,7 +438,7 @@ func _diag_refresh() -> void:
 	var names := []
 	for d in pads:
 		names.append("%d:%s" % [d, Input.get_joy_name(d)])
-	_diag.text = "KOL: %s\nSON GİRİŞ: %s" % ["bağlı değil" if pads.is_empty() else ", ".join(names), _diag_last]
+	_diag.text = "F-SPEED %s  ·  KOL: %s\nSON GİRİŞ: %s" % [GameState.VERSION_NAME, "bağlı değil" if pads.is_empty() else ", ".join(names), _diag_last]
 
 func _input(event: InputEvent) -> void:
 	var t := ""

@@ -242,6 +242,20 @@ func _run() -> void:
 			failures.append("Trafik aracı devrik")
 			break
 	gs.mode = "race"
+	# Uygulama içi güncelleme: yeni versionCode'lu APK sürümü kartı açmalı, eskisi açmamalı
+	var upd = load("res://scripts/updater.gd").new()
+	root.add_child(upd)
+	await process_frame
+	var rel_old := JSON.stringify([{"name": "eski", "body": "versionCode=1", "assets": [{"name": "a.apk", "browser_download_url": "https://x/a.apk"}]}])
+	upd._on_releases(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), rel_old.to_utf8_buffer())
+	if upd._panel.visible:
+		failures.append("Güncelleme: eski sürüm için kart açıldı")
+	var rel_new := JSON.stringify([{"name": "F-SPEED 99", "body": "versionCode=9999", "assets": [{"name": "F-SPEED-Android.apk", "browser_download_url": "https://x/b.apk"}]}])
+	upd._on_releases(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), rel_new.to_utf8_buffer())
+	if not upd._panel.visible or upd._apk_url != "https://x/b.apk":
+		failures.append("Güncelleme: yeni sürüm kartı açılmadı")
+	upd.queue_free()
+	print("UPDATER OK")
 	if failures.size() > 0:
 		_fail(failures)
 		return
