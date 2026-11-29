@@ -102,7 +102,7 @@ func _build_scene() -> void:
 		l.light_energy = p[2] * 0.12
 		l.spot_range = 20.0
 		l.spot_angle = 35.0
-		l.shadow_enabled = true
+		l.shadow_enabled = not GameState.low_gpu
 		add_child(l)
 		l.look_at(Vector3(0, 0.5, 0), Vector3.UP)
 	_cam = Camera3D.new()

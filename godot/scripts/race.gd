@@ -130,7 +130,7 @@ func _build_environment() -> void:
 	moon.light_color = Color(0.62, 0.72, 1.0)
 	moon.light_energy = 0.55
 	moon.rotation = Vector3(deg_to_rad(-38), deg_to_rad(-35), 0)
-	moon.shadow_enabled = GameState.quality > 0
+	moon.shadow_enabled = GameState.quality > 0 and not (GameState.low_gpu and GameState.quality < 2)
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	moon.directional_shadow_max_distance = 70.0
 	moon.shadow_blur = 1.2

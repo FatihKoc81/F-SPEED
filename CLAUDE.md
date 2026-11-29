@@ -77,6 +77,13 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   joypad events. Menu bottom-right now shows connected joypads (`Input.get_connected_joypads` + names) and the last
   key/pad event (`_diag`), so the owner can photograph it. Asked the owner to check the pad is paired to the TV (not the
   phone) and in Android/D-input mode.
+- 1.8.3: watching the owner's TV videos frame by frame showed the game itself frozen (menu car not rotating for 9 s, race
+  scene static, countdown appearing only at the end) — the pad was fine; the TCL TV has no Vulkan, the OpenGL fallback
+  at 4K with MSAA 4x + shadows ran at ~1 fps. `GameState.low_gpu` (no RenderingDevice, or env FSPEED_LOW_GPU=1 for
+  tests): window content scale mode VIEWPORT at 1024x576 / 1280x720 / 1600x900 / 1080p by quality with
+  `content_scale_factor` = h/1080 so the 1920x1080 UI layout is kept, MSAA/FXAA off (2x only on ULTRA+), small shadow
+  atlas, no positional shadows, menu spot shadows off; first launch on such a device sets DÜŞÜK (`tv_tuned`).
+  Software-render check (xvfb, llvmpipe): race 1.1 fps → 5.3 fps. Real TV fps unknown.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

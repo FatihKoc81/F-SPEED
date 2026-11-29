@@ -30,6 +30,7 @@ const START_MONEY := 1500000
 var money: int = START_MONEY
 var car_id: String = "kivilcim"
 var garage := {}
+var _tv_tuned := false
 var quality: int = 2 # 0 düşük, 1 orta, 2 yüksek, 3 ultra
 ## Hava (2. aşama)
 const WEATHER_CLEAR := 0
@@ -62,6 +63,11 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_input()
 	load_data()
+	low_gpu = (RenderingServer.get_rendering_device() == null and not OS.has_feature("editor")) or OS.get_environment("FSPEED_LOW_GPU") == "1"
+	if low_gpu and not _tv_tuned:
+		quality = 0
+		_tv_tuned = true
+		save_data()
 	pad_active = Input.get_connected_joypads().size() > 0
 	Input.joy_connection_changed.connect(_on_joy_changed)
 
@@ -244,8 +250,27 @@ func cycle_quality() -> void:
 	save_data()
 
 ## Grafik kalitesini viewport'a uygular (MSAA, gölge, çözünürlük ölçeği).
+## Zayıf grafik (sahip 2026-11-29 TCL Google TV videoları: oyun donuk, saniyede ~1 kare): Vulkan yoksa Godot OpenGL'e
+## düşer; 4K TV'de tam çözünürlük + MSAA + gölge bu işlemciyi kilitler. O zaman sahne sabit, düşük bir çözünürlükte
+## çizilip ekrana büyütülür, kenar yumuşatma ve pahalı gölgeler kapanır; ilk açılışta grafik DÜŞÜK seçilir.
+var low_gpu := false
+
 func apply_quality(vp: Viewport) -> void:
 	if vp == null:
+		return
+	if low_gpu:
+		var win := vp.get_tree().root if vp.get_tree() else null
+		if win:
+			win.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+			win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+			var sz: Vector2i = [Vector2i(1024, 576), Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(1920, 1080)][clampi(quality, 0, 4)]
+			win.content_scale_size = sz
+			# arayüz 1920x1080 düzeninde kalsın (küçük iç çözünürlükte de aynı yerleşim)
+			win.content_scale_factor = float(sz.y) / 1080.0
+		vp.msaa_3d = Viewport.MSAA_2X if quality >= 3 else Viewport.MSAA_DISABLED
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		RenderingServer.directional_shadow_atlas_set_size(1024 if quality < 3 else 2048, true)
+		vp.positional_shadow_atlas_size = 0 if quality < 3 else 1024
 		return
 	match quality:
 		0:
@@ -305,6 +330,7 @@ func load_data() -> void:
 	assist = int(cfg.get_value("settings", "assist", 2))
 	tilt_invert = bool(cfg.get_value("settings", "tilt_invert", false))
 	weather = int(cfg.get_value("settings", "weather", WEATHER_CLEAR))
+	_tv_tuned = bool(cfg.get_value("settings", "tv_tuned", false))
 	money = int(cfg.get_value("garage", "money", START_MONEY))
 	if not bool(cfg.get_value("garage", "test_bonus", false)):
 		money = maxi(money, START_MONEY)
@@ -326,6 +352,7 @@ func save_data() -> void:
 	cfg.set_value("settings", "assist", assist)
 	cfg.set_value("settings", "tilt_invert", tilt_invert)
 	cfg.set_value("settings", "weather", weather)
+	cfg.set_value("settings", "tv_tuned", _tv_tuned)
 	cfg.set_value("garage", "money", money)
 	cfg.set_value("garage", "test_bonus", true)
 	cfg.set_value("garage", "car", car_id)
