@@ -115,6 +115,15 @@ func _build_environment() -> void:
 	e.adjustment_enabled = true
 	e.adjustment_contrast = 1.08
 	e.adjustment_saturation = 1.12
+	# OpenGL'e düşüldüyse (Vulkan'sız TV, ör. TCL) parlama/derinlik daha zayıf: renk ve pozlamayı canlandır
+	# (sahip 2026-11-29 TV'de "donuk")
+	if RenderingServer.get_rendering_device() == null:
+		e.tonemap_exposure = 1.3
+		e.adjustment_contrast = 1.18
+		e.adjustment_saturation = 1.35
+		e.adjustment_brightness = 1.08
+		e.glow_intensity = 1.2
+		e.glow_hdr_threshold = 0.7
 	env.environment = e
 	add_child(env)
 	var moon := DirectionalLight3D.new()

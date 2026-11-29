@@ -69,6 +69,10 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   added (32-bit TV userland), `rendering/gl_compatibility/fallback_to_gles`, and `godot/tools/tv_manifest_patch.py`
   (run by build_android.sh) sets the Vulkan uses-features required=false and turns the main activity's DEFAULT category
   into LEANBACK_LAUNCHER (Godot's non-gradle export ignores show_in_android_tv), then zipalign + re-sign.
+- 1.8.1 (owner on TCL Google TV: "kol çalışmıyor", "donuk"): joypad action events now use device -1 (all pads; the TV
+  remote can be device 0, so a Bluetooth pad got another id and the device-0 bindings ignored it); right stick also
+  drives (Y gas/brake, X steer); validation sends pad events as device 3. On the OpenGL fallback
+  (`RenderingServer.get_rendering_device() == null`) the race environment raises exposure/contrast/saturation and glow.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

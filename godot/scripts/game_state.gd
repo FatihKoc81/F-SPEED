@@ -363,6 +363,10 @@ func _setup_input() -> void:
 	_bind("reset_car", [KEY_R], [JOY_BUTTON_Y], -1)
 	_bind("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], -1)
 	_bind("camera", [KEY_C], [JOY_BUTTON_RIGHT_SHOULDER], -1)
+	_bind_extra_axis("throttle", JOY_AXIS_RIGHT_Y, -1.0)
+	_bind_extra_axis("brake", JOY_AXIS_RIGHT_Y, 1.0)
+	_bind_extra_axis("steer_left", JOY_AXIS_RIGHT_X, -1.0)
+	_bind_extra_axis("steer_right", JOY_AXIS_RIGHT_X, 1.0)
 
 func _bind(action: String, keys: Array, buttons: Array, trigger_axis: int, stick_axis: int = -1, stick_dir: float = 0.0) -> void:
 	if InputMap.has_action(action):
@@ -372,20 +376,33 @@ func _bind(action: String, keys: Array, buttons: Array, trigger_axis: int, stick
 		var ev := InputEventKey.new()
 		ev.physical_keycode = k
 		InputMap.action_add_event(action, ev)
+	# device = -1: HER kol (sahip 2026-11-29 TCL Google TV'de "kol çalışmıyor": TV kumandası 0 numaralı cihaz olunca
+	# Bluetooth kol başka numara alıyor, yalnız 0'a bağlı tuşlar onu duymuyordu)
 	for b in buttons:
 		var jb := InputEventJoypadButton.new()
+		jb.device = -1
 		jb.button_index = b
 		InputMap.action_add_event(action, jb)
 	if trigger_axis >= 0:
 		var ja := InputEventJoypadMotion.new()
+		ja.device = -1
 		ja.axis = trigger_axis
 		ja.axis_value = 1.0
 		InputMap.action_add_event(action, ja)
 	if stick_axis >= 0:
 		var js := InputEventJoypadMotion.new()
+		js.device = -1
 		js.axis = stick_axis
 		js.axis_value = stick_dir
 		InputMap.action_add_event(action, js)
+
+## Ek kol eşlemesi: tetiği olmayan/farklı kollar için sağ analog yukarı = gaz, aşağı = fren; sağ analog yatay = direksiyon
+func _bind_extra_axis(action: String, axis: int, dir: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = -1
+	e.axis = axis
+	e.axis_value = dir
+	InputMap.action_add_event(action, e)
 
 var _fonts := {}
 

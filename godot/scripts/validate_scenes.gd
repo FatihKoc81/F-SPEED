@@ -10,7 +10,7 @@ func _initialize() -> void:
 
 func _pad_axis(axis: int, v: float) -> void:
 	var e := InputEventJoypadMotion.new()
-	e.device = 0
+	e.device = 3 # TV'de kol 0 numara olmayabilir
 	e.axis = axis
 	e.axis_value = v
 	Input.parse_input_event(e)
@@ -18,7 +18,7 @@ func _pad_axis(axis: int, v: float) -> void:
 func _pad_button(b: int) -> void:
 	for pressed in [true, false]:
 		var e := InputEventJoypadButton.new()
-		e.device = 0
+		e.device = 3
 		e.button_index = b
 		e.pressed = pressed
 		Input.parse_input_event(e)
