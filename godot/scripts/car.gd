@@ -21,6 +21,15 @@ const GEAR_SPEEDS := [0.0, 14.0, 25.0, 36.0, 48.0, 61.0, 999.0]
 @export var lane := 0.0
 
 var track: Track
+## Katalog aracı (garaj) ve son değerler
+var car_spec: Dictionary = {}
+var car_style: Dictionary = {}
+var top_speed := TOP_SPEED
+var nitro_top := NITRO_TOP
+var engine_force_max := ENGINE_FORCE
+var nitro_force := NITRO_FORCE
+var grip_mult := 1.0
+var steer_mult := 1.0
 # Girdi (-1..1)
 var in_throttle := 0.0
 var in_brake := 0.0
@@ -61,14 +70,29 @@ var visual: Dictionary = {}
 var flames: Array[CPUParticles3D] = []
 var smoke: Array[CPUParticles3D] = []
 
-func setup(p_track: Track, color: Color, ai: bool, name_text: String) -> void:
+func setup(p_track: Track, color: Color, ai: bool, name_text: String, spec: Dictionary = {}, stats: Dictionary = {}, style: Dictionary = {}) -> void:
 	track = p_track
 	paint = color
 	is_ai = ai
 	driver_name = name_text
+	car_spec = spec
+	car_style = style
+	if not stats.is_empty():
+		top_speed = stats["top"]
+		nitro_top = stats["top"] * (NITRO_TOP / TOP_SPEED)
+		engine_force_max = stats["power"]
+		nitro_force = NITRO_FORCE * stats["nitro"]
+		grip_mult = stats["grip"]
+		steer_mult = stats["steer"]
+		mass = stats["mass"]
 
 func _ready() -> void:
-	mass = 1180.0
+	if car_spec.is_empty():
+		mass = 1180.0
+	var body: Dictionary = car_spec.get("body", {})
+	var L: float = body.get("L", 1.0)
+	var W: float = body.get("W", 1.0)
+	var H: float = body.get("H", 1.0)
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, -0.12, 0.05)
 	angular_damp = 1.2
@@ -82,7 +106,7 @@ func _ready() -> void:
 	physics_material_override.bounce = 0.05
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(1.9, 0.62, 4.45)
+	box.size = Vector3(1.9 * W, 0.62 * H, 4.45 * L)
 	shape.shape = box
 	shape.position = Vector3(0, 0.42, 0)
 	add_child(shape)
@@ -95,11 +119,11 @@ func _ready() -> void:
 	var vis := Node3D.new()
 	vis.name = "Visual"
 	add_child(vis)
-	visual = CarVisual.build(vis, paint, not is_ai)
-	var rim_col := Color(0.12, 0.12, 0.13) if paint.get_luminance() > 0.5 else Color(0.78, 0.8, 0.84)
+	visual = CarVisual.build(vis, paint, not is_ai, body, car_style)
+	var rim_col: Color = car_style.get("rim", Color(0.12, 0.12, 0.13) if paint.get_luminance() > 0.5 else Color(0.78, 0.8, 0.84))
 	for spec in [[0.93, 1.38, true, false], [-0.93, 1.38, true, false], [0.95, -1.33, false, true], [-0.95, -1.33, false, true]]:
 		var w := VehicleWheel3D.new()
-		w.position = Vector3(spec[0], 0.35, spec[1])
+		w.position = Vector3(spec[0] * W, 0.35, spec[1] * L)
 		w.wheel_radius = WHEEL_RADIUS
 		w.wheel_rest_length = 0.16
 		w.suspension_travel = 0.18
@@ -107,7 +131,7 @@ func _ready() -> void:
 		w.suspension_max_force = 16000.0
 		w.damping_compression = 0.55
 		w.damping_relaxation = 0.75
-		w.wheel_friction_slip = 4.2
+		w.wheel_friction_slip = 4.2 * grip_mult
 		w.wheel_roll_influence = 0.08
 		w.use_as_steering = spec[2]
 		w.use_as_traction = spec[3]
@@ -220,7 +244,7 @@ func _physics_process(delta: float) -> void:
 		_update_audio_state(delta)
 		return
 	# Direksiyon: hızla azalan açı, yumuşak geçiş
-	var max_steer := lerpf(0.50, 0.075, clampf(speed / 55.0, 0.0, 1.0))
+	var max_steer := lerpf(0.50, 0.075, clampf(speed / 55.0, 0.0, 1.0)) * steer_mult
 	if in_handbrake:
 		max_steer = maxf(max_steer, 0.42)
 	# Oyuncu: küçük çevirmede az, sonuna doğru çok döner (eğri) ve hassasiyet ayarı (sahip: "az çevirince çok dönüyor")
@@ -237,8 +261,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		nitro = minf(1.0, nitro + delta * (0.035 + drift_amount * 0.22))
 	# Motor / fren / geri vites
-	var top := NITRO_TOP if nitro_active else TOP_SPEED
-	var power := ENGINE_FORCE * clampf(1.15 - pow(maxf(forward_speed, 0.0) / top, 2.2), 0.0, 1.15)
+	var top := nitro_top if nitro_active else top_speed
+	var power := engine_force_max * clampf(1.15 - pow(maxf(forward_speed, 0.0) / top, 2.2), 0.0, 1.15)
 	var ef := 0.0
 	var br := 0.0
 	if in_brake > 0.1 and forward_speed > 1.5:
@@ -248,7 +272,7 @@ func _physics_process(delta: float) -> void:
 	if in_throttle > 0.05:
 		ef = power * in_throttle
 		if nitro_active:
-			ef += NITRO_FORCE
+			ef += nitro_force
 		if forward_speed < -1.0:
 			br = BRAKE_FORCE * 0.6
 	elif in_brake <= 0.1:
@@ -258,7 +282,7 @@ func _physics_process(delta: float) -> void:
 	engine_force = ef
 	brake = br
 	# Drift: el freninde arka tutuş düşer
-	var rear_slip := 1.55 if in_handbrake else 3.9
+	var rear_slip := 1.55 if in_handbrake else 3.9 * grip_mult
 	for w in wheels:
 		if w.use_as_traction:
 			w.wheel_friction_slip = lerpf(w.wheel_friction_slip, rear_slip, clampf(delta * 8.0, 0.0, 1.0))
@@ -290,7 +314,7 @@ func _update_audio_state(delta: float) -> void:
 		g += 1
 	gear = clampi(g, 1, 6)
 	var lo: float = GEAR_SPEEDS[gear - 1]
-	var hi: float = GEAR_SPEEDS[gear] if gear < 6 else NITRO_TOP
+	var hi: float = GEAR_SPEEDS[gear] if gear < 6 else nitro_top
 	var f := clampf((s - lo) / maxf(hi - lo, 1.0), 0.0, 1.0)
 	var target_rpm := 1500.0 + f * 5800.0 if s > 1.0 else 900.0 + in_throttle * 5200.0
 	if frozen:

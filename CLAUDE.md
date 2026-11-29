@@ -30,6 +30,15 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   yaw assist uses the same curved value. Tilt: `Input.get_gravity()` (accelerometer fallback) roll angle, calibrated when the
   countdown starts, 30° = full lock, 5 % dead zone; the wheel then only shows the tilt. OYUN KOLU hides all touch controls.
   Tilt direction assumes Godot's Android sensor values (gravity pointing down, screen axes); not yet checked on a device.
+- Cars and garage (owner 2026-11-29, phase 1 of "Need for Speed gibi" — original cars only, no real brands/models):
+  `scripts/cars.gd` (`CarCatalog`): 7 cars D→S class (KIVILCIM S free … EFSANE ZERO 180.000 ₺) with stats (top m/s, power,
+  grip, steer, nitro, mass) and body shape params (L/W/H scale, cabin shift/height, nose, tail, expo, default wing); rims,
+  wings (yok/küçük/büyük), neon underglow; upgrades motor/nitro/lastik 0..3 (price × level+1). `GameState`: `money`
+  (start 8.000 ₺), `car_id`, `garage` dict per car (owned, paint, rim, wing, neon, levels), saved in `[garage]` of
+  fspeed.cfg; `race_reward` by position and laps, shown on the results screen. `CarVisual.build(root, color, lights, body,
+  style)` reshapes the loft sections and scales the root; `RaceCar.setup(..., spec, stats, style)` uses the stats
+  (rivals get a car near the player's class). Menu: GARAJ replaces RENK; garage panel with ◀ ▶, stat bars, buy/select,
+  style and upgrade buttons, GERİ / pad B. Validation checks buy/upgrade and builds every body.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

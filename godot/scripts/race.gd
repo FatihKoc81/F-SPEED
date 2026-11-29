@@ -114,7 +114,10 @@ func _spawn_cars() -> void:
 		var is_player := slot == total - 1 # oyuncu en arkadan başlar
 		var car := RaceCar.new()
 		var color: Color = GameState.paint_color() if is_player else rival_colors[slot % rival_colors.size()]
-		car.setup(track, color, not is_player, "SEN" if is_player else names[slot % names.size()])
+		var spec: Dictionary = GameState.car() if is_player else CarCatalog.rival_car(CarCatalog.index_of(GameState.car_id), rng)
+		var stats: Dictionary = GameState.car_stats() if is_player else spec["stats"]
+		var style: Dictionary = GameState.style_for() if is_player else {"wing": int(spec["body"]["wing"])}
+		car.setup(track, color, not is_player, "SEN" if is_player else names[slot % names.size()], spec, stats, style)
 		car.name = "Player" if is_player else "Rival%d" % slot
 		car.ai_skill = 1.0 if is_player else rng.randf_range(0.9, 0.99) - slot * 0.015
 		var row := slot / 2
@@ -231,8 +234,10 @@ func _player_finished() -> void:
 	var order := hud.standings()
 	var pos := order.find(player) + 1
 	var record := GameState.record_race(player.finish_time, pos)
+	var reward := GameState.race_reward(pos, order.size())
 	var title := "%d. OLDUN!" % pos if pos > 1 else "KAZANDIN!"
-	var lines := ["Toplam süre  %s" % GameState.format_time(player.finish_time), "En iyi tur  %s" % GameState.format_time(player.best_lap)]
+	var lines := ["Toplam süre  %s" % GameState.format_time(player.finish_time), "En iyi tur  %s" % GameState.format_time(player.best_lap),
+		"Ödül  +%s ₺   (Toplam %s ₺)" % [GameState.format_money(reward), GameState.format_money(GameState.money)]]
 	if record:
 		lines.append("YENİ YARIŞ REKORU!")
 	lines.append("")

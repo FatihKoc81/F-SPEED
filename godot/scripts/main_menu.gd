@@ -5,7 +5,6 @@ var _car_root: Node3D
 var _car_paint: StandardMaterial3D
 var _cam: Camera3D
 var _angle := 0.0
-var _paint_btn: Button
 var _quality_btn: Button
 var _control_btn: Button
 var _sens_btn: Button
@@ -13,6 +12,19 @@ var _laps_btn: Button
 var _rivals_btn: Button
 var _stats: Label
 var _first_btn: Button
+var _menu_col: VBoxContainer
+# Garaj
+var _garage: VBoxContainer
+var _view_idx := 0
+var _g_money: Label
+var _g_name: Label
+var _g_desc: Label
+var _g_bars := {}
+var _g_action: Button
+var _g_style := {}
+var _g_upg := {}
+var _g_prev: Button
+var _garage_btn: Button
 
 func _ready() -> void:
 	GameState.apply_quality(get_viewport())
@@ -97,23 +109,39 @@ func _build_scene() -> void:
 	_cam.make_current()
 	_place_camera()
 
+func _shown_car_id() -> String:
+	if _garage != null and _garage.visible:
+		return CarCatalog.CARS[_view_idx]["id"]
+	return GameState.car_id
+
 func _rebuild_car() -> void:
 	for c in _car_root.get_children():
 		c.queue_free()
+	var id := _shown_car_id()
+	var car := CarCatalog.by_id(id)
+	var style := GameState.style_for(id)
 	var vis := Node3D.new()
 	_car_root.add_child(vis)
-	var d := CarVisual.build(vis, GameState.paint_color(), false)
+	var body_node := Node3D.new()
+	vis.add_child(body_node)
+	var d := CarVisual.build(body_node, style["paint"], false, car["body"], style)
 	_car_paint = d["paint"]
-	var rim_col := Color(0.12, 0.12, 0.13) if GameState.paint_color().get_luminance() > 0.5 else Color(0.78, 0.8, 0.84)
+	var L: float = car["body"]["L"]
+	var W: float = car["body"]["W"]
 	for spec in [[0.93, 1.38], [-0.93, 1.38], [0.95, -1.33], [-0.95, -1.33]]:
 		var w := Node3D.new()
-		w.position = Vector3(spec[0], 0.35, spec[1])
-		CarVisual.build_wheel(w, RaceCar.WHEEL_RADIUS, spec[0] > 0, rim_col)
+		w.position = Vector3(spec[0] * W, 0.35, spec[1] * L)
+		CarVisual.build_wheel(w, RaceCar.WHEEL_RADIUS, spec[0] > 0, style["rim"])
 		vis.add_child(w)
 	vis.position.y = 0.12
 	_car_root.position = Vector3(1.6, 0, 0)
 
 func _place_camera() -> void:
+	if _garage != null and _garage.visible:
+		# Garaj: araç sağ yarıda, daha yakın ve büyük
+		_cam.position = Vector3(-0.6, 2.3, 10.6)
+		_cam.look_at(Vector3(-1.6, 0.45, 0), Vector3.UP)
+		return
 	_cam.position = Vector3(-1.5, 2.2, 10.8)
 	_cam.look_at(Vector3(0.6, 0.7, 0), Vector3.UP)
 
@@ -144,6 +172,7 @@ func _build_ui() -> void:
 	root.add_child(grad)
 
 	var col := VBoxContainer.new()
+	_menu_col = col
 	col.position = Vector2(110, 90)
 	col.size = Vector2(760, 900)
 	col.add_theme_constant_override("separation", 14)
@@ -187,9 +216,9 @@ func _build_ui() -> void:
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 14)
 	col.add_child(row2)
-	_paint_btn = _menu_button("", 30, Vector2(303, 80), GameState.paint_color().lightened(0.25))
-	_paint_btn.pressed.connect(_cycle_paint)
-	row2.add_child(_paint_btn)
+	_garage_btn = _menu_button("GARAJ", 30, Vector2(303, 80), Color(1.0, 0.85, 0.25))
+	_garage_btn.pressed.connect(_open_garage)
+	row2.add_child(_garage_btn)
 	_quality_btn = _menu_button("", 30, Vector2(303, 80), Color(0.8, 0.85, 0.95))
 	_quality_btn.pressed.connect(_cycle_quality)
 	row2.add_child(_quality_btn)
@@ -215,6 +244,7 @@ func _build_ui() -> void:
 	hint.add_theme_color_override("font_color", Color(0.55, 0.6, 0.7))
 	hint.visible = true
 	col.add_child(hint)
+	_build_garage(root)
 	_refresh()
 	if GameState.pad_active:
 		_first_btn.call_deferred("grab_focus")
@@ -236,11 +266,11 @@ func _menu_button(text: String, size_px: int, min_size: Vector2, accent: Color) 
 func _refresh() -> void:
 	_laps_btn.text = "TUR: %d" % GameState.laps
 	_rivals_btn.text = "RAKİP: %d" % GameState.rivals
-	_paint_btn.text = "RENK: " + GameState.paint_name().to_upper()
 	_quality_btn.text = "GRAFİK: " + GameState.quality_name()
 	_control_btn.text = "KONTROL: " + GameState.control_name()
 	_sens_btn.text = "HASSASİYET: " + GameState.sens_name()
-	_stats.text = "En iyi tur %s   ·   Galibiyet %d / %d" % [GameState.format_time(GameState.best_lap), GameState.wins, GameState.races]
+	_stats.text = "%s  ·  %s ₺  ·  En iyi tur %s  ·  Galibiyet %d / %d" % [GameState.car()["name"], GameState.format_money(GameState.money),
+		GameState.format_time(GameState.best_lap), GameState.wins, GameState.races]
 
 func _cycle_laps() -> void:
 	var opts := [1, 3, 5]
@@ -251,11 +281,186 @@ func _cycle_rivals() -> void:
 	GameState.rivals = (GameState.rivals % 5) + 1
 	_refresh()
 
-func _cycle_paint() -> void:
-	GameState.next_paint()
+# ---- Garaj ------------------------------------------------------------------------------------------------
+
+func _label(text: String, size_px: int, color := Color.WHITE, weight := 800, italic := false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", GameState.ui_font(weight, italic))
+	l.add_theme_font_size_override("font_size", size_px)
+	l.add_theme_color_override("font_color", color)
+	return l
+
+func _build_garage(root: Control) -> void:
+	_garage = VBoxContainer.new()
+	_garage.position = Vector2(90, 50)
+	_garage.size = Vector2(820, 980)
+	_garage.add_theme_constant_override("separation", 12)
+	_garage.visible = false
+	root.add_child(_garage)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 20)
+	_garage.add_child(top)
+	top.add_child(_label("GARAJ", 64, Color(1.0, 0.85, 0.25), 900, true))
+	_g_money = _label("", 40, Color(0.5, 1.0, 0.6), 900, true)
+	_g_money.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_g_money.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	top.add_child(_g_money)
+	var nav := HBoxContainer.new()
+	nav.add_theme_constant_override("separation", 14)
+	_garage.add_child(nav)
+	_g_prev = _menu_button("◀", 40, Vector2(96, 96), Color(0.43, 0.91, 1.0))
+	_g_prev.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_g_prev.pressed.connect(func(): _view(-1))
+	nav.add_child(_g_prev)
+	var namebox := VBoxContainer.new()
+	namebox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav.add_child(namebox)
+	_g_name = _label("", 50, Color.WHITE, 900, true)
+	_g_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	namebox.add_child(_g_name)
+	_g_desc = _label("", 22, Color(0.7, 0.76, 0.88), 600)
+	_g_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_g_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_g_desc.custom_minimum_size = Vector2(560, 0)
+	namebox.add_child(_g_desc)
+	var next := _menu_button("▶", 40, Vector2(96, 96), Color(0.43, 0.91, 1.0))
+	next.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	next.pressed.connect(func(): _view(1))
+	nav.add_child(next)
+	for k in ["HIZ", "İVME", "YOL TUTUŞ", "NİTRO"]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 16)
+		_garage.add_child(row)
+		var l := _label(k, 26, Color(0.85, 0.88, 0.95), 800)
+		l.custom_minimum_size = Vector2(200, 0)
+		row.add_child(l)
+		var bar := ProgressBar.new()
+		bar.min_value = 0.0
+		bar.max_value = 1.0
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(580, 22)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = Color(0.1, 0.12, 0.18, 0.9)
+		bg.set_corner_radius_all(11)
+		var fg := StyleBoxFlat.new()
+		fg.bg_color = Color(1.0, 0.45, 0.15)
+		fg.set_corner_radius_all(11)
+		bar.add_theme_stylebox_override("background", bg)
+		bar.add_theme_stylebox_override("fill", fg)
+		row.add_child(bar)
+		_g_bars[k] = bar
+	_g_action = _menu_button("", 40, Vector2(820, 96), Color(1.0, 0.38, 0.14))
+	_g_action.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_g_action.pressed.connect(_garage_action)
+	_garage.add_child(_g_action)
+	var srow := HBoxContainer.new()
+	srow.add_theme_constant_override("separation", 12)
+	_garage.add_child(srow)
+	for key in ["paint", "rim", "wing", "neon"]:
+		var b := _menu_button("", 22, Vector2(196, 78), Color(0.8, 0.85, 0.95))
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.pressed.connect(func(): _style(key))
+		srow.add_child(b)
+		_g_style[key] = b
+	var urow := HBoxContainer.new()
+	urow.add_theme_constant_override("separation", 12)
+	_garage.add_child(urow)
+	for part in ["motor", "nitro", "lastik"]:
+		var b2 := _menu_button("", 21, Vector2(265, 86), Color(0.5, 1.0, 0.6))
+		b2.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b2.pressed.connect(func(): _upgrade(part))
+		urow.add_child(b2)
+		_g_upg[part] = b2
+	var back := _menu_button("GERİ", 30, Vector2(820, 76), Color(0.75, 0.8, 0.9))
+	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	back.pressed.connect(_close_garage)
+	_garage.add_child(back)
+
+func _open_garage() -> void:
+	_view_idx = CarCatalog.index_of(GameState.car_id)
+	_menu_col.visible = false
+	_garage.visible = true
+	_garage_refresh()
 	_rebuild_car()
-	RaceHUD.style_button(_paint_btn, 30, GameState.paint_color().lightened(0.25))
+	_place_camera()
+	_g_action.grab_focus()
+
+func _close_garage() -> void:
+	_garage.visible = false
+	_menu_col.visible = true
+	_rebuild_car()
+	_place_camera()
 	_refresh()
+	_garage_btn.grab_focus()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _garage != null and _garage.visible and event.is_action_pressed("ui_cancel"):
+		_close_garage()
+		get_viewport().set_input_as_handled()
+
+func _view(d: int) -> void:
+	_view_idx = posmod(_view_idx + d, CarCatalog.CARS.size())
+	_garage_refresh()
+	_rebuild_car()
+
+func _garage_action() -> void:
+	var id: String = CarCatalog.CARS[_view_idx]["id"]
+	if GameState.owns(id):
+		GameState.select_car(id)
+	elif not GameState.buy_car(id):
+		_g_desc.text = "Yeterli paran yok. Yarış kazanarak para kazan."
+		return
+	_garage_refresh()
+	_rebuild_car()
+
+func _style(key: String) -> void:
+	var id: String = CarCatalog.CARS[_view_idx]["id"]
+	if not GameState.owns(id):
+		return
+	GameState.cycle_style(key, id)
+	_garage_refresh()
+	_rebuild_car()
+
+func _upgrade(part: String) -> void:
+	var id: String = CarCatalog.CARS[_view_idx]["id"]
+	if not GameState.owns(id):
+		return
+	if not GameState.buy_upgrade(part, id):
+		_g_desc.text = "Yeterli paran yok ya da parça en üst seviyede."
+		return
+	_garage_refresh()
+
+func _garage_refresh() -> void:
+	var car: Dictionary = CarCatalog.CARS[_view_idx]
+	var id: String = car["id"]
+	var owned := GameState.owns(id)
+	var cfg := GameState.car_cfg(id)
+	_g_money.text = GameState.format_money(GameState.money) + " ₺"
+	_g_name.text = "%s   [%s]" % [car["name"], car["class"]]
+	_g_desc.text = car["desc"]
+	var r := CarCatalog.ratings(GameState.car_stats(id))
+	for k in _g_bars:
+		_g_bars[k].value = r[k]
+	if GameState.car_id == id:
+		_g_action.text = "✔ KULLANILIYOR"
+	elif owned:
+		_g_action.text = "BU ARACI SEÇ"
+	else:
+		_g_action.text = "SATIN AL   %s ₺" % GameState.format_money(int(car["price"]))
+	_g_style["paint"].text = "RENK\n" + GameState.PAINTS[int(cfg["paint"]) % GameState.PAINTS.size()]["name"].to_upper()
+	_g_style["rim"].text = "JANT\n" + CarCatalog.RIMS[int(cfg["rim"]) % CarCatalog.RIMS.size()]["name"]
+	_g_style["wing"].text = "KANAT\n" + CarCatalog.WINGS[int(cfg["wing"]) % CarCatalog.WINGS.size()]
+	_g_style["neon"].text = "NEON\n" + CarCatalog.NEONS[int(cfg["neon"]) % CarCatalog.NEONS.size()]["name"]
+	for key in _g_style:
+		_g_style[key].disabled = not owned
+	for part in _g_upg:
+		var lvl := int(cfg.get(part, 0))
+		var nm: String = CarCatalog.UPGRADES[part]["name"]
+		var bars := "■".repeat(lvl) + "□".repeat(CarCatalog.MAX_LEVEL - lvl)
+		_g_upg[part].text = "%s %s\n%s" % [nm, bars, "EN ÜST" if lvl >= CarCatalog.MAX_LEVEL else GameState.format_money(GameState.upgrade_price(part, id)) + " ₺"]
+		_g_upg[part].disabled = not owned or lvl >= CarCatalog.MAX_LEVEL
 
 func _cycle_quality() -> void:
 	GameState.cycle_quality()

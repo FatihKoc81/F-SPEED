@@ -190,8 +190,38 @@ static func _glow(color: Color, energy: float) -> StandardMaterial3D:
 	return m
 
 ## Gövdeyi kurar; dönen sözlükte fren lambası malzemesi, egzoz noktaları vb. vardır.
-static func build(root: Node3D, color: Color, with_lights: bool) -> Dictionary:
+## Katalogdaki gövde ayarına göre kesitler: burun basıklığı, kuyruk kalkıklığı, kabin kayması/yüksekliği.
+static func body_sections(body: Dictionary) -> Array:
+	var nose: float = body.get("nose", 0.0)
+	var tail: float = body.get("tail", 0.0)
+	var out := []
+	for sec in BODY:
+		var z: float = sec[0]
+		var y1: float = sec[3]
+		if z > 1.0:
+			y1 -= nose * (z - 1.0) / 1.3
+		elif z < -1.0:
+			y1 += tail * (-z - 1.0) / 1.3
+		out.append([z, sec[1], sec[2], maxf(y1, sec[2] + 0.08)])
+	return out
+
+static func cabin_sections(body: Dictionary) -> Array:
+	var shift: float = body.get("cab", 0.0)
+	var ch: float = body.get("cab_h", 1.0)
+	var out := []
+	for sec in CABIN:
+		out.append([sec[0] + shift, sec[1], sec[2], sec[2] + (sec[3] - sec[2]) * ch])
+	return out
+
+## body: CarCatalog gövdesi (boşsa temel coupe). style: {wing 0/1/2, neon Color (a=0 yok)}.
+## Kök düğüm L/W/H ile ölçeklenir; tekerlekler ayrı (VehicleWheel3D) olduğu için etkilenmez.
+static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionary = {}, style: Dictionary = {}) -> Dictionary:
 	var paint := paint_material(color)
+	var body_secs := body_sections(body)
+	var cab_secs := cabin_sections(body)
+	var expo: float = body.get("expo", 3.2)
+	var wing: int = int(style.get("wing", body.get("wing", 2)))
+	var neon: Color = style.get("neon", Color(0, 0, 0, 0))
 	var carbon := StandardMaterial3D.new()
 	carbon.albedo_color = Color(0.035, 0.038, 0.045)
 	carbon.roughness = 0.35
@@ -207,19 +237,19 @@ static func build(root: Node3D, color: Color, with_lights: bool) -> Dictionary:
 	chrome.metallic = 1.0
 	chrome.roughness = 0.12
 
-	var body := MeshInstance3D.new()
-	body.name = "Body"
-	body.mesh = _loft(BODY, 28, 3.2, false)
-	body.material_override = paint
-	root.add_child(body)
+	var body_mi := MeshInstance3D.new()
+	body_mi.name = "Body"
+	body_mi.mesh = _loft(body_secs, 28, expo, false)
+	body_mi.material_override = paint
+	root.add_child(body_mi)
 	var cabin := MeshInstance3D.new()
 	cabin.name = "Cabin"
-	cabin.mesh = _loft(CABIN, 20, 3.0, true)
+	cabin.mesh = _loft(cab_secs, 20, 3.0, true)
 	cabin.material_override = glass
 	root.add_child(cabin)
 	# Gövde renginde tavan paneli (A/C sütunları hissi)
 	var roof_secs := []
-	for sec in CABIN.slice(1, 8):
+	for sec in cab_secs.slice(1, 8):
 		roof_secs.append([sec[0] - 0.04, sec[1] * 0.86, sec[3] - 0.05, sec[3] + 0.012])
 	var roof := MeshInstance3D.new()
 	roof.mesh = _loft(roof_secs, 16, 3.0, true)
@@ -231,16 +261,21 @@ static func build(root: Node3D, color: Color, with_lights: bool) -> Dictionary:
 	_box(root, Vector3(1.7, 0.16, 0.3), Vector3(0, 0.22, -2.18), carbon)
 	for sx: float in [-1.0, 1.0]:
 		_box(root, Vector3(0.06, 0.07, 1.75), Vector3(sx * 0.95, 0.15, 0.02), carbon)
-		# Ayna
-		_box(root, Vector3(0.16, 0.09, 0.2), Vector3(sx * 0.92, 0.8, 0.62), paint)
+		# Ayna (kabinin ön ayağında; kabin kaydıkça o da kayar)
+		var mz: float = 0.62 + float(body.get("cab", 0.0))
+		_box(root, Vector3(0.16, 0.09, 0.2), Vector3(sx * 0.9, _section_at(body_secs, mz)[2] + 0.08, mz), paint)
 		# Yan hava girişi
 		_box(root, Vector3(0.03, 0.08, 0.36), Vector3(sx * 0.985, 0.47, -0.55), carbon, Vector3.ZERO, false)
-	# Spoiler
-	for sx: float in [-0.55, 0.55]:
-		_box(root, Vector3(0.05, 0.2, 0.1), Vector3(sx, 0.83, -2.0), carbon)
-	_box(root, Vector3(1.7, 0.04, 0.28), Vector3(0, 0.94, -2.04), carbon, Vector3(deg_to_rad(-6), 0, 0))
-	for sx: float in [-0.93, 0.93]:
-		_box(root, Vector3(0.025, 0.12, 0.32), Vector3(sx * 0.92, 0.93, -2.04), carbon)
+	# Spoiler: 0 yok, 1 bagaj üstü küçük kanat, 2 büyük yarış kanadı
+	var trunk_y: float = body_secs[body_secs.size() - 3][3]
+	if wing == 2:
+		for sx: float in [-0.55, 0.55]:
+			_box(root, Vector3(0.05, 0.2, 0.1), Vector3(sx, trunk_y + 0.1, -2.0), carbon)
+		_box(root, Vector3(1.7, 0.04, 0.28), Vector3(0, trunk_y + 0.21, -2.04), carbon, Vector3(deg_to_rad(-6), 0, 0))
+		for sx: float in [-0.93, 0.93]:
+			_box(root, Vector3(0.025, 0.12, 0.32), Vector3(sx * 0.92, trunk_y + 0.2, -2.04), carbon)
+	elif wing == 1:
+		_box(root, Vector3(1.55, 0.05, 0.2), Vector3(0, trunk_y + 0.03, -2.16), carbon, Vector3(deg_to_rad(-14), 0, 0))
 	# Kaput üstü hava kanalı
 	_box(root, Vector3(0.5, 0.025, 0.55), Vector3(0, 0.695, 1.35), carbon, Vector3(deg_to_rad(3), 0, 0), false)
 
@@ -292,6 +327,20 @@ static func build(root: Node3D, color: Color, with_lights: bool) -> Dictionary:
 	# Arka difüzör kanatçıkları
 	for k in 5:
 		_box(root, Vector3(0.025, 0.12, 0.28), Vector3(-0.5 + k * 0.25, 0.17, -2.16), carbon, Vector3.ZERO, false)
+	# Neon alt ışık (garajdan seçilir)
+	if neon.a > 0.0:
+		var nm := _glow(neon, 5.0)
+		for sx: float in [-1.0, 1.0]:
+			_box(root, Vector3(0.04, 0.03, 3.4), Vector3(sx * 0.82, 0.1, 0.0), nm, Vector3.ZERO, false)
+		_box(root, Vector3(1.5, 0.03, 0.04), Vector3(0, 0.1, 1.9), nm, Vector3.ZERO, false)
+		_box(root, Vector3(1.5, 0.03, 0.04), Vector3(0, 0.1, -1.9), nm, Vector3.ZERO, false)
+		var nl := OmniLight3D.new()
+		nl.light_color = neon
+		nl.light_energy = 2.6
+		nl.omni_range = 4.5
+		nl.position = Vector3(0, 0.05, 0)
+		nl.shadow_enabled = false
+		root.add_child(nl)
 	var lights := {}
 	if with_lights:
 		for sx: float in [-0.6, 0.6]:
@@ -319,7 +368,12 @@ static func build(root: Node3D, color: Color, with_lights: bool) -> Dictionary:
 		rear.position = Vector3(0, 0.6, -2.6)
 		root.add_child(rear)
 		lights["rear"] = rear
-	return {"paint": paint, "tail": tail, "exhausts": exhausts, "lights": lights}
+	root.scale = Vector3(body.get("W", 1.0), body.get("H", 1.0), body.get("L", 1.0))
+	var sc := root.scale
+	var ex_scaled: Array[Vector3] = []
+	for e in exhausts:
+		ex_scaled.append(e * sc)
+	return {"paint": paint, "tail": tail, "exhausts": ex_scaled, "lights": lights}
 
 ## Tekerlek görseli (lastik + jant + kaliper); VehicleWheel3D'nin çocuğu olarak döner.
 static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Color) -> void:

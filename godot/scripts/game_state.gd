@@ -22,6 +22,10 @@ var mode: String = MODE_RACE
 var laps: int = 3
 var rivals: int = 3
 var paint_index: int = 0
+## Garaj (1. aşama): para, seçili araç ve araç başına ayarlar/parçalar
+var money: int = 8000
+var car_id: String = "kivilcim"
+var garage := {}
 var quality: int = 2 # 0 düşük, 1 orta, 2 yüksek
 ## Direksiyon kontrolü (sahip 2026-11-29: "Seçenek, Direksiyon, Jiroskop veya gamepad")
 const CONTROL_WHEEL := 0
@@ -70,15 +74,85 @@ func rumble(weak: float, strong: float, duration: float) -> void:
 	for d in Input.get_connected_joypads():
 		Input.start_joy_vibration(d, clampf(weak, 0.0, 1.0), clampf(strong, 0.0, 1.0), duration)
 
+## Aracın garaj kaydı (yoksa varsayılan; başlangıç aracı hep sahipli)
+func car_cfg(id: String = "") -> Dictionary:
+	if id == "":
+		id = car_id
+	if not garage.has(id):
+		var car := CarCatalog.by_id(id)
+		garage[id] = {"owned": id == CarCatalog.CARS[0]["id"], "paint": CarCatalog.index_of(id) % PAINTS.size(), "rim": 0,
+			"wing": int(car["body"]["wing"]), "neon": 0, "motor": 0, "nitro": 0, "lastik": 0}
+	return garage[id]
+
+func car() -> Dictionary:
+	return CarCatalog.by_id(car_id)
+
+func car_stats(id: String = "") -> Dictionary:
+	if id == "":
+		id = car_id
+	return CarCatalog.final_stats(CarCatalog.by_id(id), car_cfg(id))
+
+func owns(id: String) -> bool:
+	return bool(car_cfg(id).get("owned", false))
+
+func buy_car(id: String) -> bool:
+	var c := CarCatalog.by_id(id)
+	if owns(id) or money < int(c["price"]):
+		return false
+	money -= int(c["price"])
+	car_cfg(id)["owned"] = true
+	car_id = id
+	save_data()
+	return true
+
+func select_car(id: String) -> void:
+	if owns(id):
+		car_id = id
+		save_data()
+
+func upgrade_price(part: String, id: String = "") -> int:
+	var lvl := int(car_cfg(id).get(part, 0))
+	return int(CarCatalog.UPGRADES[part]["price"]) * (lvl + 1)
+
+func buy_upgrade(part: String, id: String = "") -> bool:
+	var cfg := car_cfg(id)
+	var lvl := int(cfg.get(part, 0))
+	var price := upgrade_price(part, id)
+	if lvl >= CarCatalog.MAX_LEVEL or money < price:
+		return false
+	money -= price
+	cfg[part] = lvl + 1
+	save_data()
+	return true
+
+## Görsel seçenekler (ücretsiz): paint / rim / wing / neon döngüsü
+func cycle_style(key: String, id: String = "") -> void:
+	var n: int = {"paint": PAINTS.size(), "rim": CarCatalog.RIMS.size(), "wing": CarCatalog.WINGS.size(), "neon": CarCatalog.NEONS.size()}[key]
+	var cfg := car_cfg(id)
+	cfg[key] = (int(cfg.get(key, 0)) + 1) % n
+	save_data()
+
+func style_for(id: String = "") -> Dictionary:
+	var cfg := car_cfg(id)
+	return {"paint": PAINTS[int(cfg["paint"]) % PAINTS.size()]["color"], "rim": CarCatalog.RIMS[int(cfg["rim"]) % CarCatalog.RIMS.size()]["color"],
+		"wing": int(cfg["wing"]), "neon": CarCatalog.NEONS[int(cfg["neon"]) % CarCatalog.NEONS.size()]["color"]}
+
+## Yarış ödülü: sıraya ve tur sayısına göre
+func race_reward(position: int, total: int) -> int:
+	var base := [3000, 1800, 1100, 700, 500, 400]
+	var r := int(base[clampi(position - 1, 0, base.size() - 1)] * (0.6 + 0.4 * laps / 3.0 * (1.0 if total > 1 else 0.3)))
+	money += r
+	save_data()
+	return r
+
 func paint_color() -> Color:
-	return PAINTS[paint_index % PAINTS.size()]["color"]
+	return style_for()["paint"]
 
 func paint_name() -> String:
-	return PAINTS[paint_index % PAINTS.size()]["name"]
+	return PAINTS[int(car_cfg()["paint"]) % PAINTS.size()]["name"]
 
 func next_paint() -> void:
-	paint_index = (paint_index + 1) % PAINTS.size()
-	save_data()
+	cycle_style("paint")
 
 func quality_name() -> String:
 	return ["DÜŞÜK", "ORTA", "YÜKSEK"][clampi(quality, 0, 2)]
@@ -181,6 +255,15 @@ func load_data() -> void:
 	wins = int(cfg.get_value("records", "wins", 0))
 	races = int(cfg.get_value("records", "races", 0))
 	control = int(cfg.get_value("settings", "control", CONTROL_WHEEL))
+	money = int(cfg.get_value("garage", "money", 8000))
+	car_id = str(cfg.get_value("garage", "car", "kivilcim"))
+	var g = cfg.get_value("garage", "cars", {})
+	garage = g if g is Dictionary else {}
+	if not garage.has(car_id):
+		# eski kayıt: tek rengi başlangıç aracına aktar
+		car_cfg(car_id)["paint"] = paint_index
+	if not owns(car_id):
+		car_id = CarCatalog.CARS[0]["id"]
 	steer_sens = int(cfg.get_value("settings", "steer_sens", 1))
 
 func save_data() -> void:
@@ -188,12 +271,23 @@ func save_data() -> void:
 	cfg.set_value("car", "paint", paint_index)
 	cfg.set_value("settings", "quality", quality)
 	cfg.set_value("settings", "control", control)
+	cfg.set_value("garage", "money", money)
+	cfg.set_value("garage", "car", car_id)
+	cfg.set_value("garage", "cars", garage)
 	cfg.set_value("settings", "steer_sens", steer_sens)
 	cfg.set_value("records", "best_lap", best_lap)
 	cfg.set_value("records", "best_race", best_race)
 	cfg.set_value("records", "wins", wins)
 	cfg.set_value("records", "races", races)
 	cfg.save(SAVE_PATH)
+
+static func format_money(v: int) -> String:
+	var t := str(absi(v))
+	var out := ""
+	while t.length() > 3:
+		out = "." + t.substr(t.length() - 3) + out
+		t = t.substr(0, t.length() - 3)
+	return ("-" if v < 0 else "") + t + out
 
 static func format_time(t: float) -> String:
 	if t <= 0.0:

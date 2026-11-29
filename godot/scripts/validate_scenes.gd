@@ -118,6 +118,27 @@ func _run() -> void:
 	if absf(tc.steer) > 0.01:
 		failures.append("Simit bırakınca ortalanmıyor")
 	var gst = root.get_node("GameState")
+	# Garaj: para, satın alma, parça, seçim; tüm araçlar kurulabilir
+	var old_money: int = gst.money
+	var old_car: String = gst.car_id
+	var old_garage: Dictionary = gst.garage.duplicate(true)
+	gst.garage.erase("ruzgar")
+	gst.money = 50000
+	if not gst.buy_car("ruzgar") or gst.car_id != "ruzgar" or gst.money != 32000:
+		failures.append("Garaj: araç satın alma çalışmıyor")
+	if not gst.buy_upgrade("motor") or int(gst.car_cfg()["motor"]) != 1:
+		failures.append("Garaj: motor parçası alınamıyor")
+	if gst.car_stats()["power"] <= CarCatalog.by_id("ruzgar")["stats"]["power"]:
+		failures.append("Garaj: motor parçası gücü artırmıyor")
+	for c in CarCatalog.CARS:
+		var n := Node3D.new()
+		load("res://scripts/car_visual.gd").build(n, Color.RED, false, c["body"], {"wing": 2, "neon": Color(0.2, 0.6, 1.0)})
+		n.free()
+	gst.garage = old_garage
+	gst.money = old_money
+	gst.car_id = old_car
+	gst.save_data()
+	print("GARAGE OK: satın alma, parça, %d araç gövdesi" % CarCatalog.CARS.size())
 	if absf(gst.tilt_steer(0.016)) > 0.01:
 		failures.append("Jiroskop sensörsüz ortamda sıfır vermiyor")
 	print("TOUCH OK: gaz, direksiyon ve bırakma")
