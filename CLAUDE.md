@@ -23,6 +23,16 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
 - Never commit API keys, signing keys or personal data. The debug signing key is created in CI and kept in the Actions cache (`fspeed-godot-pkcs12-debug-v1`); if the cache is evicted the signature changes and the app must be reinstalled once. A real release key belongs in GitHub Secrets.
 - Distinguish: headless validation, APK export, installation, real-device play. Do not claim device testing that did not happen.
 - Gamepad is a first-class input (owner, 2026-11-27): every screen must be usable with a pad (menu/panel buttons focusable, `GameState.pad_active` hides touch controls, `GameState.rumble`); `validate_scenes.gd` checks pad throttle/steer/pause/menu focus with real joypad events.
+- Steering controls (owner 2026-11-29: "az çevirince çok dönüyor" + "Direksiyon, Jiroskop veya gamepad"): menu buttons
+  KONTROL (DİREKSİYON / JİROSKOP / OYUN KOLU, `GameState.control`) and HASSASİYET (0.6/0.8/1.0, default ORTA, `steer_scale`),
+  saved in `user://fspeed.cfg`. Touch wheel turns like a real wheel (finger angle around the rim, 1:1 visual, ±150° lock,
+  self-centres); touching the hub falls back to horizontal drag (1.1 r = full). Player steer is squared × sensitivity and the
+  yaw assist uses the same curved value. Tilt: `Input.get_gravity()` (accelerometer fallback) roll angle, calibrated when the
+  countdown starts, 30° = full lock, 5 % dead zone; the wheel then only shows the tilt. OYUN KOLU hides all touch controls.
+  Tilt direction assumes Godot's Android sensor values (gravity pointing down, screen axes); not yet checked on a device.
+- Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
+  (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
+  uninstall.
 - User-facing text is Turkish. Keep mobile performance (quality setting DÜŞÜK/ORTA/YÜKSEK).
 
 ## CLAUDE – KOTA KORUMA VE VERİMLİ ÇALIŞMA PROTOKOLÜ (sahip kararı 2026-11-27)

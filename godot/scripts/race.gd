@@ -140,6 +140,7 @@ func _process(delta: float) -> void:
 			if _timer > 1.2:
 				state = "countdown"
 				_timer = 0.0
+				GameState.calibrate_tilt()
 		"countdown":
 			_timer += delta
 			var left := int(ceil(COUNTDOWN - _timer))
@@ -170,7 +171,12 @@ func _read_input() -> void:
 			player.autopilot = true
 		return
 	var t := hud.touch
-	var steer := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left") + t.steer
+	var steer := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
+	if GameState.control == GameState.CONTROL_TILT:
+		steer += GameState.tilt_steer(get_physics_process_delta_time())
+		t.tilt = steer
+	elif GameState.control == GameState.CONTROL_WHEEL:
+		steer += t.steer
 	player.in_steer = clampf(steer, -1.0, 1.0)
 	player.in_throttle = clampf(Input.get_action_strength("throttle") + t.throttle, 0.0, 1.0)
 	player.in_brake = clampf(Input.get_action_strength("brake") + t.brake, 0.0, 1.0)

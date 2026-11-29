@@ -23,6 +23,16 @@ var laps: int = 3
 var rivals: int = 3
 var paint_index: int = 0
 var quality: int = 2 # 0 düşük, 1 orta, 2 yüksek
+## Direksiyon kontrolü (sahip 2026-11-29: "Seçenek, Direksiyon, Jiroskop veya gamepad")
+const CONTROL_WHEEL := 0
+const CONTROL_TILT := 1
+const CONTROL_PAD := 2
+var control: int = CONTROL_WHEEL
+## Direksiyon hassasiyeti (sahip: "az çevirince çok dönüyor"): 0 düşük, 1 orta, 2 yüksek
+var steer_sens: int = 1
+const STEER_SENS := [0.6, 0.8, 1.0]
+var _tilt_zero := 0.0
+var _tilt_smooth := 0.0
 var best_lap: float = 0.0
 var best_race: float = 0.0
 var wins: int = 0
@@ -72,6 +82,53 @@ func next_paint() -> void:
 
 func quality_name() -> String:
 	return ["DÜŞÜK", "ORTA", "YÜKSEK"][clampi(quality, 0, 2)]
+
+func control_name() -> String:
+	return ["DİREKSİYON", "JİROSKOP", "OYUN KOLU"][clampi(control, 0, 2)]
+
+func cycle_control() -> void:
+	control = (control + 1) % 3
+	save_data()
+
+func sens_name() -> String:
+	return ["DÜŞÜK", "ORTA", "YÜKSEK"][clampi(steer_sens, 0, 2)]
+
+func cycle_sens() -> void:
+	steer_sens = (steer_sens + 1) % 3
+	save_data()
+
+func steer_scale() -> float:
+	return STEER_SENS[clampi(steer_sens, 0, 2)]
+
+## Dokunmatik kontroller gösterilmeli mi: oyun kolu seçiliyse ya da kol kullanılıyorsa gizli.
+func touch_hidden() -> bool:
+	return pad_active or control == CONTROL_PAD
+
+## Telefonun sağa/sola yatırılma açısı (radyan; sağ taraf aşağı = +). Godot yerçekimini ekran yönüne göre verir:
+## x ekranın sağı, aşağıyı gösteren vektör. Yerçekimi sensörü yoksa ivmeölçer.
+func tilt_roll() -> float:
+	var g := Input.get_gravity()
+	if g.length() < 1.0:
+		g = Input.get_accelerometer()
+	if g.length() < 1.0:
+		return 0.0
+	return asin(clampf(g.x / g.length(), -1.0, 1.0))
+
+## Yarış başında telefonun o anki duruşu düz kabul edilir.
+func calibrate_tilt() -> void:
+	_tilt_zero = tilt_roll()
+	_tilt_smooth = 0.0
+
+## Jiroskop direksiyonu -1..1: 30° yatırma tam dönüş, küçük titremeler ölü bölgede.
+func tilt_steer(delta: float) -> float:
+	var a := tilt_roll() - _tilt_zero
+	var v := clampf(a / deg_to_rad(30.0), -1.0, 1.0)
+	if absf(v) < 0.05:
+		v = 0.0
+	else:
+		v = signf(v) * (absf(v) - 0.05) / 0.95
+	_tilt_smooth = lerpf(_tilt_smooth, v, clampf(delta * 12.0, 0.0, 1.0))
+	return _tilt_smooth
 
 func cycle_quality() -> void:
 	quality = (quality + 1) % 3
@@ -123,11 +180,15 @@ func load_data() -> void:
 	best_race = float(cfg.get_value("records", "best_race", 0.0))
 	wins = int(cfg.get_value("records", "wins", 0))
 	races = int(cfg.get_value("records", "races", 0))
+	control = int(cfg.get_value("settings", "control", CONTROL_WHEEL))
+	steer_sens = int(cfg.get_value("settings", "steer_sens", 1))
 
 func save_data() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("car", "paint", paint_index)
 	cfg.set_value("settings", "quality", quality)
+	cfg.set_value("settings", "control", control)
+	cfg.set_value("settings", "steer_sens", steer_sens)
 	cfg.set_value("records", "best_lap", best_lap)
 	cfg.set_value("records", "best_race", best_race)
 	cfg.set_value("records", "wins", wins)

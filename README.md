@@ -7,7 +7,9 @@ MSAA, glow ve ıslak asfalt yansımaları. 2,3 km kapalı şehir pisti, 3 tur, e
 nitro, drift, 3 kamera, mini harita, hız göstergesi, sentetik motor sesi, rekor kaydı.
 
 - APK: Releases → **F-SPEED Godot 3D Android (yatay)** → `F-SPEED-Android.apk` (her `main` push'unda yeniden üretilir).
-- Dokunmatik: solda sürüklenen direksiyon simidi, sağda GAZ ve FREN pedalları, NİTRO ve DRİFT.
+- Dokunmatik: solda gerçek direksiyon gibi çevrilen simit, sağda GAZ ve FREN pedalları, NİTRO ve DRİFT.
+- Menüde KONTROL: DİREKSİYON (simit), JİROSKOP (telefonu sağa/sola yatır; yarış başındaki duruş düz kabul edilir) ya da OYUN KOLU;
+  HASSASİYET: DÜŞÜK / ORTA / YÜKSEK.
 - Klavye: W/S gaz-fren, A/D direksiyon, Shift nitro, Boşluk drift, C kamera, R araç kurtar, Esc duraklat.
 - Oyun kolu (Bluetooth/USB): sol analog direksiyon, RT gaz, LT fren, X nitro, LB drift, RB kamera, Y kurtar, Start duraklat;
   menüler D-pad/analog + A ile gezilir, B geri. Kol kullanılırken dokunmatik kontroller gizlenir, kol titreşir (çarpışma, nitro, drift).

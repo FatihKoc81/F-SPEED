@@ -7,6 +7,8 @@ var _cam: Camera3D
 var _angle := 0.0
 var _paint_btn: Button
 var _quality_btn: Button
+var _control_btn: Button
+var _sens_btn: Button
 var _laps_btn: Button
 var _rivals_btn: Button
 var _stats: Label
@@ -164,7 +166,7 @@ func _build_ui() -> void:
 	sub.add_theme_color_override("font_color", Color(0.43, 0.91, 1.0))
 	col.add_child(sub)
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 30)
+	spacer.custom_minimum_size = Vector2(0, 8)
 	col.add_child(spacer)
 	var race_btn := _menu_button("YARIŞ", 52, Vector2(620, 112), Color(1.0, 0.38, 0.14))
 	_first_btn = race_btn
@@ -191,6 +193,16 @@ func _build_ui() -> void:
 	_quality_btn = _menu_button("", 30, Vector2(303, 80), Color(0.8, 0.85, 0.95))
 	_quality_btn.pressed.connect(_cycle_quality)
 	row2.add_child(_quality_btn)
+	# Kontrol seçimi (sahip 2026-11-29): direksiyon simidi, jiroskop (telefonu yatır) ya da oyun kolu; ve hassasiyet
+	var row3 := HBoxContainer.new()
+	row3.add_theme_constant_override("separation", 14)
+	col.add_child(row3)
+	_control_btn = _menu_button("", 28, Vector2(303, 80), Color(1.0, 0.62, 0.15))
+	_control_btn.pressed.connect(func(): GameState.cycle_control(); _refresh())
+	row3.add_child(_control_btn)
+	_sens_btn = _menu_button("", 28, Vector2(303, 80), Color(1.0, 0.62, 0.15))
+	_sens_btn.pressed.connect(func(): GameState.cycle_sens(); _refresh())
+	row3.add_child(_sens_btn)
 	_stats = Label.new()
 	_stats.add_theme_font_override("font", GameState.ui_font(700))
 	_stats.add_theme_font_size_override("font_size", 28)
@@ -226,6 +238,8 @@ func _refresh() -> void:
 	_rivals_btn.text = "RAKİP: %d" % GameState.rivals
 	_paint_btn.text = "RENK: " + GameState.paint_name().to_upper()
 	_quality_btn.text = "GRAFİK: " + GameState.quality_name()
+	_control_btn.text = "KONTROL: " + GameState.control_name()
+	_sens_btn.text = "HASSASİYET: " + GameState.sens_name()
 	_stats.text = "En iyi tur %s   ·   Galibiyet %d / %d" % [GameState.format_time(GameState.best_lap), GameState.wins, GameState.races]
 
 func _cycle_laps() -> void:

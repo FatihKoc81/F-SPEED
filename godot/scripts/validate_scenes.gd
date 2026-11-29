@@ -103,6 +103,23 @@ func _run() -> void:
 	tc._input(wt)
 	if absf(tc.steer) > 0.01 or tc.throttle > 0.0:
 		failures.append("Dokunmatik kontroller bırakılınca sıfırlanmıyor")
+	# Gerçek direksiyon gibi çevirme: simidin sağ kenarından tutup aşağı 90° çevirmek = yarım dönüşten biraz fazla sağa
+	wt.position = tc._wheel_center + Vector2(tc._wheel_radius * 0.86, 0)
+	wt.pressed = true
+	tc._input(wt)
+	for k in range(1, 10):
+		var a := deg_to_rad(10.0 * k)
+		drag.position = tc._wheel_center + Vector2(cos(a), sin(a)) * tc._wheel_radius * 0.86
+		tc._input(drag)
+	if tc.steer < 0.5 or tc.steer > 0.7:
+		failures.append("Simidi 90° çevirmek 0.6 dönüş vermiyor (%.2f)" % tc.steer)
+	wt.pressed = false
+	tc._input(wt)
+	if absf(tc.steer) > 0.01:
+		failures.append("Simit bırakınca ortalanmıyor")
+	var gst = root.get_node("GameState")
+	if absf(gst.tilt_steer(0.016)) > 0.01:
+		failures.append("Jiroskop sensörsüz ortamda sıfır vermiyor")
 	print("TOUCH OK: gaz, direksiyon ve bırakma")
 	# Oyun kolu testi: gerçek joypad olayları (RT gaz, sol analog sağa), Start ile duraklat/devam
 	var player = race.player
