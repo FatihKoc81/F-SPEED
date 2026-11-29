@@ -21,6 +21,12 @@ const GEAR_SPEEDS := [0.0, 14.0, 25.0, 36.0, 48.0, 61.0, 999.0]
 @export var lane := 0.0
 
 var track: Track
+## 3. aşama: "racer" (yarışçı), "traffic" (sivil trafik), "police" (polis)
+var role := "racer"
+var chase_target: RaceCar
+var _siren_t := 0.0
+var _siren_lights: Array[OmniLight3D] = []
+var _siren_mats: Array[StandardMaterial3D] = []
 ## Katalog aracı (garaj) ve son değerler
 var car_spec: Dictionary = {}
 var car_style: Dictionary = {}
@@ -146,6 +152,8 @@ func _ready() -> void:
 		CarVisual.build_wheel(w, WHEEL_RADIUS, spec[0] > 0, rim_col)
 		wheels.append(w)
 	_build_fx()
+	if role == "police":
+		_build_siren(H)
 	_ai_lane_target = lane
 
 func _build_fx() -> void:
@@ -246,6 +254,45 @@ func _build_fx() -> void:
 		sparks.color_ramp = sg
 		add_child(sparks)
 
+## Polis tepe lambası: kırmızı/mavi yanıp sönen çubuk (ışıklar kalite ayarına göre)
+func _build_siren(h: float) -> void:
+	var bar := Node3D.new()
+	bar.position = Vector3(0, 1.2 * h + 0.06, -0.35)
+	add_child(bar)
+	for k in 2:
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.emission_enabled = true
+		m.albedo_color = Color(1, 0.1, 0.1) if k == 0 else Color(0.15, 0.35, 1.0)
+		m.emission = m.albedo_color
+		m.emission_energy_multiplier = 6.0
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.42, 0.1, 0.2)
+		mi.mesh = bm
+		mi.material_override = m
+		mi.position = Vector3(0.24 if k == 0 else -0.24, 0, 0)
+		bar.add_child(mi)
+		_siren_mats.append(m)
+		if GameState.quality >= 1:
+			var l := OmniLight3D.new()
+			l.light_color = m.albedo_color
+			l.omni_range = 9.0
+			l.shadow_enabled = false
+			l.position = mi.position + Vector3(0, 0.3, 0)
+			bar.add_child(l)
+			_siren_lights.append(l)
+
+func _update_siren(delta: float) -> void:
+	_siren_t += delta
+	var phase := int(_siren_t * 7.0) % 4
+	var red_on := phase == 0 or phase == 1
+	for k in _siren_mats.size():
+		var on := red_on if k == 0 else not red_on
+		_siren_mats[k].emission_energy_multiplier = 9.0 if on else 0.4
+		if k < _siren_lights.size():
+			_siren_lights[k].light_energy = 3.5 if on else 0.0
+
 ## Gövdenin dokunduğu yerler: yana bakan temaslar (bariyer, başka araç) sürtünme sayılır.
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	for i in state.get_contact_count():
@@ -280,6 +327,8 @@ func _physics_process(delta: float) -> void:
 	forward_speed = vel.dot(b.z)
 	lateral_speed = vel.dot(b.x)
 	_update_progress(delta)
+	if role == "police":
+		_update_siren(delta)
 	if is_ai or autopilot:
 		_ai_drive(delta)
 	if frozen:
@@ -469,6 +518,15 @@ func _recover(delta: float) -> void:
 
 var ai_neighbors: Array = []
 
+## Yolun bu anda istediği dönüş (-1..1, + = sağ); jiroskop yönünü otomatik bulmak için
+func road_steer() -> float:
+	if track_idx < 0:
+		return 0.0
+	var ti := track.widx(track_idx + int((8.0 + speed * 0.45) / Track.SPACING))
+	var to := track.points[ti] + track.rights[ti] * clampf(track.lateral_offset(global_position, track_idx), -5.0, 5.0) - global_position
+	var b := global_transform.basis
+	return clampf(-atan2(to.dot(b.x), to.dot(b.z)) * 2.2, -1.0, 1.0)
+
 ## Sürüş yardımı (oyuncu): parmak/telefon az çevrildiğinde araç yolun gidişine göre kendini hizalar, duvara yaklaşınca
 ## içeri döner. Oyuncunun girdisi büyüdükçe yardım azalır (tam çevirmede tamamen oyuncu). GameState.assist 0 kapalı, 1 orta, 2 yüksek.
 ## Dönüş: s_in cinsinden (AI ile aynı işaret, + = sağa).
@@ -514,7 +572,16 @@ func _ai_drive(delta: float) -> void:
 	# Virajın iç tarafına doğru hafif çizgi
 	var curve_dir := track.tangents[track_idx].cross(track.tangents[track.widx(track_idx + 20)]).y
 	lat = clampf(lat + clampf(curve_dir * 18.0, -2.5, 2.5), -5.8, 5.8)
+	if role == "traffic":
+		lat = _ai_lane_target + _ai_avoid * 0.6
 	var target := track.points[ti] + track.rights[ti] * lat
+	# Polis: yakındaki kaçağa doğrudan yönelir (önünü kesmek için biraz ilerisine)
+	var chasing := false
+	if role == "police" and chase_target != null and is_instance_valid(chase_target):
+		var dist := global_position.distance_to(chase_target.global_position)
+		if dist < 90.0:
+			chasing = true
+			target = chase_target.global_position + chase_target.linear_velocity * clampf(dist / 60.0, 0.1, 0.8)
 	var to := target - global_position
 	var b := global_transform.basis
 	var ang := atan2(to.dot(b.x), to.dot(b.z))
@@ -524,6 +591,14 @@ func _ai_drive(delta: float) -> void:
 	for k in range(0, 18, 3):
 		vmax = minf(vmax, track.target_speed[track.widx(track_idx + k * 2)])
 	vmax *= ai_skill
+	if role == "traffic":
+		vmax = minf(vmax * 0.55, 24.0)
+	elif role == "police" and chase_target != null and is_instance_valid(chase_target):
+		var d2 := global_position.distance_to(chase_target.global_position)
+		if d2 > 25.0:
+			vmax = maxf(vmax, chase_target.speed + 8.0) * (1.0 if d2 > 60.0 else 0.95)
+		if chasing and d2 < 25.0:
+			vmax = chase_target.speed + 5.0
 	if speed < vmax - 1.5:
 		in_throttle = 1.0
 		in_brake = 0.0
@@ -535,5 +610,9 @@ func _ai_drive(delta: float) -> void:
 		in_brake = 0.0
 	in_handbrake = false
 	in_nitro = is_ai and nitro > 0.6 and vmax > 60.0 and absf(in_steer) < 0.15
+	if role == "traffic":
+		in_nitro = false
+	elif role == "police" and chase_target != null and is_instance_valid(chase_target):
+		in_nitro = nitro > 0.2 and global_position.distance_to(chase_target.global_position) > 45.0 and absf(in_steer) < 0.3
 	if wrong_way_time > 1.0:
 		reset_to_track()

@@ -51,6 +51,14 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   or braking hard. Car sparks (`_integrate_forces` side contacts) and `impact` → camera shake (`ChaseCamera.impact`) and
   flash. Weather AÇIK/YAĞMUR (menu, `GameState.weather`): GPU rain on the camera, road `rain_wet`, denser fog.
   Quality ULTRA (3): MSAA 4x + FXAA + 1.25× supersampling. Not measured on a device (FPS unknown).
+- Police chase and traffic (phase 3, 2026-11-29): menu KOVALAMACA (`MODE_CHASE`) and SERBEST both get civilian traffic
+  (`RaceCar.role = "traffic"`: own lane, ≤24 m/s, 5/7/9/12 by quality). Chase: police (`role = "police"`, ŞAHİN RS body,
+  siren light bar `_build_siren`, steers straight at the player inside 90 m with lead, nitro when far), 2 at start,
+  max 1+heat (≤5); heat rises every 35 s. Bust meter fills while a police car is within 9 m and the player is under
+  5 m/s; escape meter fills with no police within 140 m (6+2·heat s). Reward 1200·heat + 10/s. `SirenAudio` synthetic
+  two-tone siren by nearest police. Tilt direction auto-fix: `_check_tilt_direction` compares tilt with
+  `RaceCar.road_steer()` for 4 s of clear input; mostly opposite → flips `tilt_invert` and saves.
+  Validation runs 25 s of chase (police must come within 60 m).
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

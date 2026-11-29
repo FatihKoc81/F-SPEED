@@ -18,6 +18,20 @@ var _timer := 0.0
 var _last_count := 99
 var _final_lap_shown := false
 var _wrong_shown := 0.0
+# 3. aşama: trafik ve polis kovalamacası
+var traffic: Array = []
+var police: Array = []
+var siren: SirenAudio
+var heat := 1
+var _heat_time := 0.0
+var _bust := 0.0
+var _escape := 0.0
+var _chase_label: Label
+var _chase_time := 0.0
+# Jiroskop yönünü kendiliğinden bulma (sahip: "onu düzelt")
+var _tilt_score := 0.0
+var _tilt_time := 0.0
+var _tilt_checked := false
 var skip_intro := false
 
 func _ready() -> void:
@@ -46,7 +60,12 @@ func _ready() -> void:
 	hud = RaceHUD.new()
 	add_child(hud)
 	var laps := GameState.laps if GameState.mode == GameState.MODE_RACE else 0
-	hud.bind(player, cars, track, maxi(laps, 1), GameState.mode)
+	hud.bind(player, cars, track, maxi(laps, 1), GameState.MODE_FREE if GameState.mode == GameState.MODE_CHASE else GameState.mode)
+	if GameState.mode == GameState.MODE_CHASE:
+		hud.minimap.cars = [player] + police
+		siren = SirenAudio.new()
+		add_child(siren)
+		_build_chase_hud()
 	hud.pause_pressed.connect(_toggle_pause)
 	hud.resume_pressed.connect(_toggle_pause)
 	hud.restart_pressed.connect(_restart)
@@ -180,8 +199,136 @@ func _spawn_cars() -> void:
 			player = car
 			car.add_to_group("player")
 	for c in cars:
-		c.ai_neighbors = cars
 		c.lap_completed.connect(_on_lap)
+	if GameState.mode != GameState.MODE_RACE:
+		_spawn_traffic(rng)
+	if GameState.mode == GameState.MODE_CHASE:
+		for k in 2:
+			_spawn_police(k)
+	var everyone: Array = cars + traffic + police
+	for c in everyone:
+		c.ai_neighbors = everyone
+
+## Sivil trafik: pist boyunca dağılmış, yavaş giden araçlar (serbest sürüş ve kovalamaca)
+func _spawn_traffic(rng: RandomNumberGenerator) -> void:
+	var n: int = [5, 7, 9, 12][clampi(GameState.quality, 0, 3)]
+	var cols := [Color(0.75, 0.76, 0.78), Color(0.12, 0.13, 0.15), Color(0.55, 0.12, 0.1), Color(0.15, 0.25, 0.45), Color(0.85, 0.8, 0.7), Color(0.3, 0.32, 0.3)]
+	for k in n:
+		var car := RaceCar.new()
+		var spec: Dictionary = CarCatalog.CARS[rng.randi_range(0, 2)]
+		car.role = "traffic"
+		car.setup(track, cols[k % cols.size()], true, "SİVİL", spec, spec["stats"], {"wing": 0})
+		car.ai_skill = 1.0
+		var lane: float = [-5.4, -1.8, 1.8, 5.4][rng.randi_range(0, 3)]
+		car.lane = lane
+		car.name = "Traffic%d" % k
+		add_child(car)
+		var idx := track.widx(int(track.count() * (k + 0.5) / n) + rng.randi_range(-10, 10))
+		car.global_transform = track.transform_at(idx, lane, 0.55)
+		car.track_idx = idx
+		car.skid = skid_marks
+		car.frozen = false
+		traffic.append(car)
+
+## Polis aracı: oyuncunun arkasında, görüş dışında belirir
+func _spawn_police(k: int) -> void:
+	var car := RaceCar.new()
+	var spec: Dictionary = CarCatalog.by_id("sahin")
+	car.role = "police"
+	car.chase_target = player
+	var st: Dictionary = spec["stats"].duplicate()
+	st["top"] = st["top"] * (0.92 + heat * 0.03)
+	car.setup(track, Color(0.08, 0.09, 0.12) if k % 2 == 0 else Color(0.92, 0.93, 0.95), true, "POLİS", spec, st, {"wing": 0})
+	car.ai_skill = 1.0
+	car.name = "Police%d" % police.size()
+	add_child(car)
+	var back := 45 + k * 12 if state != "racing" else 75
+	var idx := track.widx(maxi(player.track_idx, 0) - back)
+	car.global_transform = track.transform_at(idx, -3.6 if k % 2 == 0 else 3.6, 0.55)
+	car.track_idx = idx
+	car.skid = skid_marks
+	car.frozen = state != "racing"
+	police.append(car)
+	var everyone: Array = cars + traffic + police
+	for c in everyone:
+		c.ai_neighbors = everyone
+	if hud:
+		hud.minimap.cars = [player] + police
+
+func _build_chase_hud() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 6
+	add_child(layer)
+	_chase_label = Label.new()
+	_chase_label.add_theme_font_override("font", GameState.ui_font(900, true))
+	_chase_label.add_theme_font_size_override("font_size", 38)
+	_chase_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_chase_label.add_theme_constant_override("outline_size", 10)
+	_chase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_chase_label.position = Vector2(560, 200)
+	_chase_label.size = Vector2(800, 120)
+	layer.add_child(_chase_label)
+
+func _bar(v: float, n: int = 10) -> String:
+	var k := clampi(int(round(v * n)), 0, n)
+	return "█".repeat(k) + "░".repeat(n - k)
+
+## Kovalamaca: aranma seviyesi zamanla ve polise çarptıkça artar; dururken polis yanındaysa YAKALANMA dolar,
+## hiçbir polis 140 m içinde değilse KAÇIŞ dolar (seviye yükseldikçe daha uzun sürer).
+func _update_chase(delta: float) -> void:
+	_chase_time += delta
+	_heat_time += delta
+	if _heat_time > 35.0 and heat < 5:
+		heat += 1
+		_heat_time = 0.0
+		hud.flash("ARANMA SEVİYESİ %d" % heat, Color(1.0, 0.3, 0.25), 1.4)
+	while police.size() < mini(1 + heat, 5):
+		_spawn_police(police.size())
+	var nearest := 1e9
+	var close := 0
+	for p in police:
+		var d: float = p.global_position.distance_to(player.global_position)
+		nearest = minf(nearest, d)
+		if d < 9.0:
+			close += 1
+	if siren:
+		siren.level = clampf(1.0 - nearest / 160.0, 0.0, 1.0)
+	if close > 0 and player.speed < 5.0:
+		_bust += delta / maxf(2.2 - close * 0.4, 0.8)
+	else:
+		_bust = maxf(0.0, _bust - delta * 0.6)
+	if nearest > 140.0:
+		_escape += delta / (6.0 + heat * 2.0)
+	else:
+		_escape = maxf(0.0, _escape - delta * 0.5)
+	var stars := "★".repeat(heat) + "☆".repeat(5 - heat)
+	var line2 := "YAKALANIYOR  " + _bar(_bust) if _bust > 0.05 else ("KAÇIŞ  " + _bar(_escape) if _escape > 0.02 else "POLİS %d m" % int(nearest))
+	_chase_label.text = "ARANIYOR  %s
+%s" % [stars, line2]
+	_chase_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3) if _bust > 0.05 else (Color(0.45, 1.0, 0.6) if _escape > 0.02 else Color.WHITE))
+	if _bust >= 1.0:
+		_end_chase(false)
+	elif _escape >= 1.0:
+		_end_chase(true)
+
+func _end_chase(escaped: bool) -> void:
+	state = "finished"
+	player.autopilot = true
+	if siren:
+		siren.level = 0.0
+	var reward := 0
+	if escaped:
+		reward = 1200 * heat + int(_chase_time) * 10
+		GameState.money += reward
+		GameState.best_escape_heat = maxi(GameState.best_escape_heat, heat)
+		GameState.save_data()
+	var lines := ["Kovalamaca süresi  %s" % GameState.format_time(_chase_time), "Aranma seviyesi  %d / 5" % heat]
+	if escaped:
+		lines.append("Ödül  +%s ₺   (Toplam %s ₺)" % [GameState.format_money(reward), GameState.format_money(GameState.money)])
+	else:
+		lines.append("Ödül yok. Polisten uzak dur, durma!")
+	hud.flash("KAÇTIN!" if escaped else "YAKALANDIN!", Color(0.45, 1.0, 0.6) if escaped else Color(1.0, 0.25, 0.2), 1.6)
+	get_tree().create_timer(1.8).timeout.connect(func(): hud.show_results("KAÇTIN!" if escaped else "YAKALANDIN!", "\n".join(lines)))
 
 func _process(delta: float) -> void:
 	_read_input()
@@ -202,13 +349,15 @@ func _process(delta: float) -> void:
 				_start_race()
 		"racing":
 			_check_messages(delta)
+			if GameState.mode == GameState.MODE_CHASE:
+				_update_chase(delta)
 		"finished":
 			pass
 
 func _start_race() -> void:
 	state = "racing"
 	hud.set_countdown(0)
-	for c in cars:
+	for c in cars + police:
 		c.frozen = false
 	get_tree().create_timer(1.2).timeout.connect(func(): hud.set_countdown(-1))
 
@@ -224,7 +373,9 @@ func _read_input() -> void:
 	var t := hud.touch
 	var steer := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
 	if GameState.control == GameState.CONTROL_TILT:
-		steer += GameState.tilt_steer(get_physics_process_delta_time())
+		var tilt := GameState.tilt_steer(get_physics_process_delta_time())
+		_check_tilt_direction(tilt)
+		steer += tilt
 		t.tilt = steer
 	elif GameState.control == GameState.CONTROL_WHEEL:
 		steer += t.steer
@@ -235,6 +386,23 @@ func _read_input() -> void:
 	player.in_handbrake = Input.is_action_pressed("handbrake") or t.handbrake
 	if Input.is_action_just_pressed("reset_car"):
 		player.reset_to_track()
+
+## Oyuncu telefonu belirgin yatırırken yolun istediği yönle sürekli ters düşüyorsa jiroskop yönü terstir: çevir ve kaydet.
+func _check_tilt_direction(tilt: float) -> void:
+	if _tilt_checked or state != "racing" or player.speed < 12.0:
+		return
+	var need := player.road_steer()
+	if absf(tilt) < 0.3 or absf(need) < 0.3:
+		return
+	var dt := get_process_delta_time()
+	_tilt_time += dt
+	_tilt_score += dt * signf(tilt) * signf(need)
+	if _tilt_time > 4.0:
+		_tilt_checked = true
+		if _tilt_score / _tilt_time < -0.45:
+			GameState.tilt_invert = not GameState.tilt_invert
+			GameState.save_data()
+			hud.flash("JİROSKOP YÖNÜ DÜZELTİLDİ", Color(0.43, 0.91, 1.0), 1.6)
 
 var _prev_speed := 0.0
 

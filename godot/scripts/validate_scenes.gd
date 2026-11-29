@@ -217,6 +217,31 @@ func _run() -> void:
 		failures.append("Sürüş yardımı: elsiz sürüşte araç ilerleyemedi (%.0f m)" % gained)
 	if wall > af * 0.08:
 		failures.append("Sürüş yardımı: araç duvara sürtünüyor (%%%.1f)" % (100.0 * wall / af))
+	# 3. aşama: kovalamaca modu (trafik + polis); oyuncu otomatik sürüşte, polis takip etmeli
+	race.queue_free()
+	await process_frame
+	gs.mode = "chase"
+	var chase = race_ps.instantiate()
+	chase.skip_intro = true
+	root.add_child(chase)
+	current_scene = chase
+	var min_police := 1e9
+	for f3 in 120 * 25:
+		await physics_frame
+		if f3 == 600:
+			chase.player.autopilot = true
+		for p in chase.police:
+			min_police = minf(min_police, p.global_position.distance_to(chase.player.global_position))
+	print("CHASE: %d polis, %d trafik, en yakın polis %.0f m, aranma %d, yakalanma %.2f, kaçış %.2f, durum %s" % [chase.police.size(), chase.traffic.size(), min_police, chase.heat, chase._bust, chase._escape, chase.state])
+	if chase.police.size() < 2 or chase.traffic.size() < 5:
+		failures.append("Kovalamaca: polis/trafik oluşmadı")
+	if min_police > 60.0:
+		failures.append("Kovalamaca: polis oyuncuya yaklaşamadı (%.0f m)" % min_police)
+	for tcar in chase.traffic:
+		if tcar.global_transform.basis.y.dot(Vector3.UP) < 0.5:
+			failures.append("Trafik aracı devrik")
+			break
+	gs.mode = "race"
 	if failures.size() > 0:
 		_fail(failures)
 		return

@@ -5,6 +5,8 @@ const SAVE_PATH := "user://fspeed.cfg"
 
 const MODE_RACE := "race"
 const MODE_FREE := "free"
+const MODE_CHASE := "chase" # 3. aşama: polis kovalamacası
+var best_escape_heat := 0
 
 const PAINTS := [
 	{"name": "Kızıl Alev", "color": Color("#d4141f")},
@@ -289,6 +291,7 @@ func load_data() -> void:
 	best_race = float(cfg.get_value("records", "best_race", 0.0))
 	wins = int(cfg.get_value("records", "wins", 0))
 	races = int(cfg.get_value("records", "races", 0))
+	best_escape_heat = int(cfg.get_value("records", "best_escape_heat", 0))
 	control = int(cfg.get_value("settings", "control", CONTROL_WHEEL))
 	assist = int(cfg.get_value("settings", "assist", 2))
 	tilt_invert = bool(cfg.get_value("settings", "tilt_invert", false))
@@ -320,6 +323,7 @@ func save_data() -> void:
 	cfg.set_value("records", "best_race", best_race)
 	cfg.set_value("records", "wins", wins)
 	cfg.set_value("records", "races", races)
+	cfg.set_value("records", "best_escape_heat", best_escape_heat)
 	cfg.save(SAVE_PATH)
 
 static func format_money(v: int) -> String:
