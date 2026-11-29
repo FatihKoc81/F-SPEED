@@ -73,6 +73,10 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   remote can be device 0, so a Bluetooth pad got another id and the device-0 bindings ignored it); right stick also
   drives (Y gas/brake, X steer); validation sends pad events as device 3. On the OpenGL fallback
   (`RenderingServer.get_rendering_device() == null`) the race environment raises exposure/contrast/saturation and glow.
+- 1.8.2: owner's TV videos (menu + race) show no pad reaction at all (no focus ring, car never moves) — Godot got no
+  joypad events. Menu bottom-right now shows connected joypads (`Input.get_connected_joypads` + names) and the last
+  key/pad event (`_diag`), so the owner can photograph it. Asked the owner to check the pad is paired to the TV (not the
+  phone) and in Android/D-input mode.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

@@ -259,6 +259,8 @@ func _build_ui() -> void:
 	hint.visible = true
 	col.add_child(hint)
 	_build_garage(root)
+	_build_diag(root)
+	Input.joy_connection_changed.connect(func(_d, _c): _diag_refresh())
 	_refresh()
 	if GameState.pad_active:
 		_first_btn.call_deferred("grab_focus")
@@ -410,6 +412,44 @@ func _close_garage() -> void:
 	_place_camera()
 	_refresh()
 	_garage_btn.grab_focus()
+
+# ---- Kol testi (sahip 2026-11-29: TV'de kol hiç tepki vermiyor) ---------------------------------------------
+var _diag: Label
+var _diag_last := "—"
+
+func _build_diag(root: Control) -> void:
+	_diag = Label.new()
+	_diag.add_theme_font_override("font", GameState.ui_font(700))
+	_diag.add_theme_font_size_override("font_size", 22)
+	_diag.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	_diag.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_diag.add_theme_constant_override("outline_size", 6)
+	_diag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_diag.position = Vector2(1000, 990)
+	_diag.size = Vector2(880, 70)
+	root.add_child(_diag)
+	_diag_refresh()
+
+func _diag_refresh() -> void:
+	if _diag == null:
+		return
+	var pads := Input.get_connected_joypads()
+	var names := []
+	for d in pads:
+		names.append("%d:%s" % [d, Input.get_joy_name(d)])
+	_diag.text = "KOL: %s\nSON GİRİŞ: %s" % ["bağlı değil" if pads.is_empty() else ", ".join(names), _diag_last]
+
+func _input(event: InputEvent) -> void:
+	var t := ""
+	if event is InputEventJoypadButton and event.pressed:
+		t = "kol %d tuş %d" % [event.device, event.button_index]
+	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.5:
+		t = "kol %d eksen %d %.1f" % [event.device, event.axis, event.axis_value]
+	elif event is InputEventKey and event.pressed:
+		t = "tuş %s (cihaz %d)" % [OS.get_keycode_string(event.keycode), event.device]
+	if t != "":
+		_diag_last = t
+		_diag_refresh()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _garage != null and _garage.visible and event.is_action_pressed("ui_cancel"):
