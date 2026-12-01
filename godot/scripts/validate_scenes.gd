@@ -1,7 +1,7 @@
 extends SceneTree
 ## CI doğrulaması: sahneler yüklenir, yarış başlatılır; oyuncu otomatik pilotla sürülür, araçların
 ## gerçekten ilerlediği, devrilmediği ve tur sayımının çalıştığı kontrol edilir.
-## Çalıştırma: godot --headless --fixed-fps 120 --path godot --script res://scripts/validate_scenes.gd
+## Çalıştırma: godot --headless --fixed-fps 60 --path godot --script res://scripts/validate_scenes.gd
 
 const SIM_SECONDS := 75.0
 
@@ -175,10 +175,10 @@ func _run() -> void:
 	var resets := 0
 	var t := 0.0
 	var last_report := 0.0
-	var frames := int(SIM_SECONDS * 120.0)
+	var frames := int(SIM_SECONDS * float(Engine.physics_ticks_per_second))
 	for f in frames:
 		await physics_frame
-		t += 1.0 / 120.0
+		t += 1.0 / float(Engine.physics_ticks_per_second)
 		max_kmh = maxf(max_kmh, player.kmh())
 		if t - last_report > 10.0:
 			last_report = t
@@ -204,7 +204,7 @@ func _run() -> void:
 	var start_prog: float = player.progress()
 	var wall := 0
 	var worst_lat := 0.0
-	var af := 25 * 120
+	var af := 25 * Engine.physics_ticks_per_second
 	for f2 in af:
 		await physics_frame
 		if player._scrape_time > 0.0:
@@ -226,7 +226,7 @@ func _run() -> void:
 	root.add_child(chase)
 	current_scene = chase
 	var min_police := 1e9
-	for f3 in 120 * 25:
+	for f3 in Engine.physics_ticks_per_second * 25:
 		await physics_frame
 		if f3 == 600:
 			chase.player.autopilot = true
