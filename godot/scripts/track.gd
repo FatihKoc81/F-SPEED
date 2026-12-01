@@ -455,7 +455,8 @@ func _build_lights(quality: int) -> void:
 	poles.instance_count = list.size()
 	arms.instance_count = list.size()
 	heads.instance_count = list.size()
-	var light_every := 1 if quality >= 2 else 2
+	# GLES TV'lerde dinamik noktasal ışıklar pahalıdır; emissive lamba geometrileri görünümü korur.
+	var light_every := 4 if GameState.low_gpu else (1 if quality >= 2 else 2)
 	for k in list.size():
 		var tr := list[k]
 		var right_dir := tr.basis.x * sides[k]
@@ -511,7 +512,7 @@ func _build_city(quality: int) -> void:
 			z += cell
 		x += cell
 	if quality <= 0:
-		boxes = boxes.filter(func(b): return _min_track_dist(b[0]) < 160.0)
+		boxes = boxes.filter(func(b): return _min_track_dist(b[0]) < (125.0 if GameState.low_gpu else 160.0))
 	building_count = boxes.size()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
