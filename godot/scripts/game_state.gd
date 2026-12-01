@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 15
-const VERSION_NAME := "1.9.2"
+const VERSION_CODE := 16
+const VERSION_NAME := "1.9.3"
 
 const MODE_RACE := "race"
 const MODE_FREE := "free"
@@ -68,9 +68,13 @@ func _ready() -> void:
 	load_data()
 	low_gpu = (RenderingServer.get_rendering_device() == null and not OS.has_feature("editor")) or OS.get_environment("FSPEED_LOW_GPU") == "1"
 	if low_gpu:
-		# GLES/Compatibility cihazlarda ağır kalite ayarlarını güvenli aralıkta tut.
-		quality = mini(quality, 1)
-		_tv_tuned = true
+		# Compatibility/GLES cihazlarda ilk açılışta en güvenli profili seç; sonraki açılışlarda
+		# kullanıcının DÜŞÜK/ORTA tercihini koru. Böylece TV'de her açılışta ayar sıfırlanmaz.
+		if not _tv_tuned:
+			quality = 0
+			_tv_tuned = true
+		else:
+			quality = mini(quality, 1)
 		save_data()
 	pad_active = Input.get_connected_joypads().size() > 0
 	Input.joy_connection_changed.connect(_on_joy_changed)
