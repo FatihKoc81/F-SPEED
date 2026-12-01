@@ -97,10 +97,14 @@ func _set_pad(on: bool) -> void:
 		input_mode_changed.emit(on)
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventJoypadButton and event.pressed:
+	var pad_event := (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5)
+	if pad_event:
 		_set_pad(true)
-	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.5:
-		_set_pad(true)
+		# Bazı Android TV sürücüleri joy_connection_changed sinyali göndermeyebilir.
+		# İlk gerçek tuş/analog hareketinde kontrol modunu da oyun koluna al.
+		if control != CONTROL_PAD:
+			control = CONTROL_PAD
+			save_data()
 	elif event is InputEventScreenTouch and event.pressed:
 		_set_pad(false)
 
