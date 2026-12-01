@@ -97,7 +97,11 @@ func _set_pad(on: bool) -> void:
 		input_mode_changed.emit(on)
 
 func _input(event: InputEvent) -> void:
-	var pad_event := (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5)
+	var pad_event: bool = false
+	if event is InputEventJoypadButton:
+		pad_event = (event as InputEventJoypadButton).pressed
+	elif event is InputEventJoypadMotion:
+		pad_event = absf((event as InputEventJoypadMotion).axis_value) > 0.5
 	if pad_event:
 		_set_pad(true)
 		# Bazı Android TV sürücüleri joy_connection_changed sinyali göndermeyebilir.
