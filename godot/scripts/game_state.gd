@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 16
-const VERSION_NAME := "1.9.3"
+const VERSION_CODE := 17
+const VERSION_NAME := "1.9.4"
 
 const MODE_RACE := "race"
 const MODE_FREE := "free"
@@ -77,10 +77,19 @@ func _ready() -> void:
 			quality = mini(quality, 1)
 		save_data()
 	pad_active = Input.get_connected_joypads().size() > 0
+	if pad_active:
+		control = CONTROL_PAD
 	Input.joy_connection_changed.connect(_on_joy_changed)
 
 func _on_joy_changed(_device: int, connected: bool) -> void:
-	_set_pad(connected or Input.get_connected_joypads().size() > 0)
+	var any_pad := connected or Input.get_connected_joypads().size() > 0
+	_set_pad(any_pad)
+	if any_pad:
+		control = CONTROL_PAD
+		save_data()
+	elif control == CONTROL_PAD:
+		control = CONTROL_WHEEL
+		save_data()
 
 func _set_pad(on: bool) -> void:
 	if on != pad_active:
