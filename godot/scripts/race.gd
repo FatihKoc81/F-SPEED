@@ -96,7 +96,7 @@ func _build_environment() -> void:
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_exposure = 1.05
 	e.tonemap_white = 6.0
-	e.glow_enabled = GameState.quality > 0
+	e.glow_enabled = GameState.quality > 0 and not GameState.low_gpu
 	e.glow_intensity = 0.85
 	e.glow_strength = 1.0
 	e.glow_bloom = 0.04
@@ -107,7 +107,7 @@ func _build_environment() -> void:
 	e.set_glow_level(2, 0.8)
 	e.set_glow_level(3, 0.6)
 	e.set_glow_level(4, 0.4)
-	e.fog_enabled = true
+	e.fog_enabled = not GameState.low_gpu
 	e.fog_light_color = Color(0.09, 0.08, 0.16)
 	e.fog_light_energy = 1.0
 	e.fog_density = 0.0028
@@ -130,7 +130,7 @@ func _build_environment() -> void:
 	moon.light_color = Color(0.62, 0.72, 1.0)
 	moon.light_energy = 0.55
 	moon.rotation = Vector3(deg_to_rad(-38), deg_to_rad(-35), 0)
-	moon.shadow_enabled = GameState.quality > 0 and not (GameState.low_gpu and GameState.quality < 2)
+	moon.shadow_enabled = GameState.quality > 0 and not GameState.low_gpu
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	moon.directional_shadow_max_distance = 70.0
 	moon.shadow_blur = 1.2
