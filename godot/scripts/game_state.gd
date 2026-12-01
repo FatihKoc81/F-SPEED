@@ -67,8 +67,9 @@ func _ready() -> void:
 	_setup_input()
 	load_data()
 	low_gpu = (RenderingServer.get_rendering_device() == null and not OS.has_feature("editor")) or OS.get_environment("FSPEED_LOW_GPU") == "1"
-	if low_gpu and not _tv_tuned:
-		quality = 0
+	if low_gpu:
+		# GLES/Compatibility cihazlarda ağır kalite ayarlarını güvenli aralıkta tut.
+		quality = mini(quality, 1)
 		_tv_tuned = true
 		save_data()
 	pad_active = Input.get_connected_joypads().size() > 0
@@ -249,7 +250,7 @@ func tilt_steer(delta: float) -> float:
 	return _tilt_smooth
 
 func cycle_quality() -> void:
-	quality = (quality + 1) % 5
+	quality = (quality + 1) % (2 if low_gpu else 5)
 	save_data()
 
 ## Grafik kalitesini viewport'a uygular (MSAA, gölge, çözünürlük ölçeği).
@@ -262,18 +263,21 @@ func apply_quality(vp: Viewport) -> void:
 	if vp == null:
 		return
 	if low_gpu:
+		# GLES/Compatibility: düşük iç çözünürlük, TV'ye ölçeklenmiş temiz görüntü.
+		var safe_quality := clampi(quality, 0, 1)
+		Engine.physics_ticks_per_second = 60
+		Engine.max_physics_steps_per_frame = 4
 		var win := vp.get_tree().root if vp.get_tree() else null
 		if win:
 			win.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 			win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
-			var sz: Vector2i = [Vector2i(1024, 576), Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(1920, 1080)][clampi(quality, 0, 4)]
+			var sz: Vector2i = Vector2i(1024, 576) if safe_quality == 0 else Vector2i(1280, 720)
 			win.content_scale_size = sz
-			# arayüz 1920x1080 düzeninde kalsın (küçük iç çözünürlükte de aynı yerleşim)
 			win.content_scale_factor = float(sz.y) / 1080.0
-		vp.msaa_3d = Viewport.MSAA_2X if quality >= 3 else Viewport.MSAA_DISABLED
+		vp.msaa_3d = Viewport.MSAA_DISABLED
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-		RenderingServer.directional_shadow_atlas_set_size(1024 if quality < 3 else 2048, true)
-		vp.positional_shadow_atlas_size = 0 if quality < 3 else 1024
+		RenderingServer.directional_shadow_atlas_set_size(512, true)
+		vp.positional_shadow_atlas_size = 0
 		return
 	match quality:
 		0:
