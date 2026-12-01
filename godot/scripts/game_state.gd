@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 17
-const VERSION_NAME := "1.9.4"
+const VERSION_CODE := 18
+const VERSION_NAME := "1.9.5"
 
 const MODE_RACE := "race"
 const MODE_FREE := "free"
