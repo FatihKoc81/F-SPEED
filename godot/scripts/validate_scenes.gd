@@ -46,6 +46,10 @@ func _run() -> void:
 		_fail(["Ana menüde kol için odaklı düğme yok"])
 		return
 	print("MENU PAD OK: odak '%s'" % focused.text)
+	# Menüde sentetik kol olayı PAD modunu açar; dokunmatik test için varsayılan moda dön.
+	var menu_gs = root.get_node("GameState")
+	menu_gs.pad_active = false
+	menu_gs.control = GameState.CONTROL_WHEEL
 	menu.queue_free()
 	await process_frame
 
