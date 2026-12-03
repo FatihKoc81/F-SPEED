@@ -81,6 +81,11 @@ func _run() -> void:
 	if race.hud.touch.visible:
 		failures.append("Gamepad-only modda dokunmatik sürüş kontrolleri görünür")
 	var gst = root.get_node("GameState")
+	var touch_event := InputEventScreenTouch.new()
+	touch_event.pressed = true
+	gst._input(touch_event)
+	if gst.control != GameState.CONTROL_PAD:
+		failures.append("Dokunma girdisi gamepad kontrol modunu değiştirdi")
 	# Garaj: para, satın alma, parça, seçim; tüm araçlar kurulabilir
 	var old_money: int = gst.money
 	var old_car: String = gst.car_id
