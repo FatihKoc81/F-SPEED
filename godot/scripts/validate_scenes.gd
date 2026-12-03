@@ -49,7 +49,7 @@ func _run() -> void:
 	# Menüde sentetik kol olayı PAD modunu açar; dokunmatik test için varsayılan moda dön.
 	var menu_gs = root.get_node("GameState")
 	menu_gs.pad_active = false
-	menu_gs.control = GameState.CONTROL_WHEEL
+	menu_gs.control = GameState.CONTROL_PAD
 	menu.queue_free()
 	await process_frame
 
@@ -78,49 +78,8 @@ func _run() -> void:
 	if failures.size() > 0:
 		_fail(failures)
 		return
-	# Dokunmatik kontrol testi: pedal ve direksiyon gerçek dokunuş olaylarıyla
-	var tc = race.hud.touch
-	tc.visible = true
-	tc._layout()
-	var gas_rect: Rect2 = tc._rects["gas"]
-	var ev := InputEventScreenTouch.new()
-	ev.index = 3
-	ev.position = gas_rect.get_center()
-	ev.pressed = true
-	tc._input(ev)
-	if tc.throttle < 1.0:
-		failures.append("Dokunmatik GAZ pedalı çalışmıyor")
-	ev.pressed = false
-	tc._input(ev)
-	var wt := InputEventScreenTouch.new()
-	wt.index = 4
-	wt.position = tc._wheel_center
-	wt.pressed = true
-	tc._input(wt)
-	var drag := InputEventScreenDrag.new()
-	drag.index = 4
-	drag.position = tc._wheel_center + Vector2(tc._wheel_radius * 0.9, 0)
-	tc._input(drag)
-	if tc.steer < 0.8:
-		failures.append("Dokunmatik direksiyon sağa dönmüyor (%.2f)" % tc.steer)
-	wt.pressed = false
-	tc._input(wt)
-	if absf(tc.steer) > 0.01 or tc.throttle > 0.0:
-		failures.append("Dokunmatik kontroller bırakılınca sıfırlanmıyor")
-	# Gerçek direksiyon gibi çevirme: simidin sağ kenarından tutup aşağı 90° çevirmek = yarım dönüşten biraz fazla sağa
-	wt.position = tc._wheel_center + Vector2(tc._wheel_radius * 0.86, 0)
-	wt.pressed = true
-	tc._input(wt)
-	for k in range(1, 10):
-		var a := deg_to_rad(10.0 * k)
-		drag.position = tc._wheel_center + Vector2(cos(a), sin(a)) * tc._wheel_radius * 0.86
-		tc._input(drag)
-	if tc.steer < 0.5 or tc.steer > 0.7:
-		failures.append("Simidi 90° çevirmek 0.6 dönüş vermiyor (%.2f)" % tc.steer)
-	wt.pressed = false
-	tc._input(wt)
-	if absf(tc.steer) > 0.01:
-		failures.append("Simit bırakınca ortalanmıyor")
+	if race.hud.touch.visible:
+		failures.append("Gamepad-only modda dokunmatik sürüş kontrolleri görünür")
 	var gst = root.get_node("GameState")
 	# Garaj: para, satın alma, parça, seçim; tüm araçlar kurulabilir
 	var old_money: int = gst.money
@@ -143,7 +102,6 @@ func _run() -> void:
 	print("GARAGE OK: satın alma, parça, %d araç gövdesi" % CarCatalog.CARS.size())
 	if absf(gst.tilt_steer(0.016)) > 0.01:
 		failures.append("Jiroskop sensörsüz ortamda sıfır vermiyor")
-	print("TOUCH OK: gaz, direksiyon ve bırakma")
 	# Oyun kolu testi: gerçek joypad olayları (RT gaz, sol analog sağa), Start ile duraklat/devam
 	var player = race.player
 	for c in race.cars:
