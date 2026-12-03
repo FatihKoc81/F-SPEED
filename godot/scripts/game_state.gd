@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 18
-const VERSION_NAME := "1.9.5"
+const VERSION_CODE := 19
+const VERSION_NAME := "1.9.6"
 
 const MODE_RACE := "race"
 const MODE_FREE := "free"
@@ -43,7 +43,7 @@ var weather: int = WEATHER_CLEAR
 const CONTROL_WHEEL := 0
 const CONTROL_TILT := 1
 const CONTROL_PAD := 2
-var control: int = CONTROL_WHEEL
+var control: int = CONTROL_PAD
 ## Direksiyon hassasiyeti (sahip: "az çevirince çok dönüyor"): 0 düşük, 1 orta, 2 yüksek
 var steer_sens: int = 1
 ## Sürüş yardımı: 0 kapalı, 1 orta, 2 yüksek (varsayılan yüksek; sahip: "yolda tutamıyorum")
@@ -76,9 +76,8 @@ func _ready() -> void:
 		else:
 			quality = mini(quality, 1)
 		save_data()
+	control = CONTROL_PAD
 	pad_active = Input.get_connected_joypads().size() > 0
-	if pad_active:
-		control = CONTROL_PAD
 	Input.joy_connection_changed.connect(_on_joy_changed)
 
 func _on_joy_changed(_device: int, connected: bool) -> void:
@@ -87,9 +86,8 @@ func _on_joy_changed(_device: int, connected: bool) -> void:
 	if any_pad:
 		control = CONTROL_PAD
 		save_data()
-	elif control == CONTROL_PAD:
-		control = CONTROL_WHEEL
-		save_data()
+	# Gamepad tek kontrol yöntemidir; bağlantı kesilse bile dokunmatik/jiroskop moduna geçme.
+	control = CONTROL_PAD
 
 func _set_pad(on: bool) -> void:
 	if on != pad_active:
@@ -109,8 +107,7 @@ func _input(event: InputEvent) -> void:
 		if control != CONTROL_PAD:
 			control = CONTROL_PAD
 			save_data()
-	elif event is InputEventScreenTouch and event.pressed:
-		_set_pad(false)
+	# Dokunmatik olaylar sürüş girdisi olarak kullanılmaz; menü butonları gamepad ile gezilir.
 
 ## Bağlı tüm kollarda titreşim (zayıf/güçlü motor 0..1, süre sn)
 func rumble(weak: float, strong: float, duration: float) -> void:
@@ -208,18 +205,11 @@ func cycle_weather() -> void:
 	save_data()
 
 func control_name() -> String:
-	if control == CONTROL_TILT and tilt_invert:
-		return "JİROSKOP (TERS)"
-	return ["DİREKSİYON", "JİROSKOP", "OYUN KOLU"][clampi(control, 0, 2)]
+	return "BLUETOOTH GAMEPAD"
 
-## Döngü: DİREKSİYON → JİROSKOP → JİROSKOP (TERS) → OYUN KOLU
+## F-SPEED yalnızca Android telefonda gamepad ile oynanır.
 func cycle_control() -> void:
-	if control == CONTROL_TILT and not tilt_invert:
-		tilt_invert = true
-	else:
-		if control == CONTROL_TILT:
-			tilt_invert = false
-		control = (control + 1) % 3
+	control = CONTROL_PAD
 	save_data()
 
 func sens_name() -> String:
@@ -241,7 +231,7 @@ func steer_scale() -> float:
 
 ## Dokunmatik kontroller gösterilmeli mi: oyun kolu seçiliyse ya da kol kullanılıyorsa gizli.
 func touch_hidden() -> bool:
-	return pad_active or control == CONTROL_PAD
+	return true
 
 ## Telefonun sağa/sola yatırılma açısı (radyan; sağ taraf aşağı = +). Godot yerçekimini ekran yönüne göre verir:
 ## x ekranın sağı, aşağıyı gösteren vektör. Yerçekimi sensörü yoksa ivmeölçer.
