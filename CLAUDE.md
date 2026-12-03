@@ -9,7 +9,7 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
 - Inspect the workflow result; report a download URL only after the build and upload succeeded. If it fails, read the logs, fix in a separate commit, verify the next run. Do not retry endlessly.
 
 ## Project
-- `godot/` — Godot 4.3 native 3D game (Mobile/Vulkan renderer), landscape only (`window/handheld/orientation=4` sensor landscape), base 1920x1080, package `com.fatihkoc.fspeed`.
+- `godot/` — Godot 4.3 native 3D Android PHONE game (Mobile/Vulkan renderer), landscape only (`window/handheld/orientation=4` sensor landscape), base 1920x1080, package `com.fatihkoc.fspeed`. Android phone + Bluetooth gamepad only; no web, PC, tablet or Android TV target.
   - `scripts/track.gd` — closed 2.3 km night circuit from Catmull-Rom points: road shader (wet asphalt, lane lines), curbs, barriers with trimesh collision and neon strips, street lights, procedural city (MultiMesh + window shader), billboards, start gate. Samples every 2 m with AI target speeds.
   - `scripts/car.gd` — `VehicleBody3D` with arcade assists (lateral grip, downforce, yaw assist), nitro, handbrake drift, lap/position tracking, auto recovery, AI driver. Car front is +Z, +X is the car's left; positive `steering` turns left.
   - `scripts/car_visual.gd` — lofted sports coupe body, glass cabin, wheels, lights, spoiler.
@@ -22,8 +22,8 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
 - Run `godot --headless --editor --path godot --quit` and the validation script before each commit.
 - Never commit API keys, signing keys or personal data. The debug signing key is created in CI and kept in the Actions cache (`fspeed-godot-pkcs12-debug-v1`); if the cache is evicted the signature changes and the app must be reinstalled once. A real release key belongs in GitHub Secrets.
 - Distinguish: headless validation, APK export, installation, real-device play. Do not claim device testing that did not happen.
-- Gamepad is a first-class input (owner, 2026-11-27): every screen must be usable with a pad (menu/panel buttons focusable, `GameState.pad_active` hides touch controls, `GameState.rumble`); `validate_scenes.gd` checks pad throttle/steer/pause/menu focus with real joypad events.
-- Steering controls (owner 2026-11-29: "az çevirince çok dönüyor" + "Direksiyon, Jiroskop veya gamepad"): menu buttons
+- Gamepad is the only driving input (owner, 2026-12-04): every screen must be usable with a Bluetooth pad (menu/panel buttons focusable, touch driving controls disabled, `GameState.rumble`); `validate_scenes.gd` checks pad throttle/steer/pause/menu focus with real joypad events.
+- Legacy steering controls (wheel/tilt) are disabled; `GameState.control` is permanently `CONTROL_PAD`. Gamepad steering tuning:
   KONTROL (DİREKSİYON / JİROSKOP / OYUN KOLU, `GameState.control`) and HASSASİYET (0.6/0.8/1.0, default ORTA, `steer_scale`),
   saved in `user://fspeed.cfg`. Touch wheel turns like a real wheel (finger angle around the rim, 1:1 visual, ±150° lock,
   self-centres); touching the hub falls back to horizontal drag (1.1 r = full). Player steer is squared × sensitivity and the
