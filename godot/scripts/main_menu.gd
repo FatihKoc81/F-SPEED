@@ -252,7 +252,7 @@ func _build_ui() -> void:
 	_stats.add_theme_color_override("font_color", Color(0.75, 0.8, 0.9))
 	col.add_child(_stats)
 	var hint := Label.new()
-	hint.text = "Kol: sol analog direksiyon · RT gaz · LT fren · X nitro · LB drift · RB kamera · Y kurtar · Start duraklat\nKlavye: W/S gaz-fren · A/D direksiyon · Shift nitro · Boşluk drift · C kamera"
+	hint.text = "ANDROID TELEFON + BLUETOOTH GAMEPAD\nSol analog: direksiyon · RT: gaz · LT: fren · X: nitro · LB: drift · RB: kamera · Y: araç kurtar · Start: duraklat · D-pad / A: menü"
 	hint.add_theme_font_override("font", GameState.ui_font(600))
 	hint.add_theme_font_size_override("font_size", 22)
 	hint.add_theme_color_override("font_color", Color(0.55, 0.6, 0.7))
@@ -286,6 +286,7 @@ func _refresh() -> void:
 	_quality_btn.text = "GRAFİK: " + GameState.quality_name()
 	_weather_btn.text = GameState.weather_name()
 	_control_btn.text = "KONTROL\n" + GameState.control_name()
+	_control_btn.disabled = true
 	_sens_btn.text = "HASSASİYET\n" + GameState.sens_name()
 	_assist_btn.text = "YARDIM\n" + GameState.assist_name()
 	_stats.text = "%s  ·  %s ₺  ·  En iyi tur %s  ·  Galibiyet %d / %d" % [GameState.car()["name"], GameState.format_money(GameState.money),
