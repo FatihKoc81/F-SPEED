@@ -107,7 +107,10 @@ func _input(event: InputEvent) -> void:
 		if control != CONTROL_PAD:
 			control = CONTROL_PAD
 			save_data()
-	# Dokunmatik olaylar sürüş girdisi olarak kullanılmaz; menü butonları gamepad ile gezilir.
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		get_viewport().set_input_as_handled()
+		return
+	# Android telefonda oyun içi ve menü dokunuşları kapalıdır; tüm gezinme gamepad ile yapılır.
 
 ## Bağlı tüm kollarda titreşim (zayıf/güçlü motor 0..1, süre sn)
 func rumble(weak: float, strong: float, duration: float) -> void:
