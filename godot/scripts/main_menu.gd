@@ -526,5 +526,9 @@ func _cycle_quality() -> void:
 	_refresh()
 
 func _start(mode: String) -> void:
+	if Input.get_connected_joypads().is_empty():
+		_diag_last = "BLUETOOTH GAMEPAD BAĞLA"
+		_diag_refresh()
+		return
 	GameState.mode = mode
 	get_tree().change_scene_to_file("res://scenes/Race.tscn")
