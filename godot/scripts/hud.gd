@@ -140,7 +140,7 @@ func _ready() -> void:
 		_lights.append(p)
 
 	touch = TouchControls.new()
-	touch.visible = TouchControls.should_show()
+	touch.visible = false
 	root.add_child(touch)
 
 	_pause_panel = _make_panel("DURAKLATILDI", [["DEVAM", func(): resume_pressed.emit()], ["YENİDEN BAŞLA", func(): restart_pressed.emit()], ["ANA MENÜ", func(): menu_pressed.emit()]])
