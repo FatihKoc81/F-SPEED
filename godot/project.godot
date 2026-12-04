@@ -2,7 +2,7 @@
 config_version=5
 
 [application]
-config/name="F-SPEED"
+config/name="NEON VİRAJ"
 config/description="Yatay ekran, yüksek çözünürlüklü 3D gece sokak yarışı"
 config/icon="res://assets/fspeed_icon.png"
 run/main_scene="res://scenes/MainMenu.tscn"

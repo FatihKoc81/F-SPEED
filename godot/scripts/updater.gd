@@ -19,6 +19,7 @@ var _apk_url := ""
 var _new_name := ""
 var _state := "idle" # idle, offer, downloading, ready
 static var checked_once := false
+signal closed
 
 func _ready() -> void:
 	layer = 20
@@ -37,13 +38,43 @@ func _ready() -> void:
 		check()
 
 func check() -> void:
+	_manual = false
+	_http.cancel_request()
 	_http.request(RELEASES_URL, ["Accept: application/vnd.github+json", "User-Agent: F-SPEED"])
+
+## Menüdeki GÜNCELLEME düğmesi: sonuç ne olursa olsun kartta gösterilir
+var _manual := false
+func check_manual() -> void:
+	if _state == "downloading":
+		return
+	check()
+	_manual = true
+	_state = "checking"
+	_msg.text = "Güncellemeler denetleniyor…"
+	_ok.text = "DENETLENİYOR"
+	_ok.disabled = true
+	_bar.visible = false
+	get_node("Shade").visible = true
+	_panel.visible = true
+	_no.text = "KAPAT"
+	_no.grab_focus()
+
+func _manual_info(text: String) -> void:
+	if not _manual:
+		return
+	_state = "info"
+	_msg.text = text
+	_ok.text = "TEKRAR DENETLE"
+	_ok.disabled = false
+	_ok.grab_focus()
 
 func _on_releases(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		_manual_info("Sunucuya ulaşılamadı (%s). İnternet bağlantısını kontrol edip tekrar deneyin." % (str(code) if code > 0 else "bağlantı yok"))
 		return
 	var list = JSON.parse_string(body.get_string_from_utf8())
 	if not list is Array:
+		_manual_info("Sürüm bilgisi okunamadı.")
 		return
 	var best := 0
 	for rel in list:
@@ -62,6 +93,8 @@ func _on_releases(result: int, code: int, _h: PackedStringArray, body: PackedByt
 				_new_name = str(rel.get("name", "yeni sürüm"))
 	if best > 0 and _apk_url != "":
 		_show_offer()
+	else:
+		_manual_info("En güncel sürümü kullanıyorsun: %s %s" % [GameState.GAME_NAME, GameState.VERSION_NAME])
 
 func _build_card() -> void:
 	var shade := ColorRect.new()
@@ -86,7 +119,7 @@ func _build_card() -> void:
 	col.add_theme_constant_override("separation", 22)
 	_panel.add_child(col)
 	var title := Label.new()
-	title.text = "F-SPEED güncellemesi"
+	title.text = GameState.GAME_NAME + " güncellemesi"
 	title.add_theme_font_override("font", GameState.ui_font(900, true))
 	title.add_theme_font_size_override("font_size", 46)
 	col.add_child(title)
@@ -128,9 +161,10 @@ func _build_card() -> void:
 
 func _show_offer() -> void:
 	_state = "offer"
-	_msg.text = "%s indirilsin ve kurulsun mu?" % (_new_name if _new_name.begins_with("F-SPEED") else "F-SPEED " + _new_name)
+	_msg.text = "%s %s indirilsin ve kurulsun mu?" % [GameState.GAME_NAME, _new_name.trim_prefix("F-SPEED").strip_edges()]
 	_ok.text = "İNDİR VE KUR"
 	_ok.disabled = false
+	_no.text = "ŞİMDİ DEĞİL"
 	_bar.visible = false
 	get_node("Shade").visible = true
 	_panel.visible = true
@@ -142,6 +176,7 @@ func _close() -> void:
 	_state = "idle"
 	_panel.visible = false
 	get_node("Shade").visible = false
+	closed.emit()
 
 func _on_ok() -> void:
 	match _state:
@@ -155,6 +190,8 @@ func _on_ok() -> void:
 				_fail()
 		"ready":
 			_install()
+		"info":
+			check_manual()
 
 func _process(_d: float) -> void:
 	if _state == "downloading":
@@ -178,7 +215,7 @@ func _on_downloaded(result: int, code: int, _h: PackedStringArray, _b: PackedByt
 func _install() -> void:
 	# Bilinmeyen kaynak izni yoksa Android önce izin ekranını gösterir; izin verilince KUR'a tekrar basılır.
 	if OS.shell_open(ProjectSettings.globalize_path(APK_PATH)) != OK:
-		_msg.text = "Kurulum ekranı açılamadı. Ayarlar → Uygulamalar → F-SPEED → Bilinmeyen uygulamaları yükle iznini verip KUR'a basın."
+		_msg.text = "Kurulum ekranı açılamadı. Ayarlar → Uygulamalar → " + GameState.GAME_NAME + " → Bilinmeyen uygulamaları yükle iznini verip KUR'a basın."
 
 func _fail() -> void:
 	_state = "offer"

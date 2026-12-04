@@ -17,6 +17,12 @@ func _run() -> void:
 	root.add_child(menu)
 	for i in 30:
 		await process_frame
+	await _shot(out + "/title.png")
+	for c in menu.get_children():
+		if c is TitleScreen:
+			c.dismiss()
+	for i in 30:
+		await process_frame
 	await _shot(out + "/menu.png")
 	menu._open_career()
 	for i in 5:
@@ -34,7 +40,8 @@ func _run() -> void:
 	race.player.autopilot = true
 	var t := 0
 	var marks := {300: "race1", 700: "race2", 1100: "race3", 1500: "race4"}
-	while t < 1501:
+	var last := int(OS.get_environment("SHOT_FRAMES")) if OS.get_environment("SHOT_FRAMES") != "" else 1501
+	while t < last:
 		await process_frame
 		t += 1
 		if marks.has(t):

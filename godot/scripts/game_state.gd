@@ -3,8 +3,10 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 20
-const VERSION_NAME := "2.0.0"
+const VERSION_CODE := 21
+const VERSION_NAME := "2.1.0"
+## Oyunun yeni adı (sahip 2026-12-04: "F-SPEED'e alternatif güzel bir isim"); paket adı değişmez (güncellemeler sürsün)
+const GAME_NAME := "NEON VİRAJ"
 
 const MODE_RACE := "race"
 const MODE_FREE := "free"
@@ -226,18 +228,15 @@ func _ready() -> void:
 		else:
 			quality = mini(quality, 1)
 		save_data()
-	control = CONTROL_PAD
 	pad_active = Input.get_connected_joypads().size() > 0
 	Input.joy_connection_changed.connect(_on_joy_changed)
 
 func _on_joy_changed(_device: int, connected: bool) -> void:
 	var any_pad := connected or Input.get_connected_joypads().size() > 0
 	_set_pad(any_pad)
-	if any_pad:
-		control = CONTROL_PAD
-		save_data()
-	# Gamepad tek kontrol yöntemidir; bağlantı kesilse bile dokunmatik/jiroskop moduna geçme.
-	control = CONTROL_PAD
+	if not any_pad and control == CONTROL_PAD:
+		# Kol ayrıldı: ekran kontrollerine dön (sahip 2026-12-04: "ekranda direksiyon, gaz, fren, nitro, drift yok")
+		control = CONTROL_WHEEL
 
 func _set_pad(on: bool) -> void:
 	if on != pad_active:
@@ -252,15 +251,9 @@ func _input(event: InputEvent) -> void:
 		pad_event = absf((event as InputEventJoypadMotion).axis_value) > 0.5
 	if pad_event:
 		_set_pad(true)
-		# Bazı Android TV sürücüleri joy_connection_changed sinyali göndermeyebilir.
-		# İlk gerçek tuş/analog hareketinde kontrol modunu da oyun koluna al.
-		if control != CONTROL_PAD:
-			control = CONTROL_PAD
-			save_data()
-	if event is InputEventScreenTouch or event is InputEventScreenDrag:
-		get_viewport().set_input_as_handled()
-		return
-	# Android telefonda oyun içi ve menü dokunuşları kapalıdır; tüm gezinme gamepad ile yapılır.
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		# Ekrana dokununca dokunmatik kontroller geri gelir (kol yine çalışır)
+		_set_pad(false)
 
 ## Bağlı tüm kollarda titreşim (zayıf/güçlü motor 0..1, süre sn)
 func rumble(weak: float, strong: float, duration: float) -> void:
@@ -358,11 +351,11 @@ func cycle_weather() -> void:
 	save_data()
 
 func control_name() -> String:
-	return "BLUETOOTH GAMEPAD"
+	return ["DİREKSİYON", "JİROSKOP", "OYUN KOLU"][clampi(control, 0, 2)]
 
-## F-SPEED yalnızca Android telefonda gamepad ile oynanır.
+## Ekran direksiyonu / jiroskop / oyun kolu (kol her modda da çalışır)
 func cycle_control() -> void:
-	control = CONTROL_PAD
+	control = (control + 1) % 3
 	save_data()
 
 func sens_name() -> String:
@@ -382,9 +375,9 @@ func cycle_assist() -> void:
 func steer_scale() -> float:
 	return STEER_SENS[clampi(steer_sens, 0, 2)]
 
-## Dokunmatik kontroller gösterilmeli mi: oyun kolu seçiliyse ya da kol kullanılıyorsa gizli.
+## Dokunmatik kontroller gizli mi: OYUN KOLU seçiliyse ya da son girdi koldan geldiyse
 func touch_hidden() -> bool:
-	return true
+	return control == CONTROL_PAD or pad_active
 
 ## Telefonun sağa/sola yatırılma açısı (radyan; sağ taraf aşağı = +). Godot yerçekimini ekran yönüne göre verir:
 ## x ekranın sağı, aşağıyı gösteren vektör. Yerçekimi sensörü yoksa ivmeölçer.
@@ -459,8 +452,12 @@ func apply_quality(vp: Viewport) -> void:
 			vp.scaling_3d_scale = 1.25
 		_:
 			# MAKSİMUM (sahip: "çözünürlük çok yüksek olsun"): 1,5 kat süper örnekleme, büyük gölge haritası
-			vp.msaa_3d = Viewport.MSAA_4X
+			vp.msaa_3d = Viewport.MSAA_8X
 			vp.scaling_3d_scale = 1.5
+	# Telefonda 1'in üstündeki 3D ölçek görüntüyü döndürüp bozuyor (sahip 2026-12-04: "maksimum grafikte görüntü
+	# dönüyor"): Android'de ölçek en çok 1,0; ULTRA/MAKSİMUM kaliteyi MSAA + FXAA + büyük gölge haritası verir.
+	if OS.has_feature("mobile"):
+		vp.scaling_3d_scale = minf(vp.scaling_3d_scale, 1.0)
 	var shadow := 4096 if quality >= 3 else 2048
 	RenderingServer.directional_shadow_atlas_set_size(shadow, true)
 	vp.positional_shadow_atlas_size = shadow
@@ -498,6 +495,9 @@ func load_data() -> void:
 	races = int(cfg.get_value("records", "races", 0))
 	best_escape_heat = int(cfg.get_value("records", "best_escape_heat", 0))
 	control = int(cfg.get_value("settings", "control", CONTROL_WHEEL))
+	if not bool(cfg.get_value("settings", "touch_back", false)):
+		# 2.1.0: kol zorunluluğu kalktı; eski kayıtlar ekran direksiyonuna döner
+		control = CONTROL_WHEEL
 	assist = int(cfg.get_value("settings", "assist", 2))
 	tilt_invert = bool(cfg.get_value("settings", "tilt_invert", false))
 	weather = int(cfg.get_value("settings", "weather", WEATHER_CLEAR))
@@ -527,6 +527,7 @@ func save_data() -> void:
 	cfg.set_value("car", "paint", paint_index)
 	cfg.set_value("settings", "quality", quality)
 	cfg.set_value("settings", "control", control)
+	cfg.set_value("settings", "touch_back", true)
 	cfg.set_value("settings", "assist", assist)
 	cfg.set_value("settings", "tilt_invert", tilt_invert)
 	cfg.set_value("settings", "weather", weather)

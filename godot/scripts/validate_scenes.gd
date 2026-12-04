@@ -78,14 +78,18 @@ func _run() -> void:
 	if failures.size() > 0:
 		_fail(failures)
 		return
-	if race.hud.touch.visible:
-		failures.append("Gamepad-only modda dokunmatik sürüş kontrolleri görünür")
+	# Ekran kontrolleri (2.1.0): kol kullanılınca gizlenir, ekrana dokununca geri gelir
 	var gst = root.get_node("GameState")
+	gst.control = gst.CONTROL_WHEEL
+	gst.pad_active = true
+	if not gst.touch_hidden():
+		failures.append("Kol kullanılırken ekran kontrolleri gizlenmedi")
 	var touch_event := InputEventScreenTouch.new()
 	touch_event.pressed = true
 	gst._input(touch_event)
-	if gst.control != root.get_node("GameState").CONTROL_PAD:
-		failures.append("Dokunma girdisi gamepad kontrol modunu değiştirdi")
+	if gst.touch_hidden():
+		failures.append("Ekrana dokununca direksiyon/gaz/fren/nitro/drift geri gelmedi")
+	print("TOUCH OK: kol ↔ ekran kontrolleri geçişi")
 	# Garaj: para, satın alma, parça, seçim; tüm araçlar kurulabilir
 	var old_money: int = gst.money
 	var old_car: String = gst.car_id

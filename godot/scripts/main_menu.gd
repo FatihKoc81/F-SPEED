@@ -27,6 +27,9 @@ var _g_style := {}
 var _g_upg := {}
 var _g_prev: Button
 var _garage_btn: Button
+var _pad_btn: Button
+var _update_btn: Button
+var _updater: Updater
 # Kariyer (SHIFT 2.0.0)
 var _career: VBoxContainer
 var _career_btn: Button
@@ -209,8 +212,9 @@ func _build_ui() -> void:
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title.custom_minimum_size = Vector2(760, 170)
 	title.add_theme_font_override("normal_font", GameState.ui_font(900, true))
-	title.add_theme_font_size_override("normal_font_size", 150)
-	title.text = "F-[color=#ff5a24]SPEED[/color]"
+	title.add_theme_font_size_override("normal_font_size", 116)
+	var nm: PackedStringArray = GameState.GAME_NAME.split(" ")
+	title.text = "%s [color=#ff5a24]%s[/color]" % [nm[0], " ".join(nm.slice(1))] if nm.size() > 1 else GameState.GAME_NAME
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(title)
 	var sub := Label.new()
@@ -254,10 +258,13 @@ func _build_ui() -> void:
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 14)
 	col.add_child(row2)
-	_garage_btn = _menu_button("GARAJ", 30, Vector2(303, 80), Color(1.0, 0.85, 0.25))
+	_garage_btn = _menu_button("GARAJ", 30, Vector2(197, 80), Color(1.0, 0.85, 0.25))
 	_garage_btn.pressed.connect(_open_garage)
 	row2.add_child(_garage_btn)
-	_quality_btn = _menu_button("", 30, Vector2(303, 80), Color(0.8, 0.85, 0.95))
+	_pad_btn = _menu_button("", 22, Vector2(197, 80), Color(1.0, 0.62, 0.15))
+	_pad_btn.pressed.connect(func(): GameState.cycle_control(); _refresh())
+	row2.add_child(_pad_btn)
+	_quality_btn = _menu_button("", 22, Vector2(197, 80), Color(0.8, 0.85, 0.95))
 	_quality_btn.pressed.connect(_cycle_quality)
 	row2.add_child(_quality_btn)
 	# Kontrol seçimi (sahip 2026-11-29): direksiyon simidi, jiroskop (telefonu yatır) ya da oyun kolu; ve hassasiyet
@@ -279,7 +286,7 @@ func _build_ui() -> void:
 	_stats.add_theme_color_override("font_color", Color(0.75, 0.8, 0.9))
 	col.add_child(_stats)
 	var hint := Label.new()
-	hint.text = "BLUETOOTH GAMEPAD · Sol analog: direksiyon · RT: gaz · LT: fren · X: nitro · LB: el freni\nRB: kamera · D-pad ▲▼: manuel vites · Y: araç kurtar · Start: duraklat · A / B: menü"
+	hint.text = "EKRAN: sol direksiyon · sağ GAZ / FREN / NİTRO / DRİFT   ·   KOL: sol analog · RT gaz · LT fren\nX nitro · LB el freni · RB kamera · D-pad ▲▼ manuel vites · Y kurtar · Start duraklat"
 	hint.add_theme_font_override("font", GameState.ui_font(600))
 	hint.add_theme_font_size_override("font_size", 22)
 	hint.add_theme_color_override("font_color", Color(0.55, 0.6, 0.7))
@@ -288,7 +295,19 @@ func _build_ui() -> void:
 	_build_garage(root)
 	_build_career(root)
 	_build_diag(root)
-	add_child(Updater.new())
+	_updater = Updater.new()
+	add_child(_updater)
+	_updater.closed.connect(func(): if _menu_col.visible: _update_btn.grab_focus())
+	# Güncelleme düğmesi (sahip 2026-12-04: "güncelleme butonu da koy"): sağ üst
+	_update_btn = _menu_button("GÜNCELLEME", 28, Vector2(330, 80), Color(0.3, 0.6, 1.0))
+	_update_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_update_btn.position = Vector2(1550, 40)
+	_update_btn.pressed.connect(func(): _updater.check_manual())
+	root.add_child(_update_btn)
+	if not TitleScreen.shown:
+		var intro := TitleScreen.new()
+		add_child(intro)
+		intro.dismissed.connect(func(): _first_btn.grab_focus())
 	Input.joy_connection_changed.connect(func(_d, _c): _diag_refresh())
 	_refresh()
 	if GameState.pad_active:
@@ -343,7 +362,8 @@ func _menu_button(text: String, size_px: int, min_size: Vector2, accent: Color) 
 func _refresh() -> void:
 	_laps_btn.text = "TUR: %d" % GameState.laps
 	_rivals_btn.text = "RAKİP: %d" % GameState.rivals
-	_quality_btn.text = "GRAFİK: " + GameState.quality_name()
+	_quality_btn.text = "GRAFİK\n" + GameState.quality_name()
+	_pad_btn.text = "KONTROL\n" + GameState.control_name()
 	_weather_btn.text = GameState.weather_name()
 	_control_btn.text = "VİTES\n" + GameState.gearbox_name()
 	_sens_btn.text = "HASSASİYET\n" + GameState.sens_name()
@@ -499,7 +519,7 @@ func _diag_refresh() -> void:
 	var names := []
 	for d in pads:
 		names.append("%d:%s" % [d, Input.get_joy_name(d)])
-	_diag.text = "F-SPEED %s  ·  KOL: %s\nSON GİRİŞ: %s" % [GameState.VERSION_NAME, "bağlı değil" if pads.is_empty() else ", ".join(names), _diag_last]
+	_diag.text = GameState.GAME_NAME + " %s  ·  KOL: %s\nSON GİRİŞ: %s" % [GameState.VERSION_NAME, "bağlı değil" if pads.is_empty() else ", ".join(names), _diag_last]
 
 func _input(event: InputEvent) -> void:
 	var t := ""

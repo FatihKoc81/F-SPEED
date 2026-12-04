@@ -412,7 +412,7 @@ func _build_start_line() -> void:
 	add_child(strip)
 	for face: float in [1.0, -1.0]:
 		var lbl := Label3D.new()
-		lbl.text = "F-SPEED  ·  GECE YARIŞI"
+		lbl.text = GameState.GAME_NAME + "  ·  GECE YARIŞI"
 		lbl.font_size = 160
 		lbl.pixel_size = 0.006
 		lbl.modulate = Color(1.0, 0.9, 0.8)
@@ -561,7 +561,7 @@ func _build_city(quality: int) -> void:
 	add_child(nmi)
 
 func _build_billboards() -> void:
-	var texts := ["NİTRO", "HIZ SINIRI YOK", "F-SPEED", "GECE KRALI", "DRIFT BÖLGESİ", "TURBO"]
+	var texts := ["NİTRO", "HIZ SINIRI YOK", GameState.GAME_NAME, "GECE KRALI", "DRIFT BÖLGESİ", "TURBO"]
 	var colors := [Color(1.0, 0.3, 0.12), Color(0.2, 0.85, 1.0), Color(1.0, 0.85, 0.2), Color(0.85, 0.3, 1.0)]
 	var frame := pbr(Color(0.05, 0.055, 0.07), 0.4, 0.6)
 	var k := 0

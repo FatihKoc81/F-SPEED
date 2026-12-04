@@ -22,8 +22,12 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
 - Run `godot --headless --editor --path godot --quit` and the validation script before each commit.
 - Never commit API keys, signing keys or personal data. The debug signing key is created in CI and kept in the Actions cache (`fspeed-godot-pkcs12-debug-v1`); if the cache is evicted the signature changes and the app must be reinstalled once. A real release key belongs in GitHub Secrets.
 - Distinguish: headless validation, APK export, installation, real-device play. Do not claim device testing that did not happen.
-- Gamepad is the only driving input (owner, 2026-12-04): every screen must be usable with a Bluetooth pad (menu/panel buttons focusable, touch driving controls disabled, `GameState.rumble`); `validate_scenes.gd` checks pad throttle/steer/pause/menu focus with real joypad events.
-- Legacy steering controls (wheel/tilt) are disabled; `GameState.control` is permanently `CONTROL_PAD`. Gamepad steering tuning:
+- Touch AND gamepad (owner 2026-12-04 after 2.0.0: "ekranda direksiyon, gaz, fren, nitro, drift yok" — the earlier gamepad-only
+  lock is undone in 2.1.0): on-screen wheel/pedals/NİTRO/DRİFT show unless KONTROL = OYUN KOLU or the last input came from a pad
+  (`GameState.touch_hidden`); a screen touch brings them back, a pad disconnect returns to DİREKSİYON; old saves reset once to
+  DİREKSİYON (`touch_back`). Every screen stays usable with a Bluetooth pad (focusable buttons, `GameState.rumble`);
+  validation checks pad throttle/steer/pause/menu focus and the touch ↔ pad switch.
+- Steering controls (wheel/tilt/pad, menu KONTROL). Gamepad steering tuning:
   KONTROL (DİREKSİYON / JİROSKOP / OYUN KOLU, `GameState.control`) and HASSASİYET (0.6/0.8/1.0, default ORTA, `steer_scale`),
   saved in `user://fspeed.cfg`. Touch wheel turns like a real wheel (finger angle around the rim, 1:1 visual, ±150° lock,
   self-centres); touching the hub falls back to horizontal drag (1.1 r = full). Player steer is squared × sensitivity and the
@@ -105,6 +109,11 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   rolls, shakes on impact. KARİYER: 4 tiers × 4 events (`GameState.CAREER`: race / duel / time), 0-3 stars
   (`stars_for`), tiers open at 0/6/15/27 stars, tier AI skill offset, new stars pay a third of the reward each.
   Validation checks points, draft, D-pad gears, career rules. Not tested on a device.
+- 2.1.0 (owner 2026-12-04): new display name `GameState.GAME_NAME` "NEON VİRAJ" (project/app label, menu, title, updater,
+  billboards; package `com.fatihkoc.fspeed` and repo/APK names unchanged so updates keep working). Title screen
+  `scripts/title_screen.gd` once per launch (logo, neon title, light streaks, tap / any key). Menu: GÜNCELLEME button top
+  right (`Updater.check_manual`: shows checking / up-to-date / error / offer), KONTROL button back. "Görüntü dönüyor" on
+  MAKSİMUM: Android caps `scaling_3d_scale` at 1.0 (ULTRA/MAKS = MSAA 4x/8x + FXAA + 4096 shadows).
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.
