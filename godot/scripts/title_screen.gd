@@ -61,11 +61,12 @@ func _ready() -> void:
 	_glow.position = Vector2(0, 440)
 	_glow.add_theme_constant_override("outline_size", 40)
 	_glow.add_theme_color_override("font_outline_color", Color(1.0, 0.25, 0.1, 0.25))
+	_glow.visible = false  # sahip 2026-12-04: parlama yok, düz F-SPEED
 	_root.add_child(_glow)
 	_title = _label(GameState.GAME_NAME, 190, Color.WHITE)
 	_title.position = Vector2(0, 440)
-	_title.add_theme_constant_override("outline_size", 12)
-	_title.add_theme_color_override("font_outline_color", Color(1.0, 0.35, 0.12))
+	_title.add_theme_constant_override("outline_size", 4)
+	_title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_title.pivot_offset = Vector2(960, 110)
 	_root.add_child(_title)
 	var sub := _label("GECE PİST YARIŞI  ·  KARİYER  ·  DRAFT  ·  MANUEL VİTES", 38, Color(0.43, 0.91, 1.0))
@@ -103,7 +104,6 @@ func _process(delta: float) -> void:
 		if r.position.x > 1960:
 			r.position = Vector2(-r.size.x - randf_range(0, 400), randf_range(80, 1000))
 	_press.modulate.a = 0.45 + 0.55 * absf(sin(_t * 2.6))
-	_glow.modulate.a = 0.7 + 0.3 * sin(_t * 7.0) * sin(_t * 2.3)
 	_logo.rotation = sin(_t * 1.2) * 0.04
 
 func _input(event: InputEvent) -> void:

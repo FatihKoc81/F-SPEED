@@ -186,13 +186,11 @@ func _place_camera() -> void:
 func _process(delta: float) -> void:
 	_angle += delta * 0.35
 	_car_root.rotation.y = _angle
-	if _title_glow:
-		_title_glow.modulate.a = 0.75 + 0.25 * sin(_angle * 6.0)
 	if _car_card:
 		_car_card.visible = _menu_col.visible
 
 ## Modern ana sayfa (sahip 2026-12-04: "ana sayfayı güzelleştir, modern oyunlar gibi"): üstte sürücü/para/yıldız çubuğu,
-## solda parlak F-SPEED başlığı ve büyük mod kartları, sağ altta seçili araç kartı; ayarlar ayrı AYARLAR panelinde.
+## solda F-SPEED başlığı ve büyük mod kartları, sağ altta seçili araç kartı; ayarlar ayrı AYARLAR panelinde.
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -248,7 +246,7 @@ func _build_ui() -> void:
 	_update_btn.pressed.connect(func(): _updater.check_manual())
 	top.add_child(_update_btn)
 
-	# Sol sütun: parlak başlık + mod kartları
+	# Sol sütun: başlık + mod kartları
 	var col := VBoxContainer.new()
 	_menu_col = col
 	col.position = Vector2(72, 36)
@@ -261,6 +259,7 @@ func _build_ui() -> void:
 	_title_glow = _label(GameState.GAME_NAME, 132, Color(1.0, 0.35, 0.1, 0.0), 900, true)
 	_title_glow.add_theme_constant_override("outline_size", 46)
 	_title_glow.add_theme_color_override("font_outline_color", Color(1.0, 0.32, 0.08, 0.35))
+	_title_glow.visible = false  # sahip: parlama yok
 	title_box.add_child(_title_glow)
 	var title := RichTextLabel.new()
 	title.bbcode_enabled = true
@@ -270,8 +269,8 @@ func _build_ui() -> void:
 	title.custom_minimum_size = Vector2(660, 150)
 	title.add_theme_font_override("normal_font", GameState.ui_font(900, true))
 	title.add_theme_font_size_override("normal_font_size", 132)
-	title.add_theme_constant_override("outline_size", 10)
-	title.add_theme_color_override("font_outline_color", Color(1.0, 0.45, 0.15, 0.9))
+	title.add_theme_constant_override("outline_size", 4)
+	title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	var parts: PackedStringArray = GameState.GAME_NAME.split("-")
 	title.text = "%s-[color=#ff5a24]%s[/color]" % [parts[0], parts[1]] if parts.size() == 2 else GameState.GAME_NAME
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
