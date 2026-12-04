@@ -18,6 +18,10 @@ func _run() -> void:
 	for i in 30:
 		await process_frame
 	await _shot(out + "/menu.png")
+	menu._open_career()
+	for i in 5:
+		await process_frame
+	await _shot(out + "/career.png")
 	menu.queue_free()
 	await process_frame
 	var race := (load("res://scenes/Race.tscn") as PackedScene).instantiate()

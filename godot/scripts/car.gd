@@ -5,6 +5,8 @@ extends VehicleBody3D
 
 signal lap_completed(car: RaceCar, lap_time: float)
 signal finished(car: RaceCar)
+## Manuel vites değişimi (perfect: devir kırmızı bölgeye yakınken yukarı vites)
+signal gear_shifted(up: bool, perfect: bool)
 
 const WHEEL_RADIUS := 0.35
 const TOP_SPEED := 72.0      # m/s ≈ 260 km/h
@@ -43,6 +45,14 @@ var in_steer := 0.0
 var in_nitro := false
 var in_handbrake := false
 var autopilot := false
+## SHIFT (2.0.0): manuel vites (yalnız oyuncu), draft (önündeki aracın rüzgâr tüneli 0..1), temas türleri
+var manual := false
+var gear_sel := 1
+var draft := 0.0
+var wall_time := 0.0
+var car_touch_time := 0.0
+var wall_contacts := 0
+var _limiter := false
 var frozen := true
 
 var speed := 0.0
@@ -300,15 +310,64 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		if absf(n.y) < 0.6 and speed > 6.0:
 			_scrape_pos = state.get_contact_collider_position(i)
 			_scrape_time = 0.12
+			if state.get_contact_collider_object(i) is RaceCar:
+				car_touch_time = 0.3
+			else:
+				wall_time = 0.3
+				wall_contacts += 1
 			impact = maxf(impact, clampf(state.get_contact_impulse(i).length() / (mass * 6.0), 0.0, 1.0))
 			return
 
 func gear_name() -> String:
-	if forward_speed < -0.5:
+	if forward_speed < -0.5 and (not manual or in_brake > 0.1):
 		return "R"
 	if speed < 0.5 and in_throttle <= 0.0:
 		return "N"
 	return str(gear)
+
+func is_manual() -> bool:
+	return manual and not is_ai and not autopilot
+
+## Vitesin üst hızı (m/s); 6. vites nitro tepe hızına kadar
+func gear_top(g: int) -> float:
+	return GEAR_SPEEDS[g] if g < 6 else nitro_top
+
+func rpm_frac() -> float:
+	return clampf(absf(forward_speed) / gear_top(gear), 0.0, 1.05)
+
+func shift_up() -> void:
+	if not is_manual() or gear_sel >= 6:
+		return
+	var f := rpm_frac()
+	gear_sel += 1
+	gear_shifted.emit(true, f > 0.86 and f < 1.0 and in_throttle > 0.5)
+
+func shift_down() -> void:
+	if not is_manual() or gear_sel <= 1:
+		return
+	# Aşırı devir koruması: düşük vitese inince devir sınırı aşılmasın
+	if absf(forward_speed) > gear_top(gear_sel - 1) * 1.04:
+		return
+	gear_sel -= 1
+	gear_shifted.emit(false, false)
+
+## Draft (rüzgâr tüneli): önde 2-32 m, aynı şeritte, hızlı giden araç varsa 0..1
+func _update_draft(delta: float) -> void:
+	var d := 0.0
+	if role == "racer" and speed > 18.0:
+		var b := global_transform.basis
+		for o in ai_neighbors:
+			if o == self or not is_instance_valid(o):
+				continue
+			var rel: Vector3 = o.global_position - global_position
+			var ahead := rel.dot(b.z)
+			if ahead < 2.0 or ahead > 32.0:
+				continue
+			var side := absf(rel.dot(b.x))
+			if side > 2.2 or o.linear_velocity.dot(b.z) < 12.0:
+				continue
+			d = maxf(d, clampf(1.15 - ahead / 32.0, 0.0, 1.0) * (1.0 - side / 2.4))
+	draft = move_toward(draft, d, delta * 2.5)
 
 func kmh() -> float:
 	return absf(forward_speed) * 3.6
@@ -327,6 +386,9 @@ func _physics_process(delta: float) -> void:
 	forward_speed = vel.dot(b.z)
 	lateral_speed = vel.dot(b.x)
 	_update_progress(delta)
+	_update_draft(delta)
+	wall_time = maxf(0.0, wall_time - delta)
+	car_touch_time = maxf(0.0, car_touch_time - delta)
 	if role == "police":
 		_update_siren(delta)
 	if is_ai or autopilot:
@@ -360,8 +422,21 @@ func _physics_process(delta: float) -> void:
 	else:
 		nitro = minf(1.0, nitro + delta * (0.035 + drift_amount * 0.22))
 	# Motor / fren / geri vites
-	var top := nitro_top if nitro_active else top_speed
+	var top := (nitro_top if nitro_active else top_speed) + draft * 4.0
 	var power := engine_force_max * clampf(1.15 - pow(maxf(forward_speed, 0.0) / top, 2.2), 0.0, 1.15)
+	power *= 1.0 + draft * 0.22
+	_limiter = false
+	if is_manual():
+		# Manuel: devir sınırında motor kesilir, düşük devirde güç düşer, yüksek devirde küçük bonus
+		var lo_f: float = GEAR_SPEEDS[gear_sel - 1] / gear_top(gear_sel)
+		var rf := rpm_frac()
+		if rf >= 0.995:
+			power = 0.0
+			_limiter = true
+		elif rf < lo_f * 0.6:
+			power *= lerpf(0.4, 1.0, rf / maxf(lo_f * 0.6, 0.01))
+		elif rf > 0.7:
+			power *= 1.06
 	var ef := 0.0
 	var br := 0.0
 	if in_brake > 0.1 and forward_speed > 1.5:
@@ -370,7 +445,7 @@ func _physics_process(delta: float) -> void:
 		ef = -2800.0 * in_brake if forward_speed > -14.0 else 0.0
 	if in_throttle > 0.05:
 		ef = power * in_throttle
-		if nitro_active:
+		if nitro_active and not _limiter:
 			ef += nitro_force
 		if forward_speed < -1.0:
 			br = BRAKE_FORCE * 0.6
@@ -400,7 +475,7 @@ func _physics_process(delta: float) -> void:
 		# Oyuncu: savrulmayı önleyen dönme sönümü (drift/el freni hariç)
 		if player_drive and not in_handbrake and GameState.assist > 0:
 			apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 0.55 * GameState.assist * clampf(speed / 20.0, 0.0, 1.0))
-	apply_central_force(-vel * speed * 0.34)
+	apply_central_force(-vel * speed * 0.34 * (1.0 - 0.3 * draft))
 	_update_audio_state(delta)
 	_recover(delta)
 
@@ -420,6 +495,11 @@ func _update_audio_state(delta: float) -> void:
 	var hi: float = GEAR_SPEEDS[gear] if gear < 6 else nitro_top
 	var f := clampf((s - lo) / maxf(hi - lo, 1.0), 0.0, 1.0)
 	var target_rpm := 1500.0 + f * 5800.0 if s > 1.0 else 900.0 + in_throttle * 5200.0
+	if is_manual():
+		gear = gear_sel
+		target_rpm = 1000.0 + clampf(s / gear_top(gear), 0.0, 1.0) * 6300.0 if s > 1.0 else 900.0 + in_throttle * 5200.0
+		if _limiter:
+			target_rpm = 7300.0 - randf() * 500.0
 	if frozen:
 		target_rpm = 900.0 + in_throttle * 5600.0
 	rpm = lerpf(rpm, target_rpm, clampf(delta * 9.0, 0.0, 1.0))

@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 19
-const VERSION_NAME := "1.9.6"
+const VERSION_CODE := 20
+const VERSION_NAME := "2.0.0"
 
 const MODE_RACE := "race"
 const MODE_FREE := "free"
@@ -57,6 +57,156 @@ var best_lap: float = 0.0
 var best_race: float = 0.0
 var wins: int = 0
 var races: int = 0
+
+## ---- SHIFT (2.0.0): manuel vites, kalıcı kamera, sürücü profili (Hassas / Agresif puan, XP, seviye), kariyer kademeleri
+const GEARBOX_AUTO := 0
+const GEARBOX_MANUAL := 1
+var gearbox: int = GEARBOX_AUTO
+## Son kullanılan kamera (varsayılan ARAÇ İÇİ: kask kamerası)
+var camera_mode: int = 3
+var xp: int = 0
+var prec_total: int = 0
+var agg_total: int = 0
+const MAX_LEVEL := 50
+## Seçili kariyer etkinliği (CAREER düz dizin), -1 = kariyer dışı
+var career_event: int = -1
+var career_stars := {}
+## Kademe: gereken toplam yıldız, rakip yetenek farkı; etkinlik türleri: race (yarış), duel (bire bir), time (zamana karşı)
+const TIERS := [
+	{"name": "KADEME 1 · SOKAK", "need": 0, "skill": -0.05},
+	{"name": "KADEME 2 · KULÜP", "need": 6, "skill": -0.02},
+	{"name": "KADEME 3 · PRO", "need": 15, "skill": 0.01},
+	{"name": "KADEME 4 · ŞAMPİYONA", "need": 27, "skill": 0.04},
+]
+const CAREER := [
+	{"id": "t1a", "tier": 0, "name": "GECE ISINMASI", "type": "race", "laps": 1, "rivals": 3, "weather": 0, "reward": 2500, "pts": 400},
+	{"id": "t1b", "tier": 0, "name": "LİMAN TURU", "type": "time", "laps": 2, "rivals": 0, "weather": 0, "reward": 2000, "times": [62.0, 58.0, 55.0]},
+	{"id": "t1c", "tier": 0, "name": "İLK DÜELLO", "type": "duel", "laps": 2, "rivals": 1, "weather": 0, "reward": 3000, "pts": 600},
+	{"id": "t1d", "tier": 0, "name": "SOKAK KUPASI", "type": "race", "laps": 3, "rivals": 4, "weather": 0, "reward": 5000, "pts": 1200},
+	{"id": "t2a", "tier": 1, "name": "ISLAK ASFALT", "type": "race", "laps": 2, "rivals": 4, "weather": 1, "reward": 6000, "pts": 900},
+	{"id": "t2b", "tier": 1, "name": "KULÜP TURU", "type": "time", "laps": 2, "rivals": 0, "weather": 0, "reward": 5000, "times": [58.0, 55.0, 52.0]},
+	{"id": "t2c", "tier": 1, "name": "KULÜP DÜELLOSU", "type": "duel", "laps": 3, "rivals": 1, "weather": 0, "reward": 7000, "pts": 1000},
+	{"id": "t2d", "tier": 1, "name": "KULÜP ŞAMPİYONASI", "type": "race", "laps": 3, "rivals": 5, "weather": 0, "reward": 10000, "pts": 1600},
+	{"id": "t3a", "tier": 2, "name": "GECE YAĞMURU", "type": "race", "laps": 3, "rivals": 5, "weather": 1, "reward": 14000, "pts": 1800},
+	{"id": "t3b", "tier": 2, "name": "PRO TUR", "type": "time", "laps": 3, "rivals": 0, "weather": 0, "reward": 12000, "times": [55.0, 52.0, 49.0]},
+	{"id": "t3c", "tier": 2, "name": "PRO DÜELLO", "type": "duel", "laps": 3, "rivals": 1, "weather": 1, "reward": 16000, "pts": 1400},
+	{"id": "t3d", "tier": 2, "name": "PRO GRAND PRİX", "type": "race", "laps": 5, "rivals": 5, "weather": 0, "reward": 25000, "pts": 3000},
+	{"id": "t4a", "tier": 3, "name": "ŞAMPİYON ELEMESİ", "type": "race", "laps": 3, "rivals": 5, "weather": 0, "reward": 30000, "pts": 2200},
+	{"id": "t4b", "tier": 3, "name": "REKOR TURU", "type": "time", "laps": 3, "rivals": 0, "weather": 1, "reward": 25000, "times": [56.0, 53.0, 50.0]},
+	{"id": "t4c", "tier": 3, "name": "EFSANE DÜELLO", "type": "duel", "laps": 5, "rivals": 1, "weather": 0, "reward": 40000, "pts": 2400},
+	{"id": "t4d", "tier": 3, "name": "GECE ŞAMPİYONASI", "type": "race", "laps": 5, "rivals": 5, "weather": 1, "reward": 60000, "pts": 4000},
+]
+
+func gearbox_name() -> String:
+	return ["OTOMATİK", "MANUEL"][clampi(gearbox, 0, 1)]
+
+func cycle_gearbox() -> void:
+	gearbox = (gearbox + 1) % 2
+	save_data()
+
+## Seviye L'den L+1'e gereken XP
+static func level_need(level: int) -> int:
+	return 1000 + 500 * level
+
+func driver_level() -> int:
+	var lvl := 1
+	var left := xp
+	while lvl < MAX_LEVEL and left >= level_need(lvl):
+		left -= level_need(lvl)
+		lvl += 1
+	return lvl
+
+## Mevcut seviyedeki ilerleme 0..1
+func level_progress() -> float:
+	var lvl := 1
+	var left := xp
+	while lvl < MAX_LEVEL and left >= level_need(lvl):
+		left -= level_need(lvl)
+		lvl += 1
+	return 1.0 if lvl >= MAX_LEVEL else float(left) / float(level_need(lvl))
+
+## Yarış puanlarını sürücü profiline ekler; kazanılan seviye başına 5.000 ₺ × seviye ödül. Dönüş: [seviye artışı, ödül]
+func add_points(prec: int, agg: int) -> Array:
+	var before := driver_level()
+	prec_total += maxi(prec, 0)
+	agg_total += maxi(agg, 0)
+	xp += maxi(prec, 0) + maxi(agg, 0)
+	var after := driver_level()
+	var bonus := 0
+	for l in range(before + 1, after + 1):
+		bonus += 5000 * l
+	money += bonus
+	save_data()
+	return [after - before, bonus]
+
+## Sürücü profili: Hassas mı Agresif mi (Shift tarzı)
+func driver_style() -> String:
+	var tot := prec_total + agg_total
+	if tot <= 0:
+		return "YENİ SÜRÜCÜ"
+	var p := float(prec_total) / tot
+	if p > 0.6:
+		return "HASSAS SÜRÜCÜ"
+	if p < 0.4:
+		return "AGRESİF SÜRÜCÜ"
+	return "DENGELİ SÜRÜCÜ"
+
+func total_stars() -> int:
+	var t := 0
+	for k in career_stars:
+		t += int(career_stars[k])
+	return t
+
+func tier_unlocked(tier: int) -> bool:
+	return total_stars() >= int(TIERS[clampi(tier, 0, TIERS.size() - 1)]["need"])
+
+func event() -> Dictionary:
+	return CAREER[career_event] if career_event >= 0 and career_event < CAREER.size() else {}
+
+func race_laps() -> int:
+	return int(event().get("laps", laps))
+
+func race_rivals() -> int:
+	return int(event().get("rivals", rivals))
+
+func race_weather() -> int:
+	return int(event().get("weather", weather))
+
+## Kariyer yıldızları (0..3). Yarış/düello: ilk 3 = 1, galibiyet = 2, galibiyet + puan hedefi = 3.
+## Zamana karşı: en iyi tur bronz/gümüş/altın sürelerinin altında.
+static func stars_for(ev: Dictionary, position: int, points: int, best: float) -> int:
+	if ev.is_empty():
+		return 0
+	if ev["type"] == "time":
+		var st := 0
+		for t in ev["times"]:
+			if best > 0.0 and best <= float(t):
+				st += 1
+		return st
+	var s := 0
+	var podium := 1 if ev["type"] == "duel" else 3
+	if position >= 1 and position <= podium:
+		s = 1
+	if position == 1:
+		s = 2
+		if points >= int(ev.get("pts", 0)):
+			s = 3
+	return s
+
+## Kariyer sonucunu kaydeder (en iyi yıldız kalır); yeni yıldız başına etkinlik ödülünün üçte biri. Dönüş: [yıldız, ödül]
+func finish_career(position: int, points: int, best: float) -> Array:
+	var ev := event()
+	if ev.is_empty():
+		return [0, 0]
+	var st := stars_for(ev, position, points, best)
+	var old := int(career_stars.get(ev["id"], 0))
+	var reward := 0
+	if st > old:
+		reward = int(ev["reward"]) * (st - old) / 3
+		career_stars[ev["id"]] = st
+	money += reward
+	save_data()
+	return [st, reward]
 
 ## Oyun kolu kullanılıyor mu (son girdi koldan geldiyse true; dokunuş gelince false)
 var pad_active := false
@@ -183,7 +333,7 @@ func style_for(id: String = "") -> Dictionary:
 ## Yarış ödülü: sıraya ve tur sayısına göre
 func race_reward(position: int, total: int) -> int:
 	var base := [3000, 1800, 1100, 700, 500, 400]
-	var r := int(base[clampi(position - 1, 0, base.size() - 1)] * (0.6 + 0.4 * laps / 3.0 * (1.0 if total > 1 else 0.3)))
+	var r := int(base[clampi(position - 1, 0, base.size() - 1)] * (0.6 + 0.4 * race_laps() / 3.0 * (1.0 if total > 1 else 0.3)))
 	money += r
 	save_data()
 	return r
@@ -364,6 +514,13 @@ func load_data() -> void:
 	if not owns(car_id):
 		car_id = CarCatalog.CARS[0]["id"]
 	steer_sens = int(cfg.get_value("settings", "steer_sens", 1))
+	gearbox = int(cfg.get_value("settings", "gearbox", GEARBOX_AUTO))
+	camera_mode = int(cfg.get_value("settings", "camera", 3))
+	xp = int(cfg.get_value("driver", "xp", 0))
+	prec_total = int(cfg.get_value("driver", "prec", 0))
+	agg_total = int(cfg.get_value("driver", "agg", 0))
+	var cs = cfg.get_value("driver", "career", {})
+	career_stars = cs if cs is Dictionary else {}
 
 func save_data() -> void:
 	var cfg := ConfigFile.new()
@@ -379,6 +536,12 @@ func save_data() -> void:
 	cfg.set_value("garage", "car", car_id)
 	cfg.set_value("garage", "cars", garage)
 	cfg.set_value("settings", "steer_sens", steer_sens)
+	cfg.set_value("settings", "gearbox", gearbox)
+	cfg.set_value("settings", "camera", camera_mode)
+	cfg.set_value("driver", "xp", xp)
+	cfg.set_value("driver", "prec", prec_total)
+	cfg.set_value("driver", "agg", agg_total)
+	cfg.set_value("driver", "career", career_stars)
 	cfg.set_value("records", "best_lap", best_lap)
 	cfg.set_value("records", "best_race", best_race)
 	cfg.set_value("records", "wins", wins)
@@ -411,6 +574,9 @@ func _setup_input() -> void:
 	_bind("reset_car", [KEY_R], [JOY_BUTTON_Y], -1)
 	_bind("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], -1)
 	_bind("camera", [KEY_C], [JOY_BUTTON_RIGHT_SHOULDER], -1)
+	# Manuel vites: D-pad yukarı / aşağı (sahip 2026-12-04: Shift tarzı)
+	_bind("shift_up", [KEY_E], [JOY_BUTTON_DPAD_UP], -1)
+	_bind("shift_down", [KEY_Q], [JOY_BUTTON_DPAD_DOWN], -1)
 	_bind_extra_axis("throttle", JOY_AXIS_RIGHT_Y, -1.0)
 	_bind_extra_axis("brake", JOY_AXIS_RIGHT_Y, 1.0)
 	_bind_extra_axis("steer_left", JOY_AXIS_RIGHT_X, -1.0)

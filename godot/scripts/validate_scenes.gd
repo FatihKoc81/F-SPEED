@@ -49,7 +49,7 @@ func _run() -> void:
 	# Menüde sentetik kol olayı PAD modunu açar; dokunmatik test için varsayılan moda dön.
 	var menu_gs = root.get_node("GameState")
 	menu_gs.pad_active = false
-	menu_gs.control = GameState.CONTROL_PAD
+	menu_gs.control = root.get_node("GameState").CONTROL_PAD
 	menu.queue_free()
 	await process_frame
 
@@ -84,7 +84,7 @@ func _run() -> void:
 	var touch_event := InputEventScreenTouch.new()
 	touch_event.pressed = true
 	gst._input(touch_event)
-	if gst.control != GameState.CONTROL_PAD:
+	if gst.control != root.get_node("GameState").CONTROL_PAD:
 		failures.append("Dokunma girdisi gamepad kontrol modunu değiştirdi")
 	# Garaj: para, satın alma, parça, seçim; tüm araçlar kurulabilir
 	var old_money: int = gst.money
@@ -135,8 +135,22 @@ func _run() -> void:
 	if not root.get_node("GameState").pad_active:
 		failures.append("Kol kullanımı algılanmadı")
 	print("GAMEPAD OK: RT gaz, analog direksiyon, Start duraklat/devam, menü odağı")
+	# SHIFT: manuel vites D-pad yukarı/aşağı
+	player.manual = true
+	player.gear_sel = 1
+	_pad_button(JOY_BUTTON_DPAD_UP)
+	await process_frame
+	if player.gear_sel != 2:
+		failures.append("Manuel vites: D-pad yukarı vitesi artırmadı (%d)" % player.gear_sel)
+	_pad_button(JOY_BUTTON_DPAD_DOWN)
+	await process_frame
+	if player.gear_sel != 1:
+		failures.append("Manuel vites: D-pad aşağı vitesi düşürmedi (%d)" % player.gear_sel)
+	player.manual = false
+	print("GEARBOX OK: D-pad ▲▼ manuel vites")
 	player.autopilot = true
 	var max_kmh := 0.0
+	var max_draft := 0.0
 	var resets := 0
 	var t := 0.0
 	var last_report := 0.0
@@ -145,6 +159,8 @@ func _run() -> void:
 		await physics_frame
 		t += 1.0 / float(Engine.physics_ticks_per_second)
 		max_kmh = maxf(max_kmh, player.kmh())
+		for c in race.cars:
+			max_draft = maxf(max_draft, c.draft)
 		if t - last_report > 10.0:
 			last_report = t
 			var line := "t=%4.0fs " % t
@@ -152,6 +168,11 @@ func _run() -> void:
 				line += "| %s tur%d idx%d %3.0fkm/s " % [c.driver_name, c.lap, c.track_idx, c.kmh()]
 			print(line)
 	print("Oyuncu en yüksek hız: %.0f km/s, en iyi tur: %.2f s" % [max_kmh, player.best_lap])
+	print("SHIFT PUAN: hassas %d, agresif %d, olay %d, en çok draft %.2f" % [race.points.prec, race.points.agg, race.points.events, max_draft])
+	if race.points.total() <= 0:
+		failures.append("Shift puanları: 75 sn yarışta hiç puan yok")
+	if max_draft <= 0.05:
+		failures.append("Draft hiç oluşmadı")
 	if race.state != "racing" and race.state != "finished":
 		failures.append("Yarış başlamadı (durum: %s)" % race.state)
 	if max_kmh < 150.0:
@@ -168,16 +189,19 @@ func _run() -> void:
 	Input.action_press("throttle", 1.0)
 	var start_prog: float = player.progress()
 	var wall := 0
+	var car_hits := 0
 	var worst_lat := 0.0
 	var af := 25 * Engine.physics_ticks_per_second
 	for f2 in af:
 		await physics_frame
-		if player._scrape_time > 0.0:
+		if player.wall_time > 0.2:
 			wall += 1
+		if player.car_touch_time > 0.2:
+			car_hits += 1
 		worst_lat = maxf(worst_lat, absf(race.track.lateral_offset(player.global_position, player.track_idx)))
 	Input.action_release("throttle")
 	var gained: float = (player.progress() - start_prog) * 2.0
-	print("ASSIST: 25 sn elsiz sürüş %.0f m, duvar temas %.1f%%, en çok yanal %.1f m" % [gained, 100.0 * wall / af, worst_lat])
+	print("ASSIST: 25 sn elsiz sürüş %.0f m, duvar temas %.1f%%, araç teması %.1f%%, en çok yanal %.1f m" % [gained, 100.0 * wall / af, 100.0 * car_hits / af, worst_lat])
 	if gained < 700.0:
 		failures.append("Sürüş yardımı: elsiz sürüşte araç ilerleyemedi (%.0f m)" % gained)
 	if wall > af * 0.08:
@@ -207,6 +231,38 @@ func _run() -> void:
 			failures.append("Trafik aracı devrik")
 			break
 	gs.mode = "race"
+	# Kariyer: yıldız kuralları, etkinlik ayarları, kademe kilidi, sürücü seviyesi
+	var ev_race: Dictionary = root.get_node("GameState").CAREER[0]
+	var ev_time: Dictionary = root.get_node("GameState").CAREER[1]
+	if root.get_node("GameState").stars_for(ev_race, 1, 99999, 0.0) != 3 or root.get_node("GameState").stars_for(ev_race, 2, 99999, 0.0) != 1 or root.get_node("GameState").stars_for(ev_race, 5, 0, 0.0) != 0:
+		failures.append("Kariyer: yarış yıldızları yanlış")
+	if root.get_node("GameState").stars_for(ev_time, 1, 0, float(ev_time["times"][2]) - 0.1) != 3 or root.get_node("GameState").stars_for(ev_time, 1, 0, float(ev_time["times"][0]) + 1.0) != 0:
+		failures.append("Kariyer: zamana karşı yıldızları yanlış")
+	var old_stars: Dictionary = gs.career_stars.duplicate()
+	var old_xp: int = gs.xp
+	var old_pa: Array = [gs.prec_total, gs.agg_total]
+	var old_money2: int = gs.money
+	gs.career_stars = {}
+	if gs.tier_unlocked(1) or not gs.tier_unlocked(0):
+		failures.append("Kariyer: kademe kilidi yanlış")
+	gs.career_event = 3
+	if gs.race_laps() != int(root.get_node("GameState").CAREER[3]["laps"]) or gs.race_rivals() != int(root.get_node("GameState").CAREER[3]["rivals"]):
+		failures.append("Kariyer: etkinlik tur/rakip ayarı uygulanmadı")
+	var res: Array = gs.finish_career(1, 99999, 50.0)
+	if int(res[0]) != 3 or gs.total_stars() != 3 or int(res[1]) != int(root.get_node("GameState").CAREER[3]["reward"]):
+		failures.append("Kariyer: sonuç kaydı yanlış %s" % str(res))
+	gs.career_event = -1
+	gs.xp = 0
+	var lv: Array = gs.add_points(1200, 400)
+	if gs.driver_level() != 2 or int(lv[0]) != 1:
+		failures.append("Sürücü seviyesi: XP seviye atlatmadı (sv %d)" % gs.driver_level())
+	gs.career_stars = old_stars
+	gs.xp = old_xp
+	gs.prec_total = old_pa[0]
+	gs.agg_total = old_pa[1]
+	gs.money = old_money2
+	gs.save_data()
+	print("CAREER OK: %d etkinlik, %d kademe, yıldız ve seviye kuralları" % [root.get_node("GameState").CAREER.size(), root.get_node("GameState").TIERS.size()])
 	# Uygulama içi güncelleme: yeni versionCode'lu APK sürümü kartı açmalı, eskisi açmamalı
 	var upd = load("res://scripts/updater.gd").new()
 	root.add_child(upd)

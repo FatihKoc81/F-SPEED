@@ -94,6 +94,17 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   flagged the API 404s and no card appears. Icons come from the owner's logo `assets/fspeed_logo_source.png`
   (`tools/owner_logo.py`: rounded full icon, adaptive foreground in the safe zone over a blurred background,
   monochrome from its bright parts). Menu corner shows the version.
+- 2.0.0 SHIFT (owner 2026-12-04: "Need for Speed Shift tarzı, gamepad destekli" — style only, no names/assets from that game):
+  `scripts/shift_points.gd` (`ShiftPoints`): HASSAS points (temiz/mükemmel viraj by `track.target_speed` < 44 m/s sections
+  without wall contact, temiz geçiş, temiz tur, liderlik, mükemmel vites) and AGRESİF points (draft, drift, sert geçiş, temas,
+  yakın geçiş past traffic); HUD feed right-middle, totals + level bottom-left. Banked once per race into `GameState.xp`
+  (level need 1000+500·L, max 50, 5.000 ₺ × level per level-up), `prec_total/agg_total` → driver style. `RaceCar`: `draft`
+  (car 2-32 m ahead in lane → +22 % power, +4 m/s top, -30 % drag; AI too), `wall_time`/`car_touch_time` contact split,
+  manual gearbox (`GameState.gearbox`, menu VİTES; D-pad ▲▼ / E-Q; limiter, lugging, `gear_shifted`), shift LEDs on the
+  speedometer. Cockpit cam = default and remembered (`GameState.camera_mode`), head moves with G-force, looks into the turn,
+  rolls, shakes on impact. KARİYER: 4 tiers × 4 events (`GameState.CAREER`: race / duel / time), 0-3 stars
+  (`stars_for`), tiers open at 0/6/15/27 stars, tier AI skill offset, new stars pay a third of the reward each.
+  Validation checks points, draft, D-pad gears, career rules. Not tested on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

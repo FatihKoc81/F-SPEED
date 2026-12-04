@@ -33,6 +33,8 @@ var _tilt_score := 0.0
 var _tilt_time := 0.0
 var _tilt_checked := false
 var skip_intro := false
+## SHIFT puanları (2.0.0)
+var points: ShiftPoints
 
 func _ready() -> void:
 	GameState.apply_quality(get_viewport())
@@ -46,26 +48,36 @@ func _ready() -> void:
 	_spawn_cars()
 	camera = ChaseCamera.new()
 	camera.target = player
+	camera.mode = clampi(GameState.camera_mode, 0, ChaseCamera.MODES.size() - 1)
 	add_child(camera)
 	camera.make_current()
 	camera.snap()
 	post_fx = PostFX.new()
 	post_fx.target = player
 	add_child(post_fx)
-	if GameState.weather == GameState.WEATHER_RAIN:
+	if GameState.race_weather() == GameState.WEATHER_RAIN:
 		_build_rain()
 	audio = EngineAudio.new()
 	audio.car = player
 	add_child(audio)
 	hud = RaceHUD.new()
 	add_child(hud)
-	var laps := GameState.laps if GameState.mode == GameState.MODE_RACE else 0
+	var laps := GameState.race_laps() if GameState.mode == GameState.MODE_RACE else 0
 	hud.bind(player, cars, track, maxi(laps, 1), GameState.MODE_FREE if GameState.mode == GameState.MODE_CHASE else GameState.mode)
 	if GameState.mode == GameState.MODE_CHASE:
 		hud.minimap.cars = [player] + police
 		siren = SirenAudio.new()
 		add_child(siren)
 		_build_chase_hud()
+	points = ShiftPoints.new()
+	add_child(points)
+	points.bind(player, cars, traffic + police, track)
+	points.awarded.connect(func(text, value, prec): hud.add_points(text, value, prec); hud.set_points(points.prec, points.agg))
+	hud.set_points(0, 0)
+	var ev := GameState.event()
+	if not ev.is_empty():
+		var goal := "HEDEF: %s / %s / %s" % [GameState.format_time(ev["times"][0]), GameState.format_time(ev["times"][1]), GameState.format_time(ev["times"][2])] if ev["type"] == "time" else "HEDEF: 1. ol + %d puan" % int(ev["pts"])
+		get_tree().create_timer(0.3).timeout.connect(func(): hud.flash(ev["name"], Color(1.0, 0.85, 0.3), 1.6, goal))
 	hud.pause_pressed.connect(_toggle_pause)
 	hud.resume_pressed.connect(_toggle_pause)
 	hud.restart_pressed.connect(_restart)
@@ -174,7 +186,7 @@ func _build_rain() -> void:
 	env.environment.fog_light_color = Color(0.11, 0.12, 0.17)
 
 func _spawn_cars() -> void:
-	var rivals := GameState.rivals if GameState.mode == GameState.MODE_RACE else 0
+	var rivals := GameState.race_rivals() if GameState.mode == GameState.MODE_RACE else 0
 	var total := rivals + 1
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
@@ -195,6 +207,11 @@ func _spawn_cars() -> void:
 		car.setup(track, color, not is_player, "SEN" if is_player else names[slot % names.size()], spec, stats, style)
 		car.name = "Player" if is_player else "Rival%d" % slot
 		car.ai_skill = 1.0 if is_player else rng.randf_range(0.9, 0.99) - slot * 0.015
+		if not is_player and GameState.career_event >= 0:
+			var tier: int = GameState.event()["tier"]
+			car.ai_skill = minf(car.ai_skill + float(GameState.TIERS[tier]["skill"]) + (0.03 if GameState.event()["type"] == "duel" else 0.0), 1.03)
+		if is_player:
+			car.manual = GameState.gearbox == GameState.GEARBOX_MANUAL
 		var row := slot / 2
 		var lateral := -3.6 if slot % 2 == 0 else 3.6
 		car.lane = lateral * 0.6
@@ -263,6 +280,8 @@ func _spawn_police(k: int) -> void:
 		c.ai_neighbors = everyone
 	if hud:
 		hud.minimap.cars = [player] + police
+	if points:
+		points.others = traffic + police
 
 func _build_chase_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -332,6 +351,7 @@ func _end_chase(escaped: bool) -> void:
 		GameState.best_escape_heat = maxi(GameState.best_escape_heat, heat)
 		GameState.save_data()
 	var lines := ["Kovalamaca süresi  %s" % GameState.format_time(_chase_time), "Aranma seviyesi  %d / 5" % heat]
+	lines.append(_points_line(points.bank()))
 	if escaped:
 		lines.append("Ödül  +%s ₺   (Toplam %s ₺)" % [GameState.format_money(reward), GameState.format_money(GameState.money)])
 	else:
@@ -358,6 +378,7 @@ func _process(delta: float) -> void:
 				_start_race()
 		"racing":
 			_check_messages(delta)
+			points.tick(delta, true)
 			if GameState.mode == GameState.MODE_CHASE:
 				_update_chase(delta)
 		"finished":
@@ -396,6 +417,15 @@ func _read_input() -> void:
 	if Input.is_action_just_pressed("reset_car"):
 		player.reset_to_track()
 
+## Manuel vites olay tabanlı (aynı karede bas-bırak da kaçmaz)
+func _input(event: InputEvent) -> void:
+	if player == null or state != "racing":
+		return
+	if event.is_action_pressed("shift_up"):
+		player.shift_up()
+	elif event.is_action_pressed("shift_down"):
+		player.shift_down()
+
 ## Oyuncu telefonu belirgin yatırırken yolun istediği yönle sürekli ters düşüyorsa jiroskop yönü terstir: çevir ve kaydet.
 func _check_tilt_direction(tilt: float) -> void:
 	if _tilt_checked or state != "racing" or player.speed < 12.0:
@@ -415,6 +445,8 @@ func _check_tilt_direction(tilt: float) -> void:
 
 func _cycle_camera() -> void:
 	camera.cycle_mode()
+	GameState.camera_mode = camera.mode
+	GameState.save_data()
 	hud.flash(ChaseCamera.MODE_NAMES[camera.mode], Color.WHITE, 0.7, "KAMERA")
 
 var _prev_speed := 0.0
@@ -450,7 +482,7 @@ func _check_messages(delta: float) -> void:
 		pass
 
 func _on_lap(car: RaceCar, lap_time: float) -> void:
-	if GameState.mode == GameState.MODE_RACE and car.lap > GameState.laps:
+	if GameState.mode == GameState.MODE_RACE and car.lap > GameState.race_laps():
 		car.mark_finished()
 		if car == player:
 			_player_finished()
@@ -462,7 +494,7 @@ func _on_lap(car: RaceCar, lap_time: float) -> void:
 		hud.flash("EN İYİ TUR!", Color(0.4, 0.9, 1.0), 1.4, GameState.format_time(lap_time))
 	else:
 		hud.flash(GameState.format_time(lap_time), Color.WHITE, 1.0, "TUR SÜRESİ")
-	if GameState.mode == GameState.MODE_RACE and car.lap == GameState.laps and not _final_lap_shown:
+	if GameState.mode == GameState.MODE_RACE and car.lap == GameState.race_laps() and not _final_lap_shown:
 		_final_lap_shown = true
 		get_tree().create_timer(1.6).timeout.connect(func(): hud.flash("SON TUR!", Color(1.0, 0.4, 0.15), 1.4))
 
@@ -473,16 +505,32 @@ func _player_finished() -> void:
 	var record := GameState.record_race(player.finish_time, pos)
 	var reward := GameState.race_reward(pos, order.size())
 	var title := "%d. OLDUN!" % pos if pos > 1 else "KAZANDIN!"
-	var lines := ["Toplam süre  %s" % GameState.format_time(player.finish_time), "En iyi tur  %s" % GameState.format_time(player.best_lap),
-		"Ödül  +%s ₺   (Toplam %s ₺)" % [GameState.format_money(reward), GameState.format_money(GameState.money)]]
-	if record:
-		lines.append("YENİ YARIŞ REKORU!")
-	lines.append("")
-	for i in order.size():
-		var c: RaceCar = order[i]
-		lines.append("%d.  %s" % [i + 1, c.driver_name])
-	get_tree().create_timer(1.8).timeout.connect(func(): hud.show_results(title, "\n".join(lines)))
+	if order.size() <= 1:
+		title = "BİTTİ!"
+	get_tree().create_timer(1.8).timeout.connect(func():
+		var lines := ["Toplam süre  %s  ·  En iyi tur  %s" % [GameState.format_time(player.finish_time), GameState.format_time(player.best_lap)]]
+		var pts := points.total()
+		lines.append(_points_line(points.bank()))
+		if GameState.career_event >= 0:
+			var res := GameState.finish_career(pos, pts, player.best_lap)
+			reward += int(res[1])
+			lines.append("KARİYER  %s   %s" % ["★".repeat(res[0]) + "☆".repeat(3 - res[0]), "+%s ₺ yıldız ödülü" % GameState.format_money(res[1]) if res[1] > 0 else ""])
+		lines.append("Ödül  +%s ₺   (Toplam %s ₺)" % [GameState.format_money(reward), GameState.format_money(GameState.money)])
+		if record:
+			lines.append("YENİ YARIŞ REKORU!")
+		if order.size() > 1:
+			var names := []
+			for i in order.size():
+				names.append("%d. %s" % [i + 1, order[i].driver_name])
+			lines.append("  ".join(names))
+		hud.show_results(title, "\n".join(lines)))
 	hud.flash("FİNİŞ!", Color(1.0, 0.85, 0.25), 1.5)
+
+func _points_line(res: Array) -> String:
+	var s := "HASSAS %d  ·  AGRESİF %d  ·  SÜRÜCÜ SV %d" % [points.prec, points.agg, GameState.driver_level()]
+	if int(res[0]) > 0:
+		s += "\nSEVİYE ATLADIN!  +%s ₺" % GameState.format_money(res[1])
+	return s
 
 func _toggle_pause() -> void:
 	if state == "finished":
@@ -495,8 +543,12 @@ func _toggle_pause() -> void:
 
 func _restart() -> void:
 	get_tree().paused = false
+	if points and GameState.mode == GameState.MODE_FREE:
+		points.bank()
 	get_tree().reload_current_scene()
 
 func _to_menu() -> void:
 	get_tree().paused = false
+	if points and GameState.mode == GameState.MODE_FREE:
+		points.bank()
 	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")

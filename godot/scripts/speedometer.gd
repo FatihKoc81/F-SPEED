@@ -40,6 +40,16 @@ func _draw() -> void:
 	var na1 := deg_to_rad(120)
 	draw_arc(c, r + 8, na1, na0, 32, Color(1, 1, 1, 0.12), 9, true)
 	draw_arc(c, r + 8, na1, lerpf(na1, na0, car.nitro), 32, Color(0.3, 0.75, 1.0) if not car.nitro_active else Color(1.0, 0.8, 0.3), 9, true)
+	# Vites ışıkları (Shift tarzı): devir yükseldikçe yeşil → sarı → kırmızı, sınırda yanıp söner
+	var rf := car.rpm_frac() if car.is_manual() else rp
+	var leds := 7
+	for k in leds:
+		var on := rf > 0.6 + 0.05 * k
+		var lc := Color(0.2, 1.0, 0.4) if k < 3 else (Color(1.0, 0.85, 0.2) if k < 5 else Color(1.0, 0.2, 0.2))
+		if rf > 0.95:
+			lc = Color(1.0, 0.2, 0.2) if int(Time.get_ticks_msec() / 70) % 2 == 0 else Color(0.3, 0.05, 0.05)
+		var pos := c + Vector2((k - (leds - 1) * 0.5) * r * 0.2, -r - 34)
+		draw_circle(pos, r * 0.06, lc if on or rf > 0.95 else Color(1, 1, 1, 0.1))
 	var big := GameState.ui_font(900, true)
 	var small := GameState.ui_font(700)
 	var txt := "%d" % int(round(kmh))

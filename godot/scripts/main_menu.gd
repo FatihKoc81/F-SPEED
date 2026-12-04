@@ -27,6 +27,14 @@ var _g_style := {}
 var _g_upg := {}
 var _g_prev: Button
 var _garage_btn: Button
+# Kariyer (SHIFT 2.0.0)
+var _career: VBoxContainer
+var _career_btn: Button
+var _c_tier := 0
+var _c_head: Label
+var _c_info: Label
+var _c_tiers: Array = []
+var _c_events: Array = []
 
 func _ready() -> void:
 	GameState.apply_quality(get_viewport())
@@ -206,7 +214,7 @@ func _build_ui() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(title)
 	var sub := Label.new()
-	sub.text = "GECE SOKAK YARIŞI"
+	sub.text = "GECE PİST YARIŞI · SHIFT"
 	sub.add_theme_font_override("font", GameState.ui_font(800, true))
 	sub.add_theme_font_size_override("font_size", 36)
 	sub.add_theme_color_override("font_color", Color(0.43, 0.91, 1.0))
@@ -214,17 +222,21 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 8)
 	col.add_child(spacer)
-	var race_btn := _menu_button("YARIŞ", 52, Vector2(620, 112), Color(1.0, 0.38, 0.14))
-	_first_btn = race_btn
-	race_btn.pressed.connect(func(): _start(GameState.MODE_RACE))
-	col.add_child(race_btn)
+	_career_btn = _menu_button("KARİYER", 52, Vector2(620, 104), Color(1.0, 0.38, 0.14))
+	_first_btn = _career_btn
+	_career_btn.pressed.connect(_open_career)
+	_career_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	col.add_child(_career_btn)
 	var mrow := HBoxContainer.new()
 	mrow.add_theme_constant_override("separation", 14)
 	col.add_child(mrow)
-	var free_btn := _menu_button("SERBEST", 36, Vector2(303, 92), Color(0.43, 0.91, 1.0))
+	var race_btn := _menu_button("HIZLI YARIŞ", 26, Vector2(197, 88), Color(1.0, 0.62, 0.15))
+	race_btn.pressed.connect(func(): _start(GameState.MODE_RACE))
+	mrow.add_child(race_btn)
+	var free_btn := _menu_button("SERBEST", 26, Vector2(197, 88), Color(0.43, 0.91, 1.0))
 	free_btn.pressed.connect(func(): _start(GameState.MODE_FREE))
 	mrow.add_child(free_btn)
-	var chase_btn := _menu_button("KOVALAMACA", 32, Vector2(303, 92), Color(1.0, 0.3, 0.3))
+	var chase_btn := _menu_button("KOVALAMACA", 24, Vector2(197, 88), Color(1.0, 0.3, 0.3))
 	chase_btn.pressed.connect(func(): _start(GameState.MODE_CHASE))
 	mrow.add_child(chase_btn)
 	var row := HBoxContainer.new()
@@ -253,7 +265,7 @@ func _build_ui() -> void:
 	row3.add_theme_constant_override("separation", 14)
 	col.add_child(row3)
 	_control_btn = _menu_button("", 22, Vector2(250, 80), Color(1.0, 0.62, 0.15))
-	_control_btn.pressed.connect(func(): GameState.cycle_control(); _refresh())
+	_control_btn.pressed.connect(func(): GameState.cycle_gearbox(); _refresh())
 	row3.add_child(_control_btn)
 	_sens_btn = _menu_button("", 22, Vector2(176, 80), Color(1.0, 0.62, 0.15))
 	_sens_btn.pressed.connect(func(): GameState.cycle_sens(); _refresh())
@@ -267,13 +279,14 @@ func _build_ui() -> void:
 	_stats.add_theme_color_override("font_color", Color(0.75, 0.8, 0.9))
 	col.add_child(_stats)
 	var hint := Label.new()
-	hint.text = "ANDROID TELEFON + BLUETOOTH GAMEPAD\nSol analog: direksiyon · RT: gaz · LT: fren · X: nitro · LB: drift · RB: kamera · Y: araç kurtar · Start: duraklat · D-pad / A: menü"
+	hint.text = "BLUETOOTH GAMEPAD · Sol analog: direksiyon · RT: gaz · LT: fren · X: nitro · LB: el freni\nRB: kamera · D-pad ▲▼: manuel vites · Y: araç kurtar · Start: duraklat · A / B: menü"
 	hint.add_theme_font_override("font", GameState.ui_font(600))
 	hint.add_theme_font_size_override("font_size", 22)
 	hint.add_theme_color_override("font_color", Color(0.55, 0.6, 0.7))
 	hint.visible = true
 	col.add_child(hint)
 	_build_garage(root)
+	_build_career(root)
 	_build_diag(root)
 	add_child(Updater.new())
 	Input.joy_connection_changed.connect(func(_d, _c): _diag_refresh())
@@ -332,12 +345,12 @@ func _refresh() -> void:
 	_rivals_btn.text = "RAKİP: %d" % GameState.rivals
 	_quality_btn.text = "GRAFİK: " + GameState.quality_name()
 	_weather_btn.text = GameState.weather_name()
-	_control_btn.text = "KONTROL\n" + GameState.control_name()
-	_control_btn.disabled = true
+	_control_btn.text = "VİTES\n" + GameState.gearbox_name()
 	_sens_btn.text = "HASSASİYET\n" + GameState.sens_name()
 	_assist_btn.text = "YARDIM\n" + GameState.assist_name()
-	_stats.text = "%s  ·  %s ₺  ·  En iyi tur %s  ·  Galibiyet %d / %d" % [GameState.car()["name"], GameState.format_money(GameState.money),
-		GameState.format_time(GameState.best_lap), GameState.wins, GameState.races]
+	_stats.text = "SÜRÜCÜ SV %d · %s · ★ %d\n%s  ·  %s ₺  ·  En iyi tur %s" % [GameState.driver_level(), GameState.driver_style(), GameState.total_stars(),
+		GameState.car()["name"], GameState.format_money(GameState.money), GameState.format_time(GameState.best_lap)]
+	_career_btn.text = "KARİYER   ★ %d / %d" % [GameState.total_stars(), GameState.CAREER.size() * 3]
 
 func _cycle_laps() -> void:
 	var opts := [1, 3, 5]
@@ -504,6 +517,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _garage != null and _garage.visible and event.is_action_pressed("ui_cancel"):
 		_close_garage()
 		get_viewport().set_input_as_handled()
+	elif _career != null and _career.visible and event.is_action_pressed("ui_cancel"):
+		_close_career()
+		get_viewport().set_input_as_handled()
 
 func _view(d: int) -> void:
 	_view_idx = posmod(_view_idx + d, CarCatalog.CARS.size())
@@ -581,4 +597,95 @@ func _start(mode: String) -> void:
 		_diag_last = "GAMEPAD HAZIR"
 	_diag_refresh()
 	GameState.mode = mode
+	GameState.career_event = -1
+	get_tree().change_scene_to_file("res://scenes/Race.tscn")
+
+# ---- Kariyer (SHIFT tarzı kademeler; yıldızlarla açılır) -----------------------------------------------------
+
+func _build_career(root: Control) -> void:
+	_career = VBoxContainer.new()
+	_career.position = Vector2(110, 70)
+	_career.size = Vector2(760, 920)
+	_career.add_theme_constant_override("separation", 12)
+	_career.visible = false
+	root.add_child(_career)
+	_c_head = _label("KARİYER", 60, Color(1.0, 0.38, 0.14), 900, true)
+	_career.add_child(_c_head)
+	var tr := HBoxContainer.new()
+	tr.add_theme_constant_override("separation", 12)
+	_career.add_child(tr)
+	for i in GameState.TIERS.size():
+		var b := _menu_button("K%d" % (i + 1), 30, Vector2(178, 76), Color(1.0, 0.85, 0.25))
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var ti := i
+		b.pressed.connect(func(): _c_tier = ti; _career_refresh())
+		tr.add_child(b)
+		_c_tiers.append(b)
+	_c_info = _label("", 28, Color(0.75, 0.8, 0.9), 800, true)
+	_career.add_child(_c_info)
+	for k in 4:
+		var b := _menu_button("", 25, Vector2(760, 112), Color(1.0, 0.38, 0.14))
+		var kk := k
+		b.pressed.connect(func(): _start_event(kk))
+		_career.add_child(b)
+		_c_events.append(b)
+	var back := _menu_button("GERİ", 30, Vector2(760, 76), Color(0.75, 0.8, 0.9))
+	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	back.pressed.connect(_close_career)
+	_career.add_child(back)
+
+func _tier_events(tier: int) -> Array:
+	var out := []
+	for i in GameState.CAREER.size():
+		if int(GameState.CAREER[i]["tier"]) == tier:
+			out.append(i)
+	return out
+
+func _career_refresh() -> void:
+	_c_head.text = "KARİYER   ★ %d / %d" % [GameState.total_stars(), GameState.CAREER.size() * 3]
+	var tier: Dictionary = GameState.TIERS[_c_tier]
+	var open := GameState.tier_unlocked(_c_tier)
+	_c_info.text = tier["name"] + ("" if open else "   ·   KİLİTLİ: %d ★ gerekli" % int(tier["need"]))
+	for i in _c_tiers.size():
+		_c_tiers[i].text = "K%d" % (i + 1) if GameState.tier_unlocked(i) else "K%d  ★%d" % [i + 1, int(GameState.TIERS[i]["need"])]
+	var evs := _tier_events(_c_tier)
+	var types := {"race": "YARIŞ", "duel": "DÜELLO", "time": "ZAMANA KARŞI"}
+	for k in _c_events.size():
+		var b: Button = _c_events[k]
+		if k >= evs.size():
+			b.visible = false
+			continue
+		b.visible = true
+		var ev: Dictionary = GameState.CAREER[evs[k]]
+		var st := int(GameState.career_stars.get(ev["id"], 0))
+		var goal := "altın %s" % GameState.format_time(ev["times"][2]) if ev["type"] == "time" else "%d rakip · hedef %d puan" % [int(ev["rivals"]), int(ev["pts"])]
+		b.text = "%s   %s\n%s · %d TUR · %s%s · %s ₺" % ["★".repeat(st) + "☆".repeat(3 - st), ev["name"], types[ev["type"]], int(ev["laps"]), goal,
+			" · YAĞMUR" if int(ev["weather"]) == 1 else "", GameState.format_money(int(ev["reward"]))]
+		b.disabled = not open
+
+func _open_career() -> void:
+	_c_tier = 0
+	for i in GameState.TIERS.size():
+		if GameState.tier_unlocked(i):
+			_c_tier = i
+	_menu_col.visible = false
+	_career.visible = true
+	_career_refresh()
+	if _c_events[0].disabled:
+		_c_tiers[_c_tier].grab_focus()
+	else:
+		_c_events[0].grab_focus()
+
+func _close_career() -> void:
+	_career.visible = false
+	_menu_col.visible = true
+	_refresh()
+	_career_btn.grab_focus()
+
+func _start_event(k: int) -> void:
+	var evs := _tier_events(_c_tier)
+	if k >= evs.size() or not GameState.tier_unlocked(_c_tier):
+		return
+	GameState.mode = GameState.MODE_RACE
+	GameState.career_event = evs[k]
 	get_tree().change_scene_to_file("res://scenes/Race.tscn")

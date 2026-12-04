@@ -33,6 +33,17 @@ var _result_body: Label
 var _lights: Array[Panel] = []
 var _light_box: HBoxContainer
 var _msg_tween: Tween
+# SHIFT (2.0.0): puan bildirimleri, Hassas/Agresif toplamları, sürücü seviyesi, draft göstergesi
+var _feed: VBoxContainer
+var _prec_label: Label
+var _agg_label: Label
+var _prec_bar: ColorRect
+var _agg_bar: ColorRect
+var _level_label: Label
+var _draft_label: Label
+var _gear_hint: Label
+const PREC_COL := Color(0.35, 0.8, 1.0)
+const AGG_COL := Color(1.0, 0.32, 0.22)
 
 const ORANGE := Color(1.0, 0.38, 0.14)
 const CYAN := Color(0.43, 0.91, 1.0)
@@ -110,6 +121,56 @@ func _ready() -> void:
 	speedo.size = Vector2(340, 272)
 	speedo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(speedo)
+
+	# Puan akışı (sağ orta) ve sürücü profili (sol alt)
+	_feed = VBoxContainer.new()
+	_feed.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	_feed.position = Vector2(-560, -40)
+	_feed.size = Vector2(520, 320)
+	_feed.alignment = BoxContainer.ALIGNMENT_END
+	_feed.add_theme_constant_override("separation", 4)
+	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_feed)
+	var prof := VBoxContainer.new()
+	prof.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	prof.position = Vector2(44, -200)
+	prof.size = Vector2(460, 170)
+	prof.add_theme_constant_override("separation", 4)
+	prof.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(prof)
+	_level_label = _label("SÜRÜCÜ SV 1", 26, Color(1.0, 0.85, 0.3), 900, true)
+	prof.add_child(_level_label)
+	_prec_label = _label("HASSAS  0", 30, PREC_COL, 900, true)
+	prof.add_child(_prec_label)
+	_agg_label = _label("AGRESİF  0", 30, AGG_COL, 900, true)
+	prof.add_child(_agg_label)
+	var bar_bg := ColorRect.new()
+	bar_bg.color = Color(1, 1, 1, 0.12)
+	bar_bg.custom_minimum_size = Vector2(420, 12)
+	bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prof.add_child(bar_bg)
+	_prec_bar = ColorRect.new()
+	_prec_bar.color = PREC_COL
+	_prec_bar.size = Vector2(0, 12)
+	_prec_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar_bg.add_child(_prec_bar)
+	_agg_bar = ColorRect.new()
+	_agg_bar.color = AGG_COL
+	_agg_bar.size = Vector2(0, 12)
+	_agg_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar_bg.add_child(_agg_bar)
+	_draft_label = _label("DRAFT", 40, Color(0.5, 1.0, 0.75), 900, true)
+	_draft_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_draft_label.position = Vector2(-150, -400)
+	_draft_label.size = Vector2(300, 56)
+	_draft_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_draft_label.visible = false
+	root.add_child(_draft_label)
+	_gear_hint = _label("", 30, Color(1.0, 0.25, 0.2), 900, true)
+	_gear_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_gear_hint.position = Vector2(170, -120)
+	_gear_hint.size = Vector2(260, 50)
+	root.add_child(_gear_hint)
 
 	# Mesajlar ve start ışıkları
 	_msg = _label("", 120, ORANGE, 900, true)
@@ -279,6 +340,32 @@ func flash(text: String, color := ORANGE, duration := 1.6, sub := "") -> void:
 	_msg_tween.tween_property(_msg, "modulate:a", 0.0, 0.35)
 	_msg_tween.parallel().tween_property(_sub_msg, "modulate:a", 0.0, 0.35)
 
+## Puan bildirimi: kısa süre görünür, yukarı kayıp kaybolur (en çok 5 satır)
+func add_points(text: String, value: int, precision: bool) -> void:
+	var l := _label("%s  +%d" % [text, value], 34, PREC_COL if precision else AGG_COL, 900, true)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.custom_minimum_size = Vector2(520, 44)
+	_feed.add_child(l)
+	while _feed.get_child_count() > 5:
+		var old := _feed.get_child(0)
+		_feed.remove_child(old)
+		old.queue_free()
+	l.modulate.a = 0.0
+	var tw := l.create_tween()
+	tw.tween_property(l, "modulate:a", 1.0, 0.15)
+	tw.tween_interval(1.8)
+	tw.tween_property(l, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(l.queue_free)
+
+func set_points(prec: int, agg: int) -> void:
+	_prec_label.text = "HASSAS  %d" % prec
+	_agg_label.text = "AGRESİF  %d" % agg
+	var tot := maxf(float(prec + agg), 1.0)
+	var w := 420.0 * clampf(float(prec + agg) / 3000.0, 0.05, 1.0) if prec + agg > 0 else 0.0
+	_prec_bar.size = Vector2(w * prec / tot, 12)
+	_agg_bar.position = Vector2(w * prec / tot, 0)
+	_agg_bar.size = Vector2(w * agg / tot, 12)
+
 func show_pause(on: bool) -> void:
 	_pause_panel.visible = on
 	touch.release_all()
@@ -330,6 +417,16 @@ func _process(_d: float) -> void:
 	if GameState.best_lap > 0.0 and (best <= 0.0 or GameState.best_lap < best):
 		best = GameState.best_lap
 	_best_label.text = "EN İYİ  " + GameState.format_time(best)
+	_level_label.text = "SÜRÜCÜ SV %d  ·  %s" % [GameState.driver_level(), GameState.driver_style()]
+	_draft_label.visible = player.draft > 0.2
+	if _draft_label.visible:
+		_draft_label.text = "DRAFT " + "▲".repeat(clampi(int(player.draft * 3.0) + 1, 1, 3))
+	if player.is_manual():
+		var rf := player.rpm_frac()
+		_gear_hint.text = "VİTES ▲" if rf > 0.9 and player.gear_sel < 6 else ("MANUEL" if rf > 0.05 else "")
+		_gear_hint.add_theme_color_override("font_color", Color(1.0, 0.25, 0.2) if rf > 0.9 else Color(0.75, 0.8, 0.9))
+	else:
+		_gear_hint.text = ""
 	if cars.size() > 1:
 		var order := standings()
 		_pos_label.text = str(order.find(player) + 1)
