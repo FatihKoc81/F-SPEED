@@ -141,6 +141,7 @@ func _ready() -> void:
 	add_child(cab_shape)
 	var vis := Node3D.new()
 	vis.name = "Visual"
+	vis.position.y = -CarVisual.VISUAL_DROP
 	add_child(vis)
 	visual = CarVisual.build(vis, paint, not is_ai, body, car_style)
 	var rim_col: Color = car_style.get("rim", Color(0.12, 0.12, 0.13) if paint.get_luminance() > 0.5 else Color(0.78, 0.8, 0.84))
@@ -197,7 +198,7 @@ func _build_fx() -> void:
 		g.set_color(1, Color(1.0, 0.35, 0.05, 0.0))
 		g.add_point(0.35, Color(1.0, 0.75, 0.35, 0.9))
 		f.color_ramp = g
-		f.position = p
+		f.position = p + Vector3(0, -CarVisual.VISUAL_DROP, 0)
 		add_child(f)
 		flames.append(f)
 	for sx: float in [0.95, -0.95]:
@@ -606,7 +607,7 @@ func cockpit_eye() -> Vector3:
 	var body: Dictionary = car_spec.get("body", {})
 	var cab: float = body.get("cab", 0.0)
 	var top: float = CarVisual._section_at(CarVisual.cabin_sections(body), -0.4 + cab)[2]
-	return Vector3(0.38 * body.get("W", 1.0), (top - 0.2) * body.get("H", 1.0), (-0.42 + cab) * body.get("L", 1.0))
+	return Vector3(0.38 * body.get("W", 1.0), (top - 0.2) * body.get("H", 1.0) - CarVisual.VISUAL_DROP, (-0.42 + cab) * body.get("L", 1.0))
 
 ## Yolun bu anda istediği dönüş (-1..1, + = sağ); jiroskop yönünü otomatik bulmak için
 func road_steer() -> float:

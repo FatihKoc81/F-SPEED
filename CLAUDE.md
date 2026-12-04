@@ -114,6 +114,12 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   `scripts/title_screen.gd` once per launch (logo, neon title, light streaks, tap / any key). Menu: GÜNCELLEME button top
   right (`Updater.check_manual`: shows checking / up-to-date / error / offer), KONTROL button back. "Görüntü dönüyor" on
   MAKSİMUM: Android caps `scaling_3d_scale` at 1.0 (ULTRA/MAKS = MSAA 4x/8x + FXAA + 4096 shadows).
+- 2.2.0 (owner 2026-12-04: "isim yine F-SPEED parlak kalsın", "ana sayfa modern oyunlar gibi", "arabalar oyuncak gibi, gerçek
+  spor araba gibi olsun"): `GAME_NAME` back to "F-SPEED" (NEON VİRAJ dropped), glowing pulsing title. Main menu: top-right chips
+  (level+XP bar, money, stars, GÜNCELLEME), left column of mode cards (KARİYER big, HIZLI YARIŞ, SERBEST, KOVALAMACA,
+  GARAJ + AYARLAR), car card bottom right with rating bars; settings moved into an AYARLAR panel. Car body: new PROFILE
+  (flat floor, tucked rocker, shoulder crease), BODY wheel arches dip around the tyres and flare, lower cabin/greenhouse,
+  stripes only with the big wing; `CarVisual.VISUAL_DROP` lowers the body over the wheels. Screenshots checked (xvfb).
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

@@ -24,6 +24,13 @@ func _run() -> void:
 	for i in 30:
 		await process_frame
 	await _shot(out + "/menu.png")
+	if OS.get_environment("SHOT_MENU_ONLY") == "1":
+		menu._open_garage()
+		for i in 20:
+			await process_frame
+		await _shot(out + "/garage.png")
+		quit(0)
+		return
 	menu._open_career()
 	for i in 5:
 		await process_frame

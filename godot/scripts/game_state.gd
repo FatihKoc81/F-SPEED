@@ -3,10 +3,10 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 21
-const VERSION_NAME := "2.1.0"
-## Oyunun yeni adı (sahip 2026-12-04: "F-SPEED'e alternatif güzel bir isim"); paket adı değişmez (güncellemeler sürsün)
-const GAME_NAME := "NEON VİRAJ"
+const VERSION_CODE := 22
+const VERSION_NAME := "2.2.0"
+## Oyunun adı (sahip 2026-12-04: "isim yine F-SPEED, parlak kalsın")
+const GAME_NAME := "F-SPEED"
 
 const MODE_RACE := "race"
 const MODE_FREE := "free"

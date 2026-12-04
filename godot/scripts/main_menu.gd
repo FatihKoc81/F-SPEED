@@ -30,6 +30,20 @@ var _garage_btn: Button
 var _pad_btn: Button
 var _update_btn: Button
 var _updater: Updater
+var _settings: VBoxContainer
+var _settings_btn: Button
+var _career_desc: Label
+var _race_desc: Label
+var _lv_label: Label
+var _xp_bar: ProgressBar
+var _money_label: Label
+var _star_label: Label
+var _title_glow: Label
+var _car_card: PanelContainer
+var _car_name: Label
+var _car_class: Label
+var _car_desc: Label
+var _car_bars := {}
 # Kariyer (SHIFT 2.0.0)
 var _career: VBoxContainer
 var _career_btn: Button
@@ -116,6 +130,14 @@ func _build_scene() -> void:
 		l.shadow_enabled = not GameState.low_gpu
 		add_child(l)
 		l.look_at(Vector3(0, 0.5, 0), Vector3.UP)
+	# Showroom ışığı: aracın yanını ve jantları aydınlatan yumuşak ön ışık
+	var key := OmniLight3D.new()
+	key.position = Vector3(-1.0, 2.6, 6.5)
+	key.light_color = Color(0.95, 0.97, 1.0)
+	key.light_energy = 2.2
+	key.omni_range = 14.0
+	key.shadow_enabled = false
+	add_child(key)
 	_cam = Camera3D.new()
 	_cam.fov = 40.0
 	add_child(_cam)
@@ -136,6 +158,8 @@ func _rebuild_car() -> void:
 	var vis := Node3D.new()
 	_car_root.add_child(vis)
 	var body_node := Node3D.new()
+	# Yarıştaki gibi: tekerlek merkezi gövdeye göre ~0,29 m (0,35 yarıçaplı lastik yere basar)
+	body_node.position.y = RaceCar.WHEEL_RADIUS - 0.29
 	vis.add_child(body_node)
 	var d := CarVisual.build(body_node, style["paint"], false, car["body"], style)
 	_car_paint = d["paint"]
@@ -147,7 +171,7 @@ func _rebuild_car() -> void:
 		CarVisual.build_wheel(w, RaceCar.WHEEL_RADIUS, spec[0] > 0, style["rim"])
 		vis.add_child(w)
 	vis.position.y = 0.12
-	_car_root.position = Vector3(1.6, 0, 0)
+	_car_root.position = Vector3(1.9, 0, -0.4)
 
 func _place_camera() -> void:
 	if _garage != null and _garage.visible:
@@ -155,13 +179,20 @@ func _place_camera() -> void:
 		_cam.position = Vector3(-0.6, 2.3, 10.6)
 		_cam.look_at(Vector3(-1.6, 0.45, 0), Vector3.UP)
 		return
-	_cam.position = Vector3(-1.5, 2.2, 10.8)
-	_cam.look_at(Vector3(0.6, 0.7, 0), Vector3.UP)
+	# Araç ekranın sağ ortasında, mod kartlarının sağında
+	_cam.position = Vector3(-2.6, 1.9, 9.6)
+	_cam.look_at(Vector3(-1.0, 0.75, 0), Vector3.UP)
 
 func _process(delta: float) -> void:
 	_angle += delta * 0.35
 	_car_root.rotation.y = _angle
+	if _title_glow:
+		_title_glow.modulate.a = 0.75 + 0.25 * sin(_angle * 6.0)
+	if _car_card:
+		_car_card.visible = _menu_col.visible
 
+## Modern ana sayfa (sahip 2026-12-04: "ana sayfayı güzelleştir, modern oyunlar gibi"): üstte sürücü/para/yıldız çubuğu,
+## solda parlak F-SPEED başlığı ve büyük mod kartları, sağ altta seçili araç kartı; ayarlar ayrı AYARLAR panelinde.
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -169,150 +200,287 @@ func _build_ui() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
-	var grad := TextureRect.new()
-	var gt := GradientTexture2D.new()
-	var g := Gradient.new()
-	g.set_color(0, Color(0.01, 0.015, 0.03, 0.92))
-	g.set_color(1, Color(0.01, 0.015, 0.03, 0.0))
-	gt.gradient = g
-	gt.fill_from = Vector2(0, 0)
-	gt.fill_to = Vector2(1, 0)
-	grad.texture = gt
-	grad.stretch_mode = TextureRect.STRETCH_SCALE
-	grad.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	grad.size = Vector2(1100, 1080)
-	grad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(grad)
+	_shade(root, Vector2(0, 0), Vector2(1250, 1080), Vector2(0, 0), Vector2(1, 0), 0.95)
+	_shade(root, Vector2(0, 760), Vector2(1920, 320), Vector2(0, 1), Vector2(0, 0), 0.85)
+	_shade(root, Vector2(0, 0), Vector2(1920, 150), Vector2(0, 0), Vector2(0, 1), 0.7)
 
-	# Premium yarış menüsü: cam görünümlü koyu panel ve ince neon çerçeve
-	var panel := PanelContainer.new()
-	panel.position = Vector2(72, 48)
-	panel.size = Vector2(850, 980)
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.012, 0.02, 0.038, 0.91)
-	panel_style.border_color = Color(0.22, 0.82, 1.0, 0.42)
-	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(28)
-	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.68)
-	panel_style.shadow_size = 24
-	panel_style.shadow_offset = Vector2(8, 10)
-	panel.add_theme_stylebox_override("panel", panel_style)
-	root.add_child(panel)
+	# Üst çubuk: sürücü seviyesi + XP, para, yıldız, güncelleme
+	var top := HBoxContainer.new()
+	top.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	top.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	top.offset_left = -1000
+	top.offset_right = -40
+	top.offset_top = 34
+	top.alignment = BoxContainer.ALIGNMENT_END
+	top.add_theme_constant_override("separation", 14)
+	root.add_child(top)
+	var lv_chip := _chip(top, Color(1.0, 0.85, 0.3))
+	var lv_box := VBoxContainer.new()
+	lv_box.add_theme_constant_override("separation", 4)
+	lv_chip.add_child(lv_box)
+	_lv_label = _label("", 26, Color.WHITE, 900, true)
+	lv_box.add_child(_lv_label)
+	_xp_bar = ProgressBar.new()
+	_xp_bar.custom_minimum_size = Vector2(230, 10)
+	_xp_bar.show_percentage = false
+	_xp_bar.max_value = 1.0
+	_xp_bar.step = 0.001
+	var xb := StyleBoxFlat.new()
+	xb.bg_color = Color(1, 1, 1, 0.12)
+	xb.set_corner_radius_all(5)
+	var xf := StyleBoxFlat.new()
+	xf.bg_color = Color(1.0, 0.75, 0.2)
+	xf.set_corner_radius_all(5)
+	_xp_bar.add_theme_stylebox_override("background", xb)
+	_xp_bar.add_theme_stylebox_override("fill", xf)
+	lv_box.add_child(_xp_bar)
+	var money_chip := _chip(top, Color(0.45, 1.0, 0.6))
+	_money_label = _label("", 30, Color(0.55, 1.0, 0.68), 900, true)
+	money_chip.add_child(_money_label)
+	var star_chip := _chip(top, Color(1.0, 0.6, 0.2))
+	_star_label = _label("", 30, Color(1.0, 0.8, 0.35), 900, true)
+	star_chip.add_child(_star_label)
+	_updater = Updater.new()
+	add_child(_updater)
+	_updater.closed.connect(func(): if _menu_col.visible: _update_btn.grab_focus())
+	_update_btn = _menu_button("GÜNCELLEME", 24, Vector2(220, 76), Color(0.3, 0.6, 1.0))
+	_update_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_update_btn.pressed.connect(func(): _updater.check_manual())
+	top.add_child(_update_btn)
 
+	# Sol sütun: parlak başlık + mod kartları
 	var col := VBoxContainer.new()
 	_menu_col = col
-	col.position = Vector2(110, 78)
-	col.size = Vector2(760, 900)
+	col.position = Vector2(72, 36)
+	col.size = Vector2(660, 1000)
 	col.add_theme_constant_override("separation", 14)
 	root.add_child(col)
+	var title_box := Control.new()
+	title_box.custom_minimum_size = Vector2(660, 150)
+	col.add_child(title_box)
+	_title_glow = _label(GameState.GAME_NAME, 132, Color(1.0, 0.35, 0.1, 0.0), 900, true)
+	_title_glow.add_theme_constant_override("outline_size", 46)
+	_title_glow.add_theme_color_override("font_outline_color", Color(1.0, 0.32, 0.08, 0.35))
+	title_box.add_child(_title_glow)
 	var title := RichTextLabel.new()
 	title.bbcode_enabled = true
 	title.fit_content = true
 	title.scroll_active = false
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	title.custom_minimum_size = Vector2(760, 170)
+	title.custom_minimum_size = Vector2(660, 150)
 	title.add_theme_font_override("normal_font", GameState.ui_font(900, true))
-	title.add_theme_font_size_override("normal_font_size", 116)
-	var nm: PackedStringArray = GameState.GAME_NAME.split(" ")
-	title.text = "%s [color=#ff5a24]%s[/color]" % [nm[0], " ".join(nm.slice(1))] if nm.size() > 1 else GameState.GAME_NAME
+	title.add_theme_font_size_override("normal_font_size", 132)
+	title.add_theme_constant_override("outline_size", 10)
+	title.add_theme_color_override("font_outline_color", Color(1.0, 0.45, 0.15, 0.9))
+	var parts: PackedStringArray = GameState.GAME_NAME.split("-")
+	title.text = "%s-[color=#ff5a24]%s[/color]" % [parts[0], parts[1]] if parts.size() == 2 else GameState.GAME_NAME
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(title)
-	var sub := Label.new()
-	sub.text = "GECE PİST YARIŞI · SHIFT"
-	sub.add_theme_font_override("font", GameState.ui_font(800, true))
-	sub.add_theme_font_size_override("font_size", 36)
-	sub.add_theme_color_override("font_color", Color(0.43, 0.91, 1.0))
+	title_box.add_child(title)
+	var sub := _label("GECE PİST YARIŞI  ·  SÜRÜCÜ PROFİLİ", 26, Color(0.43, 0.91, 1.0), 800, true)
 	col.add_child(sub)
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 8)
-	col.add_child(spacer)
-	_career_btn = _menu_button("KARİYER", 52, Vector2(620, 104), Color(1.0, 0.38, 0.14))
+	var sp := Control.new()
+	sp.custom_minimum_size = Vector2(0, 10)
+	col.add_child(sp)
+	_career_btn = _card(col, "KARİYER", "", Color(1.0, 0.38, 0.14), Vector2(660, 150), 64)
+	_career_desc = _career_btn.get_meta("desc")
 	_first_btn = _career_btn
 	_career_btn.pressed.connect(_open_career)
-	_career_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	col.add_child(_career_btn)
-	var mrow := HBoxContainer.new()
-	mrow.add_theme_constant_override("separation", 14)
-	col.add_child(mrow)
-	var race_btn := _menu_button("HIZLI YARIŞ", 26, Vector2(197, 88), Color(1.0, 0.62, 0.15))
+	var race_btn := _card(col, "HIZLI YARIŞ", "", Color(1.0, 0.62, 0.15), Vector2(660, 100), 40)
+	_race_desc = race_btn.get_meta("desc")
 	race_btn.pressed.connect(func(): _start(GameState.MODE_RACE))
-	mrow.add_child(race_btn)
-	var free_btn := _menu_button("SERBEST", 26, Vector2(197, 88), Color(0.43, 0.91, 1.0))
+	var free_btn := _card(col, "SERBEST SÜRÜŞ", "Trafikte puan topla · yakın geçiş, drift, draft", Color(0.43, 0.91, 1.0), Vector2(660, 100), 40)
 	free_btn.pressed.connect(func(): _start(GameState.MODE_FREE))
-	mrow.add_child(free_btn)
-	var chase_btn := _menu_button("KOVALAMACA", 24, Vector2(197, 88), Color(1.0, 0.3, 0.3))
+	var chase_btn := _card(col, "KOVALAMACA", "Polisten kaç · aranma seviyesi arttıkça ödül büyür", Color(1.0, 0.3, 0.3), Vector2(660, 100), 40)
 	chase_btn.pressed.connect(func(): _start(GameState.MODE_CHASE))
-	mrow.add_child(chase_btn)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	col.add_child(row)
-	_laps_btn = _menu_button("", 26, Vector2(197, 80), Color(0.8, 0.85, 0.95))
-	_laps_btn.pressed.connect(_cycle_laps)
-	row.add_child(_laps_btn)
-	_rivals_btn = _menu_button("", 26, Vector2(197, 80), Color(0.8, 0.85, 0.95))
-	_rivals_btn.pressed.connect(_cycle_rivals)
-	row.add_child(_rivals_btn)
-	_weather_btn = _menu_button("", 26, Vector2(197, 80), Color(0.43, 0.91, 1.0))
-	_weather_btn.pressed.connect(func(): GameState.cycle_weather(); _refresh())
-	row.add_child(_weather_btn)
-	var row2 := HBoxContainer.new()
-	row2.add_theme_constant_override("separation", 14)
-	col.add_child(row2)
-	_garage_btn = _menu_button("GARAJ", 30, Vector2(197, 80), Color(1.0, 0.85, 0.25))
+	_garage_btn = _card(row, "GARAJ", "Araç · boya · parça", Color(1.0, 0.85, 0.25), Vector2(323, 96), 34)
 	_garage_btn.pressed.connect(_open_garage)
-	row2.add_child(_garage_btn)
-	_pad_btn = _menu_button("", 22, Vector2(197, 80), Color(1.0, 0.62, 0.15))
-	_pad_btn.pressed.connect(func(): GameState.cycle_control(); _refresh())
-	row2.add_child(_pad_btn)
-	_quality_btn = _menu_button("", 22, Vector2(197, 80), Color(0.8, 0.85, 0.95))
-	_quality_btn.pressed.connect(_cycle_quality)
-	row2.add_child(_quality_btn)
-	# Kontrol seçimi (sahip 2026-11-29): direksiyon simidi, jiroskop (telefonu yatır) ya da oyun kolu; ve hassasiyet
-	var row3 := HBoxContainer.new()
-	row3.add_theme_constant_override("separation", 14)
-	col.add_child(row3)
-	_control_btn = _menu_button("", 22, Vector2(250, 80), Color(1.0, 0.62, 0.15))
-	_control_btn.pressed.connect(func(): GameState.cycle_gearbox(); _refresh())
-	row3.add_child(_control_btn)
-	_sens_btn = _menu_button("", 22, Vector2(176, 80), Color(1.0, 0.62, 0.15))
-	_sens_btn.pressed.connect(func(): GameState.cycle_sens(); _refresh())
-	row3.add_child(_sens_btn)
-	_assist_btn = _menu_button("", 22, Vector2(176, 80), Color(0.5, 1.0, 0.6))
-	_assist_btn.pressed.connect(func(): GameState.cycle_assist(); _refresh())
-	row3.add_child(_assist_btn)
-	_stats = Label.new()
-	_stats.add_theme_font_override("font", GameState.ui_font(700))
-	_stats.add_theme_font_size_override("font_size", 28)
-	_stats.add_theme_color_override("font_color", Color(0.75, 0.8, 0.9))
-	col.add_child(_stats)
-	var hint := Label.new()
-	hint.text = "EKRAN: sol direksiyon · sağ GAZ / FREN / NİTRO / DRİFT   ·   KOL: sol analog · RT gaz · LT fren\nX nitro · LB el freni · RB kamera · D-pad ▲▼ manuel vites · Y kurtar · Start duraklat"
-	hint.add_theme_font_override("font", GameState.ui_font(600))
-	hint.add_theme_font_size_override("font_size", 22)
-	hint.add_theme_color_override("font_color", Color(0.55, 0.6, 0.7))
-	hint.visible = true
+	_settings_btn = _card(row, "AYARLAR", "Kontrol · grafik · vites", Color(0.75, 0.8, 0.95), Vector2(323, 96), 34)
+	_settings_btn.pressed.connect(_open_settings)
+	var hint := _label("A / dokun: seç  ·  B: geri  ·  RB: kamera  ·  D-pad ▲▼: vites", 22, Color(0.6, 0.65, 0.75), 600)
 	col.add_child(hint)
+
+	# Sağ alt: seçili araç kartı
+	_car_card = PanelContainer.new()
+	var cs := StyleBoxFlat.new()
+	cs.bg_color = Color(0.015, 0.025, 0.05, 0.82)
+	cs.border_color = Color(1.0, 0.4, 0.15, 0.55)
+	cs.border_width_left = 6
+	cs.set_corner_radius_all(18)
+	cs.set_content_margin_all(26)
+	_car_card.add_theme_stylebox_override("panel", cs)
+	_car_card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_car_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_car_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_car_card.offset_left = -650
+	_car_card.offset_top = -370
+	_car_card.offset_right = -40
+	_car_card.offset_bottom = -90
+	root.add_child(_car_card)
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 8)
+	_car_card.add_child(cv)
+	var nrow := HBoxContainer.new()
+	nrow.add_theme_constant_override("separation", 16)
+	cv.add_child(nrow)
+	_car_name = _label("", 44, Color.WHITE, 900, true)
+	nrow.add_child(_car_name)
+	_car_class = _label("", 30, Color(0.05, 0.05, 0.07), 900, true)
+	var badge := PanelContainer.new()
+	var bs := StyleBoxFlat.new()
+	bs.bg_color = Color(1.0, 0.75, 0.2)
+	bs.set_corner_radius_all(8)
+	bs.content_margin_left = 14
+	bs.content_margin_right = 14
+	badge.add_theme_stylebox_override("panel", bs)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badge.add_child(_car_class)
+	nrow.add_child(badge)
+	_car_desc = _label("", 22, Color(0.7, 0.75, 0.85), 600)
+	_car_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_car_desc.custom_minimum_size = Vector2(558, 0)
+	cv.add_child(_car_desc)
+	for k in ["HIZ", "İVME", "YOL TUTUŞ", "NİTRO"]:
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 12)
+		cv.add_child(r)
+		var l := _label(k, 22, Color(0.75, 0.8, 0.9), 800)
+		l.custom_minimum_size = Vector2(150, 0)
+		r.add_child(l)
+		var pb := ProgressBar.new()
+		pb.custom_minimum_size = Vector2(400, 12)
+		pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pb.show_percentage = false
+		pb.max_value = 1.0
+		pb.step = 0.001
+		var b1 := StyleBoxFlat.new()
+		b1.bg_color = Color(1, 1, 1, 0.1)
+		b1.set_corner_radius_all(6)
+		var b2 := StyleBoxFlat.new()
+		b2.bg_color = Color(1.0, 0.42, 0.15)
+		b2.set_corner_radius_all(6)
+		pb.add_theme_stylebox_override("background", b1)
+		pb.add_theme_stylebox_override("fill", b2)
+		r.add_child(pb)
+		_car_bars[k] = pb
+
+	_build_settings(root)
 	_build_garage(root)
 	_build_career(root)
 	_build_diag(root)
-	_updater = Updater.new()
-	add_child(_updater)
-	_updater.closed.connect(func(): if _menu_col.visible: _update_btn.grab_focus())
-	# Güncelleme düğmesi (sahip 2026-12-04: "güncelleme butonu da koy"): sağ üst
-	_update_btn = _menu_button("GÜNCELLEME", 28, Vector2(330, 80), Color(0.3, 0.6, 1.0))
-	_update_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_update_btn.position = Vector2(1550, 40)
-	_update_btn.pressed.connect(func(): _updater.check_manual())
-	root.add_child(_update_btn)
-	if not TitleScreen.shown:
-		var intro := TitleScreen.new()
-		add_child(intro)
-		intro.dismissed.connect(func(): _first_btn.grab_focus())
 	Input.joy_connection_changed.connect(func(_d, _c): _diag_refresh())
 	_refresh()
 	if GameState.pad_active:
 		_first_btn.call_deferred("grab_focus")
 	GameState.input_mode_changed.connect(_on_input_mode)
+	if not TitleScreen.shown:
+		var intro := TitleScreen.new()
+		add_child(intro)
+		intro.dismissed.connect(func(): _first_btn.grab_focus())
+
+func _shade(root: Control, pos: Vector2, sz: Vector2, from: Vector2, to: Vector2, a: float) -> void:
+	var tr := TextureRect.new()
+	var gt := GradientTexture2D.new()
+	var g := Gradient.new()
+	g.set_color(0, Color(0.005, 0.01, 0.025, a))
+	g.set_color(1, Color(0.005, 0.01, 0.025, 0.0))
+	gt.gradient = g
+	gt.fill_from = from
+	gt.fill_to = to
+	tr.texture = gt
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.position = pos
+	tr.size = sz
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(tr)
+
+func _chip(parent: Control, accent: Color) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.03, 0.06, 0.85)
+	sb.border_color = Color(accent.r, accent.g, accent.b, 0.6)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 20
+	sb.content_margin_right = 20
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	p.add_theme_stylebox_override("panel", sb)
+	parent.add_child(p)
+	return p
+
+## Mod kartı: büyük başlık + açıklama satırı, solda renkli şerit; kol odağında parlar
+func _card(parent: Control, title: String, desc: String, accent: Color, sz: Vector2, title_px: int) -> Button:
+	var b := _menu_button("", 20, sz, accent)
+	for st in ["normal", "hover", "focus", "pressed"]:
+		var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
+		sb.border_width_left = 10
+		if st == "normal":
+			sb.bg_color = Color(0.02, 0.035, 0.065, 0.78)
+		b.add_theme_stylebox_override(st, sb)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 30
+	v.offset_top = 6
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 0)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	var t := _label(title, title_px, Color.WHITE, 900, true)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(t)
+	var d := _label(desc, 22, Color(accent.r, accent.g, accent.b).lightened(0.2), 700)
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(d)
+	b.set_meta("desc", d)
+	parent.add_child(b)
+	return b
+
+## AYARLAR paneli: yarış ve kontrol ayarları (kol ve dokunmatik)
+func _build_settings(root: Control) -> void:
+	_settings = VBoxContainer.new()
+	_settings.position = Vector2(72, 60)
+	_settings.size = Vector2(660, 960)
+	_settings.add_theme_constant_override("separation", 14)
+	_settings.visible = false
+	root.add_child(_settings)
+	_settings.add_child(_label("AYARLAR", 64, Color(0.8, 0.85, 1.0), 900, true))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	_settings.add_child(grid)
+	var mk := func(accent: Color, cb: Callable) -> Button:
+		var b := _menu_button("", 26, Vector2(323, 100), accent)
+		b.pressed.connect(cb)
+		grid.add_child(b)
+		return b
+	_laps_btn = mk.call(Color(0.8, 0.85, 0.95), _cycle_laps)
+	_rivals_btn = mk.call(Color(0.8, 0.85, 0.95), _cycle_rivals)
+	_weather_btn = mk.call(Color(0.43, 0.91, 1.0), func(): GameState.cycle_weather(); _refresh())
+	_pad_btn = mk.call(Color(1.0, 0.62, 0.15), func(): GameState.cycle_control(); _refresh())
+	_quality_btn = mk.call(Color(0.8, 0.85, 0.95), _cycle_quality)
+	_control_btn = mk.call(Color(1.0, 0.62, 0.15), func(): GameState.cycle_gearbox(); _refresh())
+	_sens_btn = mk.call(Color(1.0, 0.62, 0.15), func(): GameState.cycle_sens(); _refresh())
+	_assist_btn = mk.call(Color(0.5, 1.0, 0.6), func(): GameState.cycle_assist(); _refresh())
+	var back := _menu_button("GERİ", 30, Vector2(660, 80), Color(0.75, 0.8, 0.9))
+	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	back.pressed.connect(_close_settings)
+	_settings.add_child(back)
+
+func _open_settings() -> void:
+	_menu_col.visible = false
+	_settings.visible = true
+	_refresh()
+	_laps_btn.grab_focus()
+
+func _close_settings() -> void:
+	_settings.visible = false
+	_menu_col.visible = true
+	_refresh()
+	_settings_btn.grab_focus()
 
 func _on_input_mode(pad: bool) -> void:
 	if pad and get_viewport().gui_get_focus_owner() == null:
@@ -360,17 +528,31 @@ func _menu_button(text: String, size_px: int, min_size: Vector2, accent: Color) 
 	return b
 
 func _refresh() -> void:
-	_laps_btn.text = "TUR: %d" % GameState.laps
-	_rivals_btn.text = "RAKİP: %d" % GameState.rivals
+	_laps_btn.text = "TUR\n%d" % GameState.laps
+	_rivals_btn.text = "RAKİP\n%d" % GameState.rivals
+	_weather_btn.text = "HAVA\n" + GameState.weather_name()
 	_quality_btn.text = "GRAFİK\n" + GameState.quality_name()
 	_pad_btn.text = "KONTROL\n" + GameState.control_name()
-	_weather_btn.text = GameState.weather_name()
 	_control_btn.text = "VİTES\n" + GameState.gearbox_name()
 	_sens_btn.text = "HASSASİYET\n" + GameState.sens_name()
-	_assist_btn.text = "YARDIM\n" + GameState.assist_name()
-	_stats.text = "SÜRÜCÜ SV %d · %s · ★ %d\n%s  ·  %s ₺  ·  En iyi tur %s" % [GameState.driver_level(), GameState.driver_style(), GameState.total_stars(),
-		GameState.car()["name"], GameState.format_money(GameState.money), GameState.format_time(GameState.best_lap)]
-	_career_btn.text = "KARİYER   ★ %d / %d" % [GameState.total_stars(), GameState.CAREER.size() * 3]
+	_assist_btn.text = "SÜRÜŞ YARDIMI\n" + GameState.assist_name()
+	_lv_label.text = "SÜRÜCÜ SV %d" % GameState.driver_level()
+	_xp_bar.value = GameState.level_progress()
+	_money_label.text = GameState.format_money(GameState.money) + " ₺"
+	_star_label.text = "★ %d / %d" % [GameState.total_stars(), GameState.CAREER.size() * 3]
+	var done := 0
+	for ev in GameState.CAREER:
+		if int(GameState.career_stars.get(ev["id"], 0)) > 0:
+			done += 1
+	_career_desc.text = "%d / %d etkinlik  ·  4 kademe  ·  düello  ·  zamana karşı" % [done, GameState.CAREER.size()]
+	_race_desc.text = "%d tur  ·  %d rakip  ·  %s  ·  en iyi tur %s" % [GameState.laps, GameState.rivals, GameState.weather_name().replace("I", "ı").replace("İ", "i").to_lower(), GameState.format_time(GameState.best_lap)]
+	var car := GameState.car()
+	_car_name.text = car["name"]
+	_car_class.text = car["class"]
+	_car_desc.text = car["desc"]
+	var r := CarCatalog.ratings(GameState.car_stats())
+	for k in _car_bars:
+		_car_bars[k].value = r[k]
 
 func _cycle_laps() -> void:
 	var opts := [1, 3, 5]
@@ -536,6 +718,9 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _garage != null and _garage.visible and event.is_action_pressed("ui_cancel"):
 		_close_garage()
+		get_viewport().set_input_as_handled()
+	elif _settings != null and _settings.visible and event.is_action_pressed("ui_cancel"):
+		_close_settings()
 		get_viewport().set_input_as_handled()
 	elif _career != null and _career.visible and event.is_action_pressed("ui_cancel"):
 		_close_career()
