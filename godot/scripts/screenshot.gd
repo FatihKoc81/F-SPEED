@@ -25,6 +25,11 @@ func _run() -> void:
 		await process_frame
 	await _shot(out + "/menu.png")
 	if OS.get_environment("SHOT_MENU_ONLY") == "1":
+		menu._open_settings()
+		for i in 10:
+			await process_frame
+		await _shot(out + "/settings.png")
+		menu._close_settings()
 		menu._open_garage()
 		for i in 20:
 			await process_frame

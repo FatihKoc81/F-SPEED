@@ -116,7 +116,7 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   MAKSİMUM: Android caps `scaling_3d_scale` at 1.0 (ULTRA/MAKS = MSAA 4x/8x + FXAA + 4096 shadows).
 - 2.2.0 (owner 2026-12-04: "isim F-SPEED kalsın" ("parlak" typo: no glow), "ana sayfa modern oyunlar gibi", "arabalar oyuncak gibi, gerçek
   spor araba gibi olsun"): `GAME_NAME` back to "F-SPEED" (NEON VİRAJ dropped), plain title, no glow/pulse. Main menu: top-right chips
-  (level+XP bar, money, stars, GÜNCELLEME), left column of mode cards (KARİYER big, HIZLI YARIŞ, SERBEST, KOVALAMACA,
+  (level+XP bar, money, stars); 2.2.2: GÜNCELLEME DENETLE moved into AYARLAR, left column of mode cards (KARİYER big, HIZLI YARIŞ, SERBEST, KOVALAMACA,
   GARAJ + AYARLAR), car card bottom right with rating bars; settings moved into an AYARLAR panel. Car body: new PROFILE
   (flat floor, tucked rocker, shoulder crease), BODY wheel arches dip around the tyres and flare, lower cabin/greenhouse,
   stripes only with the big wing; `CarVisual.VISUAL_DROP` lowers the body over the wheels. Screenshots checked (xvfb).

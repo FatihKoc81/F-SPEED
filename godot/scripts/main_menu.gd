@@ -240,11 +240,7 @@ func _build_ui() -> void:
 	star_chip.add_child(_star_label)
 	_updater = Updater.new()
 	add_child(_updater)
-	_updater.closed.connect(func(): if _menu_col.visible: _update_btn.grab_focus())
-	_update_btn = _menu_button("GÜNCELLEME", 24, Vector2(220, 76), Color(0.3, 0.6, 1.0))
-	_update_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_update_btn.pressed.connect(func(): _updater.check_manual())
-	top.add_child(_update_btn)
+	_updater.closed.connect(func(): if _settings.visible and _update_btn: _update_btn.grab_focus())
 
 	# Sol sütun: başlık + mod kartları
 	var col := VBoxContainer.new()
@@ -296,7 +292,7 @@ func _build_ui() -> void:
 	col.add_child(row)
 	_garage_btn = _card(row, "GARAJ", "Araç · boya · parça", Color(1.0, 0.85, 0.25), Vector2(323, 96), 34)
 	_garage_btn.pressed.connect(_open_garage)
-	_settings_btn = _card(row, "AYARLAR", "Kontrol · grafik · vites", Color(0.75, 0.8, 0.95), Vector2(323, 96), 34)
+	_settings_btn = _card(row, "AYARLAR", "Kontrol · grafik · sürüm", Color(0.75, 0.8, 0.95), Vector2(323, 96), 34)
 	_settings_btn.pressed.connect(_open_settings)
 	var hint := _label("A / dokun: seç  ·  B: geri  ·  RB: kamera  ·  D-pad ▲▼: vites", 22, Color(0.6, 0.65, 0.75), 600)
 	col.add_child(hint)
@@ -464,6 +460,11 @@ func _build_settings(root: Control) -> void:
 	_control_btn = mk.call(Color(1.0, 0.62, 0.15), func(): GameState.cycle_gearbox(); _refresh())
 	_sens_btn = mk.call(Color(1.0, 0.62, 0.15), func(): GameState.cycle_sens(); _refresh())
 	_assist_btn = mk.call(Color(0.5, 1.0, 0.6), func(): GameState.cycle_assist(); _refresh())
+	# Güncelleme denetimi AYARLAR içinde (sahip 2026-12-04)
+	_update_btn = _menu_button("GÜNCELLEME DENETLE  ·  SÜRÜM %s" % GameState.VERSION_NAME, 28, Vector2(660, 90), Color(0.3, 0.6, 1.0))
+	_update_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_update_btn.pressed.connect(func(): _updater.check_manual())
+	_settings.add_child(_update_btn)
 	var back := _menu_button("GERİ", 30, Vector2(660, 80), Color(0.75, 0.8, 0.9))
 	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	back.pressed.connect(_close_settings)
