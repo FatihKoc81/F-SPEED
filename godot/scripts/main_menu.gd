@@ -173,9 +173,24 @@ func _build_ui() -> void:
 	grad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(grad)
 
+	# Premium yarış menüsü: cam görünümlü koyu panel ve ince neon çerçeve
+	var panel := PanelContainer.new()
+	panel.position = Vector2(72, 48)
+	panel.size = Vector2(850, 980)
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.012, 0.02, 0.038, 0.91)
+	panel_style.border_color = Color(0.22, 0.82, 1.0, 0.42)
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(28)
+	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.68)
+	panel_style.shadow_size = 24
+	panel_style.shadow_offset = Vector2(8, 10)
+	panel.add_theme_stylebox_override("panel", panel_style)
+	root.add_child(panel)
+
 	var col := VBoxContainer.new()
 	_menu_col = col
-	col.position = Vector2(110, 90)
+	col.position = Vector2(110, 78)
 	col.size = Vector2(760, 900)
 	col.add_theme_constant_override("separation", 14)
 	root.add_child(col)
@@ -278,6 +293,38 @@ func _menu_button(text: String, size_px: int, min_size: Vector2, accent: Color) 
 	b.focus_mode = Control.FOCUS_ALL
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	RaceHUD.style_button(b, size_px, accent)
+	# Dokunmatik ekranda ve gamepad odağında belirgin, yüksek kontrastlı butonlar.
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.025, 0.045, 0.075, 0.96)
+	normal.border_color = accent.darkened(0.12)
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(13)
+	normal.content_margin_left = 22
+	normal.content_margin_right = 18
+	normal.content_margin_top = 10
+	normal.content_margin_bottom = 10
+	var hover := StyleBoxFlat.new()
+	hover.bg_color = accent.darkened(0.72)
+	hover.border_color = accent.lightened(0.18)
+	hover.set_border_width_all(3)
+	hover.set_corner_radius_all(13)
+	hover.content_margin_left = 22
+	hover.content_margin_right = 18
+	hover.content_margin_top = 10
+	hover.content_margin_bottom = 10
+	var pressed := StyleBoxFlat.new()
+	pressed.bg_color = accent.darkened(0.48)
+	pressed.border_color = accent
+	pressed.set_border_width_all(3)
+	pressed.set_corner_radius_all(13)
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("focus", hover)
+	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_color_override("font_color", Color(0.94, 0.97, 1.0))
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	b.add_theme_color_override("font_focus_color", Color.WHITE)
 	return b
 
 func _refresh() -> void:
@@ -526,9 +573,12 @@ func _cycle_quality() -> void:
 	_refresh()
 
 func _start(mode: String) -> void:
+	# Kol bağlı değilken de yarış sahnesi açılabilsin; kullanıcı kolu oyun sırasında bağlayabilir.
+	# Sürüş girdileri yine yalnızca Bluetooth gamepad üzerinden gelir.
 	if Input.get_connected_joypads().is_empty():
-		_diag_last = "BLUETOOTH GAMEPAD BAĞLA"
-		_diag_refresh()
-		return
+		_diag_last = "KOL BAĞLI DEĞİL - YARIŞ AÇILIYOR"
+	else:
+		_diag_last = "GAMEPAD HAZIR"
+	_diag_refresh()
 	GameState.mode = mode
 	get_tree().change_scene_to_file("res://scenes/Race.tscn")
