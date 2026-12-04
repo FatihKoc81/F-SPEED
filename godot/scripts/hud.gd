@@ -124,16 +124,17 @@ func _ready() -> void:
 
 	# Puan akışı (sağ orta) ve sürücü profili (sol alt)
 	_feed = VBoxContainer.new()
-	_feed.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	_feed.position = Vector2(-560, -40)
-	_feed.size = Vector2(520, 320)
+	# Sağda mini haritanın altında, NİTRO/DRİFT düğmelerinin solunda/üstünde (ekran kontrolleriyle çakışmaz)
+	_feed.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_feed.position = Vector2(-680, 430)
+	_feed.size = Vector2(480, 220)
 	_feed.alignment = BoxContainer.ALIGNMENT_END
 	_feed.add_theme_constant_override("separation", 4)
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_feed)
 	var prof := VBoxContainer.new()
-	prof.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	prof.position = Vector2(44, -200)
+	# Sol üstte sıralama listesinin altında (sol alttaki direksiyon simidiyle çakışmaz)
+	prof.position = Vector2(44, 440)
 	prof.size = Vector2(460, 170)
 	prof.add_theme_constant_override("separation", 4)
 	prof.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -342,11 +343,11 @@ func flash(text: String, color := ORANGE, duration := 1.6, sub := "") -> void:
 
 ## Puan bildirimi: kısa süre görünür, yukarı kayıp kaybolur (en çok 5 satır)
 func add_points(text: String, value: int, precision: bool) -> void:
-	var l := _label("%s  +%d" % [text, value], 34, PREC_COL if precision else AGG_COL, 900, true)
+	var l := _label("%s  +%d" % [text, value], 30, PREC_COL if precision else AGG_COL, 900, true)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	l.custom_minimum_size = Vector2(520, 44)
+	l.custom_minimum_size = Vector2(480, 42)
 	_feed.add_child(l)
-	while _feed.get_child_count() > 5:
+	while _feed.get_child_count() > 4:
 		var old := _feed.get_child(0)
 		_feed.remove_child(old)
 		old.queue_free()
