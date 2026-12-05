@@ -2,7 +2,7 @@ extends Node3D
 ## Ana menü: neon ışıklı showroom'da dönen araç; YARIŞ, SERBEST SÜRÜŞ, TUR, RAKİP, RENK, GRAFİK.
 
 var _car_root: Node3D
-var _car_paint: StandardMaterial3D
+var _car_paint: Material
 var _cam: Camera3D
 var _angle := 0.0
 var _quality_btn: Button
@@ -12,6 +12,8 @@ var _assist_btn: Button
 var _laps_btn: Button
 var _rivals_btn: Button
 var _weather_btn: Button
+var _track_btn: Button
+var _tod_btn: Button
 var _stats: Label
 var _first_btn: Button
 var _menu_col: VBoxContainer
@@ -74,6 +76,13 @@ func _build_scene() -> void:
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.05, 0.04, 0.1)
 	e.fog_density = 0.02
+	# 3.0: boya ve camlar gökyüzünü yansıtsın (arka plan yine koyu renk)
+	var sky := Sky.new()
+	sky.sky_material = FX.sky_material(GameState.TOD_NIGHT)
+	sky.sky_material.set_shader_parameter("energy", 0.55)
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	e.sky = sky
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	we.environment = e
 	add_child(we)
 	# Parlak zemin ve neon halkalar
@@ -82,9 +91,9 @@ func _build_scene() -> void:
 	pm.size = Vector2(80, 80)
 	floor_mi.mesh = pm
 	var fm := StandardMaterial3D.new()
-	fm.albedo_color = Color(0.03, 0.035, 0.05)
-	fm.roughness = 0.08
-	fm.metallic = 0.4
+	fm.albedo_color = Color(0.02, 0.024, 0.035)
+	fm.roughness = 0.32
+	fm.metallic = 0.0
 	floor_mi.material_override = fm
 	add_child(floor_mi)
 	var disc := MeshInstance3D.new()
@@ -94,7 +103,9 @@ func _build_scene() -> void:
 	cm.height = 0.12
 	cm.radial_segments = 96
 	disc.mesh = cm
-	disc.material_override = Track.pbr(Color(0.06, 0.065, 0.08), 0.2, 0.8)
+	var dm := Track.pbr(Color(0.05, 0.055, 0.07, 0.72), 0.12, 0.8)
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	disc.material_override = dm
 	disc.position.y = 0.06
 	add_child(disc)
 	for r: float in [3.75, 5.2]:
@@ -172,6 +183,24 @@ func _rebuild_car() -> void:
 		vis.add_child(w)
 	vis.position.y = 0.12
 	_car_root.position = Vector3(1.9, 0, -0.4)
+	# 3.0 parlak zemin yansıması: aracın y=0,12 düzlemine göre ayna kopyası (yarı saydam zeminin altında)
+	if not GameState.low_gpu:
+		var mirror := Node3D.new()
+		mirror.position.y = 0.24
+		mirror.scale = Vector3(1, -1, 1)
+		_car_root.add_child(mirror)
+		var mvis := Node3D.new()
+		mvis.position.y = 0.12
+		mirror.add_child(mvis)
+		var mbody := Node3D.new()
+		mbody.position.y = RaceCar.WHEEL_RADIUS - 0.29
+		mvis.add_child(mbody)
+		CarVisual.build(mbody, style["paint"], false, car["body"], style)
+		for spec in [[0.93, 1.38], [-0.93, 1.38], [0.95, -1.33], [-0.95, -1.33]]:
+			var w2 := Node3D.new()
+			w2.position = Vector3(spec[0] * W, 0.35, spec[1] * L)
+			CarVisual.build_wheel(w2, RaceCar.WHEEL_RADIUS, spec[0] > 0, style["rim"])
+			mvis.add_child(w2)
 
 func _place_camera() -> void:
 	if _garage != null and _garage.visible:
@@ -452,6 +481,8 @@ func _build_settings(root: Control) -> void:
 		b.pressed.connect(cb)
 		grid.add_child(b)
 		return b
+	_track_btn = mk.call(Color(1.0, 0.62, 0.15), func(): GameState.cycle_track(); _refresh())
+	_tod_btn = mk.call(Color(0.85, 0.55, 1.0), func(): GameState.cycle_tod(); _refresh())
 	_laps_btn = mk.call(Color(0.8, 0.85, 0.95), _cycle_laps)
 	_rivals_btn = mk.call(Color(0.8, 0.85, 0.95), _cycle_rivals)
 	_weather_btn = mk.call(Color(0.43, 0.91, 1.0), func(): GameState.cycle_weather(); _refresh())
@@ -474,7 +505,7 @@ func _open_settings() -> void:
 	_menu_col.visible = false
 	_settings.visible = true
 	_refresh()
-	_laps_btn.grab_focus()
+	_track_btn.grab_focus()
 
 func _close_settings() -> void:
 	_settings.visible = false
@@ -531,6 +562,8 @@ func _refresh() -> void:
 	_laps_btn.text = "TUR\n%d" % GameState.laps
 	_rivals_btn.text = "RAKİP\n%d" % GameState.rivals
 	_weather_btn.text = "HAVA\n" + GameState.weather_name()
+	_track_btn.text = "PİST\n" + GameState.track_name()
+	_tod_btn.text = "SAAT\n" + GameState.tod_name()
 	_quality_btn.text = "GRAFİK\n" + GameState.quality_name()
 	_pad_btn.text = "KONTROL\n" + GameState.control_name()
 	_control_btn.text = "VİTES\n" + GameState.gearbox_name()
@@ -545,7 +578,7 @@ func _refresh() -> void:
 		if int(GameState.career_stars.get(ev["id"], 0)) > 0:
 			done += 1
 	_career_desc.text = "%d / %d etkinlik  ·  4 kademe  ·  düello  ·  zamana karşı" % [done, GameState.CAREER.size()]
-	_race_desc.text = "%d tur  ·  %d rakip  ·  %s  ·  en iyi tur %s" % [GameState.laps, GameState.rivals, GameState.weather_name().replace("I", "ı").replace("İ", "i").to_lower(), GameState.format_time(GameState.best_lap)]
+	_race_desc.text = "%s  ·  %d tur  ·  %d rakip  ·  %s  ·  %s" % [GameState.track_name(), GameState.laps, GameState.rivals, _low(GameState.tod_name()), GameState.format_time(GameState.best_for(GameState.track_id)[0])]
 	var car := GameState.car()
 	_car_name.text = car["name"]
 	_car_class.text = car["class"]
@@ -793,6 +826,55 @@ func _cycle_quality() -> void:
 	GameState.apply_quality(get_viewport())
 	_refresh()
 
+static func _low(t: String) -> String:
+	return t.replace("I", "ı").replace("İ", "i").to_lower()
+
+const TIPS := [
+	"Rakibin arkasında kal: DRAFT ile güç ve son hız artar.",
+	"Virajdan duvara değmeden çık: HASSAS puan kazanırsın.",
+	"Manuel viteste ışıklar kırmızıyken vites at: MÜKEMMEL VİTES.",
+	"Yağmurda fren mesafesi uzar; virajdan önce erken fren yap.",
+	"Polisten kaçmak için 140 m uzaklaş ve orada kal.",
+	"Garajda motor, nitro ve lastik yükselt; sınıfın yükselsin.",
+	"Çarpmalar araçta göçük ve çizik bırakır. Temiz sür!",
+	"KAMERA ya da RB ile araç içi kameraya geç.",
+	"Kariyer yıldızları yeni kademeleri açar.",
+]
+
+## 3.0 yükleme ekranı: pist, mod ve ipucu; yarış sahnesi kurulurken görünür
+func _go_race(title: String) -> void:
+	var ld := CanvasLayer.new()
+	ld.layer = 40
+	add_child(ld)
+	var bg := ColorRect.new()
+	bg.color = Color(0.008, 0.01, 0.02)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ld.add_child(bg)
+	var stripe := ColorRect.new()
+	stripe.color = Color(1.0, 0.36, 0.14)
+	stripe.position = Vector2(96, 600)
+	stripe.size = Vector2(10, 150)
+	ld.add_child(stripe)
+	var lt := _label(title, 84, Color.WHITE, 900, true)
+	lt.position = Vector2(132, 590)
+	ld.add_child(lt)
+	var info := "%s PİSTİ  ·  %s  ·  %s" % [GameState.track_name(GameState.race_track()), GameState.tod_name(GameState.race_tod()), GameState.weather_name() if GameState.career_event < 0 else ["AÇIK", "YAĞMUR"][GameState.race_weather()]]
+	var li := _label(info, 34, Color(0.72, 0.8, 0.92), 800, true)
+	li.position = Vector2(136, 700)
+	ld.add_child(li)
+	var tip := _label("İPUCU: " + TIPS[randi() % TIPS.size()], 30, Color(1.0, 0.8, 0.4), 700, false)
+	tip.position = Vector2(96, 930)
+	ld.add_child(tip)
+	var lo := _label("YÜKLENİYOR…", 30, Color(0.6, 0.65, 0.75), 800, true)
+	lo.position = Vector2(1560, 990)
+	ld.add_child(lo)
+	var brand := _label("F-SPEED", 44, Color(1.0, 0.36, 0.14), 900, true)
+	brand.position = Vector2(1640, 60)
+	ld.add_child(brand)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_tree().change_scene_to_file("res://scenes/Race.tscn")
+
 func _start(mode: String) -> void:
 	# Kol bağlı değilken de yarış sahnesi açılabilsin; kullanıcı kolu oyun sırasında bağlayabilir.
 	# Sürüş girdileri yine yalnızca Bluetooth gamepad üzerinden gelir.
@@ -803,7 +885,7 @@ func _start(mode: String) -> void:
 	_diag_refresh()
 	GameState.mode = mode
 	GameState.career_event = -1
-	get_tree().change_scene_to_file("res://scenes/Race.tscn")
+	_go_race({GameState.MODE_RACE: "HIZLI YARIŞ", GameState.MODE_FREE: "SERBEST SÜRÜŞ", GameState.MODE_CHASE: "KOVALAMACA"}.get(mode, "YARIŞ"))
 
 # ---- Kariyer (SHIFT tarzı kademeler; yıldızlarla açılır) -----------------------------------------------------
 
@@ -863,9 +945,12 @@ func _career_refresh() -> void:
 		b.visible = true
 		var ev: Dictionary = GameState.CAREER[evs[k]]
 		var st := int(GameState.career_stars.get(ev["id"], 0))
-		var goal := "altın %s" % GameState.format_time(ev["times"][2]) if ev["type"] == "time" else "%d rakip · hedef %d puan" % [int(ev["rivals"]), int(ev["pts"])]
-		b.text = "%s   %s\n%s · %d TUR · %s%s · %s ₺" % ["★".repeat(st) + "☆".repeat(3 - st), ev["name"], types[ev["type"]], int(ev["laps"]), goal,
-			" · YAĞMUR" if int(ev["weather"]) == 1 else "", GameState.format_money(int(ev["reward"]))]
+		var goal := "altın %s" % GameState.format_time(ev["times"][2]) if ev["type"] == "time" else "%d rakip · %d puan" % [int(ev["rivals"]), int(ev["pts"])]
+		# Zamana karşı her zaman MERKEZ'de (hedef süreler ona göre); diğerlerinde pist adı yazılır
+		b.text = "%s   %s\n%s%s · %d TUR · %s%s · %s ₺" % ["★".repeat(st) + "☆".repeat(3 - st), ev["name"], types[ev["type"]],
+			"" if ev["type"] == "time" else " · " + GameState.track_name(int(ev.get("track", 0))), int(ev["laps"]), goal,
+			(" · YAĞMUR" if int(ev["weather"]) == 1 else "") + (" · AKŞAM" if int(ev.get("tod", 0)) == GameState.TOD_DUSK else ""),
+			GameState.format_money(int(ev["reward"]))]
 		b.disabled = not open
 
 func _open_career() -> void:
@@ -893,4 +978,4 @@ func _start_event(k: int) -> void:
 		return
 	GameState.mode = GameState.MODE_RACE
 	GameState.career_event = evs[k]
-	get_tree().change_scene_to_file("res://scenes/Race.tscn")
+	_go_race(GameState.event()["name"])

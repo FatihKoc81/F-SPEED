@@ -92,6 +92,15 @@ var _scrape_pos := Vector3.ZERO
 var _scrape_time := 0.0
 var _skid_dist := 0.0
 var smoke: Array[CPUParticles3D] = []
+var spray: Array[CPUParticles3D] = []
+## 3.0 görsel hasar: çarpma noktalarında göçük/çizik (boya gölgelendiricisinde), 0..1 toplam hasar
+var damage := 0.0
+var _dents := PackedColorArray()
+var _dent_next := 0
+var _dent_cool := 0.0
+var _pending_dent := Vector3.ZERO
+var _pending_dent_w := 0.0
+var _scrape_acc := 0.0
 
 func setup(p_track: Track, color: Color, ai: bool, name_text: String, spec: Dictionary = {}, stats: Dictionary = {}, style: Dictionary = {}) -> void:
 	track = p_track
@@ -163,6 +172,11 @@ func _ready() -> void:
 		CarVisual.build_wheel(w, WHEEL_RADIUS, spec[0] > 0, rim_col)
 		wheels.append(w)
 	_build_fx()
+	var rain := GameState.race_weather() == GameState.WEATHER_RAIN
+	if visual.get("paint") is ShaderMaterial:
+		visual["paint"].set_shader_parameter("wet", 1.0 if rain else 0.0)
+	if GameState.quality >= 1 and not GameState.low_gpu:
+		FX.add_car_lights(self, vis, 1.0 if rain else 0.3, true)
 	if role == "police":
 		_build_siren(H)
 	_ai_lane_target = lane
@@ -191,6 +205,7 @@ func _build_fx() -> void:
 		fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		fm.vertex_color_use_as_albedo = true
 		fm.albedo_color = Color(1, 1, 1)
+		fm.albedo_texture = FX.soft_texture()
 		qm.material = fm
 		f.mesh = qm
 		var g := Gradient.new()
@@ -227,15 +242,56 @@ func _build_fx() -> void:
 		sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		sm.vertex_color_use_as_albedo = true
+		sm.albedo_texture = FX.soft_texture()
 		qm.material = sm
 		s.mesh = qm
+		if GameState.quality >= 2:
+			s.amount = 70
 		var g := Gradient.new()
-		g.set_color(0, Color(0.75, 0.78, 0.85, 0.35))
-		g.set_color(1, Color(0.5, 0.52, 0.6, 0.0))
+		g.set_color(0, Color(0.82, 0.84, 0.9, 0.5))
+		g.set_color(1, Color(0.55, 0.57, 0.65, 0.0))
+		g.add_point(0.3, Color(0.75, 0.77, 0.83, 0.38))
 		s.color_ramp = g
 		s.position = Vector3(sx, 0.1, -1.33)
 		add_child(s)
 		smoke.append(s)
+	# Yağmurda arka tekerleklerden su sisi (yarışçılar)
+	if GameState.race_weather() == GameState.WEATHER_RAIN and GameState.quality >= 1 and role != "traffic" and not GameState.low_gpu:
+		var W: float = car_spec.get("body", {}).get("W", 1.0)
+		for sx: float in [0.9, -0.9]:
+			var sp := CPUParticles3D.new()
+			sp.emitting = false
+			sp.amount = 26 if GameState.quality >= 2 else 14
+			sp.lifetime = 0.75
+			sp.local_coords = false
+			sp.direction = Vector3(0, 0.35, -1)
+			sp.spread = 16.0
+			sp.initial_velocity_min = 2.0
+			sp.initial_velocity_max = 5.5
+			sp.gravity = Vector3(0, -2.0, 0)
+			sp.scale_amount_min = 1.0
+			sp.scale_amount_max = 2.0
+			var sc := Curve.new()
+			sc.add_point(Vector2(0, 0.5))
+			sc.add_point(Vector2(1, 1.9))
+			sp.scale_amount_curve = sc
+			var sq := QuadMesh.new()
+			sq.size = Vector2(1.2, 1.2)
+			var spm := StandardMaterial3D.new()
+			spm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			spm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			spm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			spm.vertex_color_use_as_albedo = true
+			spm.albedo_texture = FX.soft_texture()
+			sq.material = spm
+			sp.mesh = sq
+			var sg2 := Gradient.new()
+			sg2.set_color(0, Color(0.78, 0.82, 0.9, 0.24))
+			sg2.set_color(1, Color(0.7, 0.74, 0.82, 0.0))
+			sp.color_ramp = sg2
+			sp.position = Vector3(sx * W, 0.22, -1.7)
+			add_child(sp)
+			spray.append(sp)
 	if GameState.quality > 0:
 		sparks = CPUParticles3D.new()
 		sparks.emitting = false
@@ -316,8 +372,38 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			else:
 				wall_time = 0.3
 				wall_contacts += 1
-			impact = maxf(impact, clampf(state.get_contact_impulse(i).length() / (mass * 6.0), 0.0, 1.0))
+			var imp := clampf(state.get_contact_impulse(i).length() / (mass * 6.0), 0.0, 1.0)
+			impact = maxf(impact, imp)
+			# Görsel hasar: sert çarpmada göçük, uzun sürtünmede çizik (işlem _physics_process'te)
+			if imp > 0.12 and _dent_cool <= 0.0:
+				_pending_dent = state.get_contact_local_position(i)
+				_pending_dent_w = clampf(imp * 1.3, 0.25, 1.0)
+			elif speed > 14.0 and _scrape_acc > 0.6 and _dent_cool <= 0.0:
+				_pending_dent = state.get_contact_local_position(i)
+				_pending_dent_w = 0.22
+				_scrape_acc = 0.0
 			return
+
+## Çarpma noktasına (dünya konumu) göçük ekler; yakında göçük varsa onu derinleştirir. 8 göçük halkası.
+func _add_dent(world_pos: Vector3, strength: float) -> void:
+	var root := get_node_or_null("Visual") as Node3D
+	var paint = visual.get("paint")
+	if root == null or not (paint is ShaderMaterial):
+		return
+	if _dents.is_empty():
+		_dents.resize(8)
+	var lp := root.to_local(world_pos)
+	damage = minf(damage + strength * 0.06, 1.0)
+	for i in _dents.size():
+		var d := _dents[i]
+		if d.a > 0.0 and Vector3(d.r, d.g, d.b).distance_to(lp) < 0.45:
+			d.a = minf(d.a + strength * 0.5, 1.0)
+			_dents[i] = d
+			paint.set_shader_parameter("dents", _dents)
+			return
+	_dents[_dent_next] = Color(lp.x, lp.y, lp.z, strength)
+	_dent_next = (_dent_next + 1) % _dents.size()
+	paint.set_shader_parameter("dents", _dents)
 
 func gear_name() -> String:
 	if forward_speed < -0.5 and (not manual or in_brake > 0.1):
@@ -390,6 +476,12 @@ func _physics_process(delta: float) -> void:
 	_update_draft(delta)
 	wall_time = maxf(0.0, wall_time - delta)
 	car_touch_time = maxf(0.0, car_touch_time - delta)
+	_dent_cool = maxf(0.0, _dent_cool - delta)
+	_scrape_acc = _scrape_acc + delta if _scrape_time > 0.0 else 0.0
+	if _pending_dent_w > 0.0:
+		_add_dent(_pending_dent, _pending_dent_w)
+		_pending_dent_w = 0.0
+		_dent_cool = 0.3
 	if role == "police":
 		_update_siren(delta)
 	if is_ai or autopilot:
@@ -509,6 +601,8 @@ func _update_audio_state(delta: float) -> void:
 	var smoking := drifting or (in_brake > 0.5 and forward_speed > 20.0 and false)
 	for sm in smoke:
 		sm.emitting = smoking and _grounded()
+	for sp in spray:
+		sp.emitting = speed > 14.0 and _grounded()
 	# Kıvılcım: sürtünme sürerken temas noktasında
 	_scrape_time = maxf(0.0, _scrape_time - delta)
 	impact = maxf(0.0, impact - delta * 2.0)

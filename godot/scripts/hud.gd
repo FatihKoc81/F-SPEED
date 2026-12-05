@@ -415,8 +415,9 @@ func _process(_d: float) -> void:
 	var lt := player.race_time - player.lap_start if player.lap > 0 else 0.0
 	_lap_time_label.text = "TUR  " + GameState.format_time(lt) if lt > 0.0 else "TUR  0:00.00"
 	var best := player.best_lap
-	if GameState.best_lap > 0.0 and (best <= 0.0 or GameState.best_lap < best):
-		best = GameState.best_lap
+	var rec: float = GameState.best_for(GameState.race_track())[0]
+	if rec > 0.0 and (best <= 0.0 or rec < best):
+		best = rec
 	_best_label.text = "EN İYİ  " + GameState.format_time(best)
 	_level_label.text = "SÜRÜCÜ SV %d  ·  %s" % [GameState.driver_level(), GameState.driver_style()]
 	_draft_label.visible = player.draft > 0.2

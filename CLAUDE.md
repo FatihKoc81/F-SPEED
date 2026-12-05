@@ -120,6 +120,21 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   GARAJ + AYARLAR), car card bottom right with rating bars; settings moved into an AYARLAR panel. Car body: new PROFILE
   (flat floor, tucked rocker, shoulder crease), BODY wheel arches dip around the tyres and flare, lower cabin/greenhouse,
   stripes only with the big wing; `CarVisual.VISUAL_DROP` lowers the body over the wheels. Screenshots checked (xvfb).
+- 3.0.0 "PS5 tarzı" (owner 2026-12-04: "aşırı iyi, PlayStation 5 oyunları tarzına çevir, basit oyun değil"): `scripts/fx.gd` (`FX`):
+  code-drawn sky `shaders/sky.gdshader` (night: moon, stars, city glow, clouds; GÜN BATIMI: low sun, orange horizon), soft particle
+  texture, wet-road light streaks `shaders/light_streak.gdshader` (lamps, neon, billboards, head/tail lights; long in rain),
+  headlight beams `shaders/light_beam.gdshader`. Car paint `shaders/car_paint.gdshader` (clearcoat, flakes, wet) with visual
+  damage: impacts push up to 8 dents (`RaceCar._add_dent`, `dents` uniform) and scratch the clearcoat to primer. Rain spray
+  behind cars. `scripts/cinematic.gd` (`Cinematic`): fade from black, letterbox, 3 camera shots with DOF (DOF on YÜKSEK+) and the
+  event title before the countdown (skippable: touch / any key / pad), finish = slow motion (0.3×) + orbit camera, then results.
+  Loading screen with tips (`MainMenu._go_race`); showroom reflects the sky and a mirrored car. Settings PİST (MERKEZ / KIYI /
+  LİMAN, `GameState.track_id`) and SAAT (GECE / GÜN BATIMI, `GameState.tod`); records per track (`track_bests`, MERKEZ keeps the
+  old keys). `Track.LAYOUTS` + `scripts/track_themes.gd` (`TrackThemes`): KIYI (coast, sea west `sea_x`, seawall, palms, lit far
+  shore, LED suspension bridge, light pillars on the water) and LİMAN (harbor, sea north `sea_z`, container yard, 4 STS cranes
+  straddling the quay straight, docked ship "KARAYEL", floodlights); `shaders/water.gdshader`, `shaders/container.gdshader`.
+  Career events carry `track`/`tod` (time trials stay on MERKEZ: target times are tuned to it). Validation races KIYI and LİMAN
+  (every car must finish a lap). Screenshots checked in the Mobile renderer at quality 1 (lavapipe crashes at 2+; pre-existing).
+  Not tested on a device (FPS unknown).
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

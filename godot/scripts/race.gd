@@ -35,6 +35,8 @@ var _tilt_checked := false
 var skip_intro := false
 ## SHIFT puanları (2.0.0)
 var points: ShiftPoints
+## 3.0 sinematik sunum (tanıtım, bitiş yörüngesi)
+var cine: Cinematic
 
 func _ready() -> void:
 	GameState.apply_quality(get_viewport())
@@ -42,7 +44,7 @@ func _ready() -> void:
 	track = Track.new()
 	track.name = "Track"
 	add_child(track)
-	track.build(GameState.quality)
+	track.build(GameState.quality, GameState.race_track())
 	skid_marks = SkidMarks.new()
 	add_child(skid_marks)
 	_spawn_cars()
@@ -74,10 +76,6 @@ func _ready() -> void:
 	points.bind(player, cars, traffic + police, track)
 	points.awarded.connect(func(text, value, prec): hud.add_points(text, value, prec); hud.set_points(points.prec, points.agg))
 	hud.set_points(0, 0)
-	var ev := GameState.event()
-	if not ev.is_empty():
-		var goal := "HEDEF: %s / %s / %s" % [GameState.format_time(ev["times"][0]), GameState.format_time(ev["times"][1]), GameState.format_time(ev["times"][2])] if ev["type"] == "time" else "HEDEF: 1. ol + %d puan" % int(ev["pts"])
-		get_tree().create_timer(0.3).timeout.connect(func(): hud.flash(ev["name"], Color(1.0, 0.85, 0.3), 1.6, goal))
 	hud.pause_pressed.connect(_toggle_pause)
 	hud.resume_pressed.connect(_toggle_pause)
 	hud.restart_pressed.connect(_restart)
@@ -85,25 +83,78 @@ func _ready() -> void:
 	hud.camera_pressed.connect(_cycle_camera)
 	state = "intro"
 	_timer = 0.0 if not skip_intro else 1.2
+	cine = Cinematic.new()
+	add_child(cine)
+	if not skip_intro and DisplayServer.get_name() != "headless":
+		# PS5 tarzı açılış: siyahtan açılış + üç planlık tanıtım, sonra geri sayım
+		state = "cinematic"
+		hud.visible = false
+		cine.fade_in()
+		var base := track.transform_at(player.track_idx, 0.0, 0.0)
+		var side := 1.0 if track.lateral_offset(player.global_position, player.track_idx) >= 0.0 else -1.0
+		var tx := _intro_texts()
+		cine.play_intro(player, camera, base, side, tx[0], tx[1], tx[2])
+		cine.intro_done.connect(_on_intro_done)
+	else:
+		_event_flash(0.3)
+
+func _event_flash(delay: float) -> void:
+	var ev := GameState.event()
+	if ev.is_empty():
+		return
+	var goal := "HEDEF: %s / %s / %s" % [GameState.format_time(ev["times"][0]), GameState.format_time(ev["times"][1]), GameState.format_time(ev["times"][2])] if ev["type"] == "time" else "HEDEF: 1. ol + %d puan" % int(ev["pts"])
+	get_tree().create_timer(delay).timeout.connect(func(): hud.flash(ev["name"], Color(1.0, 0.85, 0.3), 1.6, goal))
+
+func _on_intro_done() -> void:
+	hud.visible = true
+	state = "intro"
+	_timer = 0.4
+	_event_flash(0.05)
+
+## Tanıtım yazıları: [üst etiket, başlık, alt satır]
+func _intro_texts() -> Array:
+	var tr := GameState.track_name(GameState.race_track()) + " PİSTİ"
+	var cond := "%s  ·  %s" % [GameState.tod_name(GameState.race_tod()), ["AÇIK HAVA", "YAĞMUR"][clampi(GameState.race_weather(), 0, 1)]]
+	var ev := GameState.event()
+	if not ev.is_empty():
+		var kind: String = {"race": "YARIŞ", "duel": "DÜELLO", "time": "ZAMANA KARŞI"}.get(ev["type"], "YARIŞ")
+		return ["KARİYER  ·  KADEME %d  ·  %s" % [int(ev["tier"]) + 1, kind], ev["name"], "%s  ·  %d TUR  ·  %s" % [tr, GameState.race_laps(), cond]]
+	if GameState.mode == GameState.MODE_CHASE:
+		return ["KOVALAMACA", tr, "POLİSTEN KAÇ  ·  " + cond]
+	if GameState.mode == GameState.MODE_FREE:
+		return ["SERBEST SÜRÜŞ", tr, "TRAFİK  ·  " + cond]
+	return ["HIZLI YARIŞ", tr, "%d TUR  ·  %d RAKİP  ·  %s" % [GameState.race_laps(), GameState.race_rivals(), cond]]
+
+## Bitiş sinematiği: sürüş arayüzü gizlenir, araç çevresinde dönen kamera; yarışta kısa ağır çekim
+func _finish_cinematic(title: String, slow: bool) -> void:
+	if cine == null or skip_intro or DisplayServer.get_name() == "headless":
+		return
+	hud.visible = false
+	cine.orbit(player, title)
+	if slow:
+		Engine.time_scale = 0.3
+		get_tree().create_timer(1.9, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
+
+func _show_results(title: String, body: String) -> void:
+	Engine.time_scale = 1.0
+	if cine:
+		cine.hide_title()
+	hud.visible = true
+	hud.show_results(title, body)
 
 func _build_environment() -> void:
+	var tod := GameState.race_tod()
+	var dusk := tod == GameState.TOD_DUSK
 	env = WorldEnvironment.new()
 	var e := Environment.new()
 	var sky := Sky.new()
-	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.012, 0.02, 0.05)
-	sm.sky_horizon_color = Color(0.16, 0.09, 0.2)
-	sm.sky_curve = 0.12
-	sm.ground_bottom_color = Color(0.01, 0.012, 0.02)
-	sm.ground_horizon_color = Color(0.12, 0.07, 0.14)
-	sm.sun_angle_max = 6.0
-	sm.sun_curve = 0.05
-	sm.sky_energy_multiplier = 1.0
-	sky.sky_material = sm
+	# 3.0: kodla çizilen gök (şehir parıltısı, bulut, yıldız, ay / gün batımı güneşi); araç boyası bunu yansıtır
+	sky.sky_material = FX.sky_material(tod)
+	sky.radiance_size = Sky.RADIANCE_SIZE_256 if GameState.quality >= 2 else Sky.RADIANCE_SIZE_128
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.7
+	e.ambient_light_energy = 0.8 if dusk else 0.55
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_exposure = 1.05
@@ -125,8 +176,17 @@ func _build_environment() -> void:
 	e.fog_density = 0.0028
 	e.fog_sky_affect = 0.35
 	e.adjustment_enabled = true
-	e.adjustment_contrast = 1.08
-	e.adjustment_saturation = 1.12
+	e.adjustment_contrast = 1.1
+	e.adjustment_saturation = 1.14
+	if dusk:
+		e.fog_light_color = Color(0.4, 0.27, 0.3)
+		e.fog_density = 0.0021
+	# Kıyı/liman: deniz havası daha açık, uzak köprü ve şehir görünsün
+	e.fog_density *= float(Track.LAYOUTS[GameState.race_track()].get("fog", 1.0))
+	if dusk:
+		e.fog_sun_scatter = 0.3
+		e.fog_sky_affect = 0.2
+		e.adjustment_saturation = 1.08
 	# OpenGL'e düşüldüyse (Vulkan'sız TV, ör. TCL) parlama/derinlik daha zayıf: renk ve pozlamayı canlandır
 	# (sahip 2026-11-29 TV'de "donuk")
 	if RenderingServer.get_rendering_device() == null:
@@ -142,6 +202,11 @@ func _build_environment() -> void:
 	moon.light_color = Color(0.62, 0.72, 1.0)
 	moon.light_energy = 0.55
 	moon.rotation = Vector3(deg_to_rad(-38), deg_to_rad(-35), 0)
+	if dusk:
+		# Alçak gün batımı güneşi: uzun gölgeler, sıcak yan ışık
+		moon.light_color = Color(1.0, 0.66, 0.42)
+		moon.light_energy = 1.35
+		moon.basis = Basis.looking_at(-FX.sun_direction(tod), Vector3.UP)
 	moon.shadow_enabled = GameState.quality > 0 and not GameState.low_gpu
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	moon.directional_shadow_max_distance = 70.0
@@ -182,6 +247,7 @@ func _build_rain() -> void:
 	camera.add_child(rain)
 	if track.road_mat:
 		track.road_mat.set_shader_parameter("rain_wet", 1.0)
+	track.set_wet(1.0)
 	env.environment.fog_density *= 1.9
 	env.environment.fog_light_color = Color(0.11, 0.12, 0.17)
 
@@ -357,7 +423,8 @@ func _end_chase(escaped: bool) -> void:
 	else:
 		lines.append("Ödül yok. Polisten uzak dur, durma!")
 	hud.flash("KAÇTIN!" if escaped else "YAKALANDIN!", Color(0.45, 1.0, 0.6) if escaped else Color(1.0, 0.25, 0.2), 1.6)
-	get_tree().create_timer(1.8).timeout.connect(func(): hud.show_results("KAÇTIN!" if escaped else "YAKALANDIN!", "\n".join(lines)))
+	_finish_cinematic("KAÇTIN!" if escaped else "YAKALANDIN!", false)
+	get_tree().create_timer(2.4, true, false, true).timeout.connect(func(): _show_results("KAÇTIN!" if escaped else "YAKALANDIN!", "\n".join(lines)))
 
 func _process(delta: float) -> void:
 	_read_input()
@@ -392,7 +459,7 @@ func _start_race() -> void:
 	get_tree().create_timer(1.2).timeout.connect(func(): hud.set_countdown(-1))
 
 func _read_input() -> void:
-	if player == null:
+	if player == null or state == "cinematic":
 		return
 	if Input.is_action_just_pressed("camera"):
 		_cycle_camera()
@@ -507,7 +574,8 @@ func _player_finished() -> void:
 	var title := "%d. OLDUN!" % pos if pos > 1 else "KAZANDIN!"
 	if order.size() <= 1:
 		title = "BİTTİ!"
-	get_tree().create_timer(1.8).timeout.connect(func():
+	_finish_cinematic(title, true)
+	get_tree().create_timer(2.8, true, false, true).timeout.connect(func():
 		var lines := ["Toplam süre  %s  ·  En iyi tur  %s" % [GameState.format_time(player.finish_time), GameState.format_time(player.best_lap)]]
 		var pts := points.total()
 		lines.append(_points_line(points.bank()))
@@ -523,7 +591,7 @@ func _player_finished() -> void:
 			for i in order.size():
 				names.append("%d. %s" % [i + 1, order[i].driver_name])
 			lines.append("  ".join(names))
-		hud.show_results(title, "\n".join(lines)))
+		_show_results(title, "\n".join(lines)))
 	hud.flash("FİNİŞ!", Color(1.0, 0.85, 0.25), 1.5)
 
 func _points_line(res: Array) -> String:
@@ -541,13 +609,18 @@ func _toggle_pause() -> void:
 	if audio:
 		audio.stream_paused = p
 
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
 func _restart() -> void:
+	Engine.time_scale = 1.0
 	get_tree().paused = false
 	if points and GameState.mode == GameState.MODE_FREE:
 		points.bank()
 	get_tree().reload_current_scene()
 
 func _to_menu() -> void:
+	Engine.time_scale = 1.0
 	get_tree().paused = false
 	if points and GameState.mode == GameState.MODE_FREE:
 		points.bank()

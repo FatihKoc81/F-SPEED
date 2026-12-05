@@ -235,6 +235,43 @@ func _run() -> void:
 			failures.append("Trafik aracı devrik")
 			break
 	gs.mode = "race"
+	# 3.0 pistleri (KIYI, LİMAN): pist ve tema kurulmalı, tüm araçlar (oyuncu otomatik pilotta) tur atmalı
+	chase.queue_free()
+	await process_frame
+	# Pist betiği çalışma anında yüklenir (derleme anında otomatik yüklemeler henüz yok)
+	var layouts: Array = load("res://scripts/track.gd").LAYOUTS
+	for ti in range(1, layouts.size()):
+		gs.track_id = ti
+		var tr_race = race_ps.instantiate()
+		tr_race.skip_intro = true
+		root.add_child(tr_race)
+		current_scene = tr_race
+		await process_frame
+		var tk = tr_race.track
+		var tname: String = layouts[ti]["name"]
+		if tk == null or tk.count() < 800 or tk.layout["id"] != layouts[ti]["id"]:
+			failures.append("%s pisti üretilemedi" % tname)
+			tr_race.queue_free()
+			await process_frame
+			continue
+		tr_race.player.autopilot = true
+		var top := 0.0
+		for f4 in Engine.physics_ticks_per_second * 95:
+			await physics_frame
+			top = maxf(top, tr_race.player.kmh())
+		var line := "TRACK %s: %d örnek, %.0f m, %d bina, oyuncu en iyi tur %.2f s, en yüksek %.0f km/s" % [tname, tk.count(), tk.length, tk.building_count, tr_race.player.best_lap, top]
+		for c in tr_race.cars:
+			line += " | %s tur%d" % [c.driver_name, c.lap]
+			if c.lap < 2:
+				failures.append("%s: %s bir turu tamamlayamadı (tur %d, idx %d)" % [tname, c.driver_name, c.lap, c.track_idx])
+			if c.global_transform.basis.y.dot(Vector3.UP) < 0.5:
+				failures.append("%s: %s devrik" % [tname, c.driver_name])
+		print(line)
+		if tr_race.player.best_lap <= 0.0 or tr_race.player.best_lap > 90.0:
+			failures.append("%s: tur süresi beklenmedik %.2f" % [tname, tr_race.player.best_lap])
+		tr_race.queue_free()
+		await process_frame
+	gs.track_id = 0
 	# Kariyer: yıldız kuralları, etkinlik ayarları, kademe kilidi, sürücü seviyesi
 	var ev_race: Dictionary = root.get_node("GameState").CAREER[0]
 	var ev_time: Dictionary = root.get_node("GameState").CAREER[1]

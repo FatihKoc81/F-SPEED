@@ -13,6 +13,10 @@ func _shot(path: String) -> void:
 
 func _run() -> void:
 	var out := OS.get_environment("SHOT_DIR")
+	var gs := root.get_node("GameState")
+	if OS.get_environment("SHOT_SKIP_MENU") == "1":
+		await _race(out, gs)
+		return
 	var menu := (load("res://scenes/MainMenu.tscn") as PackedScene).instantiate()
 	root.add_child(menu)
 	for i in 30:
@@ -42,9 +46,32 @@ func _run() -> void:
 	await _shot(out + "/career.png")
 	menu.queue_free()
 	await process_frame
+	await _race(out, gs)
+
+## SHOT_RAIN=1, SHOT_TOD=1 (gün batımı), SHOT_TRACK=n, SHOT_CAM=n, SHOT_CINE=1 (tanıtımı çek), SHOT_MODE=free|chase
+func _race(out: String, gs: Node) -> void:
+	if OS.get_environment("SHOT_RAIN") == "1":
+		gs.weather = 1
+	if OS.get_environment("SHOT_TOD") != "":
+		gs.tod = int(OS.get_environment("SHOT_TOD"))
+	if OS.get_environment("SHOT_TRACK") != "":
+		gs.track_id = int(OS.get_environment("SHOT_TRACK"))
+	if OS.get_environment("SHOT_CAM") != "":
+		gs.camera_mode = int(OS.get_environment("SHOT_CAM"))
+	if OS.get_environment("SHOT_Q") != "":
+		gs.quality = int(OS.get_environment("SHOT_Q"))
+	if OS.get_environment("SHOT_MODE") != "":
+		gs.mode = OS.get_environment("SHOT_MODE")
 	var race := (load("res://scenes/Race.tscn") as PackedScene).instantiate()
-	race.skip_intro = true
+	var cine := OS.get_environment("SHOT_CINE") == "1"
+	race.skip_intro = not cine
 	root.add_child(race)
+	if cine:
+		var cmarks := {20: "cine0", 50: "cine0b", 100: "cine1", 160: "cine2a", 215: "cine2b"}
+		for f in 240:
+			await process_frame
+			if cmarks.has(f):
+				await _shot(out + "/" + cmarks[f] + ".png")
 	current_scene = race
 	for i in 60:
 		await process_frame

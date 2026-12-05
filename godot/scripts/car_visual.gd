@@ -105,7 +105,24 @@ static func _section_at(secs: Array, z: float) -> Array:
 	var l: Array = secs[0] if z > secs[0][0] else secs[secs.size() - 1]
 	return [l[1], l[2], l[3]]
 
-static func paint_material(color: Color) -> StandardMaterial3D:
+static var _paint_shader: Shader
+
+## 3.0: vernikli metalik boya gölgelendiricisi (metal pul, ıslaklık, göçük/çizik hasarı)
+static func paint_material(color: Color) -> ShaderMaterial:
+	if _paint_shader == null:
+		_paint_shader = load("res://shaders/car_paint.gdshader")
+	var m := ShaderMaterial.new()
+	m.shader = _paint_shader
+	m.set_shader_parameter("base_color", color)
+	var dents := PackedColorArray()
+	dents.resize(8)
+	m.set_shader_parameter("dents", dents)
+	# Açık renklerde metal pul daha az (beyaz inci boya), koyularda daha çok
+	m.set_shader_parameter("flake", 0.35 if color.get_luminance() > 0.6 else 0.6)
+	return m
+
+## Hasar almayan küçük boyalı parçalar (ayna, iç döşeme) için klasik malzeme
+static func paint_plain(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.metallic = 0.45
@@ -263,6 +280,7 @@ static func cabin_sections(body: Dictionary) -> Array:
 ## Kök düğüm L/W/H ile ölçeklenir; tekerlekler ayrı (VehicleWheel3D) olduğu için etkilenmez.
 static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionary = {}, style: Dictionary = {}) -> Dictionary:
 	var paint := paint_material(color)
+	var plain := paint_plain(color)
 	var body_secs := body_sections(body)
 	var cab_secs := cabin_sections(body)
 	var expo: float = body.get("expo", 3.2)
@@ -310,7 +328,7 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		_box(root, Vector3(0.06, 0.07, 1.75), Vector3(sx * 0.95, 0.15, 0.02), carbon)
 		# Ayna (kabinin ön ayağında; kabin kaydıkça o da kayar)
 		var mz: float = 0.62 + float(body.get("cab", 0.0))
-		_box(root, Vector3(0.16, 0.09, 0.2), Vector3(sx * 0.9, _section_at(body_secs, mz)[2] + 0.08, mz), paint)
+		_box(root, Vector3(0.16, 0.09, 0.2), Vector3(sx * 0.9, _section_at(body_secs, mz)[2] + 0.08, mz), plain)
 		# Yan hava girişi
 		_box(root, Vector3(0.03, 0.08, 0.36), Vector3(sx * 0.985, 0.47, -0.55), carbon, Vector3.ZERO, false)
 	# Spoiler: 0 yok, 1 bagaj üstü küçük kanat, 2 büyük yarış kanadı
@@ -418,7 +436,7 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		_box(root, Vector3(0.025, 0.035, 0.18), Vector3(sx * (hs[0] + 0.01), hs[2] - 0.12, -0.45 + cab_shift), chrome, Vector3.ZERO, false)
 	var interior := {}
 	if with_lights:
-		interior = build_interior(root, body_secs, cab_secs, body, paint)
+		interior = build_interior(root, body_secs, cab_secs, body, plain)
 	var lights := {}
 	if with_lights:
 		for sx: float in [-0.6, 0.6]:

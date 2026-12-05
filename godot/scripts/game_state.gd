@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 24
-const VERSION_NAME := "2.2.2"
+const VERSION_CODE := 25
+const VERSION_NAME := "3.0.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -41,6 +41,12 @@ var quality: int = 2 # 0 düşük, 1 orta, 2 yüksek, 3 ultra
 const WEATHER_CLEAR := 0
 const WEATHER_RAIN := 1
 var weather: int = WEATHER_CLEAR
+## 3.0: günün saati (GECE / GÜN BATIMI) ve pist seçimi; pist rekorları pist başına
+const TOD_NIGHT := 0
+const TOD_DUSK := 1
+var tod: int = TOD_NIGHT
+var track_id := 0
+var track_bests := {}
 ## Direksiyon kontrolü (sahip 2026-11-29: "Seçenek, Direksiyon, Jiroskop veya gamepad")
 const CONTROL_WHEEL := 0
 const CONTROL_TILT := 1
@@ -81,22 +87,22 @@ const TIERS := [
 	{"name": "KADEME 4 · ŞAMPİYONA", "need": 27, "skill": 0.04},
 ]
 const CAREER := [
-	{"id": "t1a", "tier": 0, "name": "GECE ISINMASI", "type": "race", "laps": 1, "rivals": 3, "weather": 0, "reward": 2500, "pts": 400},
-	{"id": "t1b", "tier": 0, "name": "LİMAN TURU", "type": "time", "laps": 2, "rivals": 0, "weather": 0, "reward": 2000, "times": [62.0, 58.0, 55.0]},
-	{"id": "t1c", "tier": 0, "name": "İLK DÜELLO", "type": "duel", "laps": 2, "rivals": 1, "weather": 0, "reward": 3000, "pts": 600},
-	{"id": "t1d", "tier": 0, "name": "SOKAK KUPASI", "type": "race", "laps": 3, "rivals": 4, "weather": 0, "reward": 5000, "pts": 1200},
-	{"id": "t2a", "tier": 1, "name": "ISLAK ASFALT", "type": "race", "laps": 2, "rivals": 4, "weather": 1, "reward": 6000, "pts": 900},
-	{"id": "t2b", "tier": 1, "name": "KULÜP TURU", "type": "time", "laps": 2, "rivals": 0, "weather": 0, "reward": 5000, "times": [58.0, 55.0, 52.0]},
-	{"id": "t2c", "tier": 1, "name": "KULÜP DÜELLOSU", "type": "duel", "laps": 3, "rivals": 1, "weather": 0, "reward": 7000, "pts": 1000},
-	{"id": "t2d", "tier": 1, "name": "KULÜP ŞAMPİYONASI", "type": "race", "laps": 3, "rivals": 5, "weather": 0, "reward": 10000, "pts": 1600},
-	{"id": "t3a", "tier": 2, "name": "GECE YAĞMURU", "type": "race", "laps": 3, "rivals": 5, "weather": 1, "reward": 14000, "pts": 1800},
-	{"id": "t3b", "tier": 2, "name": "PRO TUR", "type": "time", "laps": 3, "rivals": 0, "weather": 0, "reward": 12000, "times": [55.0, 52.0, 49.0]},
-	{"id": "t3c", "tier": 2, "name": "PRO DÜELLO", "type": "duel", "laps": 3, "rivals": 1, "weather": 1, "reward": 16000, "pts": 1400},
-	{"id": "t3d", "tier": 2, "name": "PRO GRAND PRİX", "type": "race", "laps": 5, "rivals": 5, "weather": 0, "reward": 25000, "pts": 3000},
-	{"id": "t4a", "tier": 3, "name": "ŞAMPİYON ELEMESİ", "type": "race", "laps": 3, "rivals": 5, "weather": 0, "reward": 30000, "pts": 2200},
-	{"id": "t4b", "tier": 3, "name": "REKOR TURU", "type": "time", "laps": 3, "rivals": 0, "weather": 1, "reward": 25000, "times": [56.0, 53.0, 50.0]},
-	{"id": "t4c", "tier": 3, "name": "EFSANE DÜELLO", "type": "duel", "laps": 5, "rivals": 1, "weather": 0, "reward": 40000, "pts": 2400},
-	{"id": "t4d", "tier": 3, "name": "GECE ŞAMPİYONASI", "type": "race", "laps": 5, "rivals": 5, "weather": 1, "reward": 60000, "pts": 4000},
+	{"id": "t1a", "tier": 0, "name": "GECE ISINMASI", "type": "race", "laps": 1, "rivals": 3, "weather": 0, "reward": 2500, "pts": 400, "track": 0, "tod": 0},
+	{"id": "t1b", "tier": 0, "name": "ŞEHİR TURU", "type": "time", "laps": 2, "rivals": 0, "weather": 0, "reward": 2000, "times": [62.0, 58.0, 55.0], "track": 0, "tod": 0},
+	{"id": "t1c", "tier": 0, "name": "İLK DÜELLO", "type": "duel", "laps": 2, "rivals": 1, "weather": 0, "reward": 3000, "pts": 600, "track": 1, "tod": 1},
+	{"id": "t1d", "tier": 0, "name": "SOKAK KUPASI", "type": "race", "laps": 3, "rivals": 4, "weather": 0, "reward": 5000, "pts": 1200, "track": 0, "tod": 0},
+	{"id": "t2a", "tier": 1, "name": "ISLAK ASFALT", "type": "race", "laps": 2, "rivals": 4, "weather": 1, "reward": 6000, "pts": 900, "track": 2, "tod": 0},
+	{"id": "t2b", "tier": 1, "name": "KULÜP TURU", "type": "time", "laps": 2, "rivals": 0, "weather": 0, "reward": 5000, "times": [58.0, 55.0, 52.0], "track": 0, "tod": 0},
+	{"id": "t2c", "tier": 1, "name": "KULÜP DÜELLOSU", "type": "duel", "laps": 3, "rivals": 1, "weather": 0, "reward": 7000, "pts": 1000, "track": 2, "tod": 1},
+	{"id": "t2d", "tier": 1, "name": "KULÜP ŞAMPİYONASI", "type": "race", "laps": 3, "rivals": 5, "weather": 0, "reward": 10000, "pts": 1600, "track": 1, "tod": 0},
+	{"id": "t3a", "tier": 2, "name": "GECE YAĞMURU", "type": "race", "laps": 3, "rivals": 5, "weather": 1, "reward": 14000, "pts": 1800, "track": 1, "tod": 0},
+	{"id": "t3b", "tier": 2, "name": "PRO TUR", "type": "time", "laps": 3, "rivals": 0, "weather": 0, "reward": 12000, "times": [55.0, 52.0, 49.0], "track": 0, "tod": 0},
+	{"id": "t3c", "tier": 2, "name": "PRO DÜELLO", "type": "duel", "laps": 3, "rivals": 1, "weather": 1, "reward": 16000, "pts": 1400, "track": 0, "tod": 1},
+	{"id": "t3d", "tier": 2, "name": "PRO GRAND PRİX", "type": "race", "laps": 5, "rivals": 5, "weather": 0, "reward": 25000, "pts": 3000, "track": 2, "tod": 1},
+	{"id": "t4a", "tier": 3, "name": "ŞAMPİYON ELEMESİ", "type": "race", "laps": 3, "rivals": 5, "weather": 0, "reward": 30000, "pts": 2200, "track": 1, "tod": 1},
+	{"id": "t4b", "tier": 3, "name": "REKOR TURU", "type": "time", "laps": 3, "rivals": 0, "weather": 1, "reward": 25000, "times": [56.0, 53.0, 50.0], "track": 0, "tod": 0},
+	{"id": "t4c", "tier": 3, "name": "EFSANE DÜELLO", "type": "duel", "laps": 5, "rivals": 1, "weather": 0, "reward": 40000, "pts": 2400, "track": 2, "tod": 0},
+	{"id": "t4d", "tier": 3, "name": "GECE ŞAMPİYONASI", "type": "race", "laps": 5, "rivals": 5, "weather": 1, "reward": 60000, "pts": 4000, "track": 0, "tod": 0},
 ]
 
 func gearbox_name() -> String:
@@ -173,6 +179,40 @@ func race_rivals() -> int:
 
 func race_weather() -> int:
 	return int(event().get("weather", weather))
+
+func race_tod() -> int:
+	return int(event().get("tod", tod))
+
+func race_track() -> int:
+	return clampi(int(event().get("track", track_id)), 0, Track.LAYOUTS.size() - 1)
+
+func track_name(i: int = -1) -> String:
+	return Track.LAYOUTS[clampi(track_id if i < 0 else i, 0, Track.LAYOUTS.size() - 1)]["name"]
+
+func cycle_track() -> void:
+	track_id = (track_id + 1) % Track.LAYOUTS.size()
+	save_data()
+
+func tod_name(t: int = -1) -> String:
+	return ["GECE", "GÜN BATIMI"][clampi(tod if t < 0 else t, 0, 1)]
+
+func cycle_tod() -> void:
+	tod = (tod + 1) % 2
+	save_data()
+
+## Pistin en iyi turu ve en iyi yarışı [tur, yarış]. MERKEZ eski kayıtları kullanır.
+func best_for(i: int) -> Array:
+	if i <= 0:
+		return [best_lap, best_race]
+	var v = track_bests.get(Track.LAYOUTS[clampi(i, 0, Track.LAYOUTS.size() - 1)]["id"], [0.0, 0.0])
+	return [float(v[0]), float(v[1])]
+
+func _set_best(i: int, lap_t: float, race_t: float) -> void:
+	if i <= 0:
+		best_lap = lap_t
+		best_race = race_t
+	else:
+		track_bests[Track.LAYOUTS[i]["id"]] = [lap_t, race_t]
 
 ## Kariyer yıldızları (0..3). Yarış/düello: ilk 3 = 1, galibiyet = 2, galibiyet + puan hedefi = 3.
 ## Zamana karşı: en iyi tur bronz/gümüş/altın sürelerinin altında.
@@ -466,8 +506,10 @@ func apply_quality(vp: Viewport) -> void:
 func record_lap(t: float) -> bool:
 	if t <= 0.0:
 		return false
-	if best_lap <= 0.0 or t < best_lap:
-		best_lap = t
+	var tr := race_track()
+	var b := best_for(tr)
+	if b[0] <= 0.0 or t < b[0]:
+		_set_best(tr, t, b[1])
 		save_data()
 		return true
 	return false
@@ -477,8 +519,10 @@ func record_race(total: float, position: int) -> bool:
 	if position == 1:
 		wins += 1
 	var record := false
-	if position == 1 and (best_race <= 0.0 or total < best_race):
-		best_race = total
+	var tr := race_track()
+	var b := best_for(tr)
+	if position == 1 and (b[1] <= 0.0 or total < b[1]):
+		_set_best(tr, b[0], total)
 		record = true
 	save_data()
 	return record
@@ -501,6 +545,10 @@ func load_data() -> void:
 	assist = int(cfg.get_value("settings", "assist", 2))
 	tilt_invert = bool(cfg.get_value("settings", "tilt_invert", false))
 	weather = int(cfg.get_value("settings", "weather", WEATHER_CLEAR))
+	tod = int(cfg.get_value("settings", "tod", TOD_NIGHT))
+	track_id = clampi(int(cfg.get_value("settings", "track", 0)), 0, Track.LAYOUTS.size() - 1)
+	var tb = cfg.get_value("records", "track_bests", {})
+	track_bests = tb if tb is Dictionary else {}
 	_tv_tuned = bool(cfg.get_value("settings", "tv_tuned", false))
 	money = int(cfg.get_value("garage", "money", START_MONEY))
 	if not bool(cfg.get_value("garage", "test_bonus", false)):
@@ -531,6 +579,9 @@ func save_data() -> void:
 	cfg.set_value("settings", "assist", assist)
 	cfg.set_value("settings", "tilt_invert", tilt_invert)
 	cfg.set_value("settings", "weather", weather)
+	cfg.set_value("settings", "tod", tod)
+	cfg.set_value("settings", "track", track_id)
+	cfg.set_value("records", "track_bests", track_bests)
 	cfg.set_value("settings", "tv_tuned", _tv_tuned)
 	cfg.set_value("garage", "money", money)
 	cfg.set_value("garage", "test_bonus", true)
