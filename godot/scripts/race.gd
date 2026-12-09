@@ -47,6 +47,7 @@ var radars: Array = []
 var _radar_prev := -1
 var _ghost_beaten := false
 var _new_record := false
+var replay: Replay
 
 func _ready() -> void:
 	GameState.apply_quality(get_viewport())
@@ -89,6 +90,13 @@ func _ready() -> void:
 	hud.set_points(0, 0)
 	_setup_modes()
 	_build_radars()
+	replay = Replay.new()
+	replay.name = "Replay"
+	add_child(replay)
+	replay.bind(track, cars + police, player)
+	hud.replay_pressed.connect(_watch_replay)
+	replay.done.connect(func(): hud.visible = true; hud.reopen_results())
+	GameState.play_music("race")
 	hud.pause_pressed.connect(_toggle_pause)
 	hud.resume_pressed.connect(_toggle_pause)
 	hud.restart_pressed.connect(_restart)
@@ -434,6 +442,7 @@ func _end_chase(escaped: bool) -> void:
 		reward = 1200 * heat + int(_chase_time) * 10
 		GameState.money += reward
 		GameState.best_escape_heat = maxi(GameState.best_escape_heat, heat)
+		GameState.escapes += 1
 		GameState.save_data()
 	var lines := ["Kovalamaca süresi  %s" % GameState.format_time(_chase_time), "Aranma seviyesi  %d / 5" % heat]
 	lines.append(_points_line(points.bank()))
@@ -664,6 +673,7 @@ func _setup_modes() -> void:
 func _physics_process(delta: float) -> void:
 	if player == null or state != "racing":
 		return
+	replay.tick(delta)
 	if ghost and player.lap >= 1 and not player.is_finished:
 		ghost.tick(player, delta)
 		var d := ghost.delta_at(player.track_idx)
@@ -738,6 +748,8 @@ func _finish_elim(pos: int) -> void:
 	var won := pos == 1
 	var reward: int = [12000, 6000, 3500, 2000, 1000, 500][clampi(pos - 1, 0, 5)]
 	GameState.races += 1
+	GameState.ensure_daily()
+	GameState.day_elim_best = mini(GameState.day_elim_best, pos)
 	if won:
 		GameState.wins += 1
 		GameState.elim_wins += 1
@@ -786,9 +798,20 @@ func _finish_drift() -> void:
 ## Yeni açılan başarımlar sonuç ekranına
 func _achievement_lines() -> Array:
 	var out: Array = []
+	for d in GameState.check_daily():
+		out.append("GÜNLÜK GÖREV ✔  %s  +%s ₺" % [d["text"], GameState.format_money(int(d["reward"]))])
 	for a in GameState.check_achievements():
 		out.append("BAŞARIM  %s  +%s ₺" % [a["name"], GameState.format_money(int(a["reward"]))])
 	return out
+
+func _watch_replay() -> void:
+	if replay.frames() < 30:
+		return
+	hud.hide_results()
+	hud.visible = false
+	if cine:
+		cine.hide_title()
+	replay.start()
 
 ## Hız radarları: pistin en hızlı iki düzlüğüne kurulan köprü; geçişte hız ölçülür, rekor kaydedilir
 func _build_radars() -> void:

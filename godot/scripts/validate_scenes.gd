@@ -300,6 +300,17 @@ func _run() -> void:
 			failures.append("Zamana karşı: hayalet turu kaydedilmedi")
 		if not saw_delta or not ghost_visible:
 			failures.append("Zamana karşı: hayalet oynatılmadı / canlı fark yok")
+	# Tekrar: kayıt var, oynatınca kendi kamerası, bitince eski kamera geri gelir
+	var cam_before = tt.get_viewport().get_camera_3d()
+	tt.replay.start()
+	for f7 in 20:
+		await process_frame
+	var replay_cam_ok: bool = tt.replay.playing and tt.get_viewport().get_camera_3d() != cam_before
+	tt.replay.stop()
+	await process_frame
+	print("REPLAY: %d kare, oynatma %s, kamera geri %s" % [tt.replay.frames(), str(replay_cam_ok), str(tt.get_viewport().get_camera_3d() == cam_before)])
+	if tt.replay.frames() < 300 or not replay_cam_ok or tt.get_viewport().get_camera_3d() != cam_before:
+		failures.append("Tekrar: kayıt/oynatma çalışmıyor")
 	tt.queue_free()
 	await process_frame
 	var g2 = load("res://scripts/ghost.gd").new()
@@ -374,6 +385,30 @@ func _run() -> void:
 	gs.money = old_m
 	gs.wins = old_w
 	gs.save_data()
+	# Günlük görevler: 3 farklı görev, km görevi sürüşle ilerler, bitince bir kez ödül
+	gs.daily_date = ""
+	gs.ensure_daily()
+	var ids := {}
+	for dt in gs.daily:
+		ids[dt["id"]] = true
+	if gs.daily.size() != 3 or ids.size() != 3:
+		failures.append("Günlük görevler: 3 farklı görev üretilmedi")
+	gs.daily[0] = {"id": "km", "goal": 5, "base": gs.total_km, "done": false}
+	var m0: int = gs.money
+	gs.total_km += 2.5
+	if absf(gs.daily_progress(gs.daily[0]) - 0.5) > 0.01:
+		failures.append("Günlük görevler: ilerleme yanlış")
+	gs.total_km += 3.0
+	var dn: Array = gs.check_daily()
+	if dn.size() != 1 or gs.money != m0 + 5000 or gs.check_daily().size() != 0:
+		failures.append("Günlük görevler: ödül yanlış")
+	gs.total_km -= 5.5
+	gs.money = m0
+	gs.daily_date = ""
+	gs.save_data()
+	for mf in ["menu", "race", "race2"]:
+		if load("res://assets/music/%s.ogg" % mf) == null:
+			failures.append("Müzik yüklenemedi: " + mf)
 	print("MODES OK: zamana karşı, drift, eleme, başarımlar (%d)" % load("res://scripts/achievements.gd").LIST.size())
 	# Kariyer: yıldız kuralları, etkinlik ayarları, kademe kilidi, sürücü seviyesi
 	var ev_race: Dictionary = root.get_node("GameState").CAREER[0]

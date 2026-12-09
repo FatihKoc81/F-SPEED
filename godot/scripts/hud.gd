@@ -8,6 +8,7 @@ signal resume_pressed
 signal restart_pressed
 signal menu_pressed
 signal camera_pressed
+signal replay_pressed
 
 var player: RaceCar
 var cars: Array = []
@@ -207,7 +208,7 @@ func _ready() -> void:
 
 	_pause_panel = _make_panel("DURAKLATILDI", [["DEVAM", func(): resume_pressed.emit()], ["YENİDEN BAŞLA", func(): restart_pressed.emit()], ["ANA MENÜ", func(): menu_pressed.emit()]])
 	root.add_child(_pause_panel)
-	_result_panel = _make_panel("YARIŞ BİTTİ", [["TEKRAR YARIŞ", func(): restart_pressed.emit()], ["ANA MENÜ", func(): menu_pressed.emit()]])
+	_result_panel = _make_panel("YARIŞ BİTTİ", [["TEKRAR YARIŞ", func(): restart_pressed.emit()], ["TEKRARI İZLE", func(): replay_pressed.emit()], ["ANA MENÜ", func(): menu_pressed.emit()]])
 	root.add_child(_result_panel)
 
 func _label(text: String, size_px: int, color: Color, weight := 800, italic := false) -> Label:
@@ -266,17 +267,17 @@ func _make_panel(title: String, actions: Array) -> Control:
 	box.position = Vector2(-380, -330)
 	box.size = Vector2(760, 660)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 22)
+	box.add_theme_constant_override("separation", 16)
 	shade.add_child(box)
 	var t := _label(title, 84, ORANGE, 900, true)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
-	var body := _label("", 34, Color.WHITE, 700)
+	var body := _label("", 29, Color.WHITE, 700)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.visible = false
 	box.add_child(body)
 	for a in actions:
-		var b := _button(a[0], 40, Vector2(560, 96))
+		var b := _button(a[0], 36, Vector2(560, 82))
 		b.focus_mode = Control.FOCUS_ALL
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		if not shade.has_meta("first"):
@@ -405,6 +406,13 @@ func show_results(title: String, body: String) -> void:
 	b.visible = true
 	_result_panel.visible = true
 	touch.release_all()
+	_result_panel.get_meta("first").grab_focus()
+
+func hide_results() -> void:
+	_result_panel.visible = false
+
+func reopen_results() -> void:
+	_result_panel.visible = true
 	_result_panel.get_meta("first").grab_focus()
 
 func _process(_d: float) -> void:

@@ -143,6 +143,12 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   25 s the last car is removed (`race.eliminate`). Speed traps: two HIZ RADARI gantries on each track's fastest sections
   (`_build_radars`), records in `radar_best`, agg points above 150 km/s. `scripts/achievements.gd`: 18 achievements with money rewards,
   checked at every result screen and in the BAŞARIM panel (also stats: top speed, total km, near misses). Validation covers all of it.
+- 3.2.0: original synthwave music generated in code (`tools/make_music.py`, numpy + ffmpeg → `assets/music/menu.ogg`, `race.ogg`,
+  `race2.ogg`, circular FFT filters/reverb so loops are seamless; no samples), played by `GameState.play_music` (crossfade, AYARLAR
+  MÜZİK KAPALI/DÜŞÜK/ORTA/YÜKSEK; AYARLAR also has default KAMERA). `scripts/replay.gd`: racers recorded at 15 Hz (last 60 s), result
+  screen "TEKRARI İZLE" plays the last 40 s with TV shots (trackside zoom, low chase, helicopter, front bumper), tap / A skips.
+  Daily tasks (`GameState.DAILY_POOL`, 3 per day seeded by date: win, near misses, km, drift score, radar speed, ghost, elimination
+  place, escape), shown top right on the menu, paid on the result screen (`check_daily`). Validation covers replay, daily, music.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

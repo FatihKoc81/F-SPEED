@@ -49,6 +49,11 @@ var _car_bars := {}
 # Kariyer (SHIFT 2.0.0)
 var _career: VBoxContainer
 var _ach: VBoxContainer
+var _music_btn: Button
+var _menu_col_daily: Control
+var _reset_btn: Button
+var _daily_box: VBoxContainer
+var _daily_lines: Array = []
 var _ach_btn: Button
 var _ach_head: Label
 var _ach_stats: Label
@@ -65,6 +70,7 @@ func _ready() -> void:
 	GameState.apply_quality(get_viewport())
 	_build_scene()
 	_build_ui()
+	GameState.play_music("menu")
 
 func _build_scene() -> void:
 	var we := WorldEnvironment.new()
@@ -223,6 +229,7 @@ func _process(delta: float) -> void:
 	_car_root.rotation.y = _angle
 	if _car_card:
 		_car_card.visible = _menu_col.visible
+		_menu_col_daily.visible = _menu_col.visible
 
 ## Modern ana sayfa (sahip 2026-12-04: "ana sayfayı güzelleştir, modern oyunlar gibi"): üstte sürücü/para/yıldız çubuğu,
 ## solda F-SPEED başlığı ve büyük mod kartları, sağ altta seçili araç kartı; ayarlar ayrı AYARLAR panelinde.
@@ -276,6 +283,32 @@ func _build_ui() -> void:
 	_updater = Updater.new()
 	add_child(_updater)
 	_updater.closed.connect(func(): if _settings.visible and _update_btn: _update_btn.grab_focus())
+
+	# Sağ üst: günlük görevler
+	var dp := PanelContainer.new()
+	var dsb := StyleBoxFlat.new()
+	dsb.bg_color = Color(0.02, 0.035, 0.065, 0.78)
+	dsb.set_corner_radius_all(14)
+	dsb.border_width_left = 8
+	dsb.border_color = Color(1.0, 0.45, 0.85)
+	dsb.content_margin_left = 22
+	dsb.content_margin_right = 18
+	dsb.content_margin_top = 10
+	dsb.content_margin_bottom = 12
+	dp.add_theme_stylebox_override("panel", dsb)
+	dp.position = Vector2(1222, 118)
+	dp.custom_minimum_size = Vector2(658, 0)
+	dp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(dp)
+	_daily_box = VBoxContainer.new()
+	_daily_box.add_theme_constant_override("separation", 4)
+	dp.add_child(_daily_box)
+	_daily_box.add_child(_label("GÜNLÜK GÖREVLER", 26, Color(1.0, 0.55, 0.9), 900, true))
+	for i in 3:
+		var l := _label("", 22, Color.WHITE, 700)
+		_daily_box.add_child(l)
+		_daily_lines.append(l)
+	_menu_col_daily = dp
 
 	# Sol sütun: başlık + mod kartları
 	var col := VBoxContainer.new()
@@ -500,7 +533,7 @@ func _build_settings(root: Control) -> void:
 	grid.add_theme_constant_override("v_separation", 14)
 	_settings.add_child(grid)
 	var mk := func(accent: Color, cb: Callable) -> Button:
-		var b := _menu_button("", 26, Vector2(323, 100), accent)
+		var b := _menu_button("", 26, Vector2(323, 88), accent)
 		b.pressed.connect(cb)
 		grid.add_child(b)
 		return b
@@ -514,6 +547,8 @@ func _build_settings(root: Control) -> void:
 	_control_btn = mk.call(Color(1.0, 0.62, 0.15), func(): GameState.cycle_gearbox(); _refresh())
 	_sens_btn = mk.call(Color(1.0, 0.62, 0.15), func(): GameState.cycle_sens(); _refresh())
 	_assist_btn = mk.call(Color(0.5, 1.0, 0.6), func(): GameState.cycle_assist(); _refresh())
+	_music_btn = mk.call(Color(1.0, 0.45, 0.85), func(): GameState.cycle_music(); _refresh())
+	_reset_btn = mk.call(Color(0.6, 0.65, 0.75), func(): GameState.cycle_camera_default(); _refresh())
 	# Güncelleme denetimi AYARLAR içinde (sahip 2026-12-04)
 	_update_btn = _menu_button("GÜNCELLEME DENETLE  ·  SÜRÜM %s" % GameState.VERSION_NAME, 28, Vector2(660, 90), Color(0.3, 0.6, 1.0))
 	_update_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -592,6 +627,9 @@ func _refresh() -> void:
 	_control_btn.text = "VİTES\n" + GameState.gearbox_name()
 	_sens_btn.text = "HASSASİYET\n" + GameState.sens_name()
 	_assist_btn.text = "SÜRÜŞ YARDIMI\n" + GameState.assist_name()
+	_music_btn.text = "MÜZİK\n" + GameState.music_name()
+	_reset_btn.text = "KAMERA\n" + ChaseCamera.MODE_NAMES[clampi(GameState.camera_mode, 0, ChaseCamera.MODE_NAMES.size() - 1)]
+	_daily_refresh()
 	_lv_label.text = "SÜRÜCÜ SV %d" % GameState.driver_level()
 	_xp_bar.value = GameState.level_progress()
 	_money_label.text = GameState.format_money(GameState.money) + " ₺"
@@ -609,6 +647,15 @@ func _refresh() -> void:
 	var r := CarCatalog.ratings(GameState.car_stats())
 	for k in _car_bars:
 		_car_bars[k].value = r[k]
+
+func _daily_refresh() -> void:
+	GameState.check_daily()
+	for i in mini(3, GameState.daily.size()):
+		var t: Dictionary = GameState.daily[i]
+		var pr := GameState.daily_progress(t)
+		var r := int(GameState.daily_def(t["id"])["reward"])
+		_daily_lines[i].text = "%s  %s   %d%%   +%s ₺" % ["✔" if t["done"] else "○", GameState.daily_text(t), int(pr * 100.0), GameState.format_money(r)]
+		_daily_lines[i].add_theme_color_override("font_color", Color(0.6, 1.0, 0.7) if t["done"] else Color(0.88, 0.9, 0.96))
 
 func _cycle_laps() -> void:
 	var opts := [1, 3, 5]

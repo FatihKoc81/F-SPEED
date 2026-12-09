@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 26
-const VERSION_NAME := "3.1.0"
+const VERSION_CODE := 27
+const VERSION_NAME := "3.2.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -28,6 +28,18 @@ var ghost_beats := 0
 var near_misses := 0
 var radar_best := {}        # "pist:radar" -> km/s
 var achievements := {}      # id -> true
+var escapes := 0
+## 3.2: müzik (0 kapalı .. 3 yüksek) ve günlük görevler
+var music_vol := 2
+const MUSIC_DB := [-80.0, -22.0, -15.0, -9.0]
+var _music: AudioStreamPlayer
+var _music_name := ""
+var _music_tween: Tween
+var daily_date := ""
+var daily: Array = []        # [{id, goal, base, done}]
+var day_drift := 0
+var day_radar := 0.0
+var day_elim_best := 99
 var best_escape_heat := 0
 
 const PAINTS := [
@@ -207,6 +219,8 @@ func track_key() -> String:
 	return str(Track.LAYOUTS[race_track()]["id"])
 
 func record_drift(score: int) -> bool:
+	ensure_daily()
+	day_drift = maxi(day_drift, score)
 	var k := track_key()
 	if score > int(drift_best.get(k, 0)):
 		drift_best[k] = score
@@ -215,11 +229,147 @@ func record_drift(score: int) -> bool:
 	return false
 
 func record_radar(key: String, kmh: float) -> bool:
+	ensure_daily()
+	day_radar = maxf(day_radar, kmh)
 	var k := track_key() + ":" + key
 	if kmh > float(radar_best.get(k, 0.0)):
 		radar_best[k] = kmh
 		return true
 	return false
+
+# ---- Müzik ------------------------------------------------------------------------------------------------
+
+## AYARLAR: varsayılan kamera
+func cycle_camera_default() -> void:
+	camera_mode = (camera_mode + 1) % ChaseCamera.MODES.size()
+	save_data()
+
+func music_name() -> String:
+	return ["KAPALI", "DÜŞÜK", "ORTA", "YÜKSEK"][clampi(music_vol, 0, 3)]
+
+func cycle_music() -> void:
+	music_vol = (music_vol + 1) % 4
+	save_data()
+	if _music:
+		_music.volume_db = MUSIC_DB[music_vol]
+		if music_vol == 0:
+			_music.stop()
+		elif not _music.playing and _music_name != "":
+			_music.play()
+
+## "menu" ya da "race" (iki yarış parçasından biri). Yumuşak geçiş.
+func play_music(which: String) -> void:
+	if _music == null:
+		_music = AudioStreamPlayer.new()
+		_music.name = "Music"
+		_music.bus = "Master"
+		add_child(_music)
+	var file := which
+	if which == "race":
+		file = ["race", "race2"][randi() % 2]
+	if _music_name == file and _music.playing:
+		return
+	_music_name = file
+	var st = load("res://assets/music/%s.ogg" % file)
+	if st == null:
+		return
+	if st is AudioStreamOggVorbis:
+		st.loop = true
+	if _music_tween:
+		_music_tween.kill()
+	_music.stream = st
+	_music.volume_db = -40.0
+	if music_vol == 0:
+		_music.stop()
+		return
+	_music.play()
+	_music_tween = create_tween()
+	_music_tween.tween_property(_music, "volume_db", MUSIC_DB[music_vol], 1.2)
+
+# ---- Günlük görevler ---------------------------------------------------------------------------------------
+
+const DAILY_POOL := [
+	{"id": "win", "name": "Bir yarış kazan", "goals": [1, 1, 2], "reward": 6000},
+	{"id": "near", "name": "%d yakın geçiş yap", "goals": [5, 10, 15], "reward": 5000},
+	{"id": "km", "name": "%d km sür", "goals": [5, 10, 20], "reward": 5000},
+	{"id": "drift", "name": "Drift yarışmasında %s puan", "goals": [2500, 4000, 6000], "reward": 7000},
+	{"id": "radar", "name": "Hız radarından %d km/s ile geç", "goals": [200, 220, 240], "reward": 6000},
+	{"id": "ghost", "name": "Hayaletini yen", "goals": [1, 1, 2], "reward": 7000},
+	{"id": "elim", "name": "Elemede ilk %d", "goals": [3, 2, 1], "reward": 8000},
+	{"id": "escape", "name": "Polisten kaç", "goals": [1, 1, 2], "reward": 8000},
+]
+
+func _daily_stat(id: String) -> float:
+	match id:
+		"win": return wins
+		"near": return near_misses
+		"km": return total_km
+		"ghost": return ghost_beats
+		"escape": return escapes
+		"drift": return day_drift
+		"radar": return day_radar
+		"elim": return day_elim_best
+	return 0.0
+
+## Bugünün üç görevi (tarih tohumlu); yeni gün başlayınca yenilenir
+func ensure_daily() -> void:
+	var today := Time.get_date_string_from_system()
+	if daily_date == today and daily.size() == 3:
+		return
+	daily_date = today
+	day_drift = 0
+	day_radar = 0.0
+	day_elim_best = 99
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(today)
+	var pool := range(DAILY_POOL.size())
+	daily = []
+	for k in 3:
+		var pick: int = pool[rng.randi_range(0, pool.size() - 1)]
+		pool.erase(pick)
+		var d: Dictionary = DAILY_POOL[pick]
+		var goal: int = d["goals"][rng.randi_range(0, 2)]
+		var base := 0.0 if d["id"] in ["drift", "radar", "elim"] else _daily_stat(d["id"])
+		daily.append({"id": d["id"], "goal": goal, "base": base, "done": false})
+	save_data()
+
+func daily_def(id: String) -> Dictionary:
+	for d in DAILY_POOL:
+		if d["id"] == id:
+			return d
+	return {}
+
+func daily_text(t: Dictionary) -> String:
+	var d := daily_def(t["id"])
+	var n: String = d["name"]
+	if "%s" in n:
+		return n % format_money(int(t["goal"]))
+	if "%d" in n:
+		return n % int(t["goal"])
+	return n if int(t["goal"]) <= 1 else n + " (×%d)" % int(t["goal"])
+
+## İlerleme 0..1
+func daily_progress(t: Dictionary) -> float:
+	if t["done"]:
+		return 1.0
+	var v := _daily_stat(t["id"])
+	if t["id"] == "elim":
+		return 1.0 if v <= float(t["goal"]) else 0.0
+	return clampf((v - float(t["base"])) / maxf(float(t["goal"]), 0.001), 0.0, 1.0)
+
+## Tamamlanan görevlerin ödülü verilir. Dönüş: yeni tamamlananlar [{text, reward}]
+func check_daily() -> Array:
+	ensure_daily()
+	var out: Array = []
+	for t in daily:
+		if not t["done"] and daily_progress(t) >= 1.0:
+			t["done"] = true
+			var r := int(daily_def(t["id"])["reward"])
+			money += r
+			out.append({"text": daily_text(t), "reward": r})
+	if not out.is_empty():
+		save_data()
+	return out
 
 ## Başarımları denetler; yeni açılanlar için ödül verir. Dönüş: yeni açılan başarımlar [{name, reward}]
 func check_achievements() -> Array:
@@ -632,6 +782,14 @@ func load_data() -> void:
 	elim_wins = int(cfg.get_value("stats", "elim_wins", 0))
 	ghost_beats = int(cfg.get_value("stats", "ghost_beats", 0))
 	near_misses = int(cfg.get_value("stats", "near_misses", 0))
+	escapes = int(cfg.get_value("stats", "escapes", 0))
+	music_vol = int(cfg.get_value("settings", "music", 2))
+	daily_date = str(cfg.get_value("daily", "date", ""))
+	var dl = cfg.get_value("daily", "tasks", [])
+	daily = dl if dl is Array else []
+	day_drift = int(cfg.get_value("daily", "drift", 0))
+	day_radar = float(cfg.get_value("daily", "radar", 0.0))
+	day_elim_best = int(cfg.get_value("daily", "elim", 99))
 	for pair in [["drift_best", "drift"], ["radar_best", "radar"], ["achievements", "achievements"]]:
 		var v = cfg.get_value("stats", pair[1], {})
 		set(pair[0], v if v is Dictionary else {})
@@ -668,6 +826,13 @@ func save_data() -> void:
 	cfg.set_value("stats", "drift", drift_best)
 	cfg.set_value("stats", "radar", radar_best)
 	cfg.set_value("stats", "achievements", achievements)
+	cfg.set_value("stats", "escapes", escapes)
+	cfg.set_value("settings", "music", music_vol)
+	cfg.set_value("daily", "date", daily_date)
+	cfg.set_value("daily", "tasks", daily)
+	cfg.set_value("daily", "drift", day_drift)
+	cfg.set_value("daily", "radar", day_radar)
+	cfg.set_value("daily", "elim", day_elim_best)
 	cfg.set_value("records", "best_lap", best_lap)
 	cfg.set_value("records", "best_race", best_race)
 	cfg.set_value("records", "wins", wins)
