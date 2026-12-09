@@ -157,6 +157,10 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
 - 3.4.0: career tier 5 "KADEME 5 · EFSANE" (40 stars, 4 events: fog race HAVALİMANI, drift LİMAN, elimination KIYI, final
   HAVALİMANI; events carry `type` drift/elim with `scores`, `laps`, `rivals`; `stars_for` handles them). Weather SİS
   (`WEATHER_FOG`, dense fog, forced on also on low_gpu). 20 events / 60 stars.
+- 3.5.0: FOTOĞRAF MODU in the pause menu (`scripts/photo_mode.gd`, `PhotoMode`, CanvasLayer 20, runs while paused): own
+  orbit camera around the player (drag / pinch / wheel, pad sticks), filters NORMAL/SİNEMA/SİYAH-BEYAZ/SICAK/SOĞUK NEON on the
+  race Environment (restored on exit), LENS (fov), ÇEK saves a PNG without the UI to Pictures/F-SPEED, else user://photos;
+  `GameState.photos`, achievement FOTOĞRAFÇI. `tools/car_studio.gd`: dev tool, studio shots of cars (CARS=0,3,…).
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

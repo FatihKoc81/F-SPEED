@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 29
-const VERSION_NAME := "3.4.0"
+const VERSION_CODE := 30
+const VERSION_NAME := "3.5.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -29,6 +29,7 @@ var near_misses := 0
 var radar_best := {}        # "pist:radar" -> km/s
 var achievements := {}      # id -> true
 var escapes := 0
+var photos := 0
 ## 3.2: müzik (0 kapalı .. 3 yüksek) ve günlük görevler
 var music_vol := 2
 const MUSIC_DB := [-80.0, -22.0, -15.0, -9.0]
@@ -804,6 +805,7 @@ func load_data() -> void:
 	ghost_beats = int(cfg.get_value("stats", "ghost_beats", 0))
 	near_misses = int(cfg.get_value("stats", "near_misses", 0))
 	escapes = int(cfg.get_value("stats", "escapes", 0))
+	photos = int(cfg.get_value("stats", "photos", 0))
 	music_vol = int(cfg.get_value("settings", "music", 2))
 	daily_date = str(cfg.get_value("daily", "date", ""))
 	var dl = cfg.get_value("daily", "tasks", [])
@@ -848,6 +850,7 @@ func save_data() -> void:
 	cfg.set_value("stats", "radar", radar_best)
 	cfg.set_value("stats", "achievements", achievements)
 	cfg.set_value("stats", "escapes", escapes)
+	cfg.set_value("stats", "photos", photos)
 	cfg.set_value("settings", "music", music_vol)
 	cfg.set_value("daily", "date", daily_date)
 	cfg.set_value("daily", "tasks", daily)

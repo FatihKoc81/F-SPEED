@@ -313,6 +313,28 @@ func _run() -> void:
 	print("REPLAY: %d kare, oynatma %s, kamera geri %s" % [tt.replay.frames(), str(replay_cam_ok), str(tt.get_viewport().get_camera_3d() == cam_before)])
 	if tt.replay.frames() < 300 or not replay_cam_ok or tt.get_viewport().get_camera_3d() != cam_before:
 		failures.append("Tekrar: kayıt/oynatma çalışmıyor")
+	# Fotoğraf modu: duraklatmada kendi kamerası, filtre ortamı değiştirir, çıkınca her şey geri gelir
+	var cam_race = tt.camera
+	var sat0: float = tt.env.environment.adjustment_saturation
+	paused = true
+	tt._open_photo()
+	await process_frame
+	var photo_cam_ok: bool = tt.photo.active and tt.get_viewport().get_camera_3d() == tt.photo.cam and not tt.hud.visible
+	tt.photo._set_filter(2)
+	var bw_ok: bool = tt.env.environment.adjustment_saturation == 0.0
+	tt.photo.zoom(3.0)
+	await process_frame
+	var d_ok: bool = absf(tt.photo.cam.global_position.distance_to(tt.player.global_position + Vector3(0, 0.6, 0)) - tt.photo.dist) < 0.5
+	tt.photo.close()
+	await process_frame
+	var back_ok: bool = tt.get_viewport().get_camera_3d() == cam_race and tt.hud.visible and tt.env.environment.adjustment_saturation == sat0 and tt.hud.is_paused_panel()
+	paused = false
+	tt.hud.show_pause(false)
+	print("PHOTO: kamera %s, S/B %s, mesafe %s, geri %s" % [str(photo_cam_ok), str(bw_ok), str(d_ok), str(back_ok)])
+	if not (photo_cam_ok and bw_ok and d_ok and back_ok):
+		failures.append("Fotoğraf modu çalışmıyor")
+	if Achievements.met("photo", gs) != (gs.photos >= 1):
+		failures.append("Fotoğrafçı başarımı yanlış")
 	tt.queue_free()
 	await process_frame
 	var g2 = load("res://scripts/ghost.gd").new()

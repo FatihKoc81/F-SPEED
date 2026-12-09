@@ -9,6 +9,7 @@ signal restart_pressed
 signal menu_pressed
 signal camera_pressed
 signal replay_pressed
+signal photo_pressed
 
 var player: RaceCar
 var cars: Array = []
@@ -206,7 +207,7 @@ func _ready() -> void:
 	touch.visible = TouchControls.should_show()
 	root.add_child(touch)
 
-	_pause_panel = _make_panel("DURAKLATILDI", [["DEVAM", func(): resume_pressed.emit()], ["YENİDEN BAŞLA", func(): restart_pressed.emit()], ["ANA MENÜ", func(): menu_pressed.emit()]])
+	_pause_panel = _make_panel("DURAKLATILDI", [["DEVAM", func(): resume_pressed.emit()], ["FOTOĞRAF MODU", func(): photo_pressed.emit()], ["YENİDEN BAŞLA", func(): restart_pressed.emit()], ["ANA MENÜ", func(): menu_pressed.emit()]])
 	root.add_child(_pause_panel)
 	_result_panel = _make_panel("YARIŞ BİTTİ", [["TEKRAR YARIŞ", func(): restart_pressed.emit()], ["TEKRARI İZLE", func(): replay_pressed.emit()], ["ANA MENÜ", func(): menu_pressed.emit()]])
 	root.add_child(_result_panel)
@@ -387,7 +388,7 @@ func is_paused_panel() -> bool:
 
 ## Duraklatma girişi burada (HUD duraklatmada da çalışır): Start/Esc aç-kapa, B/geri devam
 func _input(event: InputEvent) -> void:
-	if _result_panel.visible:
+	if _result_panel.visible or not visible:
 		return
 	if event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()

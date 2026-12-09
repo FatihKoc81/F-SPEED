@@ -21,6 +21,7 @@ const LIST := [
 	{"id": "level10", "name": "TECRÜBELİ", "desc": "Sürücü seviyesi 10", "reward": 20000},
 	{"id": "garage", "name": "KOLEKSİYONER", "desc": "Tüm araçlara sahip ol", "reward": 50000},
 	{"id": "radar", "name": "FLAŞ", "desc": "Hız radarından 280 km/s ile geç", "reward": 10000},
+	{"id": "photo", "name": "FOTOĞRAFÇI", "desc": "Fotoğraf modunda bir kare çek", "reward": 3000},
 ]
 
 static func by_id(id: String) -> Dictionary:
@@ -53,6 +54,7 @@ static func met(id: String, gs) -> bool:
 					return false
 			return true
 		"radar": return _max(gs.radar_best) >= 280.0
+		"photo": return gs.photos >= 1
 	return false
 
 static func _max(d: Dictionary) -> float:

@@ -48,6 +48,7 @@ var _radar_prev := -1
 var _ghost_beaten := false
 var _new_record := false
 var replay: Replay
+var photo: PhotoMode
 
 func _ready() -> void:
 	GameState.apply_quality(get_viewport())
@@ -109,6 +110,11 @@ func _ready() -> void:
 	hud.restart_pressed.connect(_restart)
 	hud.menu_pressed.connect(_to_menu)
 	hud.camera_pressed.connect(_cycle_camera)
+	photo = PhotoMode.new()
+	photo.name = "PhotoMode"
+	add_child(photo)
+	hud.photo_pressed.connect(_open_photo)
+	photo.closed.connect(_close_photo)
 	state = "intro"
 	_timer = 0.0 if not skip_intro else 1.2
 	cine = Cinematic.new()
@@ -903,8 +909,24 @@ func _points_line(res: Array) -> String:
 		s += "\nSEVİYE ATLADIN!  +%s ₺" % GameState.format_money(res[1])
 	return s
 
+func _open_photo() -> void:
+	if not get_tree().paused:
+		return
+	hud.show_pause(false)
+	hud.visible = false
+	if post_fx:
+		post_fx.visible = false
+	photo.open(player, env.environment)
+
+func _close_photo() -> void:
+	camera.make_current()
+	hud.visible = true
+	if post_fx:
+		post_fx.visible = true
+	hud.show_pause(true)
+
 func _toggle_pause() -> void:
-	if state == "finished":
+	if state == "finished" or (photo and photo.active):
 		return
 	var p := not get_tree().paused
 	get_tree().paused = p
