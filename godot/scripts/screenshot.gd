@@ -43,6 +43,13 @@ func _run() -> void:
 		for i in 10:
 			await process_frame
 		await _shot(out + "/achievements.png")
+		menu._close_ach()
+		menu._open_career()
+		menu._c_tier = 4
+		menu._career_refresh()
+		for i in 5:
+			await process_frame
+		await _shot(out + "/career5.png")
 		quit(0)
 		return
 	menu._open_career()
@@ -57,6 +64,8 @@ func _run() -> void:
 func _race(out: String, gs: Node) -> void:
 	if OS.get_environment("SHOT_RAIN") == "1":
 		gs.weather = 1
+	if OS.get_environment("SHOT_FOG") == "1":
+		gs.weather = 2
 	if OS.get_environment("SHOT_TOD") != "":
 		gs.tod = int(OS.get_environment("SHOT_TOD"))
 	if OS.get_environment("SHOT_TRACK") != "":

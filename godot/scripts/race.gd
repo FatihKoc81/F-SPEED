@@ -70,6 +70,13 @@ func _ready() -> void:
 	add_child(post_fx)
 	if GameState.race_weather() == GameState.WEATHER_RAIN:
 		_build_rain()
+	elif GameState.race_weather() == GameState.WEATHER_FOG and env:
+		env.environment.fog_enabled = true # zayıf GPU'da da (sis ucuz, havanın kendisi)
+		env.environment.fog_density *= 4.2
+		env.environment.fog_light_color = Color(0.16, 0.16, 0.2) if GameState.race_tod() == GameState.TOD_NIGHT else Color(0.45, 0.35, 0.36)
+		env.environment.fog_sky_affect = 0.9
+		if env.environment.volumetric_fog_enabled:
+			env.environment.volumetric_fog_density *= 3.0
 	audio = EngineAudio.new()
 	audio.car = player
 	add_child(audio)
@@ -135,7 +142,7 @@ func _on_intro_done() -> void:
 ## Tanıtım yazıları: [üst etiket, başlık, alt satır]
 func _intro_texts() -> Array:
 	var tr := GameState.track_name(GameState.race_track()) + " PİSTİ"
-	var cond := "%s  ·  %s" % [GameState.tod_name(GameState.race_tod()), ["AÇIK HAVA", "YAĞMUR"][clampi(GameState.race_weather(), 0, 1)]]
+	var cond := "%s  ·  %s" % [GameState.tod_name(GameState.race_tod()), ["AÇIK HAVA", "YAĞMUR", "SİS"][clampi(GameState.race_weather(), 0, 2)]]
 	var ev := GameState.event()
 	if not ev.is_empty():
 		var kind: String = {"race": "YARIŞ", "duel": "DÜELLO", "time": "ZAMANA KARŞI"}.get(ev["type"], "YARIŞ")
@@ -757,7 +764,8 @@ func _finish_elim(pos: int) -> void:
 	GameState.save_data()
 	var title := "SON KALAN SENSİN!" if won else "%d. OLDUN" % pos
 	_finish_cinematic(title, won)
-	var lines := ["Eleme sırası  %d / %d   ·   Süre  %s" % [pos, GameState.ELIM_RIVALS + 1, GameState.format_time(player.race_time)]]
+	var lines := ["Eleme sırası  %d / %d   ·   Süre  %s" % [pos, GameState.race_rivals() + 1, GameState.format_time(player.race_time)]]
+	lines.append_array(_career_lines(pos, points.total(), 0.0))
 	lines.append(_points_line(points.bank()))
 	lines.append("Ödül  +%s ₺   (Toplam %s ₺)" % [GameState.format_money(reward), GameState.format_money(GameState.money)])
 	lines.append_array(_achievement_lines())
@@ -789,6 +797,7 @@ func _finish_drift() -> void:
 	var title := "DRİFT REKORU!" if rec else "DRİFT BİTTİ"
 	_finish_cinematic(title, false)
 	var lines := ["Drift puanı  %s   ·   En büyük kombo  %s" % [GameState.format_money(drift.score), GameState.format_money(drift.best_combo)]]
+	lines.append_array(_career_lines(1, drift.score, 0.0))
 	lines.append("Pist rekoru  %s" % GameState.format_money(int(GameState.drift_best.get(GameState.track_key(), 0))))
 	lines.append(_points_line(points.bank()))
 	lines.append("Ödül  +%s ₺   (Toplam %s ₺)" % [GameState.format_money(reward), GameState.format_money(GameState.money)])
@@ -803,6 +812,13 @@ func _achievement_lines() -> Array:
 	for a in GameState.check_achievements():
 		out.append("BAŞARIM  %s  +%s ₺" % [a["name"], GameState.format_money(int(a["reward"]))])
 	return out
+
+## Kariyer etkinliğiyse yıldız ve ödül satırı
+func _career_lines(pos: int, pts: int, best: float) -> Array:
+	if GameState.career_event < 0:
+		return []
+	var res := GameState.finish_career(pos, pts, best)
+	return ["KARİYER  %s   %s" % ["★".repeat(res[0]) + "☆".repeat(3 - res[0]), "+%s ₺ yıldız ödülü" % GameState.format_money(res[1]) if res[1] > 0 else ""]]
 
 func _watch_replay() -> void:
 	if replay.frames() < 30:

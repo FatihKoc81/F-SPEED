@@ -937,7 +937,7 @@ func _go_race(title: String) -> void:
 	var lt := _label(title, 84, Color.WHITE, 900, true)
 	lt.position = Vector2(132, 590)
 	ld.add_child(lt)
-	var info := "%s PİSTİ  ·  %s  ·  %s" % [GameState.track_name(GameState.race_track()), GameState.tod_name(GameState.race_tod()), GameState.weather_name() if GameState.career_event < 0 else ["AÇIK", "YAĞMUR"][GameState.race_weather()]]
+	var info := "%s PİSTİ  ·  %s  ·  %s" % [GameState.track_name(GameState.race_track()), GameState.tod_name(GameState.race_tod()), GameState.weather_name() if GameState.career_event < 0 else GameState.WEATHER_NAMES[GameState.race_weather()]]
 	var li := _label(info, 34, Color(0.72, 0.8, 0.92), 800, true)
 	li.position = Vector2(136, 700)
 	ld.add_child(li)
@@ -1050,7 +1050,7 @@ func _build_career(root: Control) -> void:
 	tr.add_theme_constant_override("separation", 12)
 	_career.add_child(tr)
 	for i in GameState.TIERS.size():
-		var b := _menu_button("K%d" % (i + 1), 30, Vector2(178, 76), Color(1.0, 0.85, 0.25))
+		var b := _menu_button("K%d" % (i + 1), 28, Vector2(142, 76), Color(1.0, 0.85, 0.25))
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var ti := i
 		b.pressed.connect(func(): _c_tier = ti; _career_refresh())
@@ -1084,7 +1084,7 @@ func _career_refresh() -> void:
 	for i in _c_tiers.size():
 		_c_tiers[i].text = "K%d" % (i + 1) if GameState.tier_unlocked(i) else "K%d  ★%d" % [i + 1, int(GameState.TIERS[i]["need"])]
 	var evs := _tier_events(_c_tier)
-	var types := {"race": "YARIŞ", "duel": "DÜELLO", "time": "ZAMANA KARŞI"}
+	var types := {"race": "YARIŞ", "duel": "DÜELLO", "time": "ZAMANA KARŞI", "drift": "DRİFT", "elim": "ELEME"}
 	for k in _c_events.size():
 		var b: Button = _c_events[k]
 		if k >= evs.size():
@@ -1093,11 +1093,16 @@ func _career_refresh() -> void:
 		b.visible = true
 		var ev: Dictionary = GameState.CAREER[evs[k]]
 		var st := int(GameState.career_stars.get(ev["id"], 0))
-		var goal := "altın %s" % GameState.format_time(ev["times"][2]) if ev["type"] == "time" else "%d rakip · %d puan" % [int(ev["rivals"]), int(ev["pts"])]
+		var goal := ""
+		match ev["type"]:
+			"time": goal = "altın %s" % GameState.format_time(ev["times"][2])
+			"drift": goal = "altın %s puan" % GameState.format_money(int(ev["scores"][2]))
+			"elim": goal = "%d rakip · son kalan ol" % int(ev["rivals"])
+			_: goal = "%d rakip · %d puan" % [int(ev["rivals"]), int(ev["pts"])]
 		# Zamana karşı her zaman MERKEZ'de (hedef süreler ona göre); diğerlerinde pist adı yazılır
-		b.text = "%s   %s\n%s%s · %d TUR · %s%s · %s ₺" % ["★".repeat(st) + "☆".repeat(3 - st), ev["name"], types[ev["type"]],
-			"" if ev["type"] == "time" else " · " + GameState.track_name(int(ev.get("track", 0))), int(ev["laps"]), goal,
-			(" · YAĞMUR" if int(ev["weather"]) == 1 else "") + (" · AKŞAM" if int(ev.get("tod", 0)) == GameState.TOD_DUSK else ""),
+		b.text = "%s   %s\n%s%s · %s · %s%s · %s ₺" % ["★".repeat(st) + "☆".repeat(3 - st), ev["name"], types[ev["type"]],
+			"" if ev["type"] == "time" else " · " + GameState.track_name(int(ev.get("track", 0))), "HER 25 SN" if ev["type"] == "elim" else "%d TUR" % int(ev["laps"]), goal,
+			(" · " + GameState.WEATHER_NAMES[int(ev["weather"])] if int(ev["weather"]) > 0 else "") + (" · AKŞAM" if int(ev.get("tod", 0)) == GameState.TOD_DUSK else ""),
 			GameState.format_money(int(ev["reward"]))]
 		b.disabled = not open
 
@@ -1124,6 +1129,6 @@ func _start_event(k: int) -> void:
 	var evs := _tier_events(_c_tier)
 	if k >= evs.size() or not GameState.tier_unlocked(_c_tier):
 		return
-	GameState.mode = GameState.MODE_RACE
 	GameState.career_event = evs[k]
+	GameState.mode = {"drift": GameState.MODE_DRIFT, "elim": GameState.MODE_ELIM}.get(GameState.CAREER[evs[k]]["type"], GameState.MODE_RACE)
 	_go_race(GameState.event()["name"])

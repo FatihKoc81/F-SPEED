@@ -154,6 +154,9 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   buildings kept out of the airport strip. 3 new original cars (TOZ RALLİ C, YILDIRIM D B, TİTAN GT A → 10 cars). Liveries in
   `car_paint.gdshader` (`livery` 1 twin stripes, 2 side stripe, 3 two-tone, 4 flames, 5 carbon hood; `livery_color`, `body_box` from the
   body sections), garage KAPLAMA + KAPLAMA RENGİ (`CarCatalog.LIVERIES`, `LIVERY_COLORS`); rivals get random liveries.
+- 3.4.0: career tier 5 "KADEME 5 · EFSANE" (40 stars, 4 events: fog race HAVALİMANI, drift LİMAN, elimination KIYI, final
+  HAVALİMANI; events carry `type` drift/elim with `scores`, `laps`, `rivals`; `stars_for` handles them). Weather SİS
+  (`WEATHER_FOG`, dense fog, forced on also on low_gpu). 20 events / 60 stars.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

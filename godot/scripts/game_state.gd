@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 28
-const VERSION_NAME := "3.3.0"
+const VERSION_CODE := 29
+const VERSION_NAME := "3.4.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -69,6 +69,8 @@ var quality: int = 2 # 0 düşük, 1 orta, 2 yüksek, 3 ultra
 ## Hava (2. aşama)
 const WEATHER_CLEAR := 0
 const WEATHER_RAIN := 1
+const WEATHER_FOG := 2  # 3.4: yoğun sis (görüş kısa, far hüzmesi belirgin)
+const WEATHER_NAMES := ["AÇIK", "YAĞMUR", "SİS"]
 var weather: int = WEATHER_CLEAR
 ## 3.0: günün saati (GECE / GÜN BATIMI) ve pist seçimi; pist rekorları pist başına
 const TOD_NIGHT := 0
@@ -114,6 +116,7 @@ const TIERS := [
 	{"name": "KADEME 2 · KULÜP", "need": 6, "skill": -0.02},
 	{"name": "KADEME 3 · PRO", "need": 15, "skill": 0.01},
 	{"name": "KADEME 4 · ŞAMPİYONA", "need": 27, "skill": 0.04},
+	{"name": "KADEME 5 · EFSANE", "need": 40, "skill": 0.06},
 ]
 const CAREER := [
 	{"id": "t1a", "tier": 0, "name": "GECE ISINMASI", "type": "race", "laps": 1, "rivals": 3, "weather": 0, "reward": 2500, "pts": 400, "track": 0, "tod": 0},
@@ -132,6 +135,11 @@ const CAREER := [
 	{"id": "t4b", "tier": 3, "name": "REKOR TURU", "type": "time", "laps": 3, "rivals": 0, "weather": 1, "reward": 25000, "times": [56.0, 53.0, 50.0], "track": 0, "tod": 0},
 	{"id": "t4c", "tier": 3, "name": "EFSANE DÜELLO", "type": "duel", "laps": 5, "rivals": 1, "weather": 0, "reward": 40000, "pts": 2400, "track": 2, "tod": 0},
 	{"id": "t4d", "tier": 3, "name": "GECE ŞAMPİYONASI", "type": "race", "laps": 5, "rivals": 5, "weather": 1, "reward": 60000, "pts": 4000, "track": 0, "tod": 0},
+	# 3.4: kademe 5 — drift ve eleme etkinlikleri, havalimanı, sis
+	{"id": "t5a", "tier": 4, "name": "PİST IŞIKLARI", "type": "race", "laps": 3, "rivals": 5, "weather": 2, "reward": 70000, "pts": 3000, "track": 3, "tod": 0},
+	{"id": "t5b", "tier": 4, "name": "LİMAN DRİFTİ", "type": "drift", "laps": 2, "rivals": 0, "weather": 0, "reward": 50000, "scores": [3000.0, 6000.0, 10000.0], "track": 2, "tod": 1},
+	{"id": "t5c", "tier": 4, "name": "SON KALAN", "type": "elim", "laps": 0, "rivals": 5, "weather": 1, "reward": 80000, "track": 1, "tod": 0},
+	{"id": "t5d", "tier": 4, "name": "F-SPEED FİNALİ", "type": "race", "laps": 5, "rivals": 5, "weather": 0, "reward": 150000, "pts": 5000, "track": 3, "tod": 1},
 ]
 
 func gearbox_name() -> String:
@@ -201,6 +209,8 @@ func event() -> Dictionary:
 	return CAREER[career_event] if career_event >= 0 and career_event < CAREER.size() else {}
 
 func race_laps() -> int:
+	if not event().is_empty():
+		return int(event()["laps"])
 	if mode == MODE_TIME:
 		return TIME_LAPS
 	if mode == MODE_DRIFT:
@@ -208,6 +218,8 @@ func race_laps() -> int:
 	return int(event().get("laps", laps))
 
 func race_rivals() -> int:
+	if not event().is_empty():
+		return int(event()["rivals"])
 	if mode == MODE_ELIM:
 		return ELIM_RIVALS
 	if mode == MODE_TIME or mode == MODE_DRIFT:
@@ -427,6 +439,14 @@ func _set_best(i: int, lap_t: float, race_t: float) -> void:
 static func stars_for(ev: Dictionary, position: int, points: int, best: float) -> int:
 	if ev.is_empty():
 		return 0
+	if ev["type"] == "drift":
+		var sd := 0
+		for sc in ev["scores"]:
+			if points >= int(sc):
+				sd += 1
+		return sd
+	if ev["type"] == "elim":
+		return 3 if position == 1 else (2 if position == 2 else (1 if position == 3 else 0))
 	if ev["type"] == "time":
 		var st := 0
 		for t in ev["times"]:
@@ -593,10 +613,10 @@ func quality_name() -> String:
 	return ["DÜŞÜK", "ORTA", "YÜKSEK", "ULTRA", "MAKSİMUM"][clampi(quality, 0, 4)]
 
 func weather_name() -> String:
-	return ["AÇIK", "YAĞMUR"][clampi(weather, 0, 1)]
+	return WEATHER_NAMES[clampi(weather, 0, 2)]
 
 func cycle_weather() -> void:
-	weather = (weather + 1) % 2
+	weather = (weather + 1) % 3
 	save_data()
 
 func control_name() -> String:

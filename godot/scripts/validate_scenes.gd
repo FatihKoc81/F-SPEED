@@ -242,6 +242,7 @@ func _run() -> void:
 	var layouts: Array = load("res://scripts/track.gd").LAYOUTS
 	for ti in range(1, layouts.size()):
 		gs.track_id = ti
+		gs.weather = 2 if ti == layouts.size() - 1 else 0 # son pist sisli
 		var tr_race = race_ps.instantiate()
 		tr_race.skip_intro = true
 		root.add_child(tr_race)
@@ -272,6 +273,7 @@ func _run() -> void:
 		tr_race.queue_free()
 		await process_frame
 	gs.track_id = 0
+	gs.weather = 0
 	# 3.1: zamana karşı (hayalet), drift puanı, eleme, hız radarı, başarımlar
 	var ghost_path: String = load("res://scripts/ghost.gd").path_for("merkez")
 	if FileAccess.file_exists(ghost_path):
@@ -417,6 +419,17 @@ func _run() -> void:
 		failures.append("Kariyer: yarış yıldızları yanlış")
 	if root.get_node("GameState").stars_for(ev_time, 1, 0, float(ev_time["times"][2]) - 0.1) != 3 or root.get_node("GameState").stars_for(ev_time, 1, 0, float(ev_time["times"][0]) + 1.0) != 0:
 		failures.append("Kariyer: zamana karşı yıldızları yanlış")
+	var ev_drift: Dictionary = {}
+	var ev_elim: Dictionary = {}
+	for e in root.get_node("GameState").CAREER:
+		if e["type"] == "drift":
+			ev_drift = e
+		elif e["type"] == "elim":
+			ev_elim = e
+	if ev_drift.is_empty() or ev_elim.is_empty():
+		failures.append("Kariyer: drift/eleme etkinliği yok")
+	elif root.get_node("GameState").stars_for(ev_drift, 1, int(ev_drift["scores"][1]), 0.0) != 2 or root.get_node("GameState").stars_for(ev_elim, 1, 0, 0.0) != 3 or root.get_node("GameState").stars_for(ev_elim, 4, 0, 0.0) != 0:
+		failures.append("Kariyer: drift/eleme yıldızları yanlış")
 	var old_stars: Dictionary = gs.career_stars.duplicate()
 	var old_xp: int = gs.xp
 	var old_pa: Array = [gs.prec_total, gs.agg_total]
