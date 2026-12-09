@@ -272,6 +272,109 @@ func _run() -> void:
 		tr_race.queue_free()
 		await process_frame
 	gs.track_id = 0
+	# 3.1: zamana karşı (hayalet), drift puanı, eleme, hız radarı, başarımlar
+	var ghost_path: String = load("res://scripts/ghost.gd").path_for("merkez")
+	if FileAccess.file_exists(ghost_path):
+		DirAccess.remove_absolute(ghost_path)
+	gs.mode = "time"
+	var tt = race_ps.instantiate()
+	tt.skip_intro = true
+	root.add_child(tt)
+	current_scene = tt
+	await process_frame
+	if tt.ghost == null or tt.cars.size() != 1 or tt.radars.size() != 2:
+		failures.append("Zamana karşı: hayalet/radar kurulmadı (araç %d, radar %d)" % [tt.cars.size(), tt.radars.size()])
+	else:
+		tt.player.autopilot = true
+		var saw_delta := false
+		var ghost_visible := false
+		for f5 in Engine.physics_ticks_per_second * 140:
+			await physics_frame
+			if tt.player.lap >= 2 and not is_nan(tt.ghost.delta_at(tt.player.track_idx)):
+				saw_delta = true
+			ghost_visible = ghost_visible or tt.ghost.playing
+			if tt.state == "finished" or tt.player.lap >= 3:
+				break
+		print("TIME TRIAL: tur %d, hayalet %.2f s, canlı fark %s, hayalet görünür %s, radar rekoru %s" % [tt.player.lap, tt.ghost.best_time, str(saw_delta), str(ghost_visible), str(gs.radar_best)])
+		if not tt.ghost.has_best() or not FileAccess.file_exists(ghost_path):
+			failures.append("Zamana karşı: hayalet turu kaydedilmedi")
+		if not saw_delta or not ghost_visible:
+			failures.append("Zamana karşı: hayalet oynatılmadı / canlı fark yok")
+	tt.queue_free()
+	await process_frame
+	var g2 = load("res://scripts/ghost.gd").new()
+	var tk0 = load("res://scripts/track.gd").new()
+	tk0.layout = layouts[0]
+	tk0.CONTROL_POINTS = layouts[0]["points"]
+	tk0._compute_samples()
+	g2.track = tk0
+	g2.key = "merkez"
+	g2._load()
+	if not g2.has_best():
+		failures.append("Zamana karşı: kayıtlı hayalet dosyadan okunamadı")
+	g2.free()
+	tk0.free()
+	# Drift puanı: kesintisiz drift çarpanı büyütür, bitince bankaya geçer, çarpma komboyu siler
+	var dcar = load("res://scripts/car.gd").new()
+	var ds = load("res://scripts/drift_score.gd").new()
+	ds.bind(dcar)
+	dcar.drifting = true
+	dcar.speed = 25.0
+	dcar.drift_amount = 0.8
+	for i in 300:
+		ds.tick(1.0 / 60.0)
+	var m_peak: int = ds.mult
+	dcar.drifting = false
+	for i in 60:
+		ds.tick(1.0 / 60.0)
+	var banked: int = ds.score
+	dcar.drifting = true
+	for i in 60:
+		ds.tick(1.0 / 60.0)
+	dcar.wall_time = 0.3
+	ds.tick(1.0 / 60.0)
+	print("DRIFT: çarpan %d, bankaya %d, çarpınca kombo %.0f" % [m_peak, banked, ds.combo])
+	if m_peak < 3 or banked <= 0 or ds.combo != 0.0 or ds.score != banked:
+		failures.append("Drift puanı kuralları yanlış (çarpan %d, puan %d, kombo %.0f)" % [m_peak, banked, ds.combo])
+	ds.free()
+	dcar.free()
+	# Eleme: 6 araç, 35. saniyede sondaki elenir
+	gs.mode = "elim"
+	var el = race_ps.instantiate()
+	el.skip_intro = true
+	root.add_child(el)
+	current_scene = el
+	await process_frame
+	var el_start: int = el.cars.size()
+	for c in el.cars:
+		c.frozen = false
+	el.state = "racing"
+	el.player.autopilot = true
+	for f6 in Engine.physics_ticks_per_second * 40:
+		await physics_frame
+	print("ELIM: başta %d araç, 40 sn sonra %d, elenen %d, durum %s" % [el_start, el.cars.size(), el.eliminated.size(), el.state])
+	if el_start != 6 or (el.eliminated.size() < 1 and el.state != "finished"):
+		failures.append("Eleme: araç sayısı/eleme yanlış (%d → %d)" % [el_start, el.cars.size()])
+	el.queue_free()
+	await process_frame
+	gs.mode = "race"
+	# Başarımlar: koşul sağlanınca bir kez açılır ve ödül verir
+	var old_ach: Dictionary = gs.achievements.duplicate()
+	var old_m: int = gs.money
+	var old_w: int = gs.wins
+	gs.achievements = {}
+	gs.wins = 1
+	var fresh: Array = gs.check_achievements()
+	var got_first := false
+	for a in fresh:
+		got_first = got_first or a["id"] == "first_win"
+	if not got_first or gs.check_achievements().size() != 0:
+		failures.append("Başarımlar: ilk zafer açılmadı ya da iki kez açıldı")
+	gs.achievements = old_ach
+	gs.money = old_m
+	gs.wins = old_w
+	gs.save_data()
+	print("MODES OK: zamana karşı, drift, eleme, başarımlar (%d)" % load("res://scripts/achievements.gd").LIST.size())
 	# Kariyer: yıldız kuralları, etkinlik ayarları, kademe kilidi, sürücü seviyesi
 	var ev_race: Dictionary = root.get_node("GameState").CAREER[0]
 	var ev_time: Dictionary = root.get_node("GameState").CAREER[1]

@@ -156,6 +156,7 @@ func _near_misses() -> void:
 		_near[o] = ahead
 		if was and not ahead and absf(rel.dot(b.x)) < 3.2 and player.speed - o.speed > 10.0 and _t - _last_touch > 1.0:
 			award("YAKIN GEÇİŞ", 75, false)
+			GameState.near_misses += 1
 
 func _on_shift(up: bool, perfect: bool) -> void:
 	if up and perfect:

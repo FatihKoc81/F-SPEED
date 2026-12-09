@@ -38,6 +38,11 @@ func _run() -> void:
 		for i in 20:
 			await process_frame
 		await _shot(out + "/garage.png")
+		menu._close_garage()
+		menu._open_ach()
+		for i in 10:
+			await process_frame
+		await _shot(out + "/achievements.png")
 		quit(0)
 		return
 	menu._open_career()

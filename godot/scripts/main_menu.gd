@@ -48,6 +48,12 @@ var _car_desc: Label
 var _car_bars := {}
 # Kariyer (SHIFT 2.0.0)
 var _career: VBoxContainer
+var _ach: VBoxContainer
+var _ach_btn: Button
+var _ach_head: Label
+var _ach_stats: Label
+var _ach_grid: GridContainer
+var _ach_back: Button
 var _career_btn: Button
 var _c_tier := 0
 var _c_head: Label
@@ -312,16 +318,30 @@ func _build_ui() -> void:
 	var race_btn := _card(col, "HIZLI YARIŞ", "", Color(1.0, 0.62, 0.15), Vector2(660, 100), 40)
 	_race_desc = race_btn.get_meta("desc")
 	race_btn.pressed.connect(func(): _start(GameState.MODE_RACE))
-	var free_btn := _card(col, "SERBEST SÜRÜŞ", "Trafikte puan topla · yakın geçiş, drift, draft", Color(0.43, 0.91, 1.0), Vector2(660, 100), 40)
+	var row0 := HBoxContainer.new()
+	row0.add_theme_constant_override("separation", 14)
+	col.add_child(row0)
+	var free_btn := _card(row0, "SERBEST", "Trafik · yakın geçiş", Color(0.43, 0.91, 1.0), Vector2(323, 96), 34)
 	free_btn.pressed.connect(func(): _start(GameState.MODE_FREE))
-	var chase_btn := _card(col, "KOVALAMACA", "Polisten kaç · aranma seviyesi arttıkça ödül büyür", Color(1.0, 0.3, 0.3), Vector2(660, 100), 40)
+	var chase_btn := _card(row0, "KOVALAMACA", "Polisten kaç", Color(1.0, 0.3, 0.3), Vector2(323, 96), 34)
 	chase_btn.pressed.connect(func(): _start(GameState.MODE_CHASE))
+	var row1 := HBoxContainer.new()
+	row1.add_theme_constant_override("separation", 14)
+	col.add_child(row1)
+	var time_btn := _card(row1, "ZAMAN", "Hayaletini yen", Color(0.35, 0.85, 1.0), Vector2(210, 96), 30)
+	time_btn.pressed.connect(func(): _start(GameState.MODE_TIME))
+	var drift_btn := _card(row1, "DRİFT", "Kombo çarpanı", Color(1.0, 0.45, 0.85), Vector2(210, 96), 30)
+	drift_btn.pressed.connect(func(): _start(GameState.MODE_DRIFT))
+	var elim_btn := _card(row1, "ELEME", "Sonuncu elenir", Color(1.0, 0.55, 0.2), Vector2(212, 96), 30)
+	elim_btn.pressed.connect(func(): _start(GameState.MODE_ELIM))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	col.add_child(row)
-	_garage_btn = _card(row, "GARAJ", "Araç · boya · parça", Color(1.0, 0.85, 0.25), Vector2(323, 96), 34)
+	_garage_btn = _card(row, "GARAJ", "Araç · parça", Color(1.0, 0.85, 0.25), Vector2(210, 96), 30)
 	_garage_btn.pressed.connect(_open_garage)
-	_settings_btn = _card(row, "AYARLAR", "Kontrol · grafik · sürüm", Color(0.75, 0.8, 0.95), Vector2(323, 96), 34)
+	_ach_btn = _card(row, "BAŞARIM", "Ödül · istatistik", Color(0.55, 1.0, 0.6), Vector2(210, 96), 30)
+	_ach_btn.pressed.connect(_open_ach)
+	_settings_btn = _card(row, "AYARLAR", "Kontrol · grafik", Color(0.75, 0.8, 0.95), Vector2(212, 96), 30)
 	_settings_btn.pressed.connect(_open_settings)
 	var hint := _label("A / dokun: seç  ·  B: geri  ·  RB: kamera  ·  D-pad ▲▼: vites", 22, Color(0.6, 0.65, 0.75), 600)
 	col.add_child(hint)
@@ -393,6 +413,7 @@ func _build_ui() -> void:
 	_build_settings(root)
 	_build_garage(root)
 	_build_career(root)
+	_build_ach(root)
 	_build_diag(root)
 	Input.joy_connection_changed.connect(func(_d, _c): _diag_refresh())
 	_refresh()
@@ -455,7 +476,9 @@ func _card(parent: Control, title: String, desc: String, accent: Color, sz: Vect
 	var t := _label(title, title_px, Color.WHITE, 900, true)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(t)
-	var d := _label(desc, 22, Color(accent.r, accent.g, accent.b).lightened(0.2), 700)
+	var d := _label(desc, 22 if sz.x > 250 else 18, Color(accent.r, accent.g, accent.b).lightened(0.2), 700)
+	d.clip_text = true
+	t.clip_text = true
 	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(d)
 	b.set_meta("desc", d)
@@ -755,6 +778,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _settings != null and _settings.visible and event.is_action_pressed("ui_cancel"):
 		_close_settings()
 		get_viewport().set_input_as_handled()
+	elif _ach != null and _ach.visible and event.is_action_pressed("ui_cancel"):
+		_close_ach()
+		get_viewport().set_input_as_handled()
 	elif _career != null and _career.visible and event.is_action_pressed("ui_cancel"):
 		_close_career()
 		get_viewport().set_input_as_handled()
@@ -885,7 +911,76 @@ func _start(mode: String) -> void:
 	_diag_refresh()
 	GameState.mode = mode
 	GameState.career_event = -1
-	_go_race({GameState.MODE_RACE: "HIZLI YARIŞ", GameState.MODE_FREE: "SERBEST SÜRÜŞ", GameState.MODE_CHASE: "KOVALAMACA"}.get(mode, "YARIŞ"))
+	_go_race({GameState.MODE_RACE: "HIZLI YARIŞ", GameState.MODE_FREE: "SERBEST SÜRÜŞ", GameState.MODE_CHASE: "KOVALAMACA", GameState.MODE_TIME: "ZAMANA KARŞI", GameState.MODE_DRIFT: "DRİFT YARIŞMASI", GameState.MODE_ELIM: "ELEME"}.get(mode, "YARIŞ"))
+
+# ---- Başarımlar ve istatistik (3.1.0) ---------------------------------------------------------------------
+
+func _build_ach(root: Control) -> void:
+	_ach = VBoxContainer.new()
+	_ach.position = Vector2(72, 50)
+	_ach.size = Vector2(1060, 980)
+	_ach.add_theme_constant_override("separation", 10)
+	_ach.visible = false
+	root.add_child(_ach)
+	_ach_head = _label("BAŞARIMLAR", 56, Color(0.55, 1.0, 0.6), 900, true)
+	_ach.add_child(_ach_head)
+	_ach_stats = _label("", 24, Color(0.75, 0.8, 0.9), 700)
+	_ach.add_child(_ach_stats)
+	_ach_grid = GridContainer.new()
+	_ach_grid.columns = 2
+	_ach_grid.add_theme_constant_override("h_separation", 12)
+	_ach_grid.add_theme_constant_override("v_separation", 8)
+	_ach.add_child(_ach_grid)
+	for a in Achievements.LIST:
+		var p := PanelContainer.new()
+		p.custom_minimum_size = Vector2(520, 62)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.02, 0.035, 0.065, 0.8)
+		sb.set_corner_radius_all(10)
+		sb.border_width_left = 6
+		sb.content_margin_left = 18
+		sb.content_margin_top = 4
+		p.add_theme_stylebox_override("panel", sb)
+		var l := _label("", 22, Color.WHITE, 800)
+		p.add_child(l)
+		p.set_meta("label", l)
+		p.set_meta("style", sb)
+		p.set_meta("id", a["id"])
+		_ach_grid.add_child(p)
+	_ach_back = _menu_button("GERİ", 30, Vector2(1052, 72), Color(0.75, 0.8, 0.9))
+	_ach_back.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ach_back.pressed.connect(_close_ach)
+	_ach.add_child(_ach_back)
+
+func _ach_refresh() -> void:
+	GameState.check_achievements()
+	_ach_head.text = "BAŞARIMLAR   %d / %d" % [Achievements.count(GameState), Achievements.LIST.size()]
+	var drift_rec := 0
+	for k in GameState.drift_best:
+		drift_rec = maxi(drift_rec, int(GameState.drift_best[k]))
+	_ach_stats.text = "Galibiyet %d / %d yarış  ·  En yüksek %d km/s  ·  Toplam %.1f km  ·  Drift rekoru %s  ·  Yakın geçiş %d" % [GameState.wins, GameState.races, int(GameState.top_kmh), GameState.total_km, GameState.format_money(drift_rec), GameState.near_misses]
+	for p in _ach_grid.get_children():
+		var a := Achievements.by_id(p.get_meta("id"))
+		var done := GameState.achievements.has(a["id"])
+		var l: Label = p.get_meta("label")
+		l.text = "%s %s   +%s ₺\n%s" % ["✔" if done else "○", a["name"], GameState.format_money(int(a["reward"])), a["desc"]]
+		l.add_theme_color_override("font_color", Color(0.6, 1.0, 0.7) if done else Color(0.75, 0.78, 0.85))
+		var sb: StyleBoxFlat = p.get_meta("style")
+		sb.border_color = Color(0.45, 1.0, 0.55) if done else Color(0.35, 0.38, 0.45)
+
+func _open_ach() -> void:
+	_menu_col.visible = false
+	_car_card.visible = false
+	_ach.visible = true
+	_ach_refresh()
+	_ach_back.grab_focus()
+
+func _close_ach() -> void:
+	_ach.visible = false
+	_menu_col.visible = true
+	_car_card.visible = true
+	_refresh()
+	_ach_btn.grab_focus()
 
 # ---- Kariyer (SHIFT tarzı kademeler; yıldızlarla açılır) -----------------------------------------------------
 

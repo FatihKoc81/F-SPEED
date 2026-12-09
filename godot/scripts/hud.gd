@@ -312,6 +312,10 @@ func bind(p: RaceCar, all: Array, track: Track, laps: int, mode: String) -> void
 	_pos_label.visible = not single
 	_pos_total.visible = not single
 
+## Eleme sonrası araç sayısı
+func refresh_total() -> void:
+	_pos_total.text = "/%d" % cars.size()
+
 func set_countdown(step: int) -> void:
 	# step: 3,2,1 = kırmızı ışık sayısı; 0 = yeşil; -1 gizle
 	_light_box.visible = step >= 0

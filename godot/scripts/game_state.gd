@@ -3,14 +3,31 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 25
-const VERSION_NAME := "3.0.0"
+const VERSION_CODE := 26
+const VERSION_NAME := "3.1.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
 const MODE_RACE := "race"
 const MODE_FREE := "free"
 const MODE_CHASE := "chase" # 3. aşama: polis kovalamacası
+## 3.1: zamana karşı (hayalet araç), drift yarışması, eleme
+const MODE_TIME := "time"
+const MODE_DRIFT := "drift"
+const MODE_ELIM := "elim"
+const TIME_LAPS := 3
+const DRIFT_LAPS := 2
+const ELIM_RIVALS := 5
+const ELIM_INTERVAL := 25.0
+## Kalıcı istatistikler ve başarımlar
+var top_kmh := 0.0
+var total_km := 0.0
+var drift_best := {}        # pist id -> en iyi drift puanı
+var elim_wins := 0
+var ghost_beats := 0
+var near_misses := 0
+var radar_best := {}        # "pist:radar" -> km/s
+var achievements := {}      # id -> true
 var best_escape_heat := 0
 
 const PAINTS := [
@@ -172,10 +189,51 @@ func event() -> Dictionary:
 	return CAREER[career_event] if career_event >= 0 and career_event < CAREER.size() else {}
 
 func race_laps() -> int:
+	if mode == MODE_TIME:
+		return TIME_LAPS
+	if mode == MODE_DRIFT:
+		return DRIFT_LAPS
 	return int(event().get("laps", laps))
 
 func race_rivals() -> int:
+	if mode == MODE_ELIM:
+		return ELIM_RIVALS
+	if mode == MODE_TIME or mode == MODE_DRIFT:
+		return 0
 	return int(event().get("rivals", rivals))
+
+## Pist kimliği (hayalet/drift rekoru dosya anahtarı)
+func track_key() -> String:
+	return str(Track.LAYOUTS[race_track()]["id"])
+
+func record_drift(score: int) -> bool:
+	var k := track_key()
+	if score > int(drift_best.get(k, 0)):
+		drift_best[k] = score
+		save_data()
+		return true
+	return false
+
+func record_radar(key: String, kmh: float) -> bool:
+	var k := track_key() + ":" + key
+	if kmh > float(radar_best.get(k, 0.0)):
+		radar_best[k] = kmh
+		return true
+	return false
+
+## Başarımları denetler; yeni açılanlar için ödül verir. Dönüş: yeni açılan başarımlar [{name, reward}]
+func check_achievements() -> Array:
+	var fresh: Array = []
+	for a in Achievements.LIST:
+		if achievements.has(a["id"]):
+			continue
+		if Achievements.met(a["id"], self):
+			achievements[a["id"]] = true
+			money += int(a["reward"])
+			fresh.append(a)
+	if not fresh.is_empty():
+		save_data()
+	return fresh
 
 func race_weather() -> int:
 	return int(event().get("weather", weather))
@@ -569,6 +627,14 @@ func load_data() -> void:
 	agg_total = int(cfg.get_value("driver", "agg", 0))
 	var cs = cfg.get_value("driver", "career", {})
 	career_stars = cs if cs is Dictionary else {}
+	top_kmh = float(cfg.get_value("stats", "top_kmh", 0.0))
+	total_km = float(cfg.get_value("stats", "total_km", 0.0))
+	elim_wins = int(cfg.get_value("stats", "elim_wins", 0))
+	ghost_beats = int(cfg.get_value("stats", "ghost_beats", 0))
+	near_misses = int(cfg.get_value("stats", "near_misses", 0))
+	for pair in [["drift_best", "drift"], ["radar_best", "radar"], ["achievements", "achievements"]]:
+		var v = cfg.get_value("stats", pair[1], {})
+		set(pair[0], v if v is Dictionary else {})
 
 func save_data() -> void:
 	var cfg := ConfigFile.new()
@@ -594,6 +660,14 @@ func save_data() -> void:
 	cfg.set_value("driver", "prec", prec_total)
 	cfg.set_value("driver", "agg", agg_total)
 	cfg.set_value("driver", "career", career_stars)
+	cfg.set_value("stats", "top_kmh", top_kmh)
+	cfg.set_value("stats", "total_km", total_km)
+	cfg.set_value("stats", "elim_wins", elim_wins)
+	cfg.set_value("stats", "ghost_beats", ghost_beats)
+	cfg.set_value("stats", "near_misses", near_misses)
+	cfg.set_value("stats", "drift", drift_best)
+	cfg.set_value("stats", "radar", radar_best)
+	cfg.set_value("stats", "achievements", achievements)
 	cfg.set_value("records", "best_lap", best_lap)
 	cfg.set_value("records", "best_race", best_race)
 	cfg.set_value("records", "wins", wins)

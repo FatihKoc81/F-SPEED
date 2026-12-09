@@ -135,6 +135,14 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   Career events carry `track`/`tod` (time trials stay on MERKEZ: target times are tuned to it). Validation races KIYI and LİMAN
   (every car must finish a lap). Screenshots checked in the Mobile renderer at quality 1 (lavapipe crashes at 2+; pre-existing).
   Not tested on a device (FPS unknown).
+- 3.1.0 (owner 2026-12-09: "çok gelişmiş, çok güzel bir oyun olsun"): new modes on the menu (row ZAMAN / DRİFT / ELEME, SERBEST +
+  KOVALAMACA share a row, BAŞARIM card). ZAMANA KARŞI (`MODE_TIME`, 3 laps, solo): `scripts/ghost.gd` records the best lap at 20 Hz
+  (pos + quat) and per-sample arrival times into `user://ghost_<track>.dat`, plays it as a translucent cyan car, HUD shows the live
+  ± gap. DRİFT (`MODE_DRIFT`, 2 laps): `scripts/drift_score.gd` (combo × multiplier up to ×5 for unbroken drift, banked after 0.8 s,
+  wall/car contact deletes the combo), best per track (`drift_best`). ELEME (`MODE_ELIM`, 5 rivals): first cut at 35 s, then every
+  25 s the last car is removed (`race.eliminate`). Speed traps: two HIZ RADARI gantries on each track's fastest sections
+  (`_build_radars`), records in `radar_best`, agg points above 150 km/s. `scripts/achievements.gd`: 18 achievements with money rewards,
+  checked at every result screen and in the BAŞARIM panel (also stats: top speed, total km, near misses). Validation covers all of it.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

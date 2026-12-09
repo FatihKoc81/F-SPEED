@@ -37,6 +37,16 @@ var skip_intro := false
 var points: ShiftPoints
 ## 3.0 sinematik sunum (tanıtım, bitiş yörüngesi)
 var cine: Cinematic
+## 3.1: zamana karşı hayaleti, drift puanı, eleme, hız radarları, istatistik
+var ghost: Ghost
+var drift: DriftScore
+var eliminated: Array = []
+var _elim_t := 0.0
+var _mode_label: Label
+var radars: Array = []
+var _radar_prev := -1
+var _ghost_beaten := false
+var _new_record := false
 
 func _ready() -> void:
 	GameState.apply_quality(get_viewport())
@@ -64,8 +74,9 @@ func _ready() -> void:
 	add_child(audio)
 	hud = RaceHUD.new()
 	add_child(hud)
-	var laps := GameState.race_laps() if GameState.mode == GameState.MODE_RACE else 0
-	hud.bind(player, cars, track, maxi(laps, 1), GameState.MODE_FREE if GameState.mode == GameState.MODE_CHASE else GameState.mode)
+	var lapped: bool = GameState.mode in [GameState.MODE_RACE, GameState.MODE_TIME, GameState.MODE_DRIFT]
+	var laps := GameState.race_laps() if lapped else 0
+	hud.bind(player, cars, track, maxi(laps, 1), GameState.MODE_RACE if lapped else GameState.MODE_FREE)
 	if GameState.mode == GameState.MODE_CHASE:
 		hud.minimap.cars = [player] + police
 		siren = SirenAudio.new()
@@ -76,6 +87,8 @@ func _ready() -> void:
 	points.bind(player, cars, traffic + police, track)
 	points.awarded.connect(func(text, value, prec): hud.add_points(text, value, prec); hud.set_points(points.prec, points.agg))
 	hud.set_points(0, 0)
+	_setup_modes()
+	_build_radars()
 	hud.pause_pressed.connect(_toggle_pause)
 	hud.resume_pressed.connect(_toggle_pause)
 	hud.restart_pressed.connect(_restart)
@@ -121,6 +134,12 @@ func _intro_texts() -> Array:
 		return ["KARİYER  ·  KADEME %d  ·  %s" % [int(ev["tier"]) + 1, kind], ev["name"], "%s  ·  %d TUR  ·  %s" % [tr, GameState.race_laps(), cond]]
 	if GameState.mode == GameState.MODE_CHASE:
 		return ["KOVALAMACA", tr, "POLİSTEN KAÇ  ·  " + cond]
+	if GameState.mode == GameState.MODE_TIME:
+		return ["ZAMANA KARŞI", tr, "%d TUR  ·  HAYALETİNİ YEN  ·  %s" % [GameState.race_laps(), cond]]
+	if GameState.mode == GameState.MODE_DRIFT:
+		return ["DRİFT YARIŞMASI", tr, "%d TUR  ·  KOMBO ÇARPANI  ·  %s" % [GameState.race_laps(), cond]]
+	if GameState.mode == GameState.MODE_ELIM:
+		return ["ELEME", tr, "HER %d SN SONUNCU ELENİR  ·  %s" % [int(GameState.ELIM_INTERVAL), cond]]
 	if GameState.mode == GameState.MODE_FREE:
 		return ["SERBEST SÜRÜŞ", tr, "TRAFİK  ·  " + cond]
 	return ["HIZLI YARIŞ", tr, "%d TUR  ·  %d RAKİP  ·  %s" % [GameState.race_laps(), GameState.race_rivals(), cond]]
@@ -252,7 +271,7 @@ func _build_rain() -> void:
 	env.environment.fog_light_color = Color(0.11, 0.12, 0.17)
 
 func _spawn_cars() -> void:
-	var rivals := GameState.race_rivals() if GameState.mode == GameState.MODE_RACE else 0
+	var rivals := GameState.race_rivals() if GameState.mode == GameState.MODE_RACE or GameState.mode == GameState.MODE_ELIM else 0
 	var total := rivals + 1
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
@@ -292,7 +311,7 @@ func _spawn_cars() -> void:
 			car.add_to_group("player")
 	for c in cars:
 		c.lap_completed.connect(_on_lap)
-	if GameState.mode != GameState.MODE_RACE:
+	if GameState.mode == GameState.MODE_FREE or GameState.mode == GameState.MODE_CHASE:
 		_spawn_traffic(rng)
 	if GameState.mode == GameState.MODE_CHASE:
 		for k in 2:
@@ -418,6 +437,7 @@ func _end_chase(escaped: bool) -> void:
 		GameState.save_data()
 	var lines := ["Kovalamaca süresi  %s" % GameState.format_time(_chase_time), "Aranma seviyesi  %d / 5" % heat]
 	lines.append(_points_line(points.bank()))
+	lines.append_array(_achievement_lines())
 	if escaped:
 		lines.append("Ödül  +%s ₺   (Toplam %s ₺)" % [GameState.format_money(reward), GameState.format_money(GameState.money)])
 	else:
@@ -446,8 +466,14 @@ func _process(delta: float) -> void:
 		"racing":
 			_check_messages(delta)
 			points.tick(delta, true)
+			_track_stats(delta)
 			if GameState.mode == GameState.MODE_CHASE:
 				_update_chase(delta)
+			elif GameState.mode == GameState.MODE_ELIM:
+				_update_elim(delta)
+			elif GameState.mode == GameState.MODE_DRIFT:
+				drift.tick(delta)
+				_update_drift_label()
 		"finished":
 			pass
 
@@ -549,6 +575,22 @@ func _check_messages(delta: float) -> void:
 		pass
 
 func _on_lap(car: RaceCar, lap_time: float) -> void:
+	var ghost_flash := false
+	if car == player and ghost:
+		ghost_flash = ghost.lap_done(lap_time)
+		if ghost_flash:
+			_ghost_beaten = true
+			GameState.ghost_beats += 1
+			hud.flash("HAYALET YENİLDİ!", Color(0.35, 0.9, 1.0), 1.4, GameState.format_time(lap_time))
+	if (GameState.mode == GameState.MODE_TIME or GameState.mode == GameState.MODE_DRIFT) and car == player and car.lap > GameState.race_laps():
+		if GameState.record_lap(lap_time):
+			_new_record = true
+		car.mark_finished()
+		if GameState.mode == GameState.MODE_TIME:
+			_finish_time()
+		else:
+			_finish_drift()
+		return
 	if GameState.mode == GameState.MODE_RACE and car.lap > GameState.race_laps():
 		car.mark_finished()
 		if car == player:
@@ -558,6 +600,10 @@ func _on_lap(car: RaceCar, lap_time: float) -> void:
 		return
 	var record := GameState.record_lap(lap_time)
 	if record:
+		_new_record = true
+	if ghost_flash:
+		pass
+	elif record:
 		hud.flash("EN İYİ TUR!", Color(0.4, 0.9, 1.0), 1.4, GameState.format_time(lap_time))
 	else:
 		hud.flash(GameState.format_time(lap_time), Color.WHITE, 1.0, "TUR SÜRESİ")
@@ -586,6 +632,7 @@ func _player_finished() -> void:
 		lines.append("Ödül  +%s ₺   (Toplam %s ₺)" % [GameState.format_money(reward), GameState.format_money(GameState.money)])
 		if record:
 			lines.append("YENİ YARIŞ REKORU!")
+		lines.append_array(_achievement_lines())
 		if order.size() > 1:
 			var names := []
 			for i in order.size():
@@ -593,6 +640,223 @@ func _player_finished() -> void:
 			lines.append("  ".join(names))
 		_show_results(title, "\n".join(lines)))
 	hud.flash("FİNİŞ!", Color(1.0, 0.85, 0.25), 1.5)
+
+# ---- 3.1 modları -----------------------------------------------------------------------------------------
+
+func _setup_modes() -> void:
+	match GameState.mode:
+		GameState.MODE_TIME:
+			ghost = Ghost.new()
+			ghost.name = "Ghost"
+			add_child(ghost)
+			ghost.setup(track, GameState.track_key(), GameState.car().get("body", {}), GameState.style_for())
+			_build_chase_hud()
+		GameState.MODE_DRIFT:
+			drift = DriftScore.new()
+			add_child(drift)
+			drift.bind(player)
+			drift.combo_banked.connect(func(p, m): hud.add_points("DRİFT KOMBO ×%d" % m, p, false))
+			drift.combo_lost.connect(func(): hud.flash("KOMBO KAYBI!", Color(1.0, 0.3, 0.25), 0.8))
+			_build_chase_hud()
+		GameState.MODE_ELIM:
+			_build_chase_hud()
+
+func _physics_process(delta: float) -> void:
+	if player == null or state != "racing":
+		return
+	if ghost and player.lap >= 1 and not player.is_finished:
+		ghost.tick(player, delta)
+		var d := ghost.delta_at(player.track_idx)
+		if ghost.has_best():
+			if is_nan(d):
+				_chase_label.text = "HAYALET  %s" % GameState.format_time(ghost.best_time)
+				_chase_label.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
+			else:
+				_chase_label.text = "HAYALET  %s%.2f" % ["+" if d >= 0.0 else "−", absf(d)]
+				_chase_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3) if d > 0.0 else Color(0.45, 1.0, 0.6))
+		else:
+			_chase_label.text = "İLK TURUN HAYALET OLARAK KAYDEDİLİYOR"
+			_chase_label.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
+	_check_radars()
+
+## İstatistik: en yüksek hız, toplam yol
+func _track_stats(delta: float) -> void:
+	if player.autopilot:
+		return
+	GameState.top_kmh = maxf(GameState.top_kmh, player.kmh())
+	GameState.total_km += player.speed * delta / 1000.0
+
+func _update_drift_label() -> void:
+	var t := "DRİFT  %s" % GameState.format_money(drift.score)
+	if drift.combo > 0.0:
+		t += "\nKOMBO  %s  ×%d" % [GameState.format_money(int(drift.combo)), drift.mult]
+	_chase_label.text = t
+	_chase_label.add_theme_color_override("font_color", AGG_COLORS[clampi(drift.mult - 1, 0, 4)])
+
+const AGG_COLORS := [Color.WHITE, Color(1.0, 0.85, 0.3), Color(1.0, 0.6, 0.2), Color(1.0, 0.38, 0.2), Color(1.0, 0.2, 0.45)]
+
+## Eleme: ilk eleme 35. saniyede, sonra her ELIM_INTERVAL saniyede bir; sondaki elenir.
+func _update_elim(delta: float) -> void:
+	_elim_t += delta
+	var first := 10.0
+	var left := first + GameState.ELIM_INTERVAL - _elim_t
+	var order := hud.standings()
+	var last: RaceCar = order[order.size() - 1]
+	_chase_label.text = "ELEME  %d sn\nSON: %s" % [int(ceil(maxf(left, 0.0))), last.driver_name]
+	_chase_label.add_theme_color_override("font_color", Color(1.0, 0.3, 0.25) if left < 5.0 or last == player else Color.WHITE)
+	if left > 0.0:
+		return
+	_elim_t = first
+	eliminate(last)
+
+func eliminate(c: RaceCar) -> void:
+	if c == player:
+		var pos := cars.size()
+		hud.flash("ELENDİN!", Color(1.0, 0.25, 0.2), 1.6)
+		_finish_elim(pos)
+		return
+	eliminated.append(c)
+	cars.erase(c)
+	c.ai_neighbors.erase(c)
+	c.frozen = true
+	c.freeze = true
+	c.collision_layer = 0
+	c.collision_mask = 0
+	c.visible = false
+	c.global_position = Vector3(0, -400, 0)
+	c.process_mode = Node.PROCESS_MODE_DISABLED
+	hud.flash("%s ELENDİ" % c.driver_name, Color(1.0, 0.55, 0.2), 1.2, "%d ARAÇ KALDI" % cars.size())
+	hud.refresh_total()
+	if cars.size() <= 1:
+		_finish_elim(1)
+
+func _finish_elim(pos: int) -> void:
+	if state == "finished":
+		return
+	state = "finished"
+	player.autopilot = true
+	var won := pos == 1
+	var reward: int = [12000, 6000, 3500, 2000, 1000, 500][clampi(pos - 1, 0, 5)]
+	GameState.races += 1
+	if won:
+		GameState.wins += 1
+		GameState.elim_wins += 1
+	GameState.money += reward
+	GameState.save_data()
+	var title := "SON KALAN SENSİN!" if won else "%d. OLDUN" % pos
+	_finish_cinematic(title, won)
+	var lines := ["Eleme sırası  %d / %d   ·   Süre  %s" % [pos, GameState.ELIM_RIVALS + 1, GameState.format_time(player.race_time)]]
+	lines.append(_points_line(points.bank()))
+	lines.append("Ödül  +%s ₺   (Toplam %s ₺)" % [GameState.format_money(reward), GameState.format_money(GameState.money)])
+	lines.append_array(_achievement_lines())
+	get_tree().create_timer(2.6, true, false, true).timeout.connect(func(): _show_results(title, "\n".join(lines)))
+
+func _finish_time() -> void:
+	state = "finished"
+	GameState.races += 1
+	var reward := 1500 + (2500 if _ghost_beaten else 0) + (2000 if _new_record else 0)
+	GameState.money += reward
+	GameState.save_data()
+	var title := "HAYALET YENİLDİ!" if _ghost_beaten else ("YENİ REKOR!" if _new_record else "SÜRE BİTTİ")
+	_finish_cinematic(title, _ghost_beaten)
+	var lines := ["En iyi tur  %s   ·   Pist rekoru  %s" % [GameState.format_time(player.best_lap), GameState.format_time(GameState.best_for(GameState.race_track())[0])]]
+	lines.append("Toplam  %s   ·   Hayalet  %s" % [GameState.format_time(player.finish_time), GameState.format_time(ghost.best_time) if ghost else "--"])
+	lines.append(_points_line(points.bank()))
+	lines.append("Ödül  +%s ₺   (Toplam %s ₺)" % [GameState.format_money(reward), GameState.format_money(GameState.money)])
+	lines.append_array(_achievement_lines())
+	get_tree().create_timer(2.6, true, false, true).timeout.connect(func(): _show_results(title, "\n".join(lines)))
+
+func _finish_drift() -> void:
+	state = "finished"
+	drift.bank()
+	GameState.races += 1
+	var rec := GameState.record_drift(drift.score)
+	var reward := drift.score / 4
+	GameState.money += reward
+	GameState.save_data()
+	var title := "DRİFT REKORU!" if rec else "DRİFT BİTTİ"
+	_finish_cinematic(title, false)
+	var lines := ["Drift puanı  %s   ·   En büyük kombo  %s" % [GameState.format_money(drift.score), GameState.format_money(drift.best_combo)]]
+	lines.append("Pist rekoru  %s" % GameState.format_money(int(GameState.drift_best.get(GameState.track_key(), 0))))
+	lines.append(_points_line(points.bank()))
+	lines.append("Ödül  +%s ₺   (Toplam %s ₺)" % [GameState.format_money(reward), GameState.format_money(GameState.money)])
+	lines.append_array(_achievement_lines())
+	get_tree().create_timer(2.6, true, false, true).timeout.connect(func(): _show_results(title, "\n".join(lines)))
+
+## Yeni açılan başarımlar sonuç ekranına
+func _achievement_lines() -> Array:
+	var out: Array = []
+	for a in GameState.check_achievements():
+		out.append("BAŞARIM  %s  +%s ₺" % [a["name"], GameState.format_money(int(a["reward"]))])
+	return out
+
+## Hız radarları: pistin en hızlı iki düzlüğüne kurulan köprü; geçişte hız ölçülür, rekor kaydedilir
+func _build_radars() -> void:
+	var n := track.count()
+	for part in [[0.12, 0.48], [0.55, 0.9]]:
+		var best := -1
+		for i in range(int(n * part[0]), int(n * part[1])):
+			if best < 0 or track.target_speed[i] > track.target_speed[best]:
+				best = i
+		if best < 0:
+			continue
+		radars.append({"idx": best, "key": "R%d" % (radars.size() + 1)})
+		_radar_visual(best)
+
+func _radar_visual(idx: int) -> void:
+	var root := Node3D.new()
+	root.name = "Radar%d" % radars.size()
+	add_child(root)
+	root.global_transform = track.transform_at(idx, 0.0, 0.0)
+	var dark := Track.pbr(Color(0.08, 0.09, 0.11), 0.4, 0.8)
+	var glow := Track.glow(Color(1.0, 0.25, 0.15), 3.0)
+	var half := Track.WALL_OFFSET - 0.2
+	for side in [-1.0, 1.0]:
+		var pole := MeshInstance3D.new()
+		var pm := BoxMesh.new()
+		pm.size = Vector3(0.4, 7.4, 0.4)
+		pole.mesh = pm
+		pole.material_override = dark
+		pole.position = Vector3(side * half, 3.7, 0)
+		root.add_child(pole)
+	var bar := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(half * 2.0 + 0.4, 0.7, 0.5)
+	bar.mesh = bm
+	bar.material_override = dark
+	bar.position = Vector3(0, 7.2, 0)
+	root.add_child(bar)
+	var strip := MeshInstance3D.new()
+	var sm := BoxMesh.new()
+	sm.size = Vector3(half * 2.0, 0.12, 0.55)
+	strip.mesh = sm
+	strip.material_override = glow
+	strip.position = Vector3(0, 6.82, 0)
+	root.add_child(strip)
+	var sign := Label3D.new()
+	sign.text = "HIZ RADARI"
+	sign.font = GameState.ui_font(900, true)
+	sign.font_size = 140
+	sign.pixel_size = 0.01
+	sign.modulate = Color(1.0, 0.5, 0.35)
+	sign.outline_size = 0
+	sign.position = Vector3(0, 7.2, -0.27)
+	sign.rotation_degrees = Vector3(0, 180, 0)
+	root.add_child(sign)
+
+func _check_radars() -> void:
+	var cur := player.track_idx
+	var prev := _radar_prev
+	_radar_prev = cur
+	if prev < 0 or cur == prev or player.autopilot:
+		return
+	for r in radars:
+		var i: int = r["idx"]
+		if prev < i and cur >= i and cur - prev < 40:
+			var k := player.kmh()
+			var rec := GameState.record_radar(r["key"], k)
+			hud.flash("%d km/s" % int(k), Color(1.0, 0.45, 0.3) if not rec else Color(1.0, 0.85, 0.3), 0.9, "HIZ RADARI" + ("  ·  REKOR!" if rec else ""))
+			points.award("RADAR", int(maxf(k - 150.0, 0.0)), false)
 
 func _points_line(res: Array) -> String:
 	var s := "HASSAS %d  ·  AGRESİF %d  ·  SÜRÜCÜ SV %d" % [points.prec, points.agg, GameState.driver_level()]
