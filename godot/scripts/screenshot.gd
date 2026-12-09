@@ -65,6 +65,9 @@ func _race(out: String, gs: Node) -> void:
 		gs.camera_mode = int(OS.get_environment("SHOT_CAM"))
 	if OS.get_environment("SHOT_Q") != "":
 		gs.quality = int(OS.get_environment("SHOT_Q"))
+	if OS.get_environment("SHOT_LIVERY") != "":
+		gs.car_cfg()["livery"] = int(OS.get_environment("SHOT_LIVERY"))
+		gs.car_cfg()["lcolor"] = int(OS.get_environment("SHOT_LCOLOR")) if OS.get_environment("SHOT_LCOLOR") != "" else 0
 	if OS.get_environment("SHOT_MODE") != "":
 		gs.mode = OS.get_environment("SHOT_MODE")
 	var race := (load("res://scenes/Race.tscn") as PackedScene).instantiate()

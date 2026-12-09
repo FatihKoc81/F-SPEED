@@ -296,7 +296,7 @@ func _spawn_cars() -> void:
 		var color: Color = GameState.paint_color() if is_player else rival_colors[slot % rival_colors.size()]
 		var spec: Dictionary = GameState.car() if is_player else CarCatalog.rival_car(CarCatalog.index_of(GameState.car_id), rng)
 		var stats: Dictionary = GameState.car_stats() if is_player else spec["stats"]
-		var style: Dictionary = GameState.style_for() if is_player else {"wing": int(spec["body"]["wing"])}
+		var style: Dictionary = GameState.style_for() if is_player else {"wing": int(spec["body"]["wing"]), "livery": rng.randi_range(0, CarCatalog.LIVERIES.size() - 1), "lcolor": CarCatalog.LIVERY_COLORS[rng.randi_range(0, CarCatalog.LIVERY_COLORS.size() - 1)]["color"]}
 		car.setup(track, color, not is_player, "SEN" if is_player else names[slot % names.size()], spec, stats, style)
 		car.name = "Player" if is_player else "Rival%d" % slot
 		car.ai_skill = 1.0 if is_player else rng.randf_range(0.9, 0.99) - slot * 0.015

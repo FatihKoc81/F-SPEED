@@ -486,3 +486,155 @@ static func _floodlights(t: Track) -> void:
 	pole_mesh.rings = 1
 	multi(t, pole_mesh, poles, Track.pbr(Color(0.14, 0.15, 0.17), 0.5, 0.6), "FloodPoles")
 	multi(t, cube(), heads, glow_mat(5.0), "FloodHeads", true)
+
+# ---------------------------------------------------------------- HAVALİMANI (3.3.0)
+## Batıda (-X) pistle paralel uçak pisti: kenar ışıkları, orta çizgi, eşik ışıkları; aprona park etmiş yolcu uçakları,
+## ışıklı hangarlar, kontrol kulesi. Hepsi pist duvarlarının dışında.
+
+static func build_airport(t: Track, quality: int) -> void:
+	var rx: float = t.layout["runway_x"]
+	var z0 := -1150.0
+	var z1 := 350.0
+	var zl := z1 - z0
+	var zc := (z0 + z1) * 0.5
+	var asphalt := Track.pbr(Color(0.05, 0.055, 0.06), 0.8)
+	multi(t, cube(), [[box(Vector3(46, 0.06, zl), Vector3(rx, 0.03, zc)), Color.WHITE],
+		[box(Vector3(23, 0.05, zl), Vector3(rx + 48, 0.025, zc)), Color.WHITE],
+		[box(Vector3(70, 0.04, 600), Vector3(rx + 85, 0.02, -260)), Color.WHITE]], asphalt, "Runway")
+	# İşaretler: orta kesik çizgi, eşik çizgileri, iniş bölgesi
+	var marks: Array = []
+	var z := z0 + 40.0
+	while z < z1 - 40.0:
+		marks.append([box(Vector3(0.9, 0.02, 30), Vector3(rx, 0.07, z)), Color.WHITE])
+		z += 60.0
+	for e in [z0 + 18.0, z1 - 18.0]:
+		for k in 12:
+			var x := rx - 19.0 + k * 3.45
+			if absf(x - rx) > 2.0:
+				marks.append([box(Vector3(1.8, 0.02, 30), Vector3(x, 0.07, e)), Color.WHITE])
+	for e in [z0 + 160.0, z1 - 160.0]:
+		for s in [-1.0, 1.0]:
+			marks.append([box(Vector3(6, 0.02, 45), Vector3(rx + s * 8.0, 0.07, e)), Color.WHITE])
+	multi(t, cube(), marks, Track.pbr(Color(0.78, 0.8, 0.82), 0.6), "RunwayMarks")
+	# Taksi yolu sarı orta çizgisi
+	multi(t, cube(), [[box(Vector3(0.3, 0.02, zl), Vector3(rx + 48, 0.06, zc)), Color.WHITE]], Track.pbr(Color(0.9, 0.7, 0.1), 0.6), "TaxiLine")
+	# Kenar ışıkları (beyaz), taksi ışıkları (mavi), eşik (yeşil / kırmızı)
+	var lights: Array = []
+	var spots: Array = []
+	z = z0
+	while z <= z1:
+		for s in [-1.0, 1.0]:
+			lights.append([box(Vector3(1.1, 0.5, 1.1), Vector3(rx + s * 23.5, 0.25, z)), Color(1.0, 0.95, 0.8)])
+			lights.append([box(Vector3(0.8, 0.4, 0.8), Vector3(rx + 48 + s * 12.0, 0.2, z + 30.0)), Color(0.2, 0.45, 1.0)])
+		z += 60.0
+	for k in 16:
+		var x := rx - 22.0 + k * 2.93
+		lights.append([box(Vector3(0.6, 0.35, 0.6), Vector3(x, 0.2, z1 + 2.0)), Color(0.2, 1.0, 0.35)])
+		lights.append([box(Vector3(0.6, 0.35, 0.6), Vector3(x, 0.2, z0 - 2.0)), Color(1.0, 0.15, 0.1)])
+	# Yaklaşma ışıkları: pist ucundan dışarı uzanan dizi
+	for k in 10:
+		lights.append([box(Vector3(9.0, 0.3, 0.5), Vector3(rx, 0.6, z1 + 30.0 + k * 30.0)), Color(1.0, 0.95, 0.85)])
+	multi(t, cube(), lights, glow_mat(7.0), "RunwayLights", true)
+	for i in range(0, lights.size(), 6):
+		var tr: Transform3D = lights[i][0]
+		spots.append([tr.origin, lights[i][1], 0.8])
+	_planes(t, rx, spots)
+	_hangars(t, rx, spots)
+	_tower(t, rx + 120.0, -900.0, spots)
+	_floodlights(t)
+	if quality >= 1 and not GameState.low_gpu:
+		for s in spots:
+			t.glow_spots.append(s)
+
+static func _planes(t: Track, rx: float, spots: Array) -> void:
+	var body: Array = []
+	var wings: Array = []
+	var tails: Array = []
+	var eng: Array = []
+	var nav: Array = []
+	var stripe: Array = []
+	var windows: Array = []
+	var liv := [Color(0.85, 0.12, 0.12), Color(0.1, 0.35, 0.85), Color(0.95, 0.55, 0.1), Color(0.1, 0.6, 0.45)]
+	var k := 0
+	for z in [-160.0, -330.0, -500.0, -670.0, -840.0]:
+		var c := Vector3(rx + 92.0, 0.0, z)
+		if t._min_track_dist(c) < 45.0:
+			continue
+		var L := 44.0
+		var R := 2.4
+		var y := 4.2
+		var along := Basis(Vector3(0, 0, 1), PI * 0.5) # silindir ekseni +X'e
+		body.append([Transform3D(along * Basis.from_scale(Vector3(R, L, R)), c + Vector3(0, y, 0)), Color.WHITE])
+		for s2 in [-1.0, 1.0]:
+			windows.append([box(Vector3(L * 0.7, 0.3, 0.06), c + Vector3(-1.0, y + 0.7, s2 * (R + 0.02))), Color(1.0, 0.85, 0.55)])
+		stripe.append([box(Vector3(L * 0.92, 0.5, R * 2.05), c + Vector3(0, y + 0.3, 0)), liv[k % liv.size()]])
+		wings.append([box(Vector3(7.0, 0.5, 36.0), c + Vector3(1.5, y - 1.0, 0)), Color.WHITE])
+		wings.append([box(Vector3(3.5, 0.35, 13.0), c + Vector3(L * 0.45, y + 0.6, 0)), Color.WHITE])
+		tails.append([box(Vector3(6.0, 8.0, 0.45), c + Vector3(L * 0.44, y + 5.0, 0)), liv[k % liv.size()]])
+		for s in [-1.0, 1.0]:
+			eng.append([Transform3D(along * Basis.from_scale(Vector3(1.1, 5.0, 1.1)), c + Vector3(-1.0, y - 2.3, s * 7.5)), Color.WHITE])
+			nav.append([box(Vector3(0.5, 0.5, 0.5), c + Vector3(1.5, y - 0.8, s * 18.2)), Color(0.15, 1.0, 0.3) if s > 0 else Color(1.0, 0.12, 0.1)])
+			spots.append([c + Vector3(1.5, y - 0.8, s * 18.2), Color(0.15, 1.0, 0.3) if s > 0 else Color(1.0, 0.12, 0.1), 0.7])
+		nav.append([box(Vector3(0.6, 0.6, 0.6), c + Vector3(L * 0.46, y + 9.2, 0)), Color(1.0, 1.0, 1.0)])
+		k += 1
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 1.0
+	cyl.bottom_radius = 1.0
+	cyl.height = 1.0
+	cyl.radial_segments = 14
+	cyl.rings = 1
+	var white := Track.pbr(Color(0.82, 0.84, 0.88), 0.35, 0.2)
+	multi(t, cyl, body, white, "PlaneBodies")
+	multi(t, cube(), wings, white, "PlaneWings")
+	multi(t, cube(), tails + stripe, color_mat(0.45, 0.1), "PlaneLivery", true)
+	multi(t, cyl, eng, Track.pbr(Color(0.3, 0.32, 0.35), 0.4, 0.7), "PlaneEngines")
+	multi(t, cube(), nav, glow_mat(6.0), "PlaneNavLights", true)
+	multi(t, cube(), windows, glow_mat(0.9), "PlaneWindows", true)
+
+static func _hangars(t: Track, rx: float, spots: Array) -> void:
+	var shells: Array = []
+	var doors: Array = []
+	var signs: Array = []
+	for z in [-1040.0, -960.0, 120.0, 200.0]:
+		var c := Vector3(rx + 120.0, 0, z)
+		if t._min_track_dist(c) < 55.0:
+			continue
+		shells.append([box(Vector3(50, 20, 66), c + Vector3(0, 10, 0)), Color.WHITE])
+		shells.append([box(Vector3(52, 3, 68), c + Vector3(0, 21, 0)), Color.WHITE])
+		doors.append([box(Vector3(0.3, 14, 52), c + Vector3(-25.2, 7.2, 0)), Color(1.0, 0.82, 0.55)])
+		signs.append([box(Vector3(0.3, 2.2, 30), c + Vector3(-25.4, 17.5, 0)), Color(0.2, 0.8, 1.0)])
+		spots.append([c + Vector3(-27.0, 6.0, 0), Color(1.0, 0.82, 0.55), 1.4])
+	multi(t, cube(), shells, Track.pbr(Color(0.22, 0.24, 0.27), 0.55, 0.6), "Hangars")
+	multi(t, cube(), doors + signs, glow_mat(2.6), "HangarDoors", true)
+
+static func _tower(t: Track, x: float, z: float, spots: Array) -> void:
+	var base := Vector3(x, 0, z)
+	if t._min_track_dist(base) < 30.0:
+		base.x -= 40.0
+	var shaft := CylinderMesh.new()
+	shaft.top_radius = 2.6
+	shaft.bottom_radius = 3.4
+	shaft.height = 38.0
+	shaft.radial_segments = 12
+	shaft.rings = 1
+	var mi := MeshInstance3D.new()
+	mi.name = "TowerShaft"
+	mi.mesh = shaft
+	mi.position = base + Vector3(0, 19, 0)
+	mi.material_override = Track.pbr(Color(0.5, 0.52, 0.55), 0.7)
+	t.add_child(mi)
+	var cab := CylinderMesh.new()
+	cab.top_radius = 6.5
+	cab.bottom_radius = 5.0
+	cab.height = 5.0
+	cab.radial_segments = 12
+	cab.rings = 1
+	var cm := MeshInstance3D.new()
+	cm.name = "TowerCab"
+	cm.mesh = cab
+	cm.position = base + Vector3(0, 40.5, 0)
+	cm.material_override = Track.glow(Color(0.25, 0.85, 1.0), 1.6)
+	t.add_child(cm)
+	multi(t, cube(), [[box(Vector3(14, 1.0, 14), base + Vector3(0, 43.5, 0)), Color.WHITE]], Track.pbr(Color(0.15, 0.16, 0.18), 0.6), "TowerRoof")
+	multi(t, cube(), [[box(Vector3(0.8, 0.8, 0.8), base + Vector3(0, 46.0, 0)), Color(1.0, 0.1, 0.05)]], glow_mat(8.0), "TowerBeacon", true)
+	spots.append([base + Vector3(0, 40.0, 0), Color(0.25, 0.85, 1.0), 1.0])

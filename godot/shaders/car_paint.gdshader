@@ -11,6 +11,11 @@ uniform float dirt = 0.0;
 uniform vec4 dents[8];
 uniform float dent_radius = 0.6;
 uniform float dent_depth = 0.075;
+// 3.3: kaplama (0 yok, 1 çift şerit, 2 yan şerit, 3 iki renk, 4 alev, 5 karbon kaput), gövde kutusu (yarım genişlik, alt y, üst y, yarım boy)
+uniform int livery = 0;
+uniform vec4 livery_color : source_color = vec4(1.0);
+uniform vec4 body_box = vec4(1.0, 0.1, 1.2, 2.2);
+varying vec3 lnrm;
 
 varying vec3 lpos;
 varying float dmg;
@@ -23,6 +28,7 @@ float hash13(vec3 p) {
 
 void vertex() {
 	lpos = VERTEX;
+	lnrm = NORMAL;
 	float d = 0.0;
 	for (int i = 0; i < 8; i++) {
 		vec4 dn = dents[i];
@@ -38,6 +44,31 @@ void vertex() {
 
 void fragment() {
 	vec3 col = base_color.rgb;
+	float liv_rough = 0.0;
+	if (livery > 0) {
+		float rx = abs(lpos.x) / body_box.x;
+		float ry = (lpos.y - body_box.y) / max(body_box.z - body_box.y, 0.01);
+		float rz = lpos.z / body_box.w;
+		float m = 0.0;
+		vec3 lc = livery_color.rgb;
+		if (livery == 1) {
+			m = step(0.09, rx) * step(rx, 0.27) * step(-0.25, lnrm.y);
+		} else if (livery == 2) {
+			m = step(0.62, rx) * (step(0.4, ry) * step(ry, 0.5) + step(0.54, ry) * step(ry, 0.57));
+		} else if (livery == 3) {
+			m = step(ry, 0.42);
+		} else if (livery == 4) {
+			float h = 0.18 + 0.55 * clamp((rz + 0.25) / 1.25, 0.0, 1.0) + 0.07 * sin(rz * 36.0) + 0.04 * sin(rz * 77.0 + 1.3);
+			m = step(0.55, rx) * step(-0.25, rz) * step(ry, h);
+			lc = mix(lc, vec3(1.0, 0.82, 0.18), clamp((h - ry) * 5.0, 0.0, 1.0));
+		} else if (livery == 5) {
+			m = step(0.36, rz) * step(0.35, lnrm.y);
+			float weave = step(0.5, fract((lpos.x + lpos.z) * 18.0)) * 0.5 + step(0.5, fract((lpos.x - lpos.z) * 18.0)) * 0.5;
+			lc = mix(vec3(0.03, 0.033, 0.04), vec3(0.09, 0.095, 0.11), weave);
+			liv_rough = 0.12 * m;
+		}
+		col = mix(col, lc, m);
+	}
 	float f = hash13(floor(lpos * 260.0));
 	float sparkle = step(0.9, f) * flake;
 	float scratch = smoothstep(0.2, 0.9, dmg);
@@ -48,7 +79,7 @@ void fragment() {
 	col *= 1.0 - wet * 0.1;
 	ALBEDO = col;
 	METALLIC = mix(metallic, 0.95, sparkle) * (1.0 - scratch * 0.4);
-	ROUGHNESS = clamp(mix(roughness, roughness * 0.55, wet) + scratch * streak * 0.45 + dirt * 0.3 + sparkle * 0.08, 0.03, 1.0);
+	ROUGHNESS = clamp(liv_rough + mix(roughness, roughness * 0.55, wet) + scratch * streak * 0.45 + dirt * 0.3 + sparkle * 0.08, 0.03, 1.0);
 	SPECULAR = 0.6;
 	CLEARCOAT = 1.0 - scratch * 0.85;
 	CLEARCOAT_ROUGHNESS = mix(0.05, 0.01, wet) + scratch * 0.35;

@@ -743,8 +743,12 @@ func _build_garage(root: Control) -> void:
 	var srow := HBoxContainer.new()
 	srow.add_theme_constant_override("separation", 12)
 	_garage.add_child(srow)
-	for key in ["paint", "rim", "wing", "neon"]:
-		var b := _menu_button("", 22, Vector2(196, 78), Color(0.8, 0.85, 0.95))
+	for key in ["paint", "rim", "wing", "neon", "livery", "lcolor"]:
+		if key == "livery":
+			srow = HBoxContainer.new()
+			srow.add_theme_constant_override("separation", 12)
+			_garage.add_child(srow)
+		var b := _menu_button("", 22, Vector2(196 if key not in ["livery", "lcolor"] else 404, 72), Color(0.8, 0.85, 0.95) if key not in ["livery", "lcolor"] else Color(1.0, 0.45, 0.85))
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.pressed.connect(func(): _style(key))
 		srow.add_child(b)
@@ -885,6 +889,8 @@ func _garage_refresh() -> void:
 	_g_style["rim"].text = "JANT\n" + CarCatalog.RIMS[int(cfg["rim"]) % CarCatalog.RIMS.size()]["name"]
 	_g_style["wing"].text = "KANAT\n" + CarCatalog.WINGS[int(cfg["wing"]) % CarCatalog.WINGS.size()]
 	_g_style["neon"].text = "NEON\n" + CarCatalog.NEONS[int(cfg["neon"]) % CarCatalog.NEONS.size()]["name"]
+	_g_style["livery"].text = "KAPLAMA\n" + CarCatalog.LIVERIES[int(cfg.get("livery", 0)) % CarCatalog.LIVERIES.size()]
+	_g_style["lcolor"].text = "KAPLAMA RENGİ\n" + CarCatalog.LIVERY_COLORS[int(cfg.get("lcolor", 0)) % CarCatalog.LIVERY_COLORS.size()]["name"]
 	for key in _g_style:
 		_g_style[key].disabled = not owned
 	for part in _g_upg:

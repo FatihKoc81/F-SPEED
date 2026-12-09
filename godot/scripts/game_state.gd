@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 27
-const VERSION_NAME := "3.2.0"
+const VERSION_CODE := 28
+const VERSION_NAME := "3.3.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -561,7 +561,7 @@ func buy_upgrade(part: String, id: String = "") -> bool:
 
 ## Görsel seçenekler (ücretsiz): paint / rim / wing / neon döngüsü
 func cycle_style(key: String, id: String = "") -> void:
-	var n: int = {"paint": PAINTS.size(), "rim": CarCatalog.RIMS.size(), "wing": CarCatalog.WINGS.size(), "neon": CarCatalog.NEONS.size()}[key]
+	var n: int = {"paint": PAINTS.size(), "rim": CarCatalog.RIMS.size(), "wing": CarCatalog.WINGS.size(), "neon": CarCatalog.NEONS.size(), "livery": CarCatalog.LIVERIES.size(), "lcolor": CarCatalog.LIVERY_COLORS.size()}[key]
 	var cfg := car_cfg(id)
 	cfg[key] = (int(cfg.get(key, 0)) + 1) % n
 	save_data()
@@ -569,7 +569,8 @@ func cycle_style(key: String, id: String = "") -> void:
 func style_for(id: String = "") -> Dictionary:
 	var cfg := car_cfg(id)
 	return {"paint": PAINTS[int(cfg["paint"]) % PAINTS.size()]["color"], "rim": CarCatalog.RIMS[int(cfg["rim"]) % CarCatalog.RIMS.size()]["color"],
-		"wing": int(cfg["wing"]), "neon": CarCatalog.NEONS[int(cfg["neon"]) % CarCatalog.NEONS.size()]["color"]}
+		"wing": int(cfg["wing"]), "neon": CarCatalog.NEONS[int(cfg["neon"]) % CarCatalog.NEONS.size()]["color"],
+		"livery": int(cfg.get("livery", 0)) % CarCatalog.LIVERIES.size(), "lcolor": CarCatalog.LIVERY_COLORS[int(cfg.get("lcolor", 0)) % CarCatalog.LIVERY_COLORS.size()]["color"]}
 
 ## Yarış ödülü: sıraya ve tur sayısına göre
 func race_reward(position: int, total: int) -> int:

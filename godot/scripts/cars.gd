@@ -16,6 +16,10 @@ const CARS := [
 		"desc": "Uzun kaputlu Avrupa gran turismo tarzı. Dengeli, düzlükte rahat.",
 		"stats": {"top": 70.0, "power": 6700.0, "grip": 1.0, "steer": 1.0, "nitro": 1.0, "mass": 1220.0},
 		"body": {"L": 1.04, "W": 1.0, "H": 1.0, "cab": -0.1, "cab_h": 1.0, "nose": 0.05, "tail": 0.02, "expo": 3.2, "wing": 1}},
+	{"id": "toz", "name": "TOZ RALLİ", "class": "C", "price": 30000,
+		"desc": "Dört çeker ralli hatchback'i tarzı. Islakta ve sert virajda çok sağlam.",
+		"stats": {"top": 68.0, "power": 7000.0, "grip": 1.17, "steer": 1.14, "nitro": 1.0, "mass": 1230.0},
+		"body": {"L": 0.96, "W": 1.02, "H": 1.1, "cab": 0.0, "cab_h": 1.12, "nose": 0.0, "tail": 0.02, "expo": 3.4, "wing": 2}},
 	{"id": "boga", "name": "BOĞA V8", "class": "C", "price": 26000,
 		"desc": "Amerikan muscle car tarzı: V8 gücü, güçlü ivme, virajda ağır.",
 		"stats": {"top": 72.0, "power": 8000.0, "grip": 0.9, "steer": 0.88, "nitro": 1.1, "mass": 1450.0},
@@ -24,6 +28,10 @@ const CARS := [
 		"desc": "90'lar Japon spor coupe / tuner tarzı. Drift ve viraj ustası.",
 		"stats": {"top": 73.0, "power": 7100.0, "grip": 1.12, "steer": 1.12, "nitro": 1.15, "mass": 1240.0},
 		"body": {"L": 1.0, "W": 1.0, "H": 0.98, "cab": 0.0, "cab_h": 1.04, "nose": 0.04, "tail": 0.06, "expo": 3.6, "wing": 2}},
+	{"id": "yildirim", "name": "YILDIRIM D", "class": "B", "price": 52000,
+		"desc": "Arkadan itişli drift coupe'si tarzı. Kolay kayar, nitro dolumu hızlı.",
+		"stats": {"top": 74.0, "power": 7700.0, "grip": 0.96, "steer": 1.24, "nitro": 1.25, "mass": 1210.0},
+		"body": {"L": 1.0, "W": 1.04, "H": 0.95, "cab": -0.05, "cab_h": 0.98, "nose": 0.06, "tail": 0.07, "expo": 3.3, "wing": 2}},
 	{"id": "sahin", "name": "ŞAHİN RS", "class": "B", "price": 65000,
 		"desc": "İtalyan usulü orta motorlu süper otomobil tarzı. Keskin ve hızlı.",
 		"stats": {"top": 78.0, "power": 7800.0, "grip": 1.1, "steer": 1.05, "nitro": 1.1, "mass": 1300.0},
@@ -32,6 +40,10 @@ const CARS := [
 		"desc": "Kama burunlu hiper otomobil tarzı. Pistin en hızlılarından.",
 		"stats": {"top": 84.0, "power": 8600.0, "grip": 1.12, "steer": 1.0, "nitro": 1.2, "mass": 1350.0},
 		"body": {"L": 1.08, "W": 1.08, "H": 0.84, "cab": 0.35, "cab_h": 0.88, "nose": 0.16, "tail": 0.08, "expo": 2.7, "wing": 2}},
+	{"id": "titan", "name": "TİTAN GT", "class": "A", "price": 140000,
+		"desc": "Ön motorlu, dört çeker süper GT tarzı. Ağır ama ivmesi ve tutuşu müthiş.",
+		"stats": {"top": 86.0, "power": 9300.0, "grip": 1.16, "steer": 0.98, "nitro": 1.15, "mass": 1560.0},
+		"body": {"L": 1.1, "W": 1.08, "H": 0.92, "cab": -0.2, "cab_h": 0.94, "nose": 0.08, "tail": 0.05, "expo": 3.0, "wing": 1}},
 	{"id": "efsane", "name": "EFSANE ZERO", "class": "S", "price": 180000,
 		"desc": "Elektrikli hiper otomobil tarzı. Anında tork, olağanüstü tutuş.",
 		"stats": {"top": 88.0, "power": 9400.0, "grip": 1.2, "steer": 1.05, "nitro": 1.25, "mass": 1400.0},
@@ -46,6 +58,17 @@ const RIMS := [
 	{"name": "KIRMIZI", "color": Color(0.85, 0.08, 0.1)},
 ]
 const WINGS := ["YOK", "KÜÇÜK", "BÜYÜK"]
+## 3.3: kaplamalar ve kaplama renkleri (car_paint.gdshader livery)
+const LIVERIES := ["YOK", "ÇİFT ŞERİT", "YAN ŞERİT", "İKİ RENK", "ALEV", "KARBON KAPUT"]
+const LIVERY_COLORS := [
+	{"name": "BEYAZ", "color": Color(0.92, 0.93, 0.95)},
+	{"name": "SİYAH", "color": Color(0.03, 0.035, 0.04)},
+	{"name": "ALTIN", "color": Color(0.95, 0.7, 0.2)},
+	{"name": "KIRMIZI", "color": Color(0.85, 0.06, 0.08)},
+	{"name": "MAVİ", "color": Color(0.1, 0.35, 0.95)},
+	{"name": "NEON YEŞİL", "color": Color(0.3, 1.0, 0.2)},
+	{"name": "TURUNCU", "color": Color(1.0, 0.45, 0.05)},
+]
 const NEONS := [
 	{"name": "YOK", "color": Color(0, 0, 0, 0)},
 	{"name": "MAVİ", "color": Color(0.2, 0.6, 1.0)},

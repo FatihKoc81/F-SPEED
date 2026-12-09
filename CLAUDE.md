@@ -149,6 +149,11 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   screen "TEKRARI İZLE" plays the last 40 s with TV shots (trackside zoom, low chase, helicopter, front bumper), tap / A skips.
   Daily tasks (`GameState.DAILY_POOL`, 3 per day seeded by date: win, near misses, km, drift score, radar speed, ghost, elimination
   place, escape), shown top right on the menu, paid on the result screen (`check_daily`). Validation covers replay, daily, music.
+- 3.3.0: 4th track HAVALİMANI (`theme: airport`, `runway_x`): parallel runway with edge/taxi/threshold/approach lights, five parked
+  airliners (fuselage, wings, livery tail, lit windows, nav lights), lit hangars, control tower (`TrackThemes.build_airport`); city
+  buildings kept out of the airport strip. 3 new original cars (TOZ RALLİ C, YILDIRIM D B, TİTAN GT A → 10 cars). Liveries in
+  `car_paint.gdshader` (`livery` 1 twin stripes, 2 side stripe, 3 two-tone, 4 flames, 5 carbon hood; `livery_color`, `body_box` from the
+  body sections), garage KAPLAMA + KAPLAMA RENGİ (`CarCatalog.LIVERIES`, `LIVERY_COLORS`); rivals get random liveries.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

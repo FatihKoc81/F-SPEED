@@ -301,6 +301,16 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	chrome.metallic = 1.0
 	chrome.roughness = 0.12
 
+	# 3.3 kaplama: gövde kutusu kesitlerden
+	var bb := Vector4(0.0, 99.0, -99.0, 0.0)
+	for sec in body_secs:
+		bb.x = maxf(bb.x, sec[1])
+		bb.y = minf(bb.y, sec[2])
+		bb.z = maxf(bb.z, sec[3])
+		bb.w = maxf(bb.w, absf(sec[0]))
+	paint.set_shader_parameter("body_box", bb)
+	paint.set_shader_parameter("livery", int(style.get("livery", 0)))
+	paint.set_shader_parameter("livery_color", style.get("lcolor", Color.WHITE))
 	var body_mi := MeshInstance3D.new()
 	body_mi.name = "Body"
 	var hi := GameState.quality >= 3
