@@ -184,6 +184,10 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   516 km/s, MERMİ HX with motor 3 ≈ 500. Speedometer scale 520 for X cars. Look: body Y scale ≥ 0.95 (lower bodies let the tyre tops
   poke through the fenders), low cars get a lower cabin instead; paint has finer flakes and a dark lower body (fake AO).
   Validation lap time limits scale with track length.
+- 3.9.0 (owner 2026-12-11: "çocuk oyunu gibi"): calmer, realistic palette — building windows finer (2 panes per bay, lit per
+  3-bay room, ~20-40 % lit, dim near-white light, floor bands), road lamp pools neutral (no orange wash; wet asphalt darker), muted
+  curbs and darker concrete barriers, race HUD accents greyed (timer, driver profile smaller). The APK workflow reads
+  "VALIDATION OK" from the log with a 20 min timeout (Godot hung at exit after a passing validation on the 3.8.0 run).
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

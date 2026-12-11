@@ -74,7 +74,11 @@ jobs:
       - name: Import project and validate scenes (headless race simulation)
         run: |
           godot --headless --editor --path godot --quit
-          godot --headless --fixed-fps 120 --path godot --script res://scripts/validate_scenes.gd
+          # Godot bazen doğrulama bittikten sonra kapanırken takılıyor (3.8.0'da 35 dk); sonucu çıktıdan oku
+          set +e
+          timeout 1200 godot --headless --fixed-fps 120 --path godot --script res://scripts/validate_scenes.gd 2>&1 | tee validate.log
+          set -e
+          grep -q "VALIDATION OK" validate.log
 
       - name: Export and verify Android APK
         shell: bash

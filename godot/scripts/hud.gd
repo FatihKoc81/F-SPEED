@@ -44,11 +44,11 @@ var _agg_bar: ColorRect
 var _level_label: Label
 var _draft_label: Label
 var _gear_hint: Label
-const PREC_COL := Color(0.35, 0.8, 1.0)
-const AGG_COL := Color(1.0, 0.32, 0.22)
+const PREC_COL := Color(0.55, 0.78, 0.92)
+const AGG_COL := Color(0.95, 0.46, 0.38)
 
 const ORANGE := Color(1.0, 0.38, 0.14)
-const CYAN := Color(0.43, 0.91, 1.0)
+const CYAN := Color(0.78, 0.84, 0.9)
 
 func _ready() -> void:
 	layer = 5
@@ -146,7 +146,8 @@ func _ready() -> void:
 	_feed.add_theme_constant_override("separation", 4)
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_feed)
-	var prof_card := _card(Color(1.0, 0.85, 0.3))
+	var prof_card := _card(Color(0.7, 0.72, 0.76))
+	prof_card.modulate.a = 0.85
 	# Sol üstte sıralama kartının altında (sol alttaki direksiyon simidiyle çakışmaz)
 	prof_card.position = Vector2(36, 420)
 	root.add_child(prof_card)
@@ -154,11 +155,11 @@ func _ready() -> void:
 	prof.add_theme_constant_override("separation", 2)
 	prof.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prof_card.add_child(prof)
-	_level_label = _label("SÜRÜCÜ SV 1", 20, Color(1.0, 0.85, 0.3), 900, true)
+	_level_label = _label("SÜRÜCÜ SV 1", 16, Color(0.78, 0.8, 0.84), 800, true)
 	prof.add_child(_level_label)
-	_prec_label = _label("HASSAS  0", 24, PREC_COL, 900, true)
+	_prec_label = _label("HASSAS  0", 19, PREC_COL, 800, true)
 	prof.add_child(_prec_label)
-	_agg_label = _label("AGRESİF  0", 24, AGG_COL, 900, true)
+	_agg_label = _label("AGRESİF  0", 19, AGG_COL, 800, true)
 	prof.add_child(_agg_label)
 	var bar_bg := ColorRect.new()
 	bar_bg.color = Color(1, 1, 1, 0.12)
@@ -175,7 +176,7 @@ func _ready() -> void:
 	_agg_bar.size = Vector2(0, 12)
 	_agg_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar_bg.add_child(_agg_bar)
-	_draft_label = _label("DRAFT", 40, Color(0.5, 1.0, 0.75), 900, true)
+	_draft_label = _label("DRAFT", 34, Color(0.8, 0.92, 0.86), 900, true)
 	_draft_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_draft_label.position = Vector2(-150, -400)
 	_draft_label.size = Vector2(300, 56)

@@ -11,7 +11,7 @@ uniform float lamp_spacing = 42.0;
 uniform float lamp_x = 0.4;      // lambanın yol merkezinden uzaklığı (UV.x birimi)
 uniform float road_width = 16.0;
 uniform float pool_strength = 1.0;
-uniform vec3 pool_color = vec3(1.0, 0.72, 0.42);
+uniform vec3 pool_color = vec3(1.0, 0.84, 0.66);
 
 varying vec2 wxz;
 
@@ -64,7 +64,7 @@ void fragment() {
 		float dx = (UV.x - (0.5 + side * lamp_x)) * road_width;
 		pool += exp(-(dy * dy * 0.6 + dx * dx * 0.5) / 80.0);
 	}
-	EMISSION = pool_color * (0.8 + 2.2 * pool) * pool_strength * (0.05 + min(ALBEDO.r, 0.25) * 1.1) * (1.0 + 0.7 * wet);
+	EMISSION = pool_color * (0.3 + 2.2 * pool) * pool_strength * (0.05 + min(ALBEDO.r, 0.25) * 1.1) * (1.0 - 0.35 * wet);
 	ROUGHNESS = mix(mix(0.72, 0.06, wet), 0.45, paint);
 	SPECULAR = mix(0.5, 0.65, damp);
 	METALLIC = 0.0;

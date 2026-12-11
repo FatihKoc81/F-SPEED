@@ -29,22 +29,26 @@ void fragment() {
 		ROUGHNESS = 0.92;
 	} else {
 		float u = abs(wnrm.x) > 0.5 ? wpos.z : wpos.x;
-		vec2 cell = vec2(u / 3.4, wpos.y / 3.9);
+		// 3.9: daha ince pencere ızgarası (2 cam / hücre), az ve sönük yanan, beyaza yakın ışık (çocuksu renkli kareler yerine)
+		vec2 cell = vec2(u / 1.9, wpos.y / 3.6);
 		vec2 f = fract(cell);
 		vec2 id = floor(cell);
 		vec2 aa = fwidth(cell) * 1.5;
-		float win = soft_box(f, vec2(0.22, 0.26), vec2(0.78, 0.74), aa);
-		float lit = step(0.74 - cust.y * 0.22, hash(id + cust.zw * 91.0));
+		float win = soft_box(f, vec2(0.1, 0.22), vec2(0.9, 0.82), aa);
+		vec2 room = floor(vec2(id.x / 3.0, id.y));
+		float lit = step(0.8 - cust.y * 0.2, hash(room + cust.zw * 91.0));
 		float above_ground = step(1.0, id.y);
-		vec3 warm = vec3(1.0, 0.68, 0.34);
-		vec3 cool = vec3(0.5, 0.78, 1.0);
-		vec3 wc = mix(warm, cool, step(0.62, hash(id * 1.37 + cust.zw)));
+		vec3 warm = vec3(1.0, 0.84, 0.64);
+		vec3 cool = vec3(0.78, 0.88, 1.0);
+		vec3 wc = mix(warm, cool, step(0.75, hash(room * 1.37 + cust.zw)));
 		float far = clamp(length(fwidth(cell)) * 2.0, 0.0, 1.0);
-		float glow = mix(win, 0.22, far) * lit * above_ground;
-		ALBEDO = mix(base, vec3(0.015, 0.02, 0.03), win * (1.0 - far));
-		ROUGHNESS = mix(0.86, 0.12, win * (1.0 - far));
-		METALLIC = win * 0.35 * (1.0 - far);
-		EMISSION = wc * glow * (0.5 + hash(id + 3.1) * 1.0) * 1.05;
+		float glow = mix(win, 0.2, far) * lit * above_ground;
+		ALBEDO = mix(base, vec3(0.02, 0.025, 0.035), win * (1.0 - far));
+		ROUGHNESS = mix(0.86, 0.1, win * (1.0 - far));
+		METALLIC = win * 0.45 * (1.0 - far);
+		EMISSION = wc * glow * (0.35 + hash(room + 3.1) * 0.55) * 0.75;
+		// Kat aralarında koyu döşeme bandı
+		ALBEDO *= mix(1.0, 0.6, step(0.88, f.y));
 		// Zemin katta dükkan vitrini ışığı
 		float shop = (1.0 - step(1.0, id.y)) * step(0.35, f.y) * step(f.y, 0.85);
 		EMISSION += vec3(1.0, 0.55, 0.25) * shop * step(0.55, hash(vec2(floor(u / 9.0), cust.z))) * 1.2;

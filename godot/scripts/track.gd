@@ -325,8 +325,8 @@ func _build_road() -> void:
 	_strip(-ROAD_WIDTH * 0.5, ROAD_WIDTH * 0.5, 0.012, 0.012, mat, Vector2(0, 1), "Road")
 
 func _build_curbs() -> void:
-	var red := pbr(Color(0.75, 0.06, 0.08), 0.5)
-	var white := pbr(Color(0.86, 0.87, 0.9), 0.5)
+	var red := pbr(Color(0.42, 0.05, 0.05), 0.6)
+	var white := pbr(Color(0.62, 0.63, 0.64), 0.6)
 	var n := points.size()
 	for side: float in [-1.0, 1.0]:
 		var st_r := SurfaceTool.new()
@@ -362,7 +362,7 @@ func _build_curbs() -> void:
 	_strip(-WALL_OFFSET, -ROAD_WIDTH * 0.5 - CURB_WIDTH, 0.09, 0.09, walk, Vector2(0, 1), "WalkL")
 
 func _build_walls() -> void:
-	var concrete := pbr(Color(0.34, 0.35, 0.38), 0.7)
+	var concrete := pbr(Color(0.27, 0.265, 0.26), 0.8)
 	concrete.albedo_texture = _noise_tex
 	concrete.uv1_scale = Vector3(0.2, 0.2, 1)
 	var neon_colors := [Color(1.0, 0.33, 0.12), Color(0.2, 0.85, 1.0)]
