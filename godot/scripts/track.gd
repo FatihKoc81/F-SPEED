@@ -306,6 +306,11 @@ func _build_road() -> void:
 	mat.set_shader_parameter("noise_tex", _noise_tex)
 	mat.set_shader_parameter("noise_normal", _noise_nrm)
 	mat.set_shader_parameter("lanes", float(LANES))
+	mat.set_shader_parameter("lamp_spacing", float(int(42.0 / SPACING)) * SPACING)
+	mat.set_shader_parameter("lamp_x", (WALL_OFFSET + 0.7 - 2.3) / ROAD_WIDTH)
+	mat.set_shader_parameter("road_width", ROAD_WIDTH)
+	# Gerçek nokta ışığı her lambada varsa (YÜKSEK+, Vulkan) havuz yarı güçte; yoksa tam güç
+	mat.set_shader_parameter("pool_strength", 0.55 if (GameState.quality >= 2 and not GameState.low_gpu) else 1.0)
 	_strip(-ROAD_WIDTH * 0.5, ROAD_WIDTH * 0.5, 0.012, 0.012, mat, Vector2(0, 1), "Road")
 
 func _build_curbs() -> void:

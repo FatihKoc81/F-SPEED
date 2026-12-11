@@ -59,39 +59,44 @@ func _ready() -> void:
 	add_child(root)
 
 	# Sol üst: sıra ve tur
+	var tl_card := _card(ORANGE)
+	tl_card.position = Vector2(36, 28)
+	root.add_child(tl_card)
 	var tl := VBoxContainer.new()
-	tl.position = Vector2(44, 30)
+	tl.add_theme_constant_override("separation", 0)
 	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(tl)
+	tl_card.add_child(tl)
 	var pos_row := HBoxContainer.new()
 	pos_row.add_theme_constant_override("separation", 6)
 	tl.add_child(pos_row)
-	_pos_label = _label("1", 104, Color.WHITE, 900, true)
+	_pos_label = _label("1", 80, Color.WHITE, 900, true)
 	pos_row.add_child(_pos_label)
-	_pos_total = _label("/4", 46, Color(0.75, 0.8, 0.9), 800, true)
+	_pos_total = _label("/4", 36, Color(0.75, 0.8, 0.9), 800, true)
 	_pos_total.size_flags_vertical = Control.SIZE_SHRINK_END
 	pos_row.add_child(_pos_total)
-	_lap_label = _label("TUR 1/3", 36, ORANGE, 900, true)
+	_lap_label = _label("TUR 1/3", 28, ORANGE, 900, true)
 	tl.add_child(_lap_label)
 	_board = VBoxContainer.new()
 	_board.add_theme_constant_override("separation", 2)
 	tl.add_child(_board)
 
 	# Üst orta: süreler
+	var tc_card := _card(CYAN)
+	tc_card.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	tc_card.position = Vector2(-180, 24)
+	tc_card.custom_minimum_size = Vector2(360, 0)
+	root.add_child(tc_card)
 	var tc := VBoxContainer.new()
-	tc.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	tc.position = Vector2(-200, 26)
-	tc.size = Vector2(400, 150)
-	tc.alignment = BoxContainer.ALIGNMENT_BEGIN
+	tc.add_theme_constant_override("separation", 0)
 	tc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(tc)
-	_time_label = _label("0:00.00", 58, Color.WHITE, 900, true)
+	tc_card.add_child(tc)
+	_time_label = _label("0:00.00", 50, Color.WHITE, 900, true)
 	_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tc.add_child(_time_label)
-	_lap_time_label = _label("TUR  0:00.00", 28, Color(0.8, 0.86, 0.95), 700)
+	_lap_time_label = _label("TUR  0:00.00", 23, Color(0.8, 0.86, 0.95), 700)
 	_lap_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tc.add_child(_lap_time_label)
-	_best_label = _label("EN İYİ  --:--.--", 26, CYAN, 700)
+	_best_label = _label("EN İYİ  --:--.--", 22, CYAN, 700)
 	_best_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tc.add_child(_best_label)
 
@@ -103,16 +108,23 @@ func _ready() -> void:
 	top_right.alignment = BoxContainer.ALIGNMENT_END
 	top_right.add_theme_constant_override("separation", 16)
 	root.add_child(top_right)
-	var cam_btn := _button("KAMERA", 26, Vector2(150, 84))
+	var cam_btn := _button("KAMERA", 22, Vector2(140, 72))
 	cam_btn.pressed.connect(func(): camera_pressed.emit())
 	top_right.add_child(cam_btn)
-	var pause_btn := _button("II", 34, Vector2(96, 84))
+	var pause_btn := _button("II", 30, Vector2(84, 72))
 	pause_btn.pressed.connect(func(): pause_pressed.emit())
 	top_right.add_child(pause_btn)
+	var mm_bg := Panel.new()
+	mm_bg.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	mm_bg.position = Vector2(-318, 122)
+	mm_bg.size = Vector2(270, 270)
+	mm_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mm_bg.add_theme_stylebox_override("panel", _card_style(Color(1, 1, 1, 0.0), 135))
+	root.add_child(mm_bg)
 	minimap = Minimap.new()
 	minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	minimap.position = Vector2(-330, 136)
-	minimap.size = Vector2(290, 290)
+	minimap.position = Vector2(-308, 132)
+	minimap.size = Vector2(250, 250)
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(minimap)
 
@@ -128,28 +140,29 @@ func _ready() -> void:
 	_feed = VBoxContainer.new()
 	# Sağda mini haritanın altında, NİTRO/DRİFT düğmelerinin solunda/üstünde (ekran kontrolleriyle çakışmaz)
 	_feed.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_feed.position = Vector2(-680, 430)
-	_feed.size = Vector2(480, 220)
+	_feed.position = Vector2(-860, 410)
+	_feed.size = Vector2(480, 200)
 	_feed.alignment = BoxContainer.ALIGNMENT_END
 	_feed.add_theme_constant_override("separation", 4)
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_feed)
+	var prof_card := _card(Color(1.0, 0.85, 0.3))
+	# Sol üstte sıralama kartının altında (sol alttaki direksiyon simidiyle çakışmaz)
+	prof_card.position = Vector2(36, 420)
+	root.add_child(prof_card)
 	var prof := VBoxContainer.new()
-	# Sol üstte sıralama listesinin altında (sol alttaki direksiyon simidiyle çakışmaz)
-	prof.position = Vector2(44, 440)
-	prof.size = Vector2(460, 170)
-	prof.add_theme_constant_override("separation", 4)
+	prof.add_theme_constant_override("separation", 2)
 	prof.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(prof)
-	_level_label = _label("SÜRÜCÜ SV 1", 26, Color(1.0, 0.85, 0.3), 900, true)
+	prof_card.add_child(prof)
+	_level_label = _label("SÜRÜCÜ SV 1", 20, Color(1.0, 0.85, 0.3), 900, true)
 	prof.add_child(_level_label)
-	_prec_label = _label("HASSAS  0", 30, PREC_COL, 900, true)
+	_prec_label = _label("HASSAS  0", 24, PREC_COL, 900, true)
 	prof.add_child(_prec_label)
-	_agg_label = _label("AGRESİF  0", 30, AGG_COL, 900, true)
+	_agg_label = _label("AGRESİF  0", 24, AGG_COL, 900, true)
 	prof.add_child(_agg_label)
 	var bar_bg := ColorRect.new()
 	bar_bg.color = Color(1, 1, 1, 0.12)
-	bar_bg.custom_minimum_size = Vector2(420, 12)
+	bar_bg.custom_minimum_size = Vector2(320, 8)
 	bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prof.add_child(bar_bg)
 	_prec_bar = ColorRect.new()
@@ -212,6 +225,27 @@ func _ready() -> void:
 	_result_panel = _make_panel("YARIŞ BİTTİ", [["TEKRAR YARIŞ", func(): restart_pressed.emit()], ["TEKRARI İZLE", func(): replay_pressed.emit()], ["ANA MENÜ", func(): menu_pressed.emit()]])
 	root.add_child(_result_panel)
 
+## Yarı saydam koyu kart (sol kenarda renkli ince şerit): modern yarış HUD'u
+static func _card_style(accent: Color, radius := 16) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.015, 0.02, 0.04, 0.58)
+	sb.set_corner_radius_all(radius)
+	sb.border_color = accent
+	sb.border_width_left = 4 if accent.a > 0.0 else 0
+	sb.shadow_color = Color(0, 0, 0, 0.25)
+	sb.shadow_size = 8
+	sb.content_margin_left = 22
+	sb.content_margin_right = 22
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 12
+	return sb
+
+func _card(accent: Color) -> PanelContainer:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _card_style(accent))
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pc
+
 func _label(text: String, size_px: int, color: Color, weight := 800, italic := false) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -220,8 +254,8 @@ func _label(text: String, size_px: int, color: Color, weight := 800, italic := f
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
 	l.add_theme_constant_override("shadow_offset_x", 0)
-	l.add_theme_constant_override("shadow_offset_y", 4)
-	l.add_theme_constant_override("shadow_outline_size", 10)
+	l.add_theme_constant_override("shadow_offset_y", 2)
+	l.add_theme_constant_override("shadow_outline_size", 6)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
@@ -368,10 +402,10 @@ func set_points(prec: int, agg: int) -> void:
 	_prec_label.text = "HASSAS  %d" % prec
 	_agg_label.text = "AGRESİF  %d" % agg
 	var tot := maxf(float(prec + agg), 1.0)
-	var w := 420.0 * clampf(float(prec + agg) / 3000.0, 0.05, 1.0) if prec + agg > 0 else 0.0
-	_prec_bar.size = Vector2(w * prec / tot, 12)
+	var w := 320.0 * clampf(float(prec + agg) / 3000.0, 0.05, 1.0) if prec + agg > 0 else 0.0
+	_prec_bar.size = Vector2(w * prec / tot, 8)
 	_agg_bar.position = Vector2(w * prec / tot, 0)
-	_agg_bar.size = Vector2(w * agg / tot, 12)
+	_agg_bar.size = Vector2(w * agg / tot, 8)
 
 func show_pause(on: bool) -> void:
 	_pause_panel.visible = on
@@ -459,7 +493,7 @@ func standings() -> Array:
 
 func _update_board(order: Array) -> void:
 	while _board.get_child_count() < order.size():
-		_board.add_child(_label("", 26, Color.WHITE, 700))
+		_board.add_child(_label("", 22, Color.WHITE, 700))
 	for i in order.size():
 		var c: RaceCar = order[i]
 		var l: Label = _board.get_child(i)

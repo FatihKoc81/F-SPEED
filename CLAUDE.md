@@ -168,6 +168,12 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   rounded shoulders, 0.74 r rim with barrel and lip, 5 twin spokes, hub/cap, larger disc and red caliper. Arch liners sized under
   the fender, nose lowering softened, cabin clamped inside the body (no glass overhang on cab-back bodies). Checked with
   `tools/car_studio.gd` and a race screenshot (xvfb, compatibility renderer); not seen on a device.
+- 3.7.0 (owner 2026-12-11: "gaz kolu sağa çok yakın, az sola al", "çok çirkin, aşırı geliştir"): touch controls redrawn (glass
+  pedals with fill + chevrons, round NİTRO/DRİFT, slim wheel with turn arc); pedals sit 150 px (×h/1080) from the right edge.
+  HUD in translucent cards with an accent stripe (`RaceHUD._card`): position/board, timer, driver profile, minimap; smaller fonts,
+  point feed moved left of the buttons. Road shader: realistic asphalt albedo (~8-16 %), aggregate, repair patches, darker tyre
+  tracks per lane, and baked sodium lamp pools (`EMISSION`, lamps every 42 m alternating sides, `pool_strength` 1.0 without
+  per-lamp lights / 0.55 with them) so the road is lit on every device (it was nearly black: lights every 84-168 m).
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

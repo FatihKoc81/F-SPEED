@@ -6,6 +6,12 @@ uniform sampler2D noise_normal : hint_normal, filter_linear_mipmap, repeat_enabl
 uniform float lanes = 4.0;
 uniform float dash_length = 12.0;
 uniform float rain_wet = 0.0; // yağmurda tüm yol ıslak ve aynalı
+// 3.7: sokak lambası ışık havuzları (ışık maliyeti yok): lambalar her lamp_spacing metrede, sırayla sağ/sol
+uniform float lamp_spacing = 42.0;
+uniform float lamp_x = 0.4;      // lambanın yol merkezinden uzaklığı (UV.x birimi)
+uniform float road_width = 16.0;
+uniform float pool_strength = 1.0;
+uniform vec3 pool_color = vec3(1.0, 0.72, 0.42);
 
 varying vec2 wxz;
 
@@ -23,7 +29,18 @@ void fragment() {
 	float coarse = texture(noise_tex, wxz * 0.035).r;
 	float fine = texture(noise_tex, wxz * 0.55).r;
 	float grain = texture(noise_tex, wxz * 2.7).r;
-	vec3 asphalt = mix(vec3(0.030, 0.032, 0.038), vec3(0.085, 0.088, 0.096), fine * 0.65 + coarse * 0.2 + grain * 0.15);
+	// 3.7: gerçek asfalt yansıtması (~%8-16): taş agregası, onarım yamaları, şeritlerde lastik izi
+	vec3 asphalt = mix(vec3(0.058, 0.060, 0.066), vec3(0.150, 0.152, 0.160), fine * 0.6 + coarse * 0.22 + grain * 0.18);
+	float stones = smoothstep(0.78, 0.92, texture(noise_tex, wxz * 6.3 + vec2(3.1, 9.7)).r);
+	asphalt += vec3(0.06) * stones;
+	float patch_n = texture(noise_tex, floor(wxz / vec2(4.0, 7.0)) * 0.137 + vec2(0.31, 0.77)).r;
+	float repair = step(0.83, patch_n);
+	asphalt = mix(asphalt, asphalt * 0.62 + vec3(0.012), repair);
+	float lane_w = 1.0 / lanes;
+	float lx = fract(UV.x / lane_w) * lane_w;
+	float tracks = 1.0 - smoothstep(0.0, 0.022, abs(lx - lane_w * 0.28)) * 1.0;
+	tracks = max(tracks, 1.0 - smoothstep(0.0, 0.022, abs(lx - lane_w * 0.72)));
+	asphalt *= 1.0 - 0.28 * tracks * (0.6 + 0.4 * coarse);
 
 	float edge = line_mask(UV.x, 0.03, 0.005) + line_mask(UV.x, 0.97, 0.005);
 	float dash = step(fract(UV.y / dash_length), 0.42);
@@ -38,6 +55,16 @@ void fragment() {
 	float damp = 0.35 + 0.65 * wet;
 
 	ALBEDO = mix(asphalt * (1.0 - wet * 0.45), vec3(0.88, 0.88, 0.84), paint);
+	float pool = 0.0;
+	float kf = floor(UV.y / lamp_spacing);
+	for (float j = 0.0; j < 2.0; j += 1.0) {
+		float k = kf + j;
+		float side = mod(k, 2.0) < 0.5 ? 1.0 : -1.0;
+		float dy = UV.y - k * lamp_spacing;
+		float dx = (UV.x - (0.5 + side * lamp_x)) * road_width;
+		pool += exp(-(dy * dy * 0.6 + dx * dx * 0.5) / 80.0);
+	}
+	EMISSION = pool_color * (0.8 + 2.2 * pool) * pool_strength * (0.05 + min(ALBEDO.r, 0.25) * 1.1) * (1.0 + 0.7 * wet);
 	ROUGHNESS = mix(mix(0.72, 0.06, wet), 0.45, paint);
 	SPECULAR = mix(0.5, 0.65, damp);
 	METALLIC = 0.0;
