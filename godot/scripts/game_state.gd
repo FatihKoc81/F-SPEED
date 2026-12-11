@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 36
-const VERSION_NAME := "3.9.1"
+const VERSION_CODE := 37
+const VERSION_NAME := "3.9.2"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -88,7 +88,7 @@ var control: int = CONTROL_PAD
 var steer_sens: int = 1
 ## Sürüş yardımı: 0 kapalı, 1 orta, 2 yüksek (varsayılan yüksek; sahip: "yolda tutamıyorum")
 var assist: int = 2
-const STEER_SENS := [0.7, 0.85, 1.0]
+const STEER_SENS := [0.55, 0.7, 0.85]
 var _tilt_zero := 0.0
 ## Jiroskop yönü ters mi (telefona göre değişebilir; menüden seçilir)
 var tilt_invert := false
@@ -103,7 +103,7 @@ const GEARBOX_AUTO := 0
 const GEARBOX_MANUAL := 1
 var gearbox: int = GEARBOX_AUTO
 ## Son kullanılan kamera (varsayılan ARAÇ İÇİ: kask kamerası)
-var camera_mode: int = 3
+var camera_mode: int = 0
 var xp: int = 0
 var prec_total: int = 0
 var agg_total: int = 0
@@ -793,7 +793,10 @@ func load_data() -> void:
 		car_id = CarCatalog.CARS[0]["id"]
 	steer_sens = int(cfg.get_value("settings", "steer_sens", 1))
 	gearbox = int(cfg.get_value("settings", "gearbox", GEARBOX_AUTO))
-	camera_mode = int(cfg.get_value("settings", "camera", 3))
+	camera_mode = int(cfg.get_value("settings", "camera", 0))
+	if not bool(cfg.get_value("settings", "cam_chase", false)):
+		# 3.9.2 (sahip: "oyunda araba yok, tuhaf şeyler var"): araç içi kamerada araba görünmüyordu → arkadan takip
+		camera_mode = 0
 	xp = int(cfg.get_value("driver", "xp", 0))
 	prec_total = int(cfg.get_value("driver", "prec", 0))
 	agg_total = int(cfg.get_value("driver", "agg", 0))
@@ -823,6 +826,7 @@ func save_data() -> void:
 	cfg.set_value("settings", "quality", quality)
 	cfg.set_value("settings", "control", control)
 	cfg.set_value("settings", "touch_back", true)
+	cfg.set_value("settings", "cam_chase", true)
 	cfg.set_value("settings", "assist", assist)
 	cfg.set_value("settings", "tilt_invert", tilt_invert)
 	cfg.set_value("settings", "weather", weather)

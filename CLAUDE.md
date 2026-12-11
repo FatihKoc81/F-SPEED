@@ -191,6 +191,10 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
 - 3.9.1 (owner 2026-12-11: "BMW M5, Mustang falan olsun" — real brands/models are not used): original AKINCI 4S, a German-style
   four-door super sedan (class A); body keys `cab_len` (cabin length factor) and `doors` (4 = three seams, two handles per side).
   The muscle-car archetype already exists as BOĞA V8.
+- 3.9.2 (owner 2026-12-11: "araba yok oyunda, tuhaf şeyler var", "çok hızlı yön değiştiriyor"): the default cockpit camera showed
+  only crude interior boxes and never the car → default camera is YAKIN chase (mode 0), saves reset once (`cam_chase`). Player
+  steering calmer: rate 1.7/3.2 rad/s (AI keeps 3/5), curve ^1.6, HASSASİYET 0.55/0.7/0.85, yaw assist 0.3. Screenshots now also in
+  the real Mobile renderer: `apt-get install mesa-vulkan-drivers`, then `--rendering-driver vulkan --rendering-method mobile` (SHOT_Q=1).
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

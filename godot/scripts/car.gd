@@ -505,13 +505,16 @@ func _physics_process(delta: float) -> void:
 	if in_handbrake:
 		max_steer = maxf(max_steer, 0.42)
 	# Oyuncu: hafif eğri (küçük çevirmede az) ve hassasiyet ayarı; sürüş yardımı (sahip 2026-11-29: "yolda tutamıyorum")
-	var s_in := signf(in_steer) * pow(absf(in_steer), 1.4) * GameState.steer_scale()
+	var s_in := signf(in_steer) * pow(absf(in_steer), 1.6) * GameState.steer_scale()
 	if is_ai or autopilot:
 		s_in = in_steer
 	else:
 		s_in = _driving_assist(s_in)
 	var target := -s_in * max_steer
-	steer_angle = move_toward(steer_angle, target, delta * (3.0 if absf(target) > absf(steer_angle) else 5.0))
+	# 3.9.2 (sahip: "çok hızlı yön değiştiriyor"): oyuncuda direksiyon daha yavaş döner
+	var rate_in := 3.0 if (is_ai or autopilot) else 1.7
+	var rate_out := 5.0 if (is_ai or autopilot) else 3.2
+	steer_angle = move_toward(steer_angle, target, delta * (rate_in if absf(target) > absf(steer_angle) else rate_out))
 	steering = steer_angle
 	var sw = visual.get("steering_wheel")
 	if sw:
@@ -571,7 +574,7 @@ func _physics_process(delta: float) -> void:
 		apply_central_force(-b.x * lateral_speed * mass * assist * clampf(speed / 12.0, 0.2, 1.0) * 0.5)
 		apply_central_force(-b.y * speed * speed * 2.2)
 		# Virajda dönüşü destekleyen hafif yaw momenti
-		var yaw := -s_in * clampf(speed / 25.0, 0.0, 1.0) * mass * (1.6 if in_handbrake else (0.9 if is_ai or autopilot else 0.45))
+		var yaw := -s_in * clampf(speed / 25.0, 0.0, 1.0) * mass * (1.6 if in_handbrake else (0.9 if is_ai or autopilot else 0.3))
 		apply_torque(b.y * yaw * signf(forward_speed + 0.01))
 		# Oyuncu: savrulmayı önleyen dönme sönümü (drift/el freni hariç)
 		if player_drive and not in_handbrake and GameState.assist > 0:
