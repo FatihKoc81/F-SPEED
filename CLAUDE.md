@@ -174,6 +174,9 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   point feed moved left of the buttons. Road shader: realistic asphalt albedo (~8-16 %), aggregate, repair patches, darker tyre
   tracks per lane, and baked sodium lamp pools (`EMISSION`, lamps every 42 m alternating sides, `pool_strength` 1.0 without
   per-lamp lights / 0.55 with them) so the road is lit on every device (it was nearly black: lights every 84-168 m).
+- 3.7.1 (owner 2026-12-11 on the phone: "oyun kolu menüde çalışıyor, yarışta hiç çalışmıyor"): race actions also match keys by
+  `keycode` (Android pads that send key events leave `physical_keycode` empty; the menu's ui_* actions use keycode) and copy the
+  ui_up/down/left/right/accept pad events (except D-pad ▲▼, gears). Cause not confirmed on the device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

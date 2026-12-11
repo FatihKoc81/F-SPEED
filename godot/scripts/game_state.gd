@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 32
-const VERSION_NAME := "3.7.0"
+const VERSION_CODE := 33
+const VERSION_NAME := "3.7.1"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -896,6 +896,15 @@ func _setup_input() -> void:
 	_bind_extra_axis("brake", JOY_AXIS_RIGHT_Y, 1.0)
 	_bind_extra_axis("steer_left", JOY_AXIS_RIGHT_X, -1.0)
 	_bind_extra_axis("steer_right", JOY_AXIS_RIGHT_X, 1.0)
+	# Menüde çalışan her yön/onay girdisi yarışta da çalışsın: ui_* eylemlerinin kol olaylarını kopyala
+	for pair in [["ui_up", "throttle"], ["ui_down", "brake"], ["ui_left", "steer_left"], ["ui_right", "steer_right"], ["ui_accept", "throttle"]]:
+		for e in InputMap.action_get_events(pair[0]):
+			if e is InputEventKey and (e as InputEventKey).keycode == KEY_SPACE:
+				continue
+			if e is InputEventJoypadButton and (e as InputEventJoypadButton).button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+				continue  # D-pad ▲▼ manuel vites için
+			if not InputMap.action_has_event(pair[1], e):
+				InputMap.action_add_event(pair[1], e)
 
 func _bind(action: String, keys: Array, buttons: Array, trigger_axis: int, stick_axis: int = -1, stick_dir: float = 0.0) -> void:
 	if InputMap.has_action(action):
@@ -905,6 +914,11 @@ func _bind(action: String, keys: Array, buttons: Array, trigger_axis: int, stick
 		var ev := InputEventKey.new()
 		ev.physical_keycode = k
 		InputMap.action_add_event(action, ev)
+		# Android: bazı Bluetooth kollar tuş olayı gönderir ve physical_keycode boş gelir (sahip 2026-12-11 telefonda
+		# "menüde çalışıyor, yarışta çalışmıyor": menünün ui_* eylemleri keycode ile eşleşiyordu) → keycode ile de eşle
+		var ek := InputEventKey.new()
+		ek.keycode = k
+		InputMap.action_add_event(action, ek)
 	# device = -1: HER kol (sahip 2026-11-29 TCL Google TV'de "kol çalışmıyor": TV kumandası 0 numaralı cihaz olunca
 	# Bluetooth kol başka numara alıyor, yalnız 0'a bağlı tuşlar onu duymuyordu)
 	for b in buttons:
