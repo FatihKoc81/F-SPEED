@@ -195,6 +195,15 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   only crude interior boxes and never the car → default camera is YAKIN chase (mode 0), saves reset once (`cam_chase`). Player
   steering calmer: rate 1.7/3.2 rad/s (AI keeps 3/5), curve ^1.6, HASSASİYET 0.55/0.7/0.85, yaw assist 0.3. Screenshots now also in
   the real Mobile renderer: `apt-get install mesa-vulkan-drivers`, then `--rendering-driver vulkan --rendering-method mobile` (SHOT_Q=1).
+- 4.0.0 (owner 2026-12-12: "gaza basar basmaz 300 yapıyor, yavaş yavaş hızlansın", "arabalar araba gibi değil"): power-limited
+  drivetrain in `RaceCar` — stats `kw` per car; drive force = min(launch grip, P·torque/v) per traction wheel (VehicleBody3D
+  applies engine_force to EACH traction wheel), 14 % driveline loss, auto gears scaled to the car's top speed with hysteresis
+  and a 0.24 s shift cut; default area damping replaced by air drag k·v² (k solved from kW and top speed) + rolling resistance;
+  nitro = power × 1.4-1.65. `tools/accel_test.gd` (CAR, NITRO=1): KIVILCIM 0-100 5.8 s, AKINCI 4.5 s / 0-200 12 s,
+  ŞİMŞEK X9 3.0 s / 0-300 10.7 s (was 3.6 s). Look: cabin uses `shaders/car_glass.gdshader` (windshield, side and rear glass
+  with body-colour A/B/C pillars, black trims; B pillar on 4-door), roof panel no longer covers the glass, wider greenhouse,
+  slimmer hips, larger rims (low-profile tyres), smaller grille. Headless screenshots: Godot 4.3 from GitHub releases;
+  `scripts/screenshot.gd` fails to compile under --script (GameState in title_screen.gd), use a minimal race script.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

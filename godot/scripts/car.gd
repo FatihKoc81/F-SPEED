@@ -15,6 +15,12 @@ const ENGINE_FORCE := 6800.0
 const NITRO_FORCE := 3800.0
 const BRAKE_FORCE := 32.0
 const GEAR_SPEEDS := [0.0, 14.0, 25.0, 36.0, 48.0, 61.0, 999.0]
+## 4.0 gerçekçi aktarma (sahip 2026-12-12: "gaza basar basmaz 300 yapıyor, yavaş yavaş hızlansın"):
+## itiş = min(lastik tutuşu, motor gücü / hız) × tork eğrisi; vites geçişinde kısa güç kesintisi;
+## direnç = hava (k·v², k son hızdan hesaplanır) + yuvarlanma. Varsayılan alan sönümü kapalı.
+const GEAR_FRACS := [0.0, 0.24, 0.39, 0.53, 0.67, 0.83]
+const CRR := 0.014
+const SHIFT_TIME := 0.24
 
 @export var is_ai := false
 @export var driver_name := "SEN"
@@ -37,6 +43,13 @@ var nitro_top := NITRO_TOP
 var engine_force_max := ENGINE_FORCE
 var nitro_force := NITRO_FORCE
 var aero := 1.0
+var power_w := 250000.0
+var drag_k := 0.4
+var a_grip := 8.6
+var nitro_mult := 1.5
+var gear_speeds: Array = GEAR_SPEEDS.duplicate()
+var _shift_t := 0.0
+var _last_gear := 1
 var nitro_tank := 1.0
 var grip_mult := 1.0
 var steer_mult := 1.0
@@ -121,6 +134,9 @@ func setup(p_track: Track, color: Color, ai: bool, name_text: String, spec: Dict
 		mass = stats["mass"]
 		aero = stats.get("aero", 1.0)
 		nitro_tank = stats.get("tank", 1.0)
+		power_w = stats.get("kw", 250.0) * 1000.0
+		nitro_mult = clampf(1.0 + 0.5 * stats["nitro"], 1.4, 1.65)
+		nitro_top = top_speed * pow(nitro_mult, 1.0 / 3.0)
 
 func _ready() -> void:
 	if car_spec.is_empty():
@@ -132,11 +148,15 @@ func _ready() -> void:
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, -0.12, 0.05)
 	angular_damp = 1.2
-	linear_damp = 0.02
-	if aero < 1.0:
-		# X sınıfı: varsayılan alan sönümü (0,1) yerine düşük sönüm, yoksa 400 km/s üstüne çıkılamaz
-		linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
-		linear_damp = 0.12 * aero
+	# 4.0: sönüm yerine gerçek direnç (hava + yuvarlanma); hava katsayısı, güç bu hızda dirence eşit olacak şekilde
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	linear_damp = 0.0
+	power_w *= 0.86  # aktarma kaybı (tekerdeki güç)
+	drag_k = maxf(0.05, (power_w * 1.03 / top_speed - CRR * mass * 9.81) / (top_speed * top_speed))
+	# Kalkış tutuşu: sokak lastiği ~0,65 g, güçlü dört çekerler ~0,9-1,1 g
+	a_grip = 9.81 * clampf(0.62 * grip_mult + 0.5 * (power_w / 0.86 / mass / 1000.0 - 0.15), 0.6, 1.12)
+	for i in range(1, 6):
+		gear_speeds[i] = top_speed * GEAR_FRACS[i]
 	continuous_cd = true
 	contact_monitor = true
 	max_contacts_reported = 4
@@ -425,7 +445,7 @@ func is_manual() -> bool:
 
 ## Vitesin üst hızı (m/s); 6. vites nitro tepe hızına kadar
 func gear_top(g: int) -> float:
-	return GEAR_SPEEDS[g] if g < 6 else nitro_top
+	return gear_speeds[g] if g < 6 else nitro_top
 
 func rpm_frac() -> float:
 	return clampf(absf(forward_speed) / gear_top(gear), 0.0, 1.05)
@@ -526,13 +546,32 @@ func _physics_process(delta: float) -> void:
 	else:
 		nitro = minf(1.0, nitro + delta * (0.035 + drift_amount * 0.22))
 	# Motor / fren / geri vites
-	var top := (nitro_top if nitro_active else top_speed) + draft * 4.0
-	var power := engine_force_max * clampf(1.15 - pow(maxf(forward_speed, 0.0) / top, 2.2), 0.0, 1.15)
-	power *= 1.0 + draft * 0.22
+	# 4.0: güç sınırlı itiş. Düşük hızda lastik tutuşu, sonra güç/hız; vitesin başında tork düşük, ortasında tam.
+	var v := maxf(forward_speed, 0.0)
+	var p_eff := power_w * (nitro_mult if nitro_active else 1.0)
+	var cur_g := gear_sel if is_manual() else gear
+	if cur_g != _last_gear:
+		if cur_g > _last_gear and v > 3.0:
+			_shift_t = SHIFT_TIME
+		_last_gear = cur_g
+	_shift_t = maxf(0.0, _shift_t - delta)
+	var g_lo: float = gear_speeds[cur_g - 1]
+	var g_hi: float = gear_top(cur_g)
+	var band := clampf((v - g_lo) / maxf(g_hi - g_lo, 1.0), 0.0, 1.0)
+	var tq := lerpf(0.78, 1.0, smoothstep(0.0, 0.5, band)) if cur_g > 1 else 1.0
+	var power := minf(mass * a_grip, p_eff * tq / maxf(v, 2.5))
+	if _shift_t > 0.0:
+		power *= 0.15
+	# Tek tekerleğe uygulanır: VehicleBody3D her çekiş tekerine engine_force'u ayrı uygular
+	var n_trac := 0
+	for w in wheels:
+		if w.use_as_traction:
+			n_trac += 1
+	power /= maxf(n_trac, 1)
 	_limiter = false
 	if is_manual():
 		# Manuel: devir sınırında motor kesilir, düşük devirde güç düşer, yüksek devirde küçük bonus
-		var lo_f: float = GEAR_SPEEDS[gear_sel - 1] / gear_top(gear_sel)
+		var lo_f: float = gear_speeds[gear_sel - 1] / gear_top(gear_sel)
 		var rf := rpm_frac()
 		if rf >= 0.995:
 			power = 0.0
@@ -546,11 +585,9 @@ func _physics_process(delta: float) -> void:
 	if in_brake > 0.1 and forward_speed > 1.5:
 		br = BRAKE_FORCE * in_brake
 	elif in_brake > 0.1:
-		ef = -2800.0 * in_brake if forward_speed > -14.0 else 0.0
+		ef = -mass * 2.4 / 2.0 * in_brake if forward_speed > -12.0 else 0.0
 	if in_throttle > 0.05:
 		ef = power * in_throttle
-		if nitro_active and not _limiter:
-			ef += nitro_force
 		if forward_speed < -1.0:
 			br = BRAKE_FORCE * 0.6
 	elif in_brake <= 0.1:
@@ -579,7 +616,12 @@ func _physics_process(delta: float) -> void:
 		# Oyuncu: savrulmayı önleyen dönme sönümü (drift/el freni hariç)
 		if player_drive and not in_handbrake and GameState.assist > 0:
 			apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 0.55 * GameState.assist * clampf(speed / 20.0, 0.0, 1.0))
-	apply_central_force(-vel * speed * 0.34 * aero * (1.0 - 0.3 * draft))
+	# Hava direnci (draft'ta %30 az) + yuvarlanma direnci
+	var resist := drag_k * speed * speed * (1.0 - 0.3 * draft)
+	if on_ground and speed > 0.3:
+		resist += CRR * mass * 9.81
+	if speed > 0.05:
+		apply_central_force(-vel / speed * resist)
 	_update_audio_state(delta)
 	_recover(delta)
 
@@ -591,12 +633,15 @@ func _grounded() -> bool:
 
 func _update_audio_state(delta: float) -> void:
 	var s := absf(forward_speed)
-	var g := 1
-	while g < GEAR_SPEEDS.size() - 1 and s > GEAR_SPEEDS[g]:
+	# Otomatik vites, histerezisli (vites geçişindeki kısa güç kesintisi vitesi geri düşürmesin)
+	var g := clampi(gear, 1, 6)
+	while g < 6 and s > gear_speeds[g]:
 		g += 1
-	gear = clampi(g, 1, 6)
-	var lo: float = GEAR_SPEEDS[gear - 1]
-	var hi: float = GEAR_SPEEDS[gear] if gear < 6 else nitro_top
+	while g > 1 and s < gear_speeds[g - 1] * 0.86:
+		g -= 1
+	gear = g
+	var lo: float = gear_speeds[gear - 1]
+	var hi: float = gear_speeds[gear] if gear < 6 else nitro_top
 	var f := clampf((s - lo) / maxf(hi - lo, 1.0), 0.0, 1.0)
 	var target_rpm := 1500.0 + f * 5800.0 if s > 1.0 else 900.0 + in_throttle * 5200.0
 	if is_manual():

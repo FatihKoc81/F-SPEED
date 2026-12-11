@@ -7,29 +7,29 @@ extends RefCounted
 ## Gerçek oranlar (2.2.0): çamurluk kavisleri tekerleğin üstünde (lastik ~%85 görünür), ön/arka çamurluk tümsekleri,
 ## geniş arka iz. Yarış içinde gövde görseli 5 cm aşağıda (VISUAL_DROP); tekerlek merkezi gövdeye göre ~0,29 m.
 const BODY := [
-	[2.31, 0.62, 0.22, 0.45],
-	[2.24, 0.80, 0.14, 0.51],
-	[2.08, 0.92, 0.12, 0.55],
-	[1.88, 1.00, 0.16, 0.64],
-	[1.70, 1.05, 0.50, 0.71],
-	[1.52, 1.075, 0.64, 0.745],
-	[1.38, 1.08, 0.67, 0.75],
-	[1.24, 1.07, 0.645, 0.75],
-	[1.06, 1.03, 0.495, 0.745],
-	[0.88, 0.98, 0.14, 0.74],
-	[0.50, 0.95, 0.12, 0.745],
-	[0.00, 0.94, 0.12, 0.755],
-	[-0.50, 0.96, 0.12, 0.77],
-	[-0.86, 1.01, 0.14, 0.79],
-	[-1.03, 1.06, 0.50, 0.81],
-	[-1.19, 1.095, 0.645, 0.82],
-	[-1.33, 1.10, 0.67, 0.825],
-	[-1.47, 1.095, 0.645, 0.825],
-	[-1.64, 1.06, 0.49, 0.82],
-	[-1.86, 1.01, 0.18, 0.80],
-	[-2.06, 0.95, 0.17, 0.78],
-	[-2.20, 0.88, 0.21, 0.74],
-	[-2.29, 0.78, 0.29, 0.68],
+	[2.31, 0.620, 0.22, 0.450],
+	[2.24, 0.800, 0.14, 0.510],
+	[2.08, 0.920, 0.12, 0.550],
+	[1.88, 0.992, 0.16, 0.640],
+	[1.70, 1.022, 0.50, 0.710],
+	[1.52, 1.037, 0.64, 0.745],
+	[1.38, 1.040, 0.67, 0.750],
+	[1.24, 1.034, 0.65, 0.750],
+	[1.06, 1.010, 0.49, 0.745],
+	[0.88, 0.980, 0.14, 0.740],
+	[0.50, 0.950, 0.12, 0.745],
+	[0.00, 0.940, 0.12, 0.755],
+	[-0.50, 0.960, 0.12, 0.770],
+	[-0.86, 0.998, 0.14, 0.790],
+	[-1.03, 1.028, 0.50, 0.810],
+	[-1.19, 1.049, 0.65, 0.820],
+	[-1.33, 1.052, 0.67, 0.825],
+	[-1.47, 1.049, 0.65, 0.825],
+	[-1.64, 1.028, 0.49, 0.820],
+	[-1.86, 0.998, 0.18, 0.800],
+	[-2.06, 0.950, 0.17, 0.780],
+	[-2.20, 0.880, 0.21, 0.740],
+	[-2.29, 0.780, 0.29, 0.680],
 ]
 # z, yarı genişlik, taban, tavan
 const CABIN := [
@@ -334,7 +334,7 @@ static func cabin_sections(body: Dictionary) -> Array:
 		if z < z_min:
 			continue
 		var b := _section_at(bs, z)
-		out.append([z, minf(sec[1] * 0.86, b[0] * 0.8), sec[2], sec[2] + (sec[3] - sec[2]) * ch * 0.94])
+		out.append([z, minf(sec[1] * 0.92, b[0] * 0.85), sec[2], sec[2] + (sec[3] - sec[2]) * ch * 0.94])
 	return out
 
 ## body: CarCatalog gövdesi (boşsa temel coupe). style: {wing 0/1/2, neon Color (a=0 yok)}.
@@ -381,11 +381,19 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	var cabin := MeshInstance3D.new()
 	cabin.name = "Cabin"
 	cabin.mesh = _loft(cab_secs, 32 if hi else 20, 3.0, true)
-	cabin.material_override = glass
+	# 4.0: camlar ve gövde renginde sütunlar tek gölgelendiricide (UV.y = z)
+	var gm := ShaderMaterial.new()
+	gm.shader = load("res://shaders/car_glass.gdshader")
+	gm.set_shader_parameter("paint_color", color)
+	gm.set_shader_parameter("z_front", cab_secs[0][0])
+	gm.set_shader_parameter("z_rear", cab_secs[cab_secs.size() - 1][0])
+	gm.set_shader_parameter("doors", float(body.get("doors", 2)))
+	cabin.material_override = gm
 	root.add_child(cabin)
 	# Gövde renginde tavan paneli (A/C sütunları hissi)
 	var roof_secs := []
-	for sec in cab_secs.slice(1, 8):
+	# 4.0: tavan paneli yalnız ön cam ile arka cam arası (camları örtmesin)
+	for sec in cab_secs.slice(2, maxi(cab_secs.size() - 2, 4)):
 		roof_secs.append([sec[0] - 0.03, sec[1] * 0.9, sec[3] - 0.07, sec[3] + 0.012])
 	var roof := MeshInstance3D.new()
 	roof.mesh = _loft(roof_secs, 16, 3.0, true)
@@ -449,7 +457,7 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	_patch(root, body_secs, ex, front[0] - 0.42, front[0] - 0.1, 0.69, 0.72, drl, 0.008)
 	# Ön yüz (düz burun kapağı): ızgara paneli, kapakla aynı hizada
 	var fw: float = front[1] * pow(_prof_x(0.5), ex)
-	_box(root, Vector3(fw * 1.5, (front[3] - front[2]) * 0.55, 0.01), Vector3(0, front[2] + (front[3] - front[2]) * 0.4, front[0] + 0.004), carbon, Vector3.ZERO, false)
+	_box(root, Vector3(fw * 1.2, (front[3] - front[2]) * 0.34, 0.01), Vector3(0, front[2] + (front[3] - front[2]) * 0.3, front[0] + 0.004), carbon, Vector3.ZERO, false)
 	# Stop lambaları: arka köşe yamaları + kapak üstünde tam genişlik şerit
 	var tail := _glow(Color(1.0, 0.04, 0.05), 2.5)
 	_patch(root, body_secs, ex, back[0] + 0.32, back[0] + 0.02, 0.68, 0.8, tail, 0.006)
@@ -675,7 +683,7 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	barrel.roughness = 0.4
 	var side := 1.0 if left else -1.0
 	var w := 0.26
-	var rr := radius * 0.74
+	var rr := radius * 0.79  # 4.0: büyük jant, ince yanak (alçak profil lastik)
 	var segs := 40 if GameState.quality >= 2 else 28
 	# Lastik: kesit (eksen x, yarıçap r) etrafında döndürülür
 	var prof := [Vector2(w * 0.5, rr), Vector2(w * 0.5, radius - 0.045), Vector2(w * 0.47, radius - 0.016),
