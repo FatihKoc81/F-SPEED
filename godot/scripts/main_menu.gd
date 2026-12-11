@@ -638,7 +638,7 @@ func _refresh() -> void:
 	for ev in GameState.CAREER:
 		if int(GameState.career_stars.get(ev["id"], 0)) > 0:
 			done += 1
-	_career_desc.text = "%d / %d etkinlik  ·  4 kademe  ·  düello  ·  zamana karşı" % [done, GameState.CAREER.size()]
+	_career_desc.text = "%d / %d etkinlik  ·  5 kademe  ·  düello  ·  zamana karşı" % [done, GameState.CAREER.size()]
 	_race_desc.text = "%s  ·  %d tur  ·  %d rakip  ·  %s  ·  %s" % [GameState.track_name(), GameState.laps, GameState.rivals, _low(GameState.tod_name()), GameState.format_time(GameState.best_for(GameState.track_id)[0])]
 	var car := GameState.car()
 	_car_name.text = car["name"]
@@ -808,7 +808,7 @@ func _diag_refresh() -> void:
 	var names := []
 	for d in pads:
 		names.append("%d:%s" % [d, Input.get_joy_name(d)])
-	_diag.text = GameState.GAME_NAME + " %s  ·  KOL: %s\nSON GİRİŞ: %s" % [GameState.VERSION_NAME, "bağlı değil" if pads.is_empty() else ", ".join(names), _diag_last]
+	_diag.text = GameState.GAME_NAME + " %s" % GameState.VERSION_NAME + ("" if pads.is_empty() else "  ·  KOL: " + ", ".join(names))
 
 func _input(event: InputEvent) -> void:
 	var t := ""
