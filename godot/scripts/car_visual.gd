@@ -330,7 +330,7 @@ static func cabin_sections(body: Dictionary) -> Array:
 	var z_min: float = bs[bs.size() - 1][0] + 0.3
 	for sec in CABIN:
 		# Dar, basık cam kabin (tumblehome): gövdeden belirgin daha dar
-		var z: float = sec[0] + shift
+		var z: float = sec[0] * float(body.get("cab_len", 1.0)) + shift
 		if z < z_min:
 			continue
 		var b := _section_at(bs, z)
@@ -527,7 +527,12 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	seam.albedo_color = Color(0.02, 0.02, 0.025)
 	var cab_shift: float = body.get("cab", 0.0)
 	for sx: float in [-1.0, 1.0]:
-		for zz: float in [0.95 + cab_shift, -0.72 + cab_shift]:
+		var seams: Array = [0.95 + cab_shift, -0.72 + cab_shift]
+		if int(body.get("doors", 2)) == 4:
+			seams = [1.0 + cab_shift, 0.02 + cab_shift, -0.95 + cab_shift]
+			var fh := _section_at(body_secs, 0.5 + cab_shift)
+			_box(root, Vector3(0.025, 0.035, 0.18), Vector3(sx * (fh[0] + 0.01), fh[2] - 0.12, 0.5 + cab_shift), chrome, Vector3.ZERO, false)
+		for zz: float in seams:
 			var sec := _section_at(body_secs, zz)
 			_box(root, Vector3(0.012, maxf(sec[2] - sec[1] - 0.12, 0.1), 0.012), Vector3(sx * (sec[0] + 0.002), (sec[1] + sec[2]) * 0.5 + 0.03, zz), seam, Vector3.ZERO, false)
 		var hs := _section_at(body_secs, -0.45 + cab_shift)

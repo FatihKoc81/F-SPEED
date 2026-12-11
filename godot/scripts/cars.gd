@@ -36,6 +36,11 @@ const CARS := [
 		"desc": "İtalyan usulü orta motorlu süper otomobil tarzı. Keskin ve hızlı.",
 		"stats": {"top": 78.0, "power": 7800.0, "grip": 1.1, "steer": 1.05, "nitro": 1.1, "mass": 1300.0},
 		"body": {"L": 1.02, "W": 1.04, "H": 0.9, "cab": 0.25, "cab_h": 0.89, "nose": 0.1, "tail": 0.04, "expo": 2.9, "wing": 1}},
+	# 3.9.1 (sahip: "BMW M5, Mustang falan olsun" — gerçek marka/model yok; tarz olarak özgün süper sedan)
+	{"id": "akinci", "name": "AKINCI 4S", "class": "A", "price": 95000,
+		"desc": "Alman usulü dört kapılı süper sedan tarzı. Aile arabası gibi görünür, süper otomobil gibi gider.",
+		"stats": {"top": 82.0, "power": 9200.0, "grip": 1.08, "steer": 0.95, "nitro": 1.1, "mass": 1720.0},
+		"body": {"L": 1.14, "W": 1.04, "H": 1.08, "cab": 0.08, "cab_h": 1.04, "cab_len": 1.16, "nose": 0.0, "tail": -0.02, "expo": 3.7, "wing": 0, "doors": 4}},
 	{"id": "kasirga", "name": "KASIRGA X", "class": "A", "price": 110000,
 		"desc": "Kama burunlu hiper otomobil tarzı. Pistin en hızlılarından.",
 		"stats": {"top": 84.0, "power": 8600.0, "grip": 1.12, "steer": 1.0, "nitro": 1.2, "mass": 1350.0},

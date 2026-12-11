@@ -188,6 +188,9 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   3-bay room, ~20-40 % lit, dim near-white light, floor bands), road lamp pools neutral (no orange wash; wet asphalt darker), muted
   curbs and darker concrete barriers, race HUD accents greyed (timer, driver profile smaller). The APK workflow reads
   "VALIDATION OK" from the log with a 20 min timeout (Godot hung at exit after a passing validation on the 3.8.0 run).
+- 3.9.1 (owner 2026-12-11: "BMW M5, Mustang falan olsun" — real brands/models are not used): original AKINCI 4S, a German-style
+  four-door super sedan (class A); body keys `cab_len` (cabin length factor) and `doors` (4 = three seams, two handles per side).
+  The muscle-car archetype already exists as BOĞA V8.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.
