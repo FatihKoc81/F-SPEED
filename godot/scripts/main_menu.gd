@@ -808,7 +808,7 @@ func _diag_refresh() -> void:
 	var names := []
 	for d in pads:
 		names.append("%d:%s" % [d, Input.get_joy_name(d)])
-	_diag.text = GameState.GAME_NAME + " %s" % GameState.VERSION_NAME + ("" if pads.is_empty() else "  ·  KOL: " + ", ".join(names))
+	_diag.text = GameState.GAME_NAME + " %s  ·  KOL: %s\nSON GİRİŞ: %s" % [GameState.VERSION_NAME, "bağlı değil" if pads.is_empty() else ", ".join(names), _diag_last]
 
 func _input(event: InputEvent) -> void:
 	var t := ""
