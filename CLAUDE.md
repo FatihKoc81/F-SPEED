@@ -161,6 +161,13 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   orbit camera around the player (drag / pinch / wheel, pad sticks), filters NORMAL/SİNEMA/SİYAH-BEYAZ/SICAK/SOĞUK NEON on the
   race Environment (restored on exit), LENS (fov), ÇEK saves a PNG without the UI to Pictures/F-SPEED, else user://photos;
   `GameState.photos`, achievement FOTOĞRAFÇI. `tools/car_studio.gd`: dev tool, studio shots of cars (CARS=0,3,…).
+- 3.6.0 (owner 2026-12-09: "arabalar gerçek spor arabalara benzesin, oyuncak gibi değil"): `CarVisual` details now sit ON the
+  body surface — `_patch` (strips mapped onto the loft through `_prof_x`, Godot clockwise front faces) for swept-back LED
+  headlights + DRL, wrap-around tail lights, side and front-corner intakes; flush front grille / rear diffuser / plate panels on the
+  flat end caps; teardrop mirrors on stalks; thin wings with end plates. Wheels (`build_wheel`): lathe-built low-profile tyre with
+  rounded shoulders, 0.74 r rim with barrel and lip, 5 twin spokes, hub/cap, larger disc and red caliper. Arch liners sized under
+  the fender, nose lowering softened, cabin clamped inside the body (no glass overhang on cab-back bodies). Checked with
+  `tools/car_studio.gd` and a race screenshot (xvfb, compatibility renderer); not seen on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

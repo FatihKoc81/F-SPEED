@@ -7,8 +7,8 @@ extends RefCounted
 ## Gerçek oranlar (2.2.0): çamurluk kavisleri tekerleğin üstünde (lastik ~%85 görünür), ön/arka çamurluk tümsekleri,
 ## geniş arka iz. Yarış içinde gövde görseli 5 cm aşağıda (VISUAL_DROP); tekerlek merkezi gövdeye göre ~0,29 m.
 const BODY := [
-	[2.31, 0.62, 0.22, 0.40],
-	[2.24, 0.80, 0.14, 0.47],
+	[2.31, 0.62, 0.22, 0.45],
+	[2.24, 0.80, 0.14, 0.51],
 	[2.08, 0.92, 0.12, 0.55],
 	[1.88, 1.00, 0.16, 0.64],
 	[1.70, 1.05, 0.50, 0.71],
@@ -166,6 +166,61 @@ static func _profile_points(seg: int) -> Array:
 	_prof_cache[seg] = out
 	return out
 
+## PROFILE sağ yarısında h yükseklik oranındaki dış x oranı (alttan üste tek değerli)
+static func _prof_x(h: float) -> float:
+	for i in range(1, PROFILE.size()):
+		var a: Array = PROFILE[i - 1]
+		var b: Array = PROFILE[i]
+		if b[1] > a[1] and h <= b[1]:
+			return lerpf(a[0], b[0], clampf((h - a[1]) / (b[1] - a[1]), 0.0, 1.0))
+	return 0.0
+
+## Üst yüzeyde (omuzdan tavana) x oranındaki yükseklik oranı
+static func _prof_h(xf: float, ex: float) -> float:
+	var x := pow(clampf(xf, 0.0, 1.0), 1.0 / ex)
+	for i in range(PROFILE.size() - 1, 6, -1):
+		var a: Array = PROFILE[i]
+		var b: Array = PROFILE[i - 1]
+		if x <= b[0]:
+			return lerpf(a[1], b[1], clampf((x - a[0]) / maxf(b[0] - a[0], 0.0001), 0.0, 1.0))
+	return 0.6
+
+## Gövde yüzeyine oturan yama (iki yanda simetrik): z0→z1 arası, h0→h1 yükseklik oranı, yüzeyden out kadar dışarıda
+static func _patch(root: Node3D, secs: Array, ex: float, z0: float, z1: float, h0: float, h1: float, mat: Material, out := 0.005, steps := 10) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hs := 3
+	for side: float in [-1.0, 1.0]:
+		var grid := []
+		for i in steps + 1:
+			var z := lerpf(z0, z1, float(i) / steps)
+			var sec := _section_at(secs, z)
+			var row := []
+			for j in hs + 1:
+				var h := lerpf(h0, h1, float(j) / hs)
+				var x: float = pow(_prof_x(h), ex) * sec[0] + out
+				row.append(Vector3(side * x, sec[1] + (sec[2] - sec[1]) * h, z))
+			grid.append(row)
+		for i in steps:
+			for j in hs:
+				var a: Vector3 = grid[i][j]
+				var b: Vector3 = grid[i + 1][j]
+				var c: Vector3 = grid[i + 1][j + 1]
+				var d: Vector3 = grid[i][j + 1]
+				var outdir := Vector3(side, lerpf(h0, h1, float(j) / hs) - 0.5, 0.0)
+				for tri in [[a, b, c], [a, c, d]]:
+					var n: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0])
+					if n.dot(outdir) > 0.0: # Godot: saat yönü ön yüz
+						tri = [tri[0], tri[2], tri[1]]
+					for v in tri:
+						st.add_vertex(v)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+
 static func _ring(st: SurfaceTool, z: float, hw: float, y0: float, y1: float, seg: int, expo: float, top_only: bool) -> void:
 	if not top_only:
 		var pts := _profile_points(seg)
@@ -261,19 +316,25 @@ static func body_sections(body: Dictionary) -> Array:
 		var z: float = sec[0]
 		var y1: float = sec[3]
 		if z > 1.0:
-			y1 -= nose * (z - 1.0) / 1.3
+			y1 -= nose * (z - 1.0) / 1.3 * 0.55
 		elif z < -1.0:
 			y1 += tail * (-z - 1.0) / 1.3
-		out.append([z, sec[1], sec[2], maxf(y1, sec[2] + 0.08)])
+		out.append([z, sec[1], sec[2], maxf(y1, sec[2] + 0.16)])
 	return out
 
 static func cabin_sections(body: Dictionary) -> Array:
 	var shift: float = body.get("cab", 0.0)
 	var ch: float = body.get("cab_h", 1.0)
 	var out := []
+	var bs := body_sections(body)
+	var z_min: float = bs[bs.size() - 1][0] + 0.3
 	for sec in CABIN:
 		# Dar, basık cam kabin (tumblehome): gövdeden belirgin daha dar
-		out.append([sec[0] + shift, sec[1] * 0.86, sec[2], sec[2] + (sec[3] - sec[2]) * ch * 0.94])
+		var z: float = sec[0] + shift
+		if z < z_min:
+			continue
+		var b := _section_at(bs, z)
+		out.append([z, minf(sec[1] * 0.86, b[0] * 0.8), sec[2], sec[2] + (sec[3] - sec[2]) * ch * 0.94])
 	return out
 
 ## body: CarCatalog gövdesi (boşsa temel coupe). style: {wing 0/1/2, neon Color (a=0 yok)}.
@@ -331,56 +392,90 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	roof.material_override = paint
 	root.add_child(roof)
 
-	# Ön tampon ayırıcı, arka difüzör, yan etekler
-	_box(root, Vector3(1.6, 0.05, 0.3), Vector3(0, 0.12, 2.1), carbon)
-	_box(root, Vector3(1.7, 0.16, 0.3), Vector3(0, 0.22, -2.18), carbon)
+	# 3.6 (sahip: "gerçek spor arabalara benzesin, oyuncak gibi değil"): farlar, stoplar, hava girişleri gövde yüzeyine
+	# oturan ince yamalar (kutu değil); aynalar ayaklı damla gövde; ön/arka yüz panelleri düz kapakla aynı hizada.
+	var ex := clampf(3.2 / maxf(expo, 1.0), 0.6, 1.5)
+	var front: Array = body_secs[0]
+	var back: Array = body_secs[body_secs.size() - 1]
+	# Ön ayırıcı (burnun altında), yan etekler
+	_box(root, Vector3(1.5, 0.035, 0.34), Vector3(0, front[2] - 0.08, front[0] - 0.2), carbon)
 	for sx: float in [-1.0, 1.0]:
-		_box(root, Vector3(0.06, 0.07, 1.75), Vector3(sx * 0.95, 0.15, 0.02), carbon)
-		# Ayna (kabinin ön ayağında; kabin kaydıkça o da kayar)
-		var mz: float = 0.62 + float(body.get("cab", 0.0))
-		_box(root, Vector3(0.16, 0.09, 0.2), Vector3(sx * 0.9, _section_at(body_secs, mz)[2] + 0.08, mz), plain)
-		# Yan hava girişi
-		_box(root, Vector3(0.03, 0.08, 0.36), Vector3(sx * 0.985, 0.47, -0.55), carbon, Vector3.ZERO, false)
-	# Spoiler: 0 yok, 1 bagaj üstü küçük kanat, 2 büyük yarış kanadı
+		var sk := _section_at(body_secs, 0.0)
+		_box(root, Vector3(0.05, 0.05, 1.6), Vector3(sx * (sk[0] - 0.02), sk[1] + 0.02, 0.0), carbon)
+		# Ayna: kapı üstünde ayak + damla gövde
+		var mz: float = 0.66 + float(body.get("cab", 0.0))
+		var bsec := _section_at(body_secs, mz)
+		var csec := _section_at(cab_secs, mz)
+		var mx: float = csec[0] + 0.17
+		var my: float = bsec[1] + (bsec[2] - bsec[1]) * _prof_h(mx / maxf(bsec[0], 0.01), ex)
+		_box(root, Vector3(0.1, 0.06, 0.04), Vector3(sx * (mx - 0.05), my + 0.03, mz), carbon, Vector3(0, 0, sx * 0.3), false)
+		var mirror := MeshInstance3D.new()
+		var mm := SphereMesh.new()
+		mm.radius = 0.075
+		mm.height = 0.11
+		mm.radial_segments = 16
+		mm.rings = 8
+		mirror.mesh = mm
+		mirror.material_override = plain
+		mirror.scale = Vector3(1.25, 0.75, 1.0)
+		mirror.position = Vector3(sx * (mx + 0.03), my + 0.08, mz - 0.03)
+		mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mirror)
+	# Arka yan hava girişleri (kapı arkasında), ön köşe girişleri
+	_patch(root, body_secs, ex, -0.6, -0.97, 0.26, 0.5, carbon, 0.004)
+	_patch(root, body_secs, ex, front[0] - 0.3, front[0] - 0.03, 0.1, 0.34, carbon, 0.004)
+	# Spoiler: 0 yok, 1 bagaj üstü dudak, 2 büyük yarış kanadı (ince profil, uç plakaları)
 	var trunk_y: float = body_secs[body_secs.size() - 3][3]
 	if wing == 2:
-		for sx: float in [-0.55, 0.55]:
-			_box(root, Vector3(0.05, 0.2, 0.1), Vector3(sx, trunk_y + 0.1, -2.0), carbon)
-		_box(root, Vector3(1.7, 0.04, 0.28), Vector3(0, trunk_y + 0.21, -2.04), carbon, Vector3(deg_to_rad(-6), 0, 0))
-		for sx: float in [-0.93, 0.93]:
-			_box(root, Vector3(0.025, 0.12, 0.32), Vector3(sx * 0.92, trunk_y + 0.2, -2.04), carbon)
+		for sx: float in [-0.5, 0.5]:
+			_box(root, Vector3(0.03, 0.22, 0.12), Vector3(sx, trunk_y + 0.1, -2.02), carbon, Vector3(deg_to_rad(-10), 0, 0))
+		_box(root, Vector3(1.72, 0.025, 0.3), Vector3(0, trunk_y + 0.22, -2.06), carbon, Vector3(deg_to_rad(-7), 0, 0))
+		_box(root, Vector3(1.72, 0.02, 0.08), Vector3(0, trunk_y + 0.255, -2.2), carbon, Vector3(deg_to_rad(-25), 0, 0))
+		for sx: float in [-1.0, 1.0]:
+			_box(root, Vector3(0.012, 0.14, 0.36), Vector3(sx * 0.865, trunk_y + 0.21, -2.07), carbon)
 	elif wing == 1:
-		_box(root, Vector3(1.55, 0.05, 0.2), Vector3(0, trunk_y + 0.03, -2.16), carbon, Vector3(deg_to_rad(-14), 0, 0))
-	# Kaput üstü hava kanalı
-	_box(root, Vector3(0.5, 0.025, 0.55), Vector3(0, _section_at(body_secs, 1.35)[2] + 0.005, 1.35), carbon, Vector3(deg_to_rad(3), 0, 0), false)
+		var lip := _section_at(body_secs, -2.12)
+		_box(root, Vector3(lip[0] * 1.5, 0.02, 0.16), Vector3(0, lip[2] + 0.015, -2.12), carbon, Vector3(deg_to_rad(-12), 0, 0))
 
-	# Farlar (ince, açılı LED şeritler) ve ön ızgara
+	# Farlar: ön köşelere doğru geriye kıvrılan LED yaması + üstünde gündüz farı çizgisi
 	var head := _glow(Color(0.85, 0.93, 1.0), 6.0)
-	for sx: float in [-1.0, 1.0]:
-		_box(root, Vector3(0.46, 0.06, 0.08), Vector3(sx * 0.6, 0.47, 2.18), head, Vector3(0, sx * deg_to_rad(-14), 0), false)
-		_box(root, Vector3(0.3, 0.025, 0.06), Vector3(sx * 0.62, 0.41, 2.2), _glow(Color(0.4, 0.8, 1.0), 4.0), Vector3(0, sx * deg_to_rad(-14), 0), false)
-	_box(root, Vector3(0.9, 0.12, 0.04), Vector3(0, 0.3, 2.25), carbon, Vector3.ZERO, false)
-	# Stop lambası: tam genişlik şerit
+	var drl := _glow(Color(0.55, 0.85, 1.0), 5.0)
+	var lens_m := StandardMaterial3D.new()
+	lens_m.albedo_color = Color(0.03, 0.035, 0.045)
+	lens_m.metallic = 0.6
+	lens_m.roughness = 0.08
+	_patch(root, body_secs, ex, front[0] - 0.42, front[0] - 0.06, 0.5, 0.74, lens_m, 0.004)
+	_patch(root, body_secs, ex, front[0] - 0.3, front[0] - 0.08, 0.56, 0.66, head, 0.007)
+	_patch(root, body_secs, ex, front[0] - 0.42, front[0] - 0.1, 0.69, 0.72, drl, 0.008)
+	# Ön yüz (düz burun kapağı): ızgara paneli, kapakla aynı hizada
+	var fw: float = front[1] * pow(_prof_x(0.5), ex)
+	_box(root, Vector3(fw * 1.5, (front[3] - front[2]) * 0.55, 0.01), Vector3(0, front[2] + (front[3] - front[2]) * 0.4, front[0] + 0.004), carbon, Vector3.ZERO, false)
+	# Stop lambaları: arka köşe yamaları + kapak üstünde tam genişlik şerit
 	var tail := _glow(Color(1.0, 0.04, 0.05), 2.5)
-	_box(root, Vector3(1.62, 0.05, 0.04), Vector3(0, 0.6, -2.29), tail, Vector3.ZERO, false)
-	for sx: float in [-1.0, 1.0]:
-		_box(root, Vector3(0.34, 0.09, 0.05), Vector3(sx * 0.68, 0.6, -2.28), tail, Vector3.ZERO, false)
-	# Egzoz çıkışları
+	_patch(root, body_secs, ex, back[0] + 0.32, back[0] + 0.02, 0.68, 0.8, tail, 0.006)
+	var bh: float = back[3] - back[2]
+	var bw: float = back[1] * pow(_prof_x(0.78), ex)
+	_box(root, Vector3(bw * 2.0, 0.04, 0.01), Vector3(0, back[2] + bh * 0.76, back[0] - 0.004), tail, Vector3.ZERO, false)
+	_box(root, Vector3(bw * 2.0, bh * 0.3, 0.008), Vector3(0, back[2] + bh * 0.2, back[0] - 0.003), carbon, Vector3.ZERO, false)
+	# Egzoz çıkışları (difüzör içinde, kısa)
 	var exhausts: Array[Vector3] = []
+	var dark_hole := _glow(Color(0.02, 0.01, 0.01), 0.0)
 	for sx: float in [-0.46, -0.32, 0.32, 0.46]:
-		var ex := MeshInstance3D.new()
+		var exm := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
-		cm.top_radius = 0.055
-		cm.bottom_radius = 0.055
-		cm.height = 0.18
-		ex.mesh = cm
-		ex.material_override = chrome
-		ex.position = Vector3(sx, 0.24, -2.29)
-		ex.rotation = Vector3(PI * 0.5, 0, 0)
-		root.add_child(ex)
-		exhausts.append(Vector3(sx, 0.24, -2.4))
+		cm.top_radius = 0.05
+		cm.bottom_radius = 0.05
+		cm.height = 0.08
+		exm.mesh = cm
+		exm.material_override = chrome
+		var ey: float = back[2] + bh * 0.16
+		exm.position = Vector3(sx, ey, back[0] - 0.02)
+		exm.rotation = Vector3(PI * 0.5, 0, 0)
+		root.add_child(exm)
+		_box(root, Vector3(0.07, 0.07, 0.01), Vector3(sx, ey, back[0] - 0.062), dark_hole, Vector3.ZERO, false)
+		exhausts.append(Vector3(sx, ey, back[0] - 0.1))
 	# Plaka
-	_box(root, Vector3(0.52, 0.12, 0.01), Vector3(0, 0.42, -2.3), Track.pbr(Color(0.92, 0.92, 0.88), 0.5), Vector3.ZERO, false)
+	_box(root, Vector3(0.5, 0.11, 0.008), Vector3(0, back[2] + bh * 0.5, back[0] - 0.006), Track.pbr(Color(0.92, 0.92, 0.88), 0.5), Vector3.ZERO, false)
 
 	# Yarış şeritleri (açık renkte siyah, koyu renkte beyaz)
 	var stripe_col := Color(0.05, 0.05, 0.06) if color.get_luminance() > 0.6 else Color(0.93, 0.94, 0.96)
@@ -393,17 +488,9 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	# Yarış şeritleri yalnız büyük kanatlı (yarış) gövdede; sokak araçları sade boya (oyuncak görünümünü azaltır)
 	if wing == 2 and bool(style.get("stripes", false)):
 		_stripes(root, stripe)
-	# Ön hava girişleri (orta ızgara + yan girişler, ön dudak)
-	_box(root, Vector3(0.86, 0.13, 0.08), Vector3(0, 0.27, 2.24), carbon, Vector3(deg_to_rad(-12), 0, 0), false)
-	for sx: float in [-1.0, 1.0]:
-		_box(root, Vector3(0.3, 0.1, 0.08), Vector3(sx * 0.62, 0.24, 2.17), carbon, Vector3(0, sx * deg_to_rad(-18), 0), false)
-		# Yan kanat çizgisi (krom)
-		_box(root, Vector3(0.012, 0.018, 1.5), Vector3(sx * 0.958, 0.52, -0.05), chrome, Vector3.ZERO, false)
-		# Pencere alt krom çıtası
-		_box(root, Vector3(0.012, 0.012, 1.7), Vector3(sx * 0.86 * _section_at(cab_secs, -0.4)[0] / 0.86, _section_at(cab_secs, -0.4)[1] + 0.005, -0.4), chrome, Vector3(0, sx * deg_to_rad(1.5), 0), false)
 	# Arka difüzör kanatçıkları
 	for k in 5:
-		_box(root, Vector3(0.025, 0.12, 0.28), Vector3(-0.5 + k * 0.25, 0.17, -2.16), carbon, Vector3.ZERO, false)
+		_box(root, Vector3(0.02, 0.09, 0.3), Vector3(-0.5 + k * 0.25, back[2] - 0.02, back[0] + 0.14), carbon, Vector3.ZERO, false)
 	# Neon alt ışık (garajdan seçilir)
 	if neon.a > 0.0:
 		var nm := _glow(neon, 5.0)
@@ -422,12 +509,13 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	var liner := StandardMaterial3D.new()
 	liner.albedo_color = Color(0.015, 0.015, 0.018)
 	liner.roughness = 0.95
-	for wp: Vector3 in [Vector3(0.9, 0.35, 1.38), Vector3(-0.9, 0.35, 1.38), Vector3(0.92, 0.35, -1.33), Vector3(-0.92, 0.35, -1.33)]:
+	for wp: Vector3 in [Vector3(0.8, 0.35, 1.38), Vector3(-0.8, 0.35, 1.38), Vector3(0.82, 0.35, -1.33), Vector3(-0.82, 0.35, -1.33)]:
 		var arch := MeshInstance3D.new()
 		var am := CylinderMesh.new()
-		am.top_radius = 0.43
-		am.bottom_radius = 0.43
-		am.height = 0.26
+		var lr := clampf(_section_at(body_secs, wp.z)[2] - wp.y - 0.04, 0.3, 0.41)
+		am.top_radius = lr
+		am.bottom_radius = lr
+		am.height = 0.16
 		am.radial_segments = 24
 		arch.mesh = am
 		arch.material_override = liner
@@ -563,80 +651,126 @@ static func build_interior(root: Node3D, body_secs: Array, cab_secs: Array, body
 	turn.add_child(hub)
 	return {"wheel": turn}
 
-## Tekerlek görseli (lastik + jant + kaliper); VehicleWheel3D'nin çocuğu olarak döner.
+## Tekerlek görseli; VehicleWheel3D'nin çocuğu olarak döner. 3.6: alçak profilli yuvarlak omuzlu lastik (döndürülmüş kesit),
+## büyük çok kollu jant (çukur yüz, dış dudak), fren diski ve renkli kaliper (kaliper dönmez: tekerleğin dönen düğümüne
+## değil, ayrı "Caliper" düğümüne konur; RaceCar bulamazsa birlikte döner, görsel fark küçük).
 static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Color) -> void:
 	var rubber := StandardMaterial3D.new()
-	rubber.albedo_color = Color(0.03, 0.03, 0.035)
-	rubber.roughness = 0.88
+	rubber.albedo_color = Color(0.028, 0.028, 0.032)
+	rubber.roughness = 0.85
 	var rim := StandardMaterial3D.new()
 	rim.albedo_color = rim_color
 	rim.metallic = 1.0
-	rim.roughness = 0.18
-	var tire := MeshInstance3D.new()
-	var tm := CylinderMesh.new()
-	tm.top_radius = radius
-	tm.bottom_radius = radius
-	tm.height = 0.27
-	tm.radial_segments = 48 if GameState.quality >= 3 else 32
-	tire.mesh = tm
-	tire.material_override = rubber
-	tire.rotation = Vector3(0, 0, PI * 0.5)
-	wheel.add_child(tire)
+	rim.roughness = 0.16
+	var barrel := StandardMaterial3D.new()
+	barrel.albedo_color = rim_color.darkened(0.6)
+	barrel.metallic = 0.8
+	barrel.roughness = 0.4
 	var side := 1.0 if left else -1.0
-	var disc := MeshInstance3D.new()
-	var dm := CylinderMesh.new()
-	dm.top_radius = radius * 0.68
-	dm.bottom_radius = radius * 0.68
-	dm.height = 0.02
-	dm.radial_segments = 32
-	disc.mesh = dm
-	disc.material_override = rubber
-	disc.rotation = Vector3(0, 0, PI * 0.5)
-	disc.position = Vector3(side * 0.13, 0, 0)
-	wheel.add_child(disc)
-	var hub := MeshInstance3D.new()
-	var hm := CylinderMesh.new()
-	hm.top_radius = 0.06
-	hm.bottom_radius = 0.07
-	hm.height = 0.05
-	hub.mesh = hm
-	hub.material_override = rim
-	hub.rotation = Vector3(0, 0, PI * 0.5)
-	hub.position = Vector3(side * 0.145, 0, 0)
-	wheel.add_child(hub)
-	# Fren diski (jantların arkasında)
+	var w := 0.26
+	var rr := radius * 0.74
+	var segs := 40 if GameState.quality >= 2 else 28
+	# Lastik: kesit (eksen x, yarıçap r) etrafında döndürülür
+	var prof := [Vector2(w * 0.5, rr), Vector2(w * 0.5, radius - 0.045), Vector2(w * 0.47, radius - 0.016),
+		Vector2(w * 0.4, radius - 0.002), Vector2(-w * 0.4, radius - 0.002), Vector2(-w * 0.47, radius - 0.016),
+		Vector2(-w * 0.5, radius - 0.045), Vector2(-w * 0.5, rr)]
+	wheel.add_child(_lathe(prof, segs, rubber))
+	# Jant namlusu (içi koyu) ve dış dudak
+	wheel.add_child(_lathe([Vector2(w * 0.46, rr), Vector2(-w * 0.46, rr)], segs, barrel, true))
+	var lip := MeshInstance3D.new()
+	var lm := TorusMesh.new()
+	lm.inner_radius = rr - 0.018
+	lm.outer_radius = rr + 0.006
+	lm.rings = segs
+	lm.ring_segments = 8
+	lip.mesh = lm
+	lip.material_override = rim
+	lip.rotation = Vector3(0, 0, PI * 0.5)
+	lip.position = Vector3(side * w * 0.45, 0, 0)
+	wheel.add_child(lip)
+	# Fren diski + kaliper (jant kollarının arkasında görünür)
 	var disc_m := StandardMaterial3D.new()
-	disc_m.albedo_color = Color(0.45, 0.46, 0.48)
-	disc_m.metallic = 0.8
-	disc_m.roughness = 0.35
+	disc_m.albedo_color = Color(0.42, 0.43, 0.45)
+	disc_m.metallic = 0.85
+	disc_m.roughness = 0.32
 	var brake := MeshInstance3D.new()
 	var bdm := CylinderMesh.new()
-	bdm.top_radius = radius * 0.56
-	bdm.bottom_radius = radius * 0.56
-	bdm.height = 0.025
+	bdm.top_radius = rr * 0.86
+	bdm.bottom_radius = rr * 0.86
+	bdm.height = 0.028
+	bdm.radial_segments = 24
 	brake.mesh = bdm
 	brake.material_override = disc_m
 	brake.rotation = Vector3(0, 0, PI * 0.5)
-	brake.position = Vector3(side * 0.1, 0, 0)
+	brake.position = Vector3(side * 0.02, 0, 0)
 	wheel.add_child(brake)
-	var n_spokes := 10 if GameState.quality >= 2 else 5
-	for k in n_spokes:
+	var cal := MeshInstance3D.new()
+	var cbm := BoxMesh.new()
+	cbm.size = Vector3(0.07, rr * 0.5, 0.11)
+	cal.mesh = cbm
+	cal.material_override = _glow(Color(0.85, 0.08, 0.05), 0.25)
+	cal.position = Vector3(side * 0.05, rr * 0.62, -rr * 0.2)
+	cal.rotation = Vector3(-0.3, 0, 0)
+	cal.name = "Caliper"
+	wheel.add_child(cal)
+	# Jant yüzü: 5 çift kol (10), göbekten dudağa, dışa doğru incelen çukur yüz
+	var face_x := side * (w * 0.5 - 0.035)
+	for k in 10:
 		var spoke := MeshInstance3D.new()
 		var sm := BoxMesh.new()
-		sm.size = Vector3(0.03, radius * 0.62, 0.055)
+		sm.size = Vector3(0.028, rr * 0.82, 0.032)
 		spoke.mesh = sm
 		spoke.material_override = rim
-		var a := TAU * k / float(n_spokes)
-		spoke.position = Vector3(side * 0.142, cos(a) * radius * 0.33, sin(a) * radius * 0.33)
-		spoke.rotation = Vector3(-a, 0, 0)
+		var ang := TAU * float(k / 2) / 5.0 + (0.12 if k % 2 == 0 else -0.12)
+		spoke.position = Vector3(face_x - side * 0.012, cos(ang) * rr * 0.5, sin(ang) * rr * 0.5)
+		spoke.rotation = Vector3(ang, 0, 0)
 		wheel.add_child(spoke)
-	var ring := MeshInstance3D.new()
-	var rm := TorusMesh.new()
-	rm.inner_radius = radius * 0.62
-	rm.outer_radius = radius * 0.7
-	rm.rings = 32
-	ring.mesh = rm
-	ring.material_override = rim
-	ring.rotation = Vector3(0, 0, PI * 0.5)
-	ring.position = Vector3(side * 0.138, 0, 0)
-	wheel.add_child(ring)
+	var hub := MeshInstance3D.new()
+	var hm := CylinderMesh.new()
+	hm.top_radius = rr * 0.24
+	hm.bottom_radius = rr * 0.3
+	hm.height = 0.05
+	hm.radial_segments = 20
+	hub.mesh = hm
+	hub.material_override = rim
+	hub.rotation = Vector3(0, 0, PI * 0.5 * side)
+	hub.position = Vector3(face_x - side * 0.02, 0, 0)
+	wheel.add_child(hub)
+	var cap := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = rr * 0.12
+	cm.bottom_radius = rr * 0.12
+	cm.height = 0.012
+	cm.radial_segments = 16
+	cap.mesh = cm
+	cap.material_override = barrel
+	cap.rotation = Vector3(0, 0, PI * 0.5)
+	cap.position = Vector3(face_x + side * 0.006, 0, 0)
+	wheel.add_child(cap)
+
+## Kesit noktalarını (x ekseni boyunca konum, yarıçap) x ekseni etrafında döndürüp kabuk üretir
+static func _lathe(prof: Array, segs: int, mat: Material, inward := false) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	for k in segs + 1:
+		var a := TAU * k / segs
+		for p: Vector2 in prof:
+			st.add_vertex(Vector3(p.x, cos(a) * p.y, sin(a) * p.y))
+	var n := prof.size()
+	for k in segs:
+		for i in n - 1:
+			var a0 := k * n + i
+			var b0 := a0 + n
+			# Godot: saat yönü ön yüz
+			if not inward:
+				st.add_index(a0); st.add_index(b0); st.add_index(a0 + 1)
+				st.add_index(a0 + 1); st.add_index(b0); st.add_index(b0 + 1)
+			else:
+				st.add_index(a0); st.add_index(a0 + 1); st.add_index(b0)
+				st.add_index(a0 + 1); st.add_index(b0 + 1); st.add_index(b0)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	return mi
