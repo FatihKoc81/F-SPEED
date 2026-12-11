@@ -36,6 +36,12 @@ const LAYOUTS := [
 		Vector2(230, -720), Vector2(250, -620), Vector2(200, -540), Vector2(190, -450), Vector2(260, -380),
 		Vector2(330, -300), Vector2(340, -180), Vector2(280, -100), Vector2(290, 0), Vector2(250, 110),
 		Vector2(150, 150), Vector2(60, 130), Vector2(5, 70)]},
+	# 3.8: OTOBAN hız oval (sahip 2026-12-11: "hız 500'e kadar mümkün olsun"). İki 2 km düzlük, 260 m yarıçaplı virajlar;
+	# yapay zekâ hız sınırı 82 yerine 140 m/s
+	{"id": "otoban", "name": "OTOBAN", "theme": "city", "vmax": 140.0, "points": [
+		Vector2(0, 0), Vector2(0, -500), Vector2(0, -1000), Vector2(76, -1184), Vector2(260, -1260), Vector2(444, -1184),
+		Vector2(520, -1000), Vector2(520, -500), Vector2(520, 0), Vector2(520, 500), Vector2(520, 1000), Vector2(444, 1184),
+		Vector2(260, 1260), Vector2(76, 1184), Vector2(0, 1000), Vector2(0, 500)]},
 ]
 var layout: Dictionary = LAYOUTS[0]
 var CONTROL_POINTS: Array = LAYOUTS[0]["points"]
@@ -184,7 +190,7 @@ func _compute_speeds() -> void:
 		var s := (ab + bc + ca) * 0.5
 		var area := sqrt(maxf(0.0, s * (s - ab) * (s - bc) * (s - ca)))
 		radii[i] = 9999.0 if area < 0.001 else ab * bc * ca / (4.0 * area)
-		target_speed[i] = minf(sqrt(15.0 * radii[i]), 82.0)
+		target_speed[i] = minf(sqrt(15.0 * radii[i]), float(layout.get("vmax", 82.0)))
 	# Fren mesafesi: virajdan geriye doğru yavaşlama yayılır
 	for pass_i in 2:
 		for k in range(n * 2, 0, -1):
@@ -253,6 +259,11 @@ func _build_ground() -> void:
 	if layout.has("sea_x"):
 		plane.size = Vector2(1500, 2600)
 		mi.position = Vector3(float(layout["sea_x"]) + 750.0, -0.02, -60)
+	elif layout["id"] == "otoban":
+		box.size = Vector3(3000, 2, 3600)
+		plane.size = Vector2(2400, 3200)
+		mi.position = Vector3(260, -0.02, 0)
+		shape.position = Vector3(260, -1, 0)
 	elif layout.has("sea_z"):
 		plane.size = Vector2(2600, 1500)
 		mi.position = Vector3(100, -0.02, float(layout["sea_z"]) + 750.0)

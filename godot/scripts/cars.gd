@@ -35,19 +35,28 @@ const CARS := [
 	{"id": "sahin", "name": "ŞAHİN RS", "class": "B", "price": 65000,
 		"desc": "İtalyan usulü orta motorlu süper otomobil tarzı. Keskin ve hızlı.",
 		"stats": {"top": 78.0, "power": 7800.0, "grip": 1.1, "steer": 1.05, "nitro": 1.1, "mass": 1300.0},
-		"body": {"L": 1.02, "W": 1.04, "H": 0.9, "cab": 0.25, "cab_h": 0.92, "nose": 0.1, "tail": 0.04, "expo": 2.9, "wing": 1}},
+		"body": {"L": 1.02, "W": 1.04, "H": 0.9, "cab": 0.25, "cab_h": 0.89, "nose": 0.1, "tail": 0.04, "expo": 2.9, "wing": 1}},
 	{"id": "kasirga", "name": "KASIRGA X", "class": "A", "price": 110000,
 		"desc": "Kama burunlu hiper otomobil tarzı. Pistin en hızlılarından.",
 		"stats": {"top": 84.0, "power": 8600.0, "grip": 1.12, "steer": 1.0, "nitro": 1.2, "mass": 1350.0},
-		"body": {"L": 1.08, "W": 1.08, "H": 0.84, "cab": 0.35, "cab_h": 0.88, "nose": 0.16, "tail": 0.08, "expo": 2.7, "wing": 2}},
+		"body": {"L": 1.08, "W": 1.08, "H": 0.84, "cab": 0.35, "cab_h": 0.81, "nose": 0.16, "tail": 0.08, "expo": 2.7, "wing": 2}},
 	{"id": "titan", "name": "TİTAN GT", "class": "A", "price": 140000,
 		"desc": "Ön motorlu, dört çeker süper GT tarzı. Ağır ama ivmesi ve tutuşu müthiş.",
 		"stats": {"top": 86.0, "power": 9300.0, "grip": 1.16, "steer": 0.98, "nitro": 1.15, "mass": 1560.0},
-		"body": {"L": 1.1, "W": 1.08, "H": 0.92, "cab": -0.2, "cab_h": 0.94, "nose": 0.08, "tail": 0.05, "expo": 3.0, "wing": 1}},
+		"body": {"L": 1.1, "W": 1.08, "H": 0.92, "cab": -0.2, "cab_h": 0.92, "nose": 0.08, "tail": 0.05, "expo": 3.0, "wing": 1}},
 	{"id": "efsane", "name": "EFSANE ZERO", "class": "S", "price": 180000,
 		"desc": "Elektrikli hiper otomobil tarzı. Anında tork, olağanüstü tutuş.",
 		"stats": {"top": 88.0, "power": 9400.0, "grip": 1.2, "steer": 1.05, "nitro": 1.25, "mass": 1400.0},
-		"body": {"L": 1.1, "W": 1.1, "H": 0.82, "cab": 0.3, "cab_h": 0.86, "nose": 0.18, "tail": 0.1, "expo": 2.5, "wing": 1}},
+		"body": {"L": 1.1, "W": 1.1, "H": 0.82, "cab": 0.3, "cab_h": 0.78, "nose": 0.18, "tail": 0.1, "expo": 2.5, "wing": 1}},
+	# 3.8: X sınıfı (sahip: "hız 500'e kadar mümkün olsun"); aero = hava direnci çarpanı, tank = nitro deposu çarpanı, nitro son hızı ≈ top × 1,17
+	{"id": "mermi", "name": "MERMİ HX", "class": "X", "price": 260000,
+		"desc": "Uzun kuyruklu hız rekoru hiper otomobili tarzı. Düzlükte 450 km/s üstü.",
+		"stats": {"top": 112.0, "power": 19000.0, "grip": 1.22, "steer": 0.95, "nitro": 2.3, "mass": 1380.0, "aero": 0.45, "tank": 2.0},
+		"body": {"L": 1.16, "W": 1.1, "H": 0.8, "cab": 0.25, "cab_h": 0.75, "nose": 0.1, "tail": 0.06, "expo": 2.4, "wing": 1}},
+	{"id": "simsek", "name": "ŞİMŞEK X9", "class": "X", "price": 360000,
+		"desc": "Çift elektrik motorlu rekor aracı tarzı. Nitroyla 500 km/s.",
+		"stats": {"top": 120.0, "power": 22000.0, "grip": 1.26, "steer": 0.98, "nitro": 2.6, "mass": 1340.0, "aero": 0.4, "tank": 2.2},
+		"body": {"L": 1.14, "W": 1.12, "H": 0.8, "cab": 0.3, "cab_h": 0.73, "nose": 0.1, "tail": 0.1, "expo": 2.3, "wing": 2}},
 ]
 
 const RIMS := [
@@ -112,10 +121,10 @@ static func final_stats(car: Dictionary, cfg: Dictionary) -> Dictionary:
 ## Garaj çubukları için 0..1 puanlar
 static func ratings(s: Dictionary) -> Dictionary:
 	return {
-		"HIZ": clampf((s["top"] - 58.0) / 36.0, 0.05, 1.0),
-		"İVME": clampf((s["power"] / s["mass"] - 4.0) / 3.4, 0.05, 1.0),
+		"HIZ": clampf((s["top"] - 58.0) / 66.0, 0.05, 1.0),
+		"İVME": clampf((s["power"] / s["mass"] - 4.0) / 12.5, 0.05, 1.0),
 		"YOL TUTUŞ": clampf((s["grip"] * 0.6 + s["steer"] * 0.4 - 0.85) / 0.45, 0.05, 1.0),
-		"NİTRO": clampf((s["nitro"] - 0.8) / 0.75, 0.05, 1.0),
+		"NİTRO": clampf((s["nitro"] - 0.8) / 1.8, 0.05, 1.0),
 	}
 
 ## Rakipler için rastgele araç (oyuncunun sınıfına yakın)

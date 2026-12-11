@@ -20,8 +20,10 @@ func _draw() -> void:
 	draw_circle(c, r + 22, Color(0.02, 0.03, 0.06, 0.62))
 	draw_arc(c, r, a0, a1, 96, Color(1, 1, 1, 0.12), 16, true)
 	var kmh := car.kmh()
-	var f := clampf(kmh / 320.0, 0.0, 1.0)
-	var col := Color(1.0, 0.34, 0.12).lerp(Color(1.0, 0.1, 0.25), clampf((kmh - 220.0) / 80.0, 0.0, 1.0))
+	# Ölçek: normal araçlarda 320, X sınıfında 520 km/s
+	var vmax := 320.0 if car.nitro_top * 3.6 < 400.0 else 520.0
+	var f := clampf(kmh / vmax, 0.0, 1.0)
+	var col := Color(1.0, 0.34, 0.12).lerp(Color(1.0, 0.1, 0.25), clampf((kmh - vmax * 0.69) / (vmax * 0.25), 0.0, 1.0))
 	if f > 0.002:
 		draw_arc(c, r, a0, lerpf(a0, a1, f), 96, col, 16, true)
 	# Tik işaretleri

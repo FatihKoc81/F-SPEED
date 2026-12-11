@@ -512,7 +512,7 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	for wp: Vector3 in [Vector3(0.8, 0.35, 1.38), Vector3(-0.8, 0.35, 1.38), Vector3(0.82, 0.35, -1.33), Vector3(-0.82, 0.35, -1.33)]:
 		var arch := MeshInstance3D.new()
 		var am := CylinderMesh.new()
-		var lr := clampf(_section_at(body_secs, wp.z)[2] - wp.y - 0.04, 0.3, 0.41)
+		var lr := clampf(_section_at(body_secs, wp.z)[2] - wp.y - 0.04, 0.24, 0.41)
 		am.top_radius = lr
 		am.bottom_radius = lr
 		am.height = 0.16
@@ -562,7 +562,9 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		rear.position = Vector3(0, 0.6, -2.6)
 		root.add_child(rear)
 		lights["rear"] = rear
-	root.scale = Vector3(body.get("W", 1.0), body.get("H", 1.0), body.get("L", 1.0))
+	# 3.8: gövde en az 0,95 yükseklikte (daha alçakta lastiğin üstü çamurluktan çıkıyordu); alçaklık kabinle verilir
+	var hs: float = body.get("H", 1.0)
+	root.scale = Vector3(body.get("W", 1.0), maxf(hs, 0.95), body.get("L", 1.0))
 	var sc := root.scale
 	var ex_scaled: Array[Vector3] = []
 	for e in exhausts:

@@ -257,7 +257,7 @@ func _run() -> void:
 			continue
 		tr_race.player.autopilot = true
 		var top := 0.0
-		for f4 in Engine.physics_ticks_per_second * 95:
+		for f4 in Engine.physics_ticks_per_second * int(maxf(95.0, tk.length / 42.0 + 25.0)):
 			await physics_frame
 			top = maxf(top, tr_race.player.kmh())
 		var line := "TRACK %s: %d örnek, %.0f m, %d bina, oyuncu en iyi tur %.2f s, en yüksek %.0f km/s" % [tname, tk.count(), tk.length, tk.building_count, tr_race.player.best_lap, top]
@@ -268,7 +268,7 @@ func _run() -> void:
 			if c.global_transform.basis.y.dot(Vector3.UP) < 0.5:
 				failures.append("%s: %s devrik" % [tname, c.driver_name])
 		print(line)
-		if tr_race.player.best_lap <= 0.0 or tr_race.player.best_lap > 90.0:
+		if tr_race.player.best_lap <= 0.0 or tr_race.player.best_lap > maxf(90.0, tk.length / 45.0):
 			failures.append("%s: tur süresi beklenmedik %.2f" % [tname, tr_race.player.best_lap])
 		tr_race.queue_free()
 		await process_frame

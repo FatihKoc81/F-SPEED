@@ -36,6 +36,8 @@ var top_speed := TOP_SPEED
 var nitro_top := NITRO_TOP
 var engine_force_max := ENGINE_FORCE
 var nitro_force := NITRO_FORCE
+var aero := 1.0
+var nitro_tank := 1.0
 var grip_mult := 1.0
 var steer_mult := 1.0
 # Girdi (-1..1)
@@ -117,6 +119,8 @@ func setup(p_track: Track, color: Color, ai: bool, name_text: String, spec: Dict
 		grip_mult = stats["grip"]
 		steer_mult = stats["steer"]
 		mass = stats["mass"]
+		aero = stats.get("aero", 1.0)
+		nitro_tank = stats.get("tank", 1.0)
 
 func _ready() -> void:
 	if car_spec.is_empty():
@@ -124,11 +128,15 @@ func _ready() -> void:
 	var body: Dictionary = car_spec.get("body", {})
 	var L: float = body.get("L", 1.0)
 	var W: float = body.get("W", 1.0)
-	var H: float = body.get("H", 1.0)
+	var H: float = maxf(body.get("H", 1.0), 0.95)
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, -0.12, 0.05)
 	angular_damp = 1.2
 	linear_damp = 0.02
+	if aero < 1.0:
+		# X sınıfı: varsayılan alan sönümü (0,1) yerine düşük sönüm, yoksa 400 km/s üstüne çıkılamaz
+		linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+		linear_damp = 0.12 * aero
 	continuous_cd = true
 	contact_monitor = true
 	max_contacts_reported = 4
@@ -511,7 +519,7 @@ func _physics_process(delta: float) -> void:
 	# Nitro
 	nitro_active = in_nitro and nitro > 0.02 and in_throttle > 0.1 and not is_finished
 	if nitro_active:
-		nitro = maxf(0.0, nitro - delta * 0.28)
+		nitro = maxf(0.0, nitro - delta * 0.28 / nitro_tank)
 	else:
 		nitro = minf(1.0, nitro + delta * (0.035 + drift_amount * 0.22))
 	# Motor / fren / geri vites
@@ -568,7 +576,7 @@ func _physics_process(delta: float) -> void:
 		# Oyuncu: savrulmayı önleyen dönme sönümü (drift/el freni hariç)
 		if player_drive and not in_handbrake and GameState.assist > 0:
 			apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 0.55 * GameState.assist * clampf(speed / 20.0, 0.0, 1.0))
-	apply_central_force(-vel * speed * 0.34 * (1.0 - 0.3 * draft))
+	apply_central_force(-vel * speed * 0.34 * aero * (1.0 - 0.3 * draft))
 	_update_audio_state(delta)
 	_recover(delta)
 
@@ -701,7 +709,7 @@ func cockpit_eye() -> Vector3:
 	var body: Dictionary = car_spec.get("body", {})
 	var cab: float = body.get("cab", 0.0)
 	var top: float = CarVisual._section_at(CarVisual.cabin_sections(body), -0.4 + cab)[2]
-	return Vector3(0.38 * body.get("W", 1.0), (top - 0.2) * body.get("H", 1.0) - CarVisual.VISUAL_DROP, (-0.42 + cab) * body.get("L", 1.0))
+	return Vector3(0.38 * body.get("W", 1.0), (top - 0.2) * maxf(body.get("H", 1.0), 0.95) - CarVisual.VISUAL_DROP, (-0.42 + cab) * body.get("L", 1.0))
 
 ## Yolun bu anda istediği dönüş (-1..1, + = sağ); jiroskop yönünü otomatik bulmak için
 func road_steer() -> float:

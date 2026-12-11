@@ -177,6 +177,13 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
 - 3.7.1 (owner 2026-12-11 on the phone: "oyun kolu menüde çalışıyor, yarışta hiç çalışmıyor"): race actions also match keys by
   `keycode` (Android pads that send key events leave `physical_keycode` empty; the menu's ui_* actions use keycode) and copy the
   ui_up/down/left/right/accept pad events (except D-pad ▲▼, gears). Cause not confirmed on the device.
+- 3.8.0 (owner 2026-12-11: "arabalar hâlâ oyuncak gibi", "hız 500'e kadar mümkün olsun"): X class — MERMİ HX (top 112 m/s) and
+  ŞİMŞEK X9 (120 m/s); stats `aero` (air-drag factor; < 1 also switches the body to its own low linear damp instead of the default
+  area damp 0.1, which capped every car near 400 km/s) and `tank` (nitro lasts longer). 5th track OTOBAN (`vmax` 140 m/s AI cap,
+  two 2 km straights, 5.6 km lap, larger ground). `tools/speed_test.gd` (CAR, MOTOR, AI=1, NITRO_FILL=1): ŞİMŞEK X9 reaches
+  516 km/s, MERMİ HX with motor 3 ≈ 500. Speedometer scale 520 for X cars. Look: body Y scale ≥ 0.95 (lower bodies let the tyre tops
+  poke through the fenders), low cars get a lower cabin instead; paint has finer flakes and a dark lower body (fake AO).
+  Validation lap time limits scale with track length.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

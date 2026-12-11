@@ -69,8 +69,11 @@ void fragment() {
 		}
 		col = mix(col, lc, m);
 	}
-	float f = hash13(floor(lpos * 260.0));
-	float sparkle = step(0.9, f) * flake;
+	// 3.8: ince pullar (eskisi kumlu/oyuncak gibi görünüyordu) ve gövde altına doğru ortam gölgesi
+	float f = hash13(floor(lpos * 900.0));
+	float sparkle = step(0.97, f) * flake * 0.5;
+	float ry_ao = clamp((lpos.y - body_box.y) / max(body_box.z - body_box.y, 0.01), 0.0, 1.0);
+	col *= mix(0.42, 1.0, smoothstep(0.02, 0.42, ry_ao));
 	float scratch = smoothstep(0.2, 0.9, dmg);
 	float streak = step(0.55, hash13(floor(lpos * vec3(35.0, 140.0, 7.0))));
 	col = mix(col, vec3(0.34, 0.35, 0.37), scratch * streak * 0.85);
