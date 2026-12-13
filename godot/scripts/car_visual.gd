@@ -344,7 +344,8 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	var plain := paint_plain(color)
 	var body_secs := body_sections(body)
 	var cab_secs := cabin_sections(body)
-	var expo: float = body.get("expo", 3.2)
+	# 4.1 (sahip: NFS'teki spor arabalar gibi): daha keskin omuz ve köşeler
+	var expo: float = maxf(float(body.get("expo", 3.2)) * 1.3, 3.6)
 	var wing: int = int(style.get("wing", body.get("wing", 2)))
 	var neon: Color = style.get("neon", Color(0, 0, 0, 0))
 	var carbon := StandardMaterial3D.new()
@@ -459,11 +460,14 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	var fw: float = front[1] * pow(_prof_x(0.5), ex)
 	_box(root, Vector3(fw * 1.2, (front[3] - front[2]) * 0.34, 0.01), Vector3(0, front[2] + (front[3] - front[2]) * 0.3, front[0] + 0.004), carbon, Vector3.ZERO, false)
 	# Stop lambaları: arka köşe yamaları + kapak üstünde tam genişlik şerit
-	var tail := _glow(Color(1.0, 0.04, 0.05), 2.5)
-	_patch(root, body_secs, ex, back[0] + 0.32, back[0] + 0.02, 0.68, 0.8, tail, 0.006)
+	# 4.1: koyu füme lens bandı + içinde parlak LED çizgileri (kırmızı boyada da seçilir)
+	var tail := _glow(Color(1.0, 0.02, 0.02), 7.0)
+	_patch(root, body_secs, ex, back[0] + 0.46, back[0] + 0.02, 0.58, 0.86, lens_m, 0.006)
+	_patch(root, body_secs, ex, back[0] + 0.4, back[0] + 0.03, 0.66, 0.74, tail, 0.01)
 	var bh: float = back[3] - back[2]
 	var bw: float = back[1] * pow(_prof_x(0.78), ex)
-	_box(root, Vector3(bw * 2.0, 0.04, 0.01), Vector3(0, back[2] + bh * 0.76, back[0] - 0.004), tail, Vector3.ZERO, false)
+	_box(root, Vector3(bw * 2.0, bh * 0.2, 0.01), Vector3(0, back[2] + bh * 0.72, back[0] - 0.004), lens_m, Vector3.ZERO, false)
+	_box(root, Vector3(bw * 2.0, 0.035, 0.01), Vector3(0, back[2] + bh * 0.72, back[0] - 0.01), tail, Vector3.ZERO, false)
 	_box(root, Vector3(bw * 2.0, bh * 0.3, 0.008), Vector3(0, back[2] + bh * 0.2, back[0] - 0.003), carbon, Vector3.ZERO, false)
 	# Egzoz çıkışları (difüzör içinde, kısa)
 	var exhausts: Array[Vector3] = []

@@ -204,6 +204,13 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   with body-colour A/B/C pillars, black trims; B pillar on 4-door), roof panel no longer covers the glass, wider greenhouse,
   slimmer hips, larger rims (low-profile tyres), smaller grille. Headless screenshots: Godot 4.3 from GitHub releases;
   `scripts/screenshot.gd` fails to compile under --script (GameState in title_screen.gd), use a minimal race script.
+- 4.1.0 (owner 2026-12-13, NFS-style screenshots: "arkadan itişli, virajda gaz kesmezsek kaysın", "özellikle arabalar"): player
+  power oversteer in `RaceCar` (`power_slide` = throttle × steer > 0.3 × speed 13-28 m/s, × assist 1.15/1.0/0.8): rear friction
+  3.9 → 1.8, lateral assist and yaw damping cut, tail-out torque; slip angle over ~24° and yaw rate over 1.7 rad/s bring grip
+  back so it slides but does not spin; lifting throttle restores grip. AI/autopilot unchanged. `tools/slide_test.gd` (MERKEZ
+  corner at ~115 km/s, STEER, THR): THR=1 slides to lat ~10 m/s (≈27°), THR=0 stays gripped. Chase camera lower/closer
+  (back 5.7, up 1.95) and turns toward the velocity while drifting; bigger tyre smoke. Look: body `expo` × 1.3 (min 3.6, sharper
+  shoulders), tail lights = dark smoked lens band with bright LED strips (red light was invisible on red paint).
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

@@ -12,7 +12,7 @@ var _hit := 0.0
 func impact(amount: float) -> void:
 	_hit = maxf(_hit, clampf(amount, 0.0, 1.0))
 const MODES := [
-	{"back": 6.6, "up": 2.85, "look_up": 0.25, "fov": 66.0},
+	{"back": 5.7, "up": 1.95, "look_up": 0.75, "fov": 64.0}, # 4.1: alçak, yakın (araba ekranın alt ortasında büyük)
 	{"back": 9.5, "up": 3.4, "look_up": 1.2, "fov": 62.0},
 	{"back": -0.35, "up": 1.12, "look_up": 1.05, "fov": 74.0},
 	{"back": 0.0, "up": 0.0, "look_up": 0.0, "fov": 70.0}, # 3: araç içi (sürücü koltuğu)
@@ -59,7 +59,12 @@ func _physics_process(delta: float) -> void:
 	# Yalnızca yön yumuşatılır; konum araca kilitli kalır (yüksek hızda kamera geride kalmaz)
 	if _fwd.dot(car_fwd) < -0.2 or _fwd.length() < 0.5:
 		_fwd = car_fwd
-	_fwd = _fwd.slerp(car_fwd, clampf(delta * 6.0, 0.0, 1.0)).normalized()
+	# 4.1: kayarken kamera gidiş yönüne döner, araba yan açıyla görünür
+	var aim := car_fwd
+	var hv := Vector3(target.linear_velocity.x, 0, target.linear_velocity.z)
+	if mode < 2 and spd > 8.0 and hv.normalized().dot(car_fwd) > 0.3:
+		aim = car_fwd.slerp(hv.normalized(), 0.65 * target.drift_amount).normalized()
+	_fwd = _fwd.slerp(aim, clampf(delta * 6.0, 0.0, 1.0)).normalized()
 	var back: float = float(m["back"]) + clampf(spd / 70.0, 0.0, 1.0) * (0.9 if mode < 2 else 0.0)
 	var up: float = m["up"]
 	var look_up: float = m["look_up"]

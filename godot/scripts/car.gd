@@ -264,7 +264,7 @@ func _build_fx() -> void:
 		curve.add_point(Vector2(1, 1.6))
 		s.scale_amount_curve = curve
 		var qm := QuadMesh.new()
-		qm.size = Vector2(1.1, 1.1)
+		qm.size = Vector2(1.6, 1.6)
 		var sm := StandardMaterial3D.new()
 		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
@@ -596,8 +596,19 @@ func _physics_process(delta: float) -> void:
 		br = maxf(br, 8.0)
 	engine_force = ef
 	brake = br
-	# Drift: el freninde arka tutuş düşer
-	var rear_slip := 1.55 if in_handbrake else 3.9 * grip_mult
+	# Drift: el freninde arka tutuş düşer.
+	# 4.1 (sahip 2026-12-13: "arkadan itişli, virajda gaz kesmezsek kaysın"): oyuncu virajda tam gazdayken arka lastikler
+	# tutuşu kaybeder (güç kayması); gaz kesilince tutuş geri gelir.
+	var player_drive := not (is_ai or autopilot)
+	var power_slide := 0.0
+	if player_drive and not in_handbrake and forward_speed > 0.0:
+		power_slide = clampf(in_throttle, 0.0, 1.0) * smoothstep(0.3, 0.85, absf(in_steer)) * smoothstep(13.0, 28.0, speed)
+		power_slide *= [1.15, 1.0, 0.8][clampi(GameState.assist, 0, 2)]
+		power_slide = clampf(power_slide, 0.0, 1.0)
+		# kayma açısı ~25°'yi geçerse tutuş geri gelir: araba kayar ama dönüp gitmez
+		var slip_now := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
+		power_slide *= 1.0 - clampf((slip_now - 0.42) / 0.2, 0.0, 1.0)
+	var rear_slip := 1.55 if in_handbrake else lerpf(3.9, 1.8, power_slide) * grip_mult
 	for w in wheels:
 		if w.use_as_traction:
 			w.wheel_friction_slip = lerpf(w.wheel_friction_slip, rear_slip, clampf(delta * 8.0, 0.0, 1.0))
@@ -606,16 +617,29 @@ func _physics_process(delta: float) -> void:
 	# Arcade yardımları
 	var on_ground := _grounded()
 	if on_ground:
-		var player_drive := not (is_ai or autopilot)
 		var assist := (2.6 if not player_drive else 2.6 + 0.8 * GameState.assist) if not in_handbrake else 0.55
+		# kayma açısı ~25°'yi geçerse yardım geri gelir: araba kayar ama dönüp gitmez
+		var slip_ang := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
+		var over := clampf((slip_ang - 0.42) / 0.25, 0.0, 1.0) if power_slide > 0.0 else 0.0
+		assist *= 1.0 - 0.78 * power_slide * (1.0 - over)
 		apply_central_force(-b.x * lateral_speed * mass * assist * clampf(speed / 12.0, 0.2, 1.0) * 0.5)
 		apply_central_force(-b.y * speed * speed * 2.2)
 		# Virajda dönüşü destekleyen hafif yaw momenti
 		var yaw := -s_in * clampf(speed / 25.0, 0.0, 1.0) * mass * (1.6 if in_handbrake else (0.9 if is_ai or autopilot else 0.3))
 		apply_torque(b.y * yaw * signf(forward_speed + 0.01))
+		# güç kayması: arka dışarı atar
+		if power_slide > 0.0:
+			apply_torque(b.y * -signf(in_steer) * power_slide * mass * 1.0 * clampf(speed / 30.0, 0.0, 1.0) * (1.0 - over))
+			# dönüp gitmesin: açı büyüdükçe dönme sönümü
+			apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 2.2 * over)
+		# gazlı virajda dönme hızı ~2 rad/s ile sınırlı (kontra yapmadan da toparlanır)
+		if player_drive and not in_handbrake and in_throttle > 0.3:
+			var yr := absf(angular_velocity.dot(b.y))
+			if yr > 1.7:
+				apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 3.0 * clampf((yr - 1.7) / 0.8, 0.0, 1.0))
 		# Oyuncu: savrulmayı önleyen dönme sönümü (drift/el freni hariç)
 		if player_drive and not in_handbrake and GameState.assist > 0:
-			apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 0.55 * GameState.assist * clampf(speed / 20.0, 0.0, 1.0))
+			apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 0.55 * GameState.assist * clampf(speed / 20.0, 0.0, 1.0) * (1.0 - 0.7 * power_slide))
 	# Hava direnci (draft'ta %30 az) + yuvarlanma direnci
 	var resist := drag_k * speed * speed * (1.0 - 0.3 * draft)
 	if on_ground and speed > 0.3:
