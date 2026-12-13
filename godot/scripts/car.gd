@@ -703,9 +703,12 @@ func _update_audio_state(delta: float) -> void:
 						skid.add_mark(w.global_position - up * (WHEEL_RADIUS + 0.0), linear_velocity, up)
 		else:
 			_skid_dist = 0.35
-	var tail: StandardMaterial3D = visual.get("tail")
-	if tail:
+	var tail = visual.get("tail")
+	if tail is StandardMaterial3D:
 		tail.emission_energy_multiplier = 7.0 if (in_brake > 0.1 or frozen) else 2.4
+	var bp = visual.get("paint")
+	if bp is ShaderMaterial:
+		bp.set_shader_parameter("brake", 1.0 if (in_brake > 0.1 or frozen) else 0.0)
 	var rear: OmniLight3D = visual.get("lights", {}).get("rear")
 	if rear:
 		rear.light_energy = 1.6 if in_brake > 0.1 else 0.35

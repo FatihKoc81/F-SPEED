@@ -1,0 +1,243 @@
+class_name CarBody
+extends RefCounted
+## 4.3 (sahip 2026-12-13: "Bu mu araba. Düzgün araç tasarla."): tek parça gövde üreteci.
+## Her z istasyonunda kesit: alt taban → marşpiyel → yan yüzey → omuz çizgisi → üst yüzey. Üst yüzey iki yüzeyin
+## büyüğüdür: güverte (kaput/arka güverte: ortası alçak, çamurluk tepeleri tekerleklerin üstünde) ve kabin (ön cam,
+## tavan, fastback). İkisinin kesiştiği yer ön cam tabanı ve yan cam alt çizgisi olur (gerçek arabadaki gibi keskin).
+## Tekerlek kavisleri tekerlek çemberinden kesilir. Kabin köşeleri COLOR.r = 1 ile işaretlenir; camlar, farlar, stoplar,
+## hava girişleri ve kapı çizgileri car_paint.gdshader içinde yüzeye çizilir. Yerel koordinat: ön +Z, sol +X.
+
+const Z_F := 2.30
+const Z_R := -2.28
+const WHEEL_ZF := 1.38
+const WHEEL_ZR := -1.33
+
+var L := 1.0
+var W := 1.0
+var hs := 1.0
+var cab := 0.0
+var cab_h := 1.0
+var cab_len := 1.0
+var nose := 0.0
+var tail := 0.0
+var zb := 0.98      # ön cam tabanı
+var ze := -1.9      # kabin (fastback) sonu
+var yc := 0.335     # tekerlek merkezi (yerel)
+var _hw_t: Array
+var _sh_t: Array
+var _dc_t: Array
+var _fl_t: Array
+var _rf_t: Array
+
+func _init(body: Dictionary) -> void:
+	L = body.get("L", 1.0)
+	W = body.get("W", 1.0)
+	hs = maxf(float(body.get("H", 1.0)), 0.95)
+	cab = body.get("cab", 0.0)
+	cab_h = body.get("cab_h", 1.0)
+	cab_len = body.get("cab_len", 1.0)
+	nose = body.get("nose", 0.0)
+	tail = body.get("tail", 0.0)
+	yc = 0.335 / hs
+	var mid := -0.45 + cab
+	zb = clampf(mid + 1.43 * cab_len, 0.55, 1.25)
+	ze = clampf(mid - 1.45 * cab_len, -2.02, -1.3)
+	var hwf := 0.93 + 0.135 / W
+	var hwr := 0.95 + 0.15 / W
+	_hw_t = [[2.30, 0.84], [2.05, 0.95], [1.38, hwf], [0.85, hwf - 0.04], [0.1, hwf - 0.075], [-0.6, hwr - 0.05],
+		[-1.33, hwr], [-1.9, hwr - 0.03], [-2.28, hwr - 0.08]]
+	_sh_t = [[2.30, 0.40], [1.95, 0.52], [1.38, 0.585], [0.4, 0.60], [-0.6, 0.635], [-1.33, 0.67], [-2.28, 0.69 + tail * 0.4]]
+	var y_n := 0.43 - nose * 0.35
+	_dc_t = [[2.30, y_n], [2.1, y_n + 0.09], [1.7, y_n + 0.2], [zb + 0.25, 0.735], [zb, 0.765], [ze, 0.82],
+		[-2.05, 0.81 + tail * 0.5], [-2.28, 0.79 + tail * 0.6]]
+	_dc_t = _sorted(_dc_t)
+	_fl_t = [[2.30, 0.24], [2.12, 0.15], [1.9, 0.135], [-1.85, 0.135], [-2.1, 0.2], [-2.28, 0.27]]
+	# Tavan çizgisi: u = 0 ön cam tabanı, 1 kabin sonu
+	var ch := 0.92 * cab_h / hs * 1.05
+	var rise := func(v: float) -> float: return 0.765 + v * ch * 0.42
+	_rf_t = [[0.0, 0.765], [0.08, rise.call(0.33)], [0.18, rise.call(0.66)], [0.28, rise.call(0.86)], [0.38, rise.call(0.97)],
+		[0.5, rise.call(1.0)], [0.6, rise.call(0.96)], [0.7, rise.call(0.85)], [0.8, rise.call(0.68)], [0.9, rise.call(0.45)],
+		[1.0, 0.82]]
+
+static func _sorted(t: Array) -> Array:
+	# z azalan sıra; çakışanları ayır
+	t.sort_custom(func(a, b): return a[0] > b[0])
+	for i in range(1, t.size()):
+		if t[i][0] > t[i - 1][0] - 0.05:
+			t[i][0] = t[i - 1][0] - 0.05
+	return t
+
+## z azalan tabloda Catmull-Rom ara değer
+static func _cr(t: Array, z: float) -> float:
+	var n := t.size()
+	if z >= t[0][0]:
+		return t[0][1]
+	if z <= t[n - 1][0]:
+		return t[n - 1][1]
+	var i := 0
+	while i < n - 2 and z < t[i + 1][0]:
+		i += 1
+	var p0: float = t[maxi(i - 1, 0)][1]
+	var p1: float = t[i][1]
+	var p2: float = t[i + 1][1]
+	var p3: float = t[mini(i + 2, n - 1)][1]
+	var s: float = (t[i][0] - z) / maxf(t[i][0] - t[i + 1][0], 0.0001)
+	var s2 := s * s
+	var s3 := s2 * s
+	return 0.5 * ((2.0 * p1) + (-p0 + p2) * s + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * s2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * s3)
+
+static func _smax(a: float, b: float, k: float) -> float:
+	var h := clampf(0.5 + 0.5 * (a - b) / k, 0.0, 1.0)
+	return lerpf(b, a, h) + k * h * (1.0 - h)
+
+func half_width(z: float) -> float:
+	return _cr(_hw_t, z)
+
+func shoulder_y(z: float) -> float:
+	return _cr(_sh_t, z)
+
+func deck_center(z: float) -> float:
+	return _cr(_dc_t, z)
+
+## Tekerlek kavisinin üst noktası (kavis dışında -1)
+func arch_top(z: float) -> float:
+	var best := -1.0
+	for zw: float in [WHEEL_ZF, WHEEL_ZR]:
+		var dz := (z - zw) * L
+		var ra := 0.395
+		if absf(dz) < ra:
+			best = maxf(best, (0.335 + sqrt(ra * ra - dz * dz)) / hs)
+	return best
+
+func bottom_y(z: float) -> float:
+	return maxf(_cr(_fl_t, z), arch_top(z))
+
+## Çamurluk tepesi: tekerleklerin üstünde uzun yumuşak tümsek
+func fender_y(z: float) -> float:
+	var base := deck_center(z) + 0.03
+	var hump := -1.0
+	for spec in [[WHEEL_ZF, 0.115, 0.66], [WHEEL_ZR, 0.13, 0.72]]:
+		var dz: float = (z - spec[0]) * L
+		var r: float = spec[2]
+		if absf(dz) < r:
+			var q := 1.0 - (dz / r) * (dz / r)
+			hump = maxf(hump, (0.335 + (0.35 + spec[1]) * pow(q, 0.42)) / hs)
+	return _smax(base, hump, 0.05)
+
+func roof_y(z: float) -> float:
+	if z > zb or z < ze:
+		return -1.0
+	return _cr_u((zb - z) / (zb - ze))
+
+func _cr_u(u: float) -> float:
+	# _rf_t artan u; _cr z azalan bekler: -u ile çağır
+	var t := []
+	for p in _rf_t:
+		t.append([-p[0], p[1]])
+	return _cr(t, -u)
+
+func roof_half(z: float) -> float:
+	var u := clampf((zb - z) / (zb - ze), 0.0, 1.0)
+	return lerpf(0.66, 0.6, smoothstep(0.0, 0.25, u)) * lerpf(1.0, 0.72, smoothstep(0.6, 1.0, u))
+
+## Üst yüzey: x (0 orta) konumundaki yükseklik ve kabin mi
+func top_at(z: float, x: float) -> Vector2:
+	var hw := half_width(z) * 0.985
+	var ysh := shoulder_y(z)
+	var ydc := deck_center(z)
+	var yfp := maxf(fender_y(z), ydc + 0.02)
+	var xf := 0.7 * hw
+	var deck: float
+	if x <= xf:
+		deck = ydc + (yfp - ydc) * smoothstep(0.12, 1.0, x / xf)
+	else:
+		var s := clampf((x - xf) / maxf(hw - xf, 0.01), 0.0, 1.0)
+		deck = ysh + (yfp - ysh) * pow(1.0 - pow(s, 2.3), 1.0 / 2.3)
+	var yr := roof_y(z)
+	if yr > 0.0:
+		var wr := roof_half(z)
+		var gb := hw * 0.9
+		var c: float
+		if x <= wr:
+			c = yr - 0.045 * (x / wr) * (x / wr)
+		else:
+			c = yr - 0.045 - (x - wr) * (yr - 0.045 - ydc) / maxf(gb - wr, 0.05)
+		if c > deck:
+			return Vector2(c, 1.0)
+	return Vector2(deck, 0.0)
+
+## Uçlarda yuvarlatma çarpanları (plan genişliği, düşey)
+func _end(z: float) -> Vector3:
+	var lf := 0.34
+	var lr := 0.3
+	if z > Z_F - lf:
+		var t := clampf((z - (Z_F - lf)) / lf, 0.0, 1.0)
+		return Vector3(pow(1.0 - pow(t, 3.2), 1.0 / 3.2), pow(1.0 - pow(t, 5.0), 1.0 / 5.0), 0.30)
+	if z < Z_R + lr:
+		var t := clampf(((Z_R + lr) - z) / lr, 0.0, 1.0)
+		return Vector3(pow(1.0 - pow(t, 4.0), 1.0 / 4.0), pow(1.0 - pow(t, 6.0), 1.0 / 6.0), 0.5)
+	return Vector3(1, 1, 0)
+
+## Kesit: sağ yarı noktalar (alt ortadan üst ortaya) ve kabin bayrakları
+func section(z: float, deck_n: int) -> Array:
+	var hw := half_width(z)
+	var yb := bottom_y(z)
+	var ysh := maxf(shoulder_y(z), yb + 0.02)
+	var pts: Array[Vector2] = []
+	var flags: Array[float] = []
+	var side := [[0.0, yb], [hw * 0.88, yb], [hw * 0.95, yb + 0.03], [hw * 0.985, lerpf(yb, ysh, 0.4)],
+		[hw, lerpf(yb, ysh, 0.78)], [hw * 0.993, ysh]]
+	for p in side:
+		pts.append(Vector2(p[0], maxf(p[1], yb)))
+		flags.append(0.0)
+	for i in range(1, deck_n + 1):
+		var x := hw * 0.985 * (1.0 - float(i) / deck_n)
+		var tv := top_at(z, x)
+		pts.append(Vector2(x, maxf(tv.x, yb + 0.02)))
+		flags.append(tv.y)
+	var e := _end(z)
+	if e.z > 0.0:
+		for i in pts.size():
+			pts[i] = Vector2(pts[i].x * e.x, e.z + (pts[i].y - e.z) * e.y)
+	return [pts, flags]
+
+## Gövde ağı. Halkalar: uçlarda sıklaşan z dağılımı.
+func build_mesh(rings: int, deck_n: int) -> ArrayMesh:
+	var zs: Array[float] = []
+	for i in rings + 1:
+		var s := float(i) / rings
+		# uçlarda sık: cos dağılımı + doğrusal karışım
+		var c := 0.5 - 0.5 * cos(PI * s)
+		zs.append(lerpf(Z_F, Z_R, lerpf(s, c, 0.55)))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cols := 0
+	for z in zs:
+		var sec := section(z, deck_n)
+		var pts: Array = sec[0]
+		var fl: Array = sec[1]
+		# tam halka: sağ yarı + sol yarı (ayna, uçlar hariç)
+		var ring: Array[Vector3] = []
+		var rf: Array[float] = []
+		for i in pts.size():
+			ring.append(Vector3(-pts[i].x, pts[i].y, z))
+			rf.append(fl[i])
+		for i in range(pts.size() - 2, 0, -1):
+			ring.append(Vector3(pts[i].x, pts[i].y, z))
+			rf.append(fl[i])
+		cols = ring.size()
+		for i in cols:
+			st.set_color(Color(rf[i], 0, 0))
+			st.set_uv(Vector2(float(i) / cols, z))
+			st.add_vertex(ring[i])
+	var rows := zs.size()
+	for r in rows - 1:
+		for k in cols:
+			var a := r * cols + k
+			var b := r * cols + (k + 1) % cols
+			var c := a + cols
+			var d := b + cols
+			st.add_index(a); st.add_index(c); st.add_index(b)
+			st.add_index(b); st.add_index(c); st.add_index(d)
+	st.generate_normals()
+	return st.commit()

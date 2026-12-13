@@ -347,173 +347,134 @@ static func cabin_sections(body: Dictionary) -> Array:
 		out.append([z, minf(sec[1] * 0.92, b[0] * 0.85), sec[2], sec[2] + (sec[3] - sec[2]) * ch * 0.94])
 	return out
 
-## body: CarCatalog gövdesi (boşsa temel coupe). style: {wing 0/1/2, neon Color (a=0 yok)}.
+## body: CarCatalog gövdesi (boşsa temel coupe). style: {wing 0/1/2, neon Color (a=0 yok), livery, lcolor}.
+## 4.3: gövde tek parça CarBody ağı; camlar/farlar/stoplar/girişler boya gölgelendiricisinde yüzeye çizilir.
 ## Kök düğüm L/W/H ile ölçeklenir; tekerlekler ayrı (VehicleWheel3D) olduğu için etkilenmez.
 static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionary = {}, style: Dictionary = {}) -> Dictionary:
 	var paint := paint_material(color)
 	var plain := paint_plain(color)
-	var body_secs := body_sections(body)
-	var cab_secs := cabin_sections(body)
-	# 4.1 (sahip: NFS'teki spor arabalar gibi): daha keskin omuz ve köşeler
-	var expo: float = maxf(float(body.get("expo", 3.2)) * 1.3, 3.6)
+	var cb := CarBody.new(body)
 	var wing: int = int(style.get("wing", body.get("wing", 2)))
 	var neon: Color = style.get("neon", Color(0, 0, 0, 0))
 	var carbon := StandardMaterial3D.new()
-	carbon.albedo_color = Color(0.035, 0.038, 0.045)
-	carbon.roughness = 0.35
+	carbon.albedo_color = Color(0.03, 0.032, 0.038)
+	carbon.roughness = 0.32
 	carbon.metallic = 0.4
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.02, 0.03, 0.045)
-	glass.metallic = 0.9
-	glass.roughness = 0.04
-	glass.clearcoat_enabled = true
-	glass.clearcoat_roughness = 0.0
 	var chrome := StandardMaterial3D.new()
 	chrome.albedo_color = Color(0.8, 0.82, 0.86)
 	chrome.metallic = 1.0
 	chrome.roughness = 0.12
-
-	# 3.3 kaplama: gövde kutusu kesitlerden
-	var bb := Vector4(0.0, 99.0, -99.0, 0.0)
-	for sec in body_secs:
-		bb.x = maxf(bb.x, sec[1])
-		bb.y = minf(bb.y, sec[2])
-		bb.z = maxf(bb.z, sec[3])
-		bb.w = maxf(bb.w, absf(sec[0]))
-	paint.set_shader_parameter("body_box", bb)
-	paint.set_shader_parameter("livery", int(style.get("livery", 0)))
-	paint.set_shader_parameter("livery_color", style.get("lcolor", Color.WHITE))
+	var hi := GameState.quality >= 3
+	var lo := GameState.quality <= 0
 	var body_mi := MeshInstance3D.new()
 	body_mi.name = "Body"
-	var hi := GameState.quality >= 3
-	body_mi.mesh = _loft(body_secs, 48 if hi else 28, expo, false)
+	body_mi.mesh = cb.build_mesh(110 if hi else (56 if lo else 84), 28 if hi else (14 if lo else 22))
 	body_mi.material_override = paint
 	root.add_child(body_mi)
-	var cabin := MeshInstance3D.new()
-	cabin.name = "Cabin"
-	cabin.mesh = _loft(cab_secs, 32 if hi else 20, 3.0, true)
-	# 4.0: camlar ve gövde renginde sütunlar tek gölgelendiricide (UV.y = z)
-	var gm := ShaderMaterial.new()
-	gm.shader = load("res://shaders/car_glass.gdshader")
-	gm.set_shader_parameter("paint_color", color)
-	gm.set_shader_parameter("z_front", cab_secs[0][0])
-	gm.set_shader_parameter("z_rear", cab_secs[cab_secs.size() - 1][0])
-	gm.set_shader_parameter("doors", float(body.get("doors", 2)))
-	cabin.material_override = gm
-	root.add_child(cabin)
-	# 4.2: ayrı tavan paneli kaldırıldı (tavan zaten cam gölgelendiricisinde gövde renginde; panel ön camın üstünde şerit yapıyordu)
+	# Gölgelendirici ayrıntıları
+	var roof_top := 0.0
+	for i in 20:
+		roof_top = maxf(roof_top, cb.roof_y(lerpf(cb.zb, cb.ze, i / 19.0)))
+	paint.set_shader_parameter("body_box", Vector4(cb.half_width(-1.33), 0.13, roof_top, 2.3))
+	paint.set_shader_parameter("livery", int(style.get("livery", 0)))
+	paint.set_shader_parameter("livery_color", style.get("lcolor", Color.WHITE))
+	paint.set_shader_parameter("detailed", true)
+	paint.set_shader_parameter("z_ws", cb.zb)
+	paint.set_shader_parameter("z_cab_end", cb.ze)
+	paint.set_shader_parameter("z_front", CarBody.Z_F)
+	paint.set_shader_parameter("z_rear", CarBody.Z_R)
+	var hy := cb.top_at(2.0, cb.half_width(2.0) * 0.62).x
+	paint.set_shader_parameter("head_y", Vector2(hy - 0.085, hy - 0.012))
+	paint.set_shader_parameter("tail_y", cb.top_at(-2.12, 0.5).x)
+	paint.set_shader_parameter("intake_y", cb.bottom_y(2.15) + 0.17)
+	paint.set_shader_parameter("sill_y", 0.135)
+	var df := minf(cb.zb - 0.02, 0.97)
+	var dr := maxf(df - 1.3 * float(body.get("cab_len", 1.0)), -0.88)
+	var four := int(body.get("doors", 2)) == 4
+	paint.set_shader_parameter("door_z", Vector3(df, (df + dr) * 0.5 + 0.05 if four else 9.0, dr))
+	paint.set_shader_parameter("vent_z", Vector2(dr - 0.04, -0.92))
+	paint.set_shader_parameter("louvres", cb.cab > 0.15)
 
-	# 3.6 (sahip: "gerçek spor arabalara benzesin, oyuncak gibi değil"): farlar, stoplar, hava girişleri gövde yüzeyine
-	# oturan ince yamalar (kutu değil); aynalar ayaklı damla gövde; ön/arka yüz panelleri düz kapakla aynı hizada.
-	var ex := clampf(3.2 / maxf(expo, 1.0), 0.6, 1.5)
-	var front: Array = body_secs[0]
-	var back: Array = body_secs[body_secs.size() - 1]
-	# Ön ayırıcı (burnun altında), yan etekler
-	_box(root, Vector3(1.5, 0.035, 0.34), Vector3(0, front[2] - 0.08, front[0] - 0.2), carbon)
+	# Aynalar: ön cam tabanının hemen arkasında, kapı omzunda ayak + damla gövde
 	for sx: float in [-1.0, 1.0]:
-		var sk := _section_at(body_secs, 0.0)
-		_box(root, Vector3(0.04, 0.06, 1.7), Vector3(sx * sk[0] * 0.9, sk[1] + 0.035, 0.0), carbon)
-		# Ayna: kapı üstünde ayak + damla gövde
-		var mz: float = 0.66 + float(body.get("cab", 0.0))
-		var bsec := _section_at(body_secs, mz)
-		var csec := _section_at(cab_secs, mz)
-		var mx: float = csec[0] + 0.17
-		var my: float = bsec[1] + (bsec[2] - bsec[1]) * _prof_h(mx / maxf(bsec[0], 0.01), ex)
-		_box(root, Vector3(0.1, 0.06, 0.04), Vector3(sx * (mx - 0.05), my + 0.03, mz), carbon, Vector3(0, 0, sx * 0.3), false)
+		var mz: float = cb.zb - 0.16
+		var mx: float = cb.half_width(mz) * 0.86
+		var my: float = cb.top_at(mz, mx).x
+		_box(root, Vector3(0.1, 0.03, 0.05), Vector3(sx * (mx + 0.03), my + 0.03, mz), carbon, Vector3(0, 0, sx * 0.25), false)
 		var mirror := MeshInstance3D.new()
 		var mm := SphereMesh.new()
-		mm.radius = 0.075
-		mm.height = 0.11
+		mm.radius = 0.08
+		mm.height = 0.12
 		mm.radial_segments = 16
 		mm.rings = 8
 		mirror.mesh = mm
 		mirror.material_override = plain
-		mirror.scale = Vector3(1.25, 0.75, 1.0)
-		mirror.position = Vector3(sx * (mx + 0.03), my + 0.08, mz - 0.03)
+		mirror.scale = Vector3(1.3, 0.72, 0.9)
+		mirror.position = Vector3(sx * (mx + 0.12), my + 0.07, mz - 0.02)
 		mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mirror)
-	# Arka yan hava girişleri (kapı arkasında), ön köşe girişleri
-	_patch(root, body_secs, ex, -0.6, -0.97, 0.26, 0.5, carbon, 0.004)
-	_patch(root, body_secs, ex, front[0] - 0.36, front[0] - 0.02, 0.04, 0.4, carbon, 0.004)
-	# Spoiler: 0 yok, 1 bagaj üstü dudak, 2 büyük yarış kanadı (ince profil, uç plakaları)
-	var trunk_y: float = body_secs[body_secs.size() - 3][3]
+		# Yan etek (karbon), aks arası
+		_box(root, Vector3(0.05, 0.045, 1.75), Vector3(sx * (cb.half_width(0.0) * 0.9), 0.13, 0.03), carbon, Vector3.ZERO, false)
+	# Ön ayırıcı (splitter) ve arka difüzör kanatçıkları
+	var nb := cb.bottom_y(2.1)
+	_box(root, Vector3(1.62, 0.02, 0.4), Vector3(0, nb - 0.01, 2.06), carbon, Vector3.ZERO, false)
+	for k in 5:
+		_box(root, Vector3(0.018, 0.1, 0.34), Vector3(-0.5 + k * 0.25, cb.bottom_y(-2.1) - 0.02, -2.05), carbon, Vector3.ZERO, false)
+	# Spoiler: 0 yok (gövde ördek kuyruğu), 1 bagaj dudağı, 2 büyük yarış kanadı (kuğu boynu ayaklar, uç plakaları)
+	var deck_y := cb.deck_center(-2.0)
 	if wing == 2:
-		for sx: float in [-0.5, 0.5]:
-			_box(root, Vector3(0.03, 0.22, 0.12), Vector3(sx, trunk_y + 0.1, -2.02), carbon, Vector3(deg_to_rad(-10), 0, 0))
-		_box(root, Vector3(1.72, 0.025, 0.3), Vector3(0, trunk_y + 0.22, -2.06), carbon, Vector3(deg_to_rad(-7), 0, 0))
-		_box(root, Vector3(1.72, 0.02, 0.08), Vector3(0, trunk_y + 0.255, -2.2), carbon, Vector3(deg_to_rad(-25), 0, 0))
+		for sx: float in [-0.42, 0.42]:
+			_box(root, Vector3(0.025, 0.3, 0.1), Vector3(sx, deck_y + 0.12, -1.98), carbon, Vector3(deg_to_rad(-18), 0, 0))
+		_box(root, Vector3(1.78, 0.025, 0.32), Vector3(0, deg_to_rad(0) + deck_y + 0.27, -2.1), carbon, Vector3(deg_to_rad(-8), 0, 0))
+		_box(root, Vector3(1.78, 0.018, 0.09), Vector3(0, deck_y + 0.3, -2.26), carbon, Vector3(deg_to_rad(-28), 0, 0))
 		for sx: float in [-1.0, 1.0]:
-			_box(root, Vector3(0.012, 0.14, 0.36), Vector3(sx * 0.865, trunk_y + 0.21, -2.07), carbon)
+			_box(root, Vector3(0.012, 0.16, 0.4), Vector3(sx * 0.895, deck_y + 0.26, -2.12), carbon)
 	elif wing == 1:
-		var lip := _section_at(body_secs, -2.12)
-		_box(root, Vector3(lip[0] * 1.5, 0.02, 0.16), Vector3(0, lip[2] + 0.015, -2.12), carbon, Vector3(deg_to_rad(-12), 0, 0))
-
-	# Farlar: ön köşelere doğru geriye kıvrılan LED yaması + üstünde gündüz farı çizgisi
-	var head := _glow(Color(0.85, 0.93, 1.0), 6.0)
-	var drl := _glow(Color(0.55, 0.85, 1.0), 5.0)
-	var lens_m := StandardMaterial3D.new()
-	lens_m.albedo_color = Color(0.03, 0.035, 0.045)
-	lens_m.metallic = 0.6
-	lens_m.roughness = 0.08
-	_patch(root, body_secs, ex, front[0] - 0.56, front[0] - 0.04, 0.48, 0.8, lens_m, 0.004)
-	_patch(root, body_secs, ex, front[0] - 0.22, front[0] - 0.07, 0.55, 0.68, head, 0.007)
-	_patch(root, body_secs, ex, front[0] - 0.4, front[0] - 0.26, 0.55, 0.68, head, 0.007)
-	_patch(root, body_secs, ex, front[0] - 0.54, front[0] - 0.08, 0.72, 0.755, drl, 0.008)
-	# Ön yüz (düz burun kapağı): ızgara paneli, kapakla aynı hizada
-	var fw: float = front[1] * pow(_prof_x(0.5), ex)
-	# 4.2: büyük koyu alt hava girişi (ızgara çıtalı) + iki yan giriş: burun tek renk sabun kalıbı gibi görünmesin
-	var nh: float = front[3] - front[2]
-	var grille := StandardMaterial3D.new()
-	grille.albedo_color = Color(0.012, 0.012, 0.014)
-	grille.roughness = 0.6
-	_box(root, Vector3(fw * 1.25, nh * 0.6, 0.012), Vector3(0, front[2] + nh * 0.36, front[0] + 0.004), grille, Vector3.ZERO, false)
-	for k in 3:
-		_box(root, Vector3(fw * 1.22, 0.008, 0.016), Vector3(0, front[2] + nh * (0.17 + 0.13 * k), front[0] + 0.008), carbon, Vector3.ZERO, false)
-	_box(root, Vector3(fw * 1.29, 0.012, 0.014), Vector3(0, front[2] + nh * 0.67, front[0] + 0.009), chrome, Vector3.ZERO, false)
-	# Stop lambaları: arka köşe yamaları + kapak üstünde tam genişlik şerit
-	# 4.1: koyu füme lens bandı + içinde parlak LED çizgileri (kırmızı boyada da seçilir)
-	var tail := _glow(Color(1.0, 0.02, 0.02), 7.0)
-	_patch(root, body_secs, ex, back[0] + 0.46, back[0] + 0.02, 0.58, 0.86, lens_m, 0.006)
-	_patch(root, body_secs, ex, back[0] + 0.4, back[0] + 0.03, 0.66, 0.74, tail, 0.01)
-	var bh: float = back[3] - back[2]
-	var bw: float = back[1] * pow(_prof_x(0.78), ex)
-	_box(root, Vector3(bw * 2.0, bh * 0.2, 0.01), Vector3(0, back[2] + bh * 0.72, back[0] - 0.004), lens_m, Vector3.ZERO, false)
-	_box(root, Vector3(bw * 2.0, 0.035, 0.01), Vector3(0, back[2] + bh * 0.72, back[0] - 0.01), tail, Vector3.ZERO, false)
-	_box(root, Vector3(bw * 2.0, bh * 0.3, 0.008), Vector3(0, back[2] + bh * 0.2, back[0] - 0.003), carbon, Vector3.ZERO, false)
-	# Egzoz çıkışları (difüzör içinde, kısa)
+		var ly := cb.deck_center(-2.2)
+		_box(root, Vector3(1.5, 0.018, 0.16), Vector3(0, ly + 0.012, -2.17), carbon, Vector3(deg_to_rad(-14), 0, 0))
+	# Egzoz çıkışları (difüzör üstünde, ortada ikili)
 	var exhausts: Array[Vector3] = []
-	var dark_hole := _glow(Color(0.02, 0.01, 0.01), 0.0)
-	for sx: float in [-0.46, -0.32, 0.32, 0.46]:
+	var ey := cb.bottom_y(-2.2) + 0.09
+	for sx: float in [-0.13, 0.13]:
 		var exm := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
-		cm.top_radius = 0.05
-		cm.bottom_radius = 0.05
-		cm.height = 0.08
+		cm.top_radius = 0.052
+		cm.bottom_radius = 0.052
+		cm.height = 0.16
 		exm.mesh = cm
 		exm.material_override = chrome
-		var ey: float = back[2] + bh * 0.16
-		exm.position = Vector3(sx, ey, back[0] - 0.02)
+		exm.position = Vector3(sx, ey, -2.2)
 		exm.rotation = Vector3(PI * 0.5, 0, 0)
 		root.add_child(exm)
-		_box(root, Vector3(0.07, 0.07, 0.01), Vector3(sx, ey, back[0] - 0.062), dark_hole, Vector3.ZERO, false)
-		exhausts.append(Vector3(sx, ey, back[0] - 0.1))
-	# Plaka
-	_box(root, Vector3(0.5, 0.11, 0.008), Vector3(0, back[2] + bh * 0.5, back[0] - 0.006), Track.pbr(Color(0.92, 0.92, 0.88), 0.5), Vector3.ZERO, false)
-
-	# Yarış şeritleri (açık renkte siyah, koyu renkte beyaz)
-	var stripe_col := Color(0.05, 0.05, 0.06) if color.get_luminance() > 0.6 else Color(0.93, 0.94, 0.96)
-	var stripe := StandardMaterial3D.new()
-	stripe.albedo_color = stripe_col
-	stripe.roughness = 0.22
-	stripe.metallic = 0.2
-	stripe.clearcoat_enabled = true
-	stripe.clearcoat_roughness = 0.04
-	# Yarış şeritleri yalnız büyük kanatlı (yarış) gövdede; sokak araçları sade boya (oyuncak görünümünü azaltır)
-	if wing == 2 and bool(style.get("stripes", false)):
-		_stripes(root, stripe)
-	# Arka difüzör kanatçıkları
-	for k in 5:
-		_box(root, Vector3(0.02, 0.09, 0.3), Vector3(-0.5 + k * 0.25, back[2] - 0.02, back[0] + 0.14), carbon, Vector3.ZERO, false)
+		var hole := MeshInstance3D.new()
+		var hm := CylinderMesh.new()
+		hm.top_radius = 0.04
+		hm.bottom_radius = 0.04
+		hm.height = 0.01
+		hole.mesh = hm
+		hole.material_override = _glow(Color(0.02, 0.01, 0.01), 0.0)
+		hole.position = Vector3(sx, ey, -2.281)
+		hole.rotation = Vector3(PI * 0.5, 0, 0)
+		root.add_child(hole)
+		exhausts.append(Vector3(sx, ey, -2.32))
+	# Koyu çamurluk içleri (tekerlek arkasında gövde içi görünmesin)
+	var liner := StandardMaterial3D.new()
+	liner.albedo_color = Color(0.012, 0.012, 0.014)
+	liner.roughness = 0.95
+	for wp: Vector3 in [Vector3(0.8, 0, CarBody.WHEEL_ZF), Vector3(-0.8, 0, CarBody.WHEEL_ZF), Vector3(0.82, 0, CarBody.WHEEL_ZR), Vector3(-0.82, 0, CarBody.WHEEL_ZR)]:
+		var arch := MeshInstance3D.new()
+		var am := CylinderMesh.new()
+		am.top_radius = 0.39
+		am.bottom_radius = 0.39
+		am.height = 0.2
+		am.radial_segments = 24
+		arch.mesh = am
+		arch.material_override = liner
+		arch.rotation = Vector3(0, 0, PI * 0.5)
+		arch.position = Vector3(wp.x, cb.yc, wp.z)
+		arch.scale = Vector3(1.0 / cb.hs, 1.0, 1.0 / cb.L)
+		arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(arch)
 	# Neon alt ışık (garajdan seçilir)
 	if neon.a > 0.0:
 		var nm := _glow(neon, 5.0)
@@ -528,41 +489,9 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		nl.position = Vector3(0, 0.05, 0)
 		nl.shadow_enabled = false
 		root.add_child(nl)
-	# Gerçekçilik ayrıntıları: koyu çamurluk içleri, kapı çizgileri ve kolları
-	var liner := StandardMaterial3D.new()
-	liner.albedo_color = Color(0.015, 0.015, 0.018)
-	liner.roughness = 0.95
-	for wp: Vector3 in [Vector3(0.8, 0.35, 1.38), Vector3(-0.8, 0.35, 1.38), Vector3(0.82, 0.35, -1.33), Vector3(-0.82, 0.35, -1.33)]:
-		var arch := MeshInstance3D.new()
-		var am := CylinderMesh.new()
-		var lr := clampf(_section_at(body_secs, wp.z)[2] - wp.y - 0.04, 0.24, 0.41)
-		am.top_radius = lr
-		am.bottom_radius = lr
-		am.height = 0.16
-		am.radial_segments = 24
-		arch.mesh = am
-		arch.material_override = liner
-		arch.rotation = Vector3(0, 0, PI * 0.5)
-		arch.position = wp
-		arch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(arch)
-	var seam := StandardMaterial3D.new()
-	seam.albedo_color = Color(0.02, 0.02, 0.025)
-	var cab_shift: float = body.get("cab", 0.0)
-	for sx: float in [-1.0, 1.0]:
-		var seams: Array = [0.95 + cab_shift, -0.72 + cab_shift]
-		if int(body.get("doors", 2)) == 4:
-			seams = [1.0 + cab_shift, 0.02 + cab_shift, -0.95 + cab_shift]
-			var fh := _section_at(body_secs, 0.5 + cab_shift)
-			_box(root, Vector3(0.025, 0.035, 0.18), Vector3(sx * (fh[0] + 0.01), fh[2] - 0.12, 0.5 + cab_shift), chrome, Vector3.ZERO, false)
-		for zz: float in seams:
-			var sec := _section_at(body_secs, zz)
-			_box(root, Vector3(0.012, maxf(sec[2] - sec[1] - 0.12, 0.1), 0.012), Vector3(sx * (sec[0] + 0.002), (sec[1] + sec[2]) * 0.5 + 0.03, zz), seam, Vector3.ZERO, false)
-		var hs := _section_at(body_secs, -0.45 + cab_shift)
-		_box(root, Vector3(0.025, 0.035, 0.18), Vector3(sx * (hs[0] + 0.01), hs[2] - 0.12, -0.45 + cab_shift), chrome, Vector3.ZERO, false)
 	var interior := {}
 	if with_lights:
-		interior = build_interior(root, body_secs, cab_secs, body, plain)
+		interior = build_interior(root, body_sections(body), cabin_sections(body), body, plain)
 	var lights := {}
 	if with_lights:
 		for sx: float in [-0.6, 0.6]:
@@ -590,14 +519,12 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		rear.position = Vector3(0, 0.6, -2.6)
 		root.add_child(rear)
 		lights["rear"] = rear
-	# 3.8: gövde en az 0,95 yükseklikte (daha alçakta lastiğin üstü çamurluktan çıkıyordu); alçaklık kabinle verilir
-	var hs: float = body.get("H", 1.0)
-	root.scale = Vector3(body.get("W", 1.0), maxf(hs, 0.95), body.get("L", 1.0))
+	root.scale = Vector3(body.get("W", 1.0), cb.hs, body.get("L", 1.0))
 	var sc := root.scale
 	var ex_scaled: Array[Vector3] = []
 	for e in exhausts:
 		ex_scaled.append(e * sc)
-	return {"paint": paint, "tail": tail, "exhausts": ex_scaled, "lights": lights, "steering_wheel": interior.get("wheel")}
+	return {"paint": paint, "tail": null, "exhausts": ex_scaled, "lights": lights, "steering_wheel": interior.get("wheel")}
 
 ## Araç içi (yalnız oyuncu): torpido, gösterge ışığı, dönen direksiyon simidi, A sütunları, tavan döşemesi, kapılar, koltuklar.
 ## Sürücü solda (+X). Kabin camı dışa dönük olduğu için içeriden şeffaf görünür.

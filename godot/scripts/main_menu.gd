@@ -34,8 +34,8 @@ var _update_btn: Button
 var _updater: Updater
 var _settings: VBoxContainer
 var _settings_btn: Button
-var _career_desc: Label
-var _race_desc: Label
+var _career_desc: RichTextLabel
+var _race_desc: RichTextLabel
 var _lv_label: Label
 var _xp_bar: ProgressBar
 var _money_label: Label
@@ -72,100 +72,146 @@ func _ready() -> void:
 	_build_ui()
 	GameState.play_music("menu")
 
+## 4.3 (sahip 2026-12-13, tasarım referansı): gün batımı gökyüzü, uzakta dağ silüeti ve ışıklı gökdelenler, ıslak parlak
+## zemin (aracın ayna yansıması), sağda kırmızı neon ok bariyeri; araç ortada sağda, alçak 3/4 ön açıdan.
 func _build_scene() -> void:
 	var we := WorldEnvironment.new()
 	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.015, 0.02, 0.04)
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.25, 0.28, 0.4)
-	e.ambient_light_energy = 0.5
+	var sky := Sky.new()
+	sky.sky_material = FX.sky_material(GameState.TOD_DUSK)
+	sky.sky_material.set_shader_parameter("sun_dir", Vector3(0.35, 0.06, -0.94).normalized())
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	e.background_mode = Environment.BG_SKY
+	e.sky = sky
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	e.ambient_light_energy = 0.35
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.tonemap_exposure = 0.9
 	e.glow_enabled = true
-	e.glow_intensity = 0.9
-	e.glow_hdr_threshold = 0.9
+	e.glow_intensity = 0.8
+	e.glow_hdr_threshold = 0.95
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.05, 0.04, 0.1)
-	e.fog_density = 0.02
-	# 3.0: boya ve camlar gökyüzünü yansıtsın (arka plan yine koyu renk)
-	var sky := Sky.new()
-	sky.sky_material = FX.sky_material(GameState.TOD_NIGHT)
-	sky.sky_material.set_shader_parameter("energy", 0.55)
-	sky.radiance_size = Sky.RADIANCE_SIZE_128
-	e.sky = sky
-	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	e.fog_light_color = Color(0.32, 0.18, 0.24)
+	e.fog_density = 0.0035
+	e.fog_sky_affect = 0.0
 	we.environment = e
 	add_child(we)
-	# Parlak zemin ve neon halkalar
+	# Islak zemin: yarı saydam koyu asfalt; altında aracın ayna kopyası yansıma gibi görünür
 	var floor_mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(80, 80)
+	pm.size = Vector2(2000, 2000)
 	floor_mi.mesh = pm
 	var fm := StandardMaterial3D.new()
-	fm.albedo_color = Color(0.02, 0.024, 0.035)
-	fm.roughness = 0.32
+	fm.albedo_color = Color(0.03, 0.03, 0.04, 0.0 if GameState.low_gpu else 0.8)
+	fm.albedo_color.a = 1.0 if GameState.low_gpu else 0.8
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if GameState.low_gpu else BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.roughness = 0.3
 	fm.metallic = 0.0
+	fm.metallic_specular = 0.2
 	floor_mi.material_override = fm
 	add_child(floor_mi)
-	var disc := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 3.6
-	cm.bottom_radius = 3.7
-	cm.height = 0.12
-	cm.radial_segments = 96
-	disc.mesh = cm
-	var dm := Track.pbr(Color(0.05, 0.055, 0.07, 0.72), 0.12, 0.8)
-	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	disc.material_override = dm
-	disc.position.y = 0.06
-	add_child(disc)
-	for r: float in [3.75, 5.2]:
-		var ring := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = r
-		tm.outer_radius = r + 0.06
-		tm.rings = 128
-		ring.mesh = tm
-		ring.material_override = Track.glow(Color(1.0, 0.35, 0.12) if r < 4.0 else Color(0.2, 0.8, 1.0), 4.0)
-		ring.position.y = 0.04
-		add_child(ring)
-	# Arka planda neon çizgiler
-	for i in 9:
-		var bar := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.12, 6.0, 0.12)
-		bar.mesh = bm
-		bar.material_override = Track.glow(Color(1.0, 0.3, 0.1) if i % 2 == 0 else Color(0.2, 0.75, 1.0), 3.5)
-		var a := -1.3 + i * 0.32
-		bar.position = Vector3(sin(a) * 14.0, 3.0, -cos(a) * 14.0)
-		add_child(bar)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	_build_skyline(rng)
+	# Sağda kırmızı neon ok bariyeri
+	var red := Track.glow(Color(1.0, 0.1, 0.12), 5.0)
+	var barrier := Node3D.new()
+	barrier.position = Vector3(5.6, 0, -3.5)
+	barrier.rotation.y = deg_to_rad(-62)
+	add_child(barrier)
+	var bm := BoxMesh.new()
+	bm.size = Vector3(4.6, 0.75, 0.25)
+	var bmi := MeshInstance3D.new()
+	bmi.mesh = bm
+	bmi.material_override = Track.pbr(Color(0.06, 0.06, 0.07), 0.4)
+	bmi.position.y = 0.38
+	barrier.add_child(bmi)
+	for k in 4:
+		for sgn: float in [-1.0, 1.0]:
+			var ch := MeshInstance3D.new()
+			var cbm := BoxMesh.new()
+			cbm.size = Vector3(0.07, 0.36, 0.04)
+			ch.mesh = cbm
+			ch.material_override = red
+			ch.position = Vector3(-1.6 + k * 0.9, 0.38 + sgn * 0.12, 0.14)
+			ch.rotation.z = sgn * 0.75
+			barrier.add_child(ch)
 	_car_root = Node3D.new()
 	add_child(_car_root)
 	_rebuild_car()
-	for p in [[Vector3(5, 6, 5), Color(1.0, 0.55, 0.35), 40.0], [Vector3(-6, 5, 3), Color(0.4, 0.7, 1.0), 40.0], [Vector3(0, 7, -6), Color(1, 1, 1), 30.0]]:
+	# Işıklar: soğuk anahtar ışık, sıcak arka kontur (gün batımı), kırmızı ve mavi neon dolgular
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(deg_to_rad(-20), deg_to_rad(160), 0)
+	sun.light_color = Color(1.0, 0.55, 0.35)
+	sun.light_energy = 0.9
+	sun.shadow_enabled = not GameState.low_gpu
+	add_child(sun)
+	for p in [[Vector3(-3.0, 5.0, 7.5), Color(0.85, 0.92, 1.0), 1.0], [Vector3(6.5, 1.6, 2.0), Color(1.0, 0.2, 0.15), 2.2], [Vector3(-5.5, 2.0, -2.0), Color(0.3, 0.6, 1.0), 2.4], [Vector3(2.0, 4.5, -6.5), Color(1.0, 0.6, 0.4), 2.6]]:
 		var l := SpotLight3D.new()
 		l.position = p[0]
 		l.light_color = p[1]
-		l.light_energy = p[2] * 0.12
-		l.spot_range = 20.0
-		l.spot_angle = 35.0
-		l.shadow_enabled = not GameState.low_gpu
+		l.light_energy = p[2]
+		l.spot_range = 22.0
+		l.spot_angle = 38.0
+		l.shadow_enabled = false
 		add_child(l)
-		l.look_at(Vector3(0, 0.5, 0), Vector3.UP)
-	# Showroom ışığı: aracın yanını ve jantları aydınlatan yumuşak ön ışık
-	var key := OmniLight3D.new()
-	key.position = Vector3(-1.0, 2.6, 6.5)
-	key.light_color = Color(0.95, 0.97, 1.0)
-	key.light_energy = 2.2
-	key.omni_range = 14.0
-	key.shadow_enabled = false
-	add_child(key)
+		l.look_at(Vector3(1.6, 0.6, -0.4), Vector3.UP)
 	_cam = Camera3D.new()
-	_cam.fov = 40.0
+	_cam.fov = 34.0
 	add_child(_cam)
 	_cam.make_current()
 	_place_camera()
+
+## Uzakta dağ silüeti ve ışıklı gökdelenler (building.gdshader); kameranın baktığı yönde (-Z) yay şeklinde
+func _build_skyline(rng: RandomNumberGenerator) -> void:
+	var mst := SurfaceTool.new()
+	mst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 48
+	var prev := Vector3.ZERO
+	for i in n + 1:
+		var a := lerpf(-1.25, 1.25, float(i) / n)
+		var h := 8.0 + 16.0 * absf(sin(i * 1.7)) * absf(sin(i * 0.43 + 1.0)) + rng.randf_range(0, 5)
+		var p := Vector3(sin(a) * 900.0, h * 3.0, -cos(a) * 900.0)
+		var g := Vector3(p.x, -2.0, p.z)
+		if i > 0:
+			var gp := Vector3(prev.x, -2.0, prev.z)
+			for v in [gp, prev, p, gp, p, g]:
+				mst.add_vertex(v)
+		prev = p
+	mst.generate_normals()
+	var mtn := MeshInstance3D.new()
+	mtn.mesh = mst.commit()
+	var mm := StandardMaterial3D.new()
+	mm.albedo_color = Color(0.05, 0.035, 0.07)
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mtn.material_override = mm
+	add_child(mtn)
+	var bmat := ShaderMaterial.new()
+	bmat.shader = load("res://shaders/building.gdshader")
+	var count := 70 if GameState.low_gpu else 140
+	var mmesh := MultiMesh.new()
+	mmesh.transform_format = MultiMesh.TRANSFORM_3D
+	mmesh.use_custom_data = true
+	var cube := BoxMesh.new()
+	cube.size = Vector3.ONE
+	mmesh.mesh = cube
+	mmesh.instance_count = count
+	for k in count:
+		var a := rng.randf_range(-1.05, 1.05)
+		var r := rng.randf_range(420.0, 680.0)
+		var w := rng.randf_range(12, 26)
+		var h := rng.randf_range(6, 16) * (1.0 + 2.0 * pow(rng.randf(), 4.0)) * (1.0 + 1.0 * clampf(1.0 - absf(a - 0.3) * 2.2, 0.0, 1.0))
+		var pos := Vector3(sin(a) * r, h * 0.5, -cos(a) * r)
+		mmesh.set_instance_transform(k, Transform3D(Basis(Vector3.UP, -a).scaled(Vector3(w, h, w)), pos))
+		mmesh.set_instance_custom_data(k, Color(rng.randf(), rng.randf_range(0.3, 0.8), rng.randf(), rng.randf()))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mmesh
+	mmi.material_override = bmat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
 
 func _shown_car_id() -> String:
 	if _garage != null and _garage.visible:
@@ -193,16 +239,16 @@ func _rebuild_car() -> void:
 		w.position = Vector3(spec[0] * W, 0.35, spec[1] * L)
 		CarVisual.build_wheel(w, RaceCar.WHEEL_RADIUS, spec[0] > 0, style["rim"])
 		vis.add_child(w)
-	vis.position.y = 0.12
-	_car_root.position = Vector3(1.9, 0, -0.4)
+	vis.position.y = 0.0
+	_car_root.position = Vector3(1.6, 0, -0.4)
 	# 3.0 parlak zemin yansıması: aracın y=0,12 düzlemine göre ayna kopyası (yarı saydam zeminin altında)
 	if not GameState.low_gpu:
 		var mirror := Node3D.new()
-		mirror.position.y = 0.24
+		mirror.position.y = 0.0
 		mirror.scale = Vector3(1, -1, 1)
 		_car_root.add_child(mirror)
 		var mvis := Node3D.new()
-		mvis.position.y = 0.12
+		mvis.position.y = 0.0
 		mirror.add_child(mvis)
 		var mbody := Node3D.new()
 		mbody.position.y = RaceCar.WHEEL_RADIUS - 0.29
@@ -217,22 +263,61 @@ func _rebuild_car() -> void:
 func _place_camera() -> void:
 	if _garage != null and _garage.visible:
 		# Garaj: araç sağ yarıda, daha yakın ve büyük
-		_cam.position = Vector3(-0.6, 2.3, 10.6)
-		_cam.look_at(Vector3(-1.6, 0.45, 0), Vector3.UP)
+		_cam.position = Vector3(0.0, 1.75, 9.6)
+		_cam.look_at(Vector3(0.45, 0.2, -0.4), Vector3.UP)
 		return
-	# Araç ekranın sağ ortasında, mod kartlarının sağında
-	_cam.position = Vector3(-2.6, 1.9, 9.6)
-	_cam.look_at(Vector3(-1.0, 0.75, 0), Vector3.UP)
+	# 4.3: alçak 3/4 ön açı; araç ekranın sağ ortasında (sol sütun ve alttaki YARIŞA BAŞLA ile çakışmaz)
+	_cam.position = Vector3(-0.9, 1.35, 7.4)
+	_cam.look_at(Vector3(0.75, 0.62, -0.4), Vector3.UP)
+
+const MENU_YAW := -0.78
+var _drag_yaw := 0.0
+var _idle_t := 0.0
 
 func _process(delta: float) -> void:
-	_angle += delta * 0.35
-	_car_root.rotation.y = _angle
+	_angle += delta
+	_idle_t += delta
+	# Ana sayfa ve garaj: sabit 3/4 duruş, hafif salınım; sürüklenince döner, bırakınca yavaşça geri gelir
+	if _idle_t > 2.5:
+		_drag_yaw = lerpf(_drag_yaw, 0.0, 1.0 - exp(-delta * 1.2))
+	_car_root.rotation.y = MENU_YAW + _drag_yaw + sin(_angle * 0.4) * 0.06
 	if _car_card:
-		_car_card.visible = _menu_col.visible
-		_menu_col_daily.visible = _menu_col.visible
+		var home := _menu_col.visible
+		_car_card.visible = home
+		_menu_col_daily.visible = home
+		_start_btn.visible = home
+		_hints.visible = home
+		var gar := _garage != null and _garage.visible
+		_top_chips.visible = not gar
+		if _diag:
+			_diag.visible = not gar
 
-## Modern ana sayfa (sahip 2026-12-04: "ana sayfayı güzelleştir, modern oyunlar gibi"): üstte sürücü/para/yıldız çubuğu,
-## solda F-SPEED başlığı ve büyük mod kartları, sağ altta seçili araç kartı; ayarlar ayrı AYARLAR panelinde.
+var _start_btn: Button
+var _top_chips: Control
+var _hints: Control
+const RED := Color(1.0, 0.16, 0.12)
+const ORANGE_N := Color(1.0, 0.55, 0.12)
+
+static func _tex(name: String) -> Texture2D:
+	var path := "res://assets/ui/%s.png" % name
+	return load(path) if ResourceLoader.exists(path) else null
+
+## Neon çerçeveli eğik panel (tasarım referansı): koyu cam zemin, renkli kenar ve dış parlama
+static func neon_box(accent: Color, glow := 10, bg := Color(0.02, 0.025, 0.04, 0.82), skew := 0.0, border := 2) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = accent
+	sb.set_border_width_all(border)
+	sb.set_corner_radius_all(10)
+	sb.shadow_color = Color(accent.r, accent.g, accent.b, 0.45)
+	sb.shadow_size = glow
+	sb.skew = Vector2(skew, 0)
+	sb.anti_aliasing = true
+	return sb
+
+## 4.3 ana sayfa (sahip 2026-12-13 tasarım referansı): sol üstte F-SPEED logosu, altında neon mod kartları (KARİYER,
+## HIZLI YARIŞ, SERBEST, KOVALAMACA, ZAMAN, DRİFT, ELEME, GARAJ, BAŞARIM, AYARLAR); sağ üstte sürücü seviyesi, para,
+## yıldız; ortada günlük görevler; sağ altta seçili araç kartı; altta YARIŞA BAŞLA; en altta kol ipuçları ve sürüm.
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -240,214 +325,267 @@ func _build_ui() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
-	_shade(root, Vector2(0, 0), Vector2(1250, 1080), Vector2(0, 0), Vector2(1, 0), 0.95)
-	_shade(root, Vector2(0, 760), Vector2(1920, 320), Vector2(0, 1), Vector2(0, 0), 0.85)
-	_shade(root, Vector2(0, 0), Vector2(1920, 150), Vector2(0, 0), Vector2(0, 1), 0.7)
+	_shade(root, Vector2(0, 0), Vector2(1100, 1080), Vector2(0, 0), Vector2(1, 0), 0.92)
+	_shade(root, Vector2(0, 820), Vector2(2600, 260), Vector2(0, 1), Vector2(0, 0), 0.85)
+	_shade(root, Vector2(0, 0), Vector2(2600, 130), Vector2(0, 0), Vector2(0, 1), 0.6)
+	# Araç sürüklenerek döndürülür (dokunmatik)
+	var drag := Control.new()
+	drag.set_anchors_preset(Control.PRESET_FULL_RECT)
+	drag.offset_left = 780
+	drag.mouse_filter = Control.MOUSE_FILTER_PASS
+	drag.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventScreenDrag or (ev is InputEventMouseMotion and (ev.button_mask & MOUSE_BUTTON_MASK_LEFT)):
+			_drag_yaw += ev.relative.x * 0.006
+			_idle_t = 0.0)
+	root.add_child(drag)
 
-	# Üst çubuk: sürücü seviyesi + XP, para, yıldız, güncelleme
+	# ---- Sağ üst: sürücü seviyesi + XP, para, yıldız
 	var top := HBoxContainer.new()
 	top.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	top.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	top.offset_left = -1000
-	top.offset_right = -40
-	top.offset_top = 34
+	top.offset_left = -900
+	top.offset_right = -28
+	top.offset_top = 26
 	top.alignment = BoxContainer.ALIGNMENT_END
-	top.add_theme_constant_override("separation", 14)
+	top.add_theme_constant_override("separation", 18)
 	root.add_child(top)
-	var lv_chip := _chip(top, Color(1.0, 0.85, 0.3))
+	_top_chips = top
+	var lv_chip := _chip(top, Color(0.75, 0.78, 0.85))
 	var lv_box := VBoxContainer.new()
-	lv_box.add_theme_constant_override("separation", 4)
+	lv_box.add_theme_constant_override("separation", 6)
 	lv_chip.add_child(lv_box)
-	_lv_label = _label("", 26, Color.WHITE, 900, true)
+	_lv_label = _label("", 32, Color.WHITE, 900, true)
 	lv_box.add_child(_lv_label)
-	_xp_bar = ProgressBar.new()
-	_xp_bar.custom_minimum_size = Vector2(230, 10)
-	_xp_bar.show_percentage = false
-	_xp_bar.max_value = 1.0
-	_xp_bar.step = 0.001
-	var xb := StyleBoxFlat.new()
-	xb.bg_color = Color(1, 1, 1, 0.12)
-	xb.set_corner_radius_all(5)
-	var xf := StyleBoxFlat.new()
-	xf.bg_color = Color(1.0, 0.75, 0.2)
-	xf.set_corner_radius_all(5)
-	_xp_bar.add_theme_stylebox_override("background", xb)
-	_xp_bar.add_theme_stylebox_override("fill", xf)
+	_xp_bar = _bar(Vector2(230, 10), Color(1.0, 0.72, 0.12))
 	lv_box.add_child(_xp_bar)
-	var money_chip := _chip(top, Color(0.45, 1.0, 0.6))
-	_money_label = _label("", 30, Color(0.55, 1.0, 0.68), 900, true)
-	money_chip.add_child(_money_label)
-	var star_chip := _chip(top, Color(1.0, 0.6, 0.2))
-	_star_label = _label("", 30, Color(1.0, 0.8, 0.35), 900, true)
-	star_chip.add_child(_star_label)
+	var money_chip := _chip(top, Color(0.35, 0.95, 0.55))
+	var mrow := HBoxContainer.new()
+	mrow.add_theme_constant_override("separation", 12)
+	money_chip.add_child(mrow)
+	mrow.add_child(_icon("ic_coin", 46))
+	_money_label = _label("", 34, Color(0.45, 1.0, 0.62), 900, true)
+	mrow.add_child(_money_label)
+	var star_chip := _chip(top, Color(1.0, 0.72, 0.15))
+	var srow := HBoxContainer.new()
+	srow.add_theme_constant_override("separation", 12)
+	star_chip.add_child(srow)
+	srow.add_child(_icon("ic_star", 46))
+	_star_label = _label("", 34, Color(1.0, 0.92, 0.75), 900, true)
+	srow.add_child(_star_label)
 	_updater = Updater.new()
 	add_child(_updater)
 	_updater.closed.connect(func(): if _settings.visible and _update_btn: _update_btn.grab_focus())
 
-	# Sağ üst: günlük görevler
+	# ---- Günlük görevler (üst orta-sağ)
 	var dp := PanelContainer.new()
-	var dsb := StyleBoxFlat.new()
-	dsb.bg_color = Color(0.02, 0.035, 0.065, 0.78)
-	dsb.set_corner_radius_all(14)
-	dsb.border_width_left = 8
-	dsb.border_color = Color(1.0, 0.45, 0.85)
-	dsb.content_margin_left = 22
-	dsb.content_margin_right = 18
-	dsb.content_margin_top = 10
-	dsb.content_margin_bottom = 12
+	var dsb := neon_box(Color(0.85, 0.4, 1.0, 0.85), 8, Color(0.03, 0.03, 0.06, 0.78), -0.08)
+	dsb.set_content_margin_all(18)
+	dsb.content_margin_left = 30
 	dp.add_theme_stylebox_override("panel", dsb)
-	dp.position = Vector2(1222, 118)
-	dp.custom_minimum_size = Vector2(658, 0)
+	dp.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	dp.offset_left = -1010
+	dp.offset_right = -400
+	dp.offset_top = 136
 	dp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(dp)
 	_daily_box = VBoxContainer.new()
-	_daily_box.add_theme_constant_override("separation", 4)
+	_daily_box.add_theme_constant_override("separation", 6)
 	dp.add_child(_daily_box)
-	_daily_box.add_child(_label("GÜNLÜK GÖREVLER", 26, Color(1.0, 0.55, 0.9), 900, true))
+	var dh := HBoxContainer.new()
+	dh.add_theme_constant_override("separation", 12)
+	_daily_box.add_child(dh)
+	dh.add_child(_icon("ic_daily", 44))
+	dh.add_child(_label("GÜNLÜK GÖREVLER", 34, Color.WHITE, 900, true))
+	var dg := GridContainer.new()
+	dg.columns = 3
+	dg.add_theme_constant_override("h_separation", 26)
+	dg.add_theme_constant_override("v_separation", 4)
+	_daily_box.add_child(dg)
 	for i in 3:
-		var l := _label("", 22, Color.WHITE, 700)
-		_daily_box.add_child(l)
-		_daily_lines.append(l)
+		var l := _label("", 24, Color(0.9, 0.92, 0.97), 700)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.clip_text = true
+		var pr := _label("", 24, Color(0.85, 0.88, 0.95), 700)
+		pr.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var rw := _label("", 25, Color(1.0, 0.78, 0.2), 900, true)
+		rw.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		dg.add_child(l)
+		dg.add_child(pr)
+		dg.add_child(rw)
+		_daily_lines.append([l, pr, rw])
 	_menu_col_daily = dp
 
-	# Sol sütun: başlık + mod kartları
+	# ---- Sol sütun: logo + mod kartları
 	var col := VBoxContainer.new()
 	_menu_col = col
-	col.position = Vector2(72, 36)
-	col.size = Vector2(660, 1000)
+	col.position = Vector2(30, 18)
+	col.size = Vector2(740, 1000)
 	col.add_theme_constant_override("separation", 14)
 	root.add_child(col)
-	var title_box := Control.new()
-	title_box.custom_minimum_size = Vector2(660, 150)
-	col.add_child(title_box)
-	_title_glow = _label(GameState.GAME_NAME, 132, Color(1.0, 0.35, 0.1, 0.0), 900, true)
-	_title_glow.add_theme_constant_override("outline_size", 46)
-	_title_glow.add_theme_color_override("font_outline_color", Color(1.0, 0.32, 0.08, 0.35))
-	_title_glow.visible = false  # sahip: parlama yok
-	title_box.add_child(_title_glow)
-	var title := RichTextLabel.new()
-	title.bbcode_enabled = true
-	title.fit_content = true
-	title.scroll_active = false
-	title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	title.custom_minimum_size = Vector2(660, 150)
-	title.add_theme_font_override("normal_font", GameState.ui_font(900, true))
-	title.add_theme_font_size_override("normal_font_size", 132)
-	title.add_theme_constant_override("outline_size", 4)
-	title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	var parts: PackedStringArray = GameState.GAME_NAME.split("-")
-	title.text = "%s-[color=#ff5a24]%s[/color]" % [parts[0], parts[1]] if parts.size() == 2 else GameState.GAME_NAME
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title_box.add_child(title)
-	var sub := _label("GECE PİST YARIŞI  ·  SÜRÜCÜ PROFİLİ", 26, Color(0.43, 0.91, 1.0), 800, true)
-	col.add_child(sub)
+	var logo := TextureRect.new()
+	logo.texture = _tex("logo")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	logo.custom_minimum_size = Vector2(620, 152)
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(logo)
+	_title_glow = _label("GECE PİST YARIŞI   •   SÜRÜCÜ PROFİLİ", 28, Color(0.92, 0.94, 1.0), 800, true)
+	_title_glow.custom_minimum_size = Vector2(620, 0)
+	_title_glow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_title_glow)
 	var sp := Control.new()
-	sp.custom_minimum_size = Vector2(0, 10)
+	sp.custom_minimum_size = Vector2(0, 14)
 	col.add_child(sp)
-	_career_btn = _card(col, "KARİYER", "", Color(1.0, 0.38, 0.14), Vector2(660, 150), 64)
+	_career_btn = _card(col, "KARİYER", "", RED, Vector2(735, 128), 62, "ic_career", "deco_career")
 	_career_desc = _career_btn.get_meta("desc")
 	_first_btn = _career_btn
 	_career_btn.pressed.connect(_open_career)
-	var race_btn := _card(col, "HIZLI YARIŞ", "", Color(1.0, 0.62, 0.15), Vector2(660, 100), 40)
+	var race_btn := _card(col, "HIZLI YARIŞ", "", Color(1.0, 0.68, 0.12), Vector2(735, 108), 50, "ic_race", "deco_race")
 	_race_desc = race_btn.get_meta("desc")
 	race_btn.pressed.connect(func(): _start(GameState.MODE_RACE))
 	var row0 := HBoxContainer.new()
 	row0.add_theme_constant_override("separation", 14)
 	col.add_child(row0)
-	var free_btn := _card(row0, "SERBEST", "Trafik · yakın geçiş", Color(0.43, 0.91, 1.0), Vector2(323, 96), 34)
+	var free_btn := _card(row0, "SERBEST", "Trafik • yakın geçiş", Color(0.78, 0.82, 0.9), Vector2(345, 98), 38, "ic_free")
 	free_btn.pressed.connect(func(): _start(GameState.MODE_FREE))
-	var chase_btn := _card(row0, "KOVALAMACA", "Polisten kaç", Color(1.0, 0.3, 0.3), Vector2(323, 96), 34)
+	var chase_btn := _card(row0, "KOVALAMACA", "Polisten kaç", Color(1.0, 0.25, 0.3), Vector2(376, 98), 38, "ic_chase")
 	chase_btn.pressed.connect(func(): _start(GameState.MODE_CHASE))
 	var row1 := HBoxContainer.new()
 	row1.add_theme_constant_override("separation", 14)
 	col.add_child(row1)
-	var time_btn := _card(row1, "ZAMAN", "Hayaletini yen", Color(0.35, 0.85, 1.0), Vector2(210, 96), 30)
+	var time_btn := _card(row1, "ZAMAN", "En iyi süre", Color(0.2, 0.75, 1.0), Vector2(231, 96), 32, "ic_time")
 	time_btn.pressed.connect(func(): _start(GameState.MODE_TIME))
-	var drift_btn := _card(row1, "DRİFT", "Kombo çarpanı", Color(1.0, 0.45, 0.85), Vector2(210, 96), 30)
+	var drift_btn := _card(row1, "DRİFT", "Kontrolü aş", Color(1.0, 0.35, 0.85), Vector2(231, 96), 32, "ic_drift")
 	drift_btn.pressed.connect(func(): _start(GameState.MODE_DRIFT))
-	var elim_btn := _card(row1, "ELEME", "Sonuncu elenir", Color(1.0, 0.55, 0.2), Vector2(212, 96), 30)
+	var elim_btn := _card(row1, "ELEME", "Sonuncu elenir", Color(1.0, 0.62, 0.12), Vector2(245, 96), 32, "ic_elim")
 	elim_btn.pressed.connect(func(): _start(GameState.MODE_ELIM))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	col.add_child(row)
-	_garage_btn = _card(row, "GARAJ", "Araç · parça", Color(1.0, 0.85, 0.25), Vector2(210, 96), 30)
+	_garage_btn = _card(row, "GARAJ", "Araç • parça", Color(1.0, 0.72, 0.15), Vector2(231, 96), 32, "ic_garage")
 	_garage_btn.pressed.connect(_open_garage)
-	_ach_btn = _card(row, "BAŞARIM", "Ödül · istatistik", Color(0.55, 1.0, 0.6), Vector2(210, 96), 30)
+	_ach_btn = _card(row, "BAŞARIM", "Ödül • istatistik", Color(0.35, 1.0, 0.45), Vector2(231, 96), 32, "ic_ach")
 	_ach_btn.pressed.connect(_open_ach)
-	_settings_btn = _card(row, "AYARLAR", "Kontrol · grafik", Color(0.75, 0.8, 0.95), Vector2(212, 96), 30)
+	_settings_btn = _card(row, "AYARLAR", "Kontrol • grafik", Color(0.55, 0.62, 0.75), Vector2(245, 96), 32, "ic_settings")
 	_settings_btn.pressed.connect(_open_settings)
-	var hint := _label("A / dokun: seç  ·  B: geri  ·  RB: kamera  ·  D-pad ▲▼: vites", 22, Color(0.6, 0.65, 0.75), 600)
-	col.add_child(hint)
 
-	# Sağ alt: seçili araç kartı
+	# ---- Alt: kol ipuçları (sol) ve sürüm/kol durumu (sağ)
+	var hints := HBoxContainer.new()
+	hints.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	hints.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hints.offset_left = 44
+	hints.offset_top = -62
+	hints.offset_bottom = -18
+	hints.add_theme_constant_override("separation", 30)
+	hints.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hints)
+	for h in [["A", "Seç"], ["B", "Geri"], ["LB RB", "Aracı döndür"]]:
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 8)
+		hints.add_child(hb)
+		var key := PanelContainer.new()
+		var ks := StyleBoxFlat.new()
+		ks.bg_color = Color(0.85, 0.87, 0.92)
+		ks.set_corner_radius_all(14)
+		ks.content_margin_left = 9
+		ks.content_margin_right = 9
+		key.add_theme_stylebox_override("panel", ks)
+		key.add_child(_label(h[0], 20, Color(0.05, 0.05, 0.07), 900))
+		hb.add_child(key)
+		hb.add_child(_label(": " + h[1], 24, Color(0.85, 0.88, 0.95), 700))
+	_hints = hints
+
+	# ---- Sağ alt: seçili araç kartı
 	_car_card = PanelContainer.new()
-	var cs := StyleBoxFlat.new()
-	cs.bg_color = Color(0.015, 0.025, 0.05, 0.82)
-	cs.border_color = Color(1.0, 0.4, 0.15, 0.55)
-	cs.border_width_left = 6
-	cs.set_corner_radius_all(18)
-	cs.set_content_margin_all(26)
+	var cs := neon_box(Color(1, 1, 1, 0.22), 0, Color(0.02, 0.022, 0.03, 0.84), -0.06, 2)
+	cs.set_content_margin_all(22)
+	cs.content_margin_left = 36
 	_car_card.add_theme_stylebox_override("panel", cs)
 	_car_card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_car_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_car_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_car_card.offset_left = -650
-	_car_card.offset_top = -370
-	_car_card.offset_right = -40
-	_car_card.offset_bottom = -90
+	_car_card.offset_left = -540
+	_car_card.offset_top = -340
+	_car_card.offset_right = -22
+	_car_card.offset_bottom = -94
+	_car_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_car_card)
 	var cv := VBoxContainer.new()
-	cv.add_theme_constant_override("separation", 8)
+	cv.add_theme_constant_override("separation", 4)
 	_car_card.add_child(cv)
 	var nrow := HBoxContainer.new()
 	nrow.add_theme_constant_override("separation", 16)
 	cv.add_child(nrow)
-	_car_name = _label("", 44, Color.WHITE, 900, true)
+	nrow.add_child(_icon("ic_car", 84, 40))
+	_car_name = _label("", 40, Color.WHITE, 900, true)
 	nrow.add_child(_car_name)
-	_car_class = _label("", 30, Color(0.05, 0.05, 0.07), 900, true)
+	_car_class = _label("", 28, Color(0.05, 0.05, 0.07), 900, true)
 	var badge := PanelContainer.new()
 	var bs := StyleBoxFlat.new()
-	bs.bg_color = Color(1.0, 0.75, 0.2)
-	bs.set_corner_radius_all(8)
-	bs.content_margin_left = 14
-	bs.content_margin_right = 14
+	bs.bg_color = Color(1.0, 0.78, 0.1)
+	bs.set_corner_radius_all(5)
+	bs.content_margin_left = 12
+	bs.content_margin_right = 12
 	badge.add_theme_stylebox_override("panel", bs)
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	badge.add_child(_car_class)
 	nrow.add_child(badge)
-	_car_desc = _label("", 22, Color(0.7, 0.75, 0.85), 600)
-	_car_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_car_desc.custom_minimum_size = Vector2(558, 0)
-	cv.add_child(_car_desc)
 	for k in ["HIZ", "İVME", "YOL TUTUŞ", "NİTRO"]:
 		var r := HBoxContainer.new()
-		r.add_theme_constant_override("separation", 12)
+		r.add_theme_constant_override("separation", 14)
 		cv.add_child(r)
-		var l := _label(k, 22, Color(0.75, 0.8, 0.9), 800)
-		l.custom_minimum_size = Vector2(150, 0)
+		var l := _label(k, 22, Color(0.92, 0.94, 1.0), 900, true)
+		l.custom_minimum_size = Vector2(130, 0)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		r.add_child(l)
-		var pb := ProgressBar.new()
-		pb.custom_minimum_size = Vector2(400, 12)
+		var pb := _bar(Vector2(320, 14), Color(1.0, 0.3, 0.18))
 		pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		pb.show_percentage = false
-		pb.max_value = 1.0
-		pb.step = 0.001
-		var b1 := StyleBoxFlat.new()
-		b1.bg_color = Color(1, 1, 1, 0.1)
-		b1.set_corner_radius_all(6)
-		var b2 := StyleBoxFlat.new()
-		b2.bg_color = Color(1.0, 0.42, 0.15)
-		b2.set_corner_radius_all(6)
-		pb.add_theme_stylebox_override("background", b1)
-		pb.add_theme_stylebox_override("fill", b2)
 		r.add_child(pb)
 		_car_bars[k] = pb
+	_car_desc = _label("", 19, Color(0.85, 0.88, 0.95), 600, true)
+	_car_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_car_desc.custom_minimum_size = Vector2(470, 0)
+	cv.add_child(_car_desc)
+
+	# ---- Alt orta: YARIŞA BAŞLA (mevcut hızlı yarış başlatma)
+	_start_btn = Button.new()
+	_start_btn.focus_mode = Control.FOCUS_ALL
+	_start_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_start_btn.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_start_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_start_btn.offset_left = -330
+	_start_btn.offset_right = 330
+	_start_btn.offset_top = -176
+	_start_btn.offset_bottom = -66
+	var sbn := neon_box(Color(1.0, 0.22, 0.12), 16, Color(0.16, 0.02, 0.02, 0.92), -0.18, 3)
+	var sbf := neon_box(Color(1.0, 0.75, 0.55), 26, Color(0.42, 0.04, 0.03, 0.96), -0.18, 4)
+	var sbp := neon_box(Color(1.0, 0.85, 0.7), 30, Color(0.6, 0.08, 0.05, 1.0), -0.18, 4)
+	_start_btn.add_theme_stylebox_override("normal", sbn)
+	_start_btn.add_theme_stylebox_override("hover", sbf)
+	_start_btn.add_theme_stylebox_override("focus", sbf)
+	_start_btn.add_theme_stylebox_override("pressed", sbp)
+	_start_btn.pressed.connect(func(): _start(GameState.MODE_RACE))
+	root.add_child(_start_btn)
+	var shb := HBoxContainer.new()
+	shb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shb.alignment = BoxContainer.ALIGNMENT_CENTER
+	shb.add_theme_constant_override("separation", 26)
+	shb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_start_btn.add_child(shb)
+	shb.add_child(_icon("ic_start", 76))
+	var stl := _label("YARIŞA BAŞLA", 58, Color.WHITE, 900, true)
+	stl.add_theme_constant_override("outline_size", 6)
+	stl.add_theme_color_override("font_outline_color", Color(0.3, 0.0, 0.0, 0.8))
+	shb.add_child(stl)
+	shb.add_child(_label("»", 72, Color(1.0, 0.25, 0.18), 900, true))
 
 	_build_settings(root)
 	_build_garage(root)
 	_build_career(root)
 	_build_ach(root)
 	_build_diag(root)
+	_wire_focus(col, race_btn, free_btn, chase_btn, time_btn, drift_btn, elim_btn)
 	Input.joy_connection_changed.connect(func(_d, _c): _diag_refresh())
 	_refresh()
 	if GameState.pad_active:
@@ -458,12 +596,52 @@ func _build_ui() -> void:
 		add_child(intro)
 		intro.dismissed.connect(func(): _first_btn.grab_focus())
 
+## Kol odağı: sütundaki kartlar arasında ve en alttan YARIŞA BAŞLA'ya
+func _wire_focus(col: Control, race_btn: Button, free_btn: Button, chase_btn: Button, time_btn: Button, drift_btn: Button, elim_btn: Button) -> void:
+	var sb := _start_btn
+	for b: Button in [_garage_btn, _ach_btn, _settings_btn]:
+		b.focus_neighbor_bottom = b.get_path_to(sb)
+	sb.focus_neighbor_top = sb.get_path_to(_ach_btn)
+	sb.focus_neighbor_left = sb.get_path_to(_settings_btn)
+	_settings_btn.focus_neighbor_right = _settings_btn.get_path_to(sb)
+
+func _icon(name: String, h: float, w := 0.0) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = _tex(name)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(w if w > 0.0 else h, h)
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+func _bar(sz: Vector2, fill: Color) -> ProgressBar:
+	var pb := ProgressBar.new()
+	pb.custom_minimum_size = sz
+	pb.show_percentage = false
+	pb.max_value = 1.0
+	pb.step = 0.001
+	var b1 := StyleBoxFlat.new()
+	b1.bg_color = Color(1, 1, 1, 0.12)
+	b1.set_corner_radius_all(3)
+	b1.skew = Vector2(-0.3, 0)
+	var b2 := StyleBoxFlat.new()
+	b2.bg_color = fill
+	b2.set_corner_radius_all(3)
+	b2.skew = Vector2(-0.3, 0)
+	b2.shadow_color = Color(fill.r, fill.g, fill.b, 0.5)
+	b2.shadow_size = 4
+	pb.add_theme_stylebox_override("background", b1)
+	pb.add_theme_stylebox_override("fill", b2)
+	pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pb
+
 func _shade(root: Control, pos: Vector2, sz: Vector2, from: Vector2, to: Vector2, a: float) -> void:
 	var tr := TextureRect.new()
 	var gt := GradientTexture2D.new()
 	var g := Gradient.new()
-	g.set_color(0, Color(0.005, 0.01, 0.025, a))
-	g.set_color(1, Color(0.005, 0.01, 0.025, 0.0))
+	g.set_color(0, Color(0.01, 0.008, 0.015, a))
+	g.set_color(1, Color(0.01, 0.008, 0.015, 0.0))
 	gt.gradient = g
 	gt.fill_from = from
 	gt.fill_to = to
@@ -476,45 +654,76 @@ func _shade(root: Control, pos: Vector2, sz: Vector2, from: Vector2, to: Vector2
 
 func _chip(parent: Control, accent: Color) -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.02, 0.03, 0.06, 0.85)
-	sb.border_color = Color(accent.r, accent.g, accent.b, 0.6)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(14)
-	sb.content_margin_left = 20
-	sb.content_margin_right = 20
+	var sb := neon_box(Color(accent.r, accent.g, accent.b, 0.7), 6, Color(0.02, 0.022, 0.03, 0.86), -0.15, 2)
+	sb.content_margin_left = 26
+	sb.content_margin_right = 26
 	sb.content_margin_top = 8
 	sb.content_margin_bottom = 8
 	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(p)
 	return p
 
-## Mod kartı: büyük başlık + açıklama satırı, solda renkli şerit; kol odağında parlar
-func _card(parent: Control, title: String, desc: String, accent: Color, sz: Vector2, title_px: int) -> Button:
-	var b := _menu_button("", 20, sz, accent)
-	for st in ["normal", "hover", "focus", "pressed"]:
-		var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
-		sb.border_width_left = 10
-		if st == "normal":
-			sb.bg_color = Color(0.02, 0.035, 0.065, 0.78)
-		b.add_theme_stylebox_override(st, sb)
+## Mod kartı (tasarım referansı): eğik neon çerçeve, solda simge, büyük italik başlık + açıklama; sağda süs görseli
+func _card(parent: Control, title: String, desc: String, accent: Color, sz: Vector2, title_px: int, icon := "", deco := "") -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = sz
+	b.focus_mode = Control.FOCUS_ALL
+	var big := sz.y > 100.0
+	var nb := neon_box(Color(accent.r, accent.g, accent.b, 0.85), 10 if big else 6, Color(accent.r * 0.08, accent.g * 0.06, accent.b * 0.06 + 0.02, 0.86), -0.1, 3 if big else 2)
+	var fb := neon_box(accent.lightened(0.45), 22, Color(accent.r * 0.3, accent.g * 0.22, accent.b * 0.2 + 0.03, 0.95), -0.1, 4)
+	var pb := neon_box(Color.WHITE, 26, Color(accent.r * 0.45, accent.g * 0.32, accent.b * 0.3, 1.0), -0.1, 4)
+	b.add_theme_stylebox_override("normal", nb)
+	b.add_theme_stylebox_override("hover", fb)
+	b.add_theme_stylebox_override("focus", fb)
+	b.add_theme_stylebox_override("pressed", pb)
+	b.clip_contents = false
+	if deco != "":
+		var d := TextureRect.new()
+		d.texture = _tex(deco)
+		d.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		d.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		d.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+		d.offset_left = -sz.x * 0.42
+		d.offset_right = -10
+		d.offset_top = 6
+		d.offset_bottom = -6
+		d.modulate = Color(1, 1, 1, 0.55)
+		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(d)
+	var hb := HBoxContainer.new()
+	hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hb.offset_left = 26 if big else 18
+	hb.add_theme_constant_override("separation", 22 if big else 12)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(hb)
+	if icon != "":
+		hb.add_child(_icon(icon, 92.0 if big else 62.0))
 	var v := VBoxContainer.new()
-	v.set_anchors_preset(Control.PRESET_FULL_RECT)
-	v.offset_left = 30
-	v.offset_top = 6
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", -4)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(v)
+	hb.add_child(v)
 	var t := _label(title, title_px, Color.WHITE, 900, true)
+	t.add_theme_constant_override("outline_size", 5)
+	t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	t.clip_text = true
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(t)
-	var d := _label(desc, 22 if sz.x > 250 else 18, Color(accent.r, accent.g, accent.b).lightened(0.2), 700)
-	d.clip_text = true
-	t.clip_text = true
-	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(d)
-	b.set_meta("desc", d)
+	var dl := RichTextLabel.new()
+	dl.bbcode_enabled = true
+	dl.fit_content = true
+	dl.scroll_active = false
+	dl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	dl.clip_contents = true
+	dl.add_theme_font_override("normal_font", menu_font(800))
+	dl.add_theme_font_size_override("normal_font_size", 30 if big else 25)
+	dl.add_theme_color_override("default_color", Color(0.9, 0.92, 0.97))
+	dl.text = desc
+	dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(dl)
+	b.set_meta("desc", dl)
 	parent.add_child(b)
 	return b
 
@@ -582,6 +791,8 @@ func _menu_button(text: String, size_px: int, min_size: Vector2, accent: Color) 
 	b.focus_mode = Control.FOCUS_ALL
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	RaceHUD.style_button(b, size_px, accent)
+	b.add_theme_font_override("font", menu_font(900))
+	b.add_theme_font_size_override("font_size", int(size_px * 1.18))
 	# Dokunmatik ekranda ve gamepad odağında belirgin, yüksek kontrastlı butonlar.
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = Color(0.025, 0.045, 0.075, 0.96)
@@ -630,16 +841,17 @@ func _refresh() -> void:
 	_music_btn.text = "MÜZİK\n" + GameState.music_name()
 	_reset_btn.text = "KAMERA\n" + ChaseCamera.MODE_NAMES[clampi(GameState.camera_mode, 0, ChaseCamera.MODE_NAMES.size() - 1)]
 	_daily_refresh()
-	_lv_label.text = "SÜRÜCÜ SV %d" % GameState.driver_level()
+	_lv_label.text = "SÜRÜCÜ  SV %d" % GameState.driver_level()
 	_xp_bar.value = GameState.level_progress()
 	_money_label.text = GameState.format_money(GameState.money) + " ₺"
-	_star_label.text = "★ %d / %d" % [GameState.total_stars(), GameState.CAREER.size() * 3]
+	_star_label.text = "%d / %d" % [GameState.total_stars(), GameState.CAREER.size() * 3]
 	var done := 0
 	for ev in GameState.CAREER:
 		if int(GameState.career_stars.get(ev["id"], 0)) > 0:
 			done += 1
-	_career_desc.text = "%d / %d etkinlik  ·  5 kademe  ·  düello  ·  zamana karşı" % [done, GameState.CAREER.size()]
-	_race_desc.text = "%s  ·  %d tur  ·  %d rakip  ·  %s  ·  %s" % [GameState.track_name(), GameState.laps, GameState.rivals, _low(GameState.tod_name()), GameState.format_time(GameState.best_for(GameState.track_id)[0])]
+	_career_desc.text = "[color=#ff4a3a]%d / %d[/color] etkinlik  •  5 kademe  •  ödüller  •  zirveye ulaş" % [done, GameState.CAREER.size()]
+	var best: float = GameState.best_for(GameState.track_id)[0]
+	_race_desc.text = "[color=#ffb020]%s:[/color] %d tur  •  %d rakip  •  rekor: [color=#ffb020]%s[/color]" % [GameState.track_name(), GameState.laps, GameState.rivals, GameState.format_time(best) if best > 0.0 else "—"]
 	var car := GameState.car()
 	_car_name.text = car["name"]
 	_car_class.text = car["class"]
@@ -650,12 +862,23 @@ func _refresh() -> void:
 
 func _daily_refresh() -> void:
 	GameState.check_daily()
-	for i in mini(3, GameState.daily.size()):
+	for i in 3:
+		var row: Array = _daily_lines[i]
+		if i >= GameState.daily.size():
+			for l in row:
+				l.text = ""
+			continue
 		var t: Dictionary = GameState.daily[i]
 		var pr := GameState.daily_progress(t)
 		var r := int(GameState.daily_def(t["id"])["reward"])
-		_daily_lines[i].text = "%s  %s   %d%%   +%s ₺" % ["✔" if t["done"] else "○", GameState.daily_text(t), int(pr * 100.0), GameState.format_money(r)]
-		_daily_lines[i].add_theme_color_override("font_color", Color(0.6, 1.0, 0.7) if t["done"] else Color(0.88, 0.9, 0.96))
+		row[0].text = ("✔ " if t["done"] else "•  ") + GameState.daily_text(t)
+		row[0].add_theme_color_override("font_color", Color(0.6, 1.0, 0.7) if t["done"] else Color(0.9, 0.92, 0.97))
+		var goal := float(t.get("goal", 1))
+		if t["id"] in ["radar", "elim"]:
+			row[1].text = "%d%%" % int(pr * 100.0)
+		else:
+			row[1].text = "%s / %s" % [GameState.format_money(int(pr * goal)), GameState.format_money(int(goal))]
+		row[2].text = "+%s ₺" % GameState.format_money(r)
 
 func _cycle_laps() -> void:
 	var opts := [1, 3, 5]
@@ -668,113 +891,366 @@ func _cycle_rivals() -> void:
 
 # ---- Garaj ------------------------------------------------------------------------------------------------
 
-func _label(text: String, size_px: int, color := Color.WHITE, weight := 800, italic := false) -> Label:
+## 4.3: menü yazı tipi Barlow Condensed italik (OFL, assets/fonts), tasarım referansındaki dar yarış yazısı
+static var _mfonts := {}
+static func menu_font(weight := 800) -> Font:
+	var n := "ExtraBoldItalic" if weight >= 900 else ("BoldItalic" if weight >= 800 else "SemiBoldItalic")
+	if not _mfonts.has(n):
+		var f: Font = load("res://assets/fonts/BarlowCondensed-%s.ttf" % n)
+		_mfonts[n] = f if f != null else GameState.ui_font(weight, true)
+	return _mfonts[n]
+
+func _label(text: String, size_px: int, color := Color.WHITE, weight := 800, _italic := false) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_override("font", GameState.ui_font(weight, italic))
-	l.add_theme_font_size_override("font_size", size_px)
+	l.add_theme_font_override("font", menu_font(weight))
+	l.add_theme_font_size_override("font_size", int(size_px * 1.18))
 	l.add_theme_color_override("font_color", color)
 	return l
 
+## 4.3 garaj (sahip 2026-12-13 tasarım referansı "Garaj bire bir böyle olsun"): üstte logo + sekmeler (GARAJ, MODİFİYE,
+## YÜKSELTME, KAPLAMA, AYARLAR) ve para/yıldız; solda sınıf rozeti, araç adı ve değerli performans çubukları + sekme içeriği;
+## ortada 3D araç ve ◀ ▶; altta araç şeridi (küçük resim, kilit/fiyat); sol altta GERİ, sağ altta YARIŞA BAŞLA.
+var _g_tab := 0
+var _g_tabs: Array = []
+var _g_pages: Array = []
+var _g_class: Label
+var _g_vals := {}
+var _g_star: Label
+var _g_cards: Array = []
+var _g_strip: HBoxContainer
+var _g_scroll: ScrollContainer
+var _g_next: Button
+var _g_race: Button
+var _g_back: Button
+const G_ACC := Color(1.0, 0.2, 0.14)
+
 func _build_garage(root: Control) -> void:
 	_garage = VBoxContainer.new()
-	_garage.position = Vector2(90, 50)
-	_garage.size = Vector2(820, 980)
-	_garage.add_theme_constant_override("separation", 12)
+	_garage.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_garage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_garage.visible = false
 	root.add_child(_garage)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 20)
-	_garage.add_child(top)
-	top.add_child(_label("GARAJ", 64, Color(1.0, 0.85, 0.25), 900, true))
-	_g_money = _label("", 40, Color(0.5, 1.0, 0.6), 900, true)
-	_g_money.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_g_money.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	top.add_child(_g_money)
-	var nav := HBoxContainer.new()
-	nav.add_theme_constant_override("separation", 14)
-	_garage.add_child(nav)
-	_g_prev = _menu_button("◀", 40, Vector2(96, 96), Color(0.43, 0.91, 1.0))
-	_g_prev.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_g_prev.pressed.connect(func(): _view(-1))
-	nav.add_child(_g_prev)
-	var namebox := VBoxContainer.new()
-	namebox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nav.add_child(namebox)
-	_g_name = _label("", 50, Color.WHITE, 900, true)
-	_g_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	namebox.add_child(_g_name)
-	_g_desc = _label("", 22, Color(0.7, 0.76, 0.88), 600)
-	_g_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var g := Control.new()
+	g.set_anchors_preset(Control.PRESET_FULL_RECT)
+	g.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_garage.add_child(g)
+	# Üst şerit
+	var topbg := Panel.new()
+	var tsb := StyleBoxFlat.new()
+	tsb.bg_color = Color(0.015, 0.015, 0.025, 0.9)
+	tsb.border_color = Color(G_ACC.r, G_ACC.g, G_ACC.b, 0.7)
+	tsb.border_width_bottom = 2
+	tsb.shadow_color = Color(G_ACC.r, G_ACC.g, G_ACC.b, 0.25)
+	tsb.shadow_size = 10
+	topbg.add_theme_stylebox_override("panel", tsb)
+	topbg.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	topbg.offset_bottom = 112
+	topbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.add_child(topbg)
+	var logo := _icon("logo", 84, 250)
+	logo.position = Vector2(34, 14)
+	logo.size = Vector2(250, 84)
+	g.add_child(logo)
+	var tabs := HBoxContainer.new()
+	tabs.position = Vector2(320, 20)
+	tabs.add_theme_constant_override("separation", 10)
+	g.add_child(tabs)
+	var names := [["GARAJ", "ic_garage"], ["MODİFİYE", "ic_drift"], ["YÜKSELTME", "ic_race"], ["KAPLAMA", "ic_free"], ["AYARLAR", "ic_settings"]]
+	for i in names.size():
+		var tb := Button.new()
+		tb.custom_minimum_size = Vector2(212, 72)
+		tb.focus_mode = Control.FOCUS_ALL
+		var hb := HBoxContainer.new()
+		hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		hb.alignment = BoxContainer.ALIGNMENT_CENTER
+		hb.add_theme_constant_override("separation", 8)
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tb.add_child(hb)
+		hb.add_child(_icon(names[i][1], 40))
+		var tl := _label(names[i][0], 28, Color.WHITE, 900, true)
+		tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(tl)
+		var k := i
+		tb.pressed.connect(func(): _g_set_tab(k))
+		tabs.add_child(tb)
+		_g_tabs.append(tb)
+	var chips := HBoxContainer.new()
+	chips.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	chips.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	chips.offset_left = -560
+	chips.offset_right = -34
+	chips.offset_top = 24
+	chips.alignment = BoxContainer.ALIGNMENT_END
+	chips.add_theme_constant_override("separation", 14)
+	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.add_child(chips)
+	var mc := _chip(chips, Color(1.0, 0.75, 0.2))
+	var mh := HBoxContainer.new()
+	mh.add_theme_constant_override("separation", 10)
+	mc.add_child(mh)
+	mh.add_child(_icon("ic_coin", 40))
+	_g_money = _label("", 32, Color(1.0, 0.88, 0.45), 900, true)
+	mh.add_child(_g_money)
+	var sc := _chip(chips, Color(0.5, 0.8, 1.0))
+	var sh := HBoxContainer.new()
+	sh.add_theme_constant_override("separation", 10)
+	sc.add_child(sh)
+	sh.add_child(_icon("ic_star", 40))
+	_g_star = _label("", 32, Color.WHITE, 900, true)
+	sh.add_child(_g_star)
+
+	# Sol bilgi paneli
+	var lp := PanelContainer.new()
+	var lsb := neon_box(Color(G_ACC.r, G_ACC.g, G_ACC.b, 0.55), 8, Color(0.015, 0.016, 0.026, 0.84), 0.0, 2)
+	lsb.content_margin_left = 30
+	lsb.content_margin_right = 30
+	lsb.content_margin_top = 22
+	lsb.content_margin_bottom = 22
+	lp.add_theme_stylebox_override("panel", lsb)
+	lp.position = Vector2(34, 136)
+	lp.size = Vector2(600, 640)
+	lp.custom_minimum_size = Vector2(600, 0)
+	g.add_child(lp)
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 6)
+	lp.add_child(lv)
+	var cls_row := HBoxContainer.new()
+	cls_row.add_theme_constant_override("separation", 14)
+	lv.add_child(cls_row)
+	var badge := PanelContainer.new()
+	var bsb := neon_box(G_ACC, 6, Color(0.5, 0.05, 0.03, 0.95), -0.2, 2)
+	bsb.content_margin_left = 18
+	bsb.content_margin_right = 18
+	badge.add_theme_stylebox_override("panel", bsb)
+	cls_row.add_child(badge)
+	_g_class = _label("", 26, Color.WHITE, 900, true)
+	badge.add_child(_g_class)
+	_g_desc = _label("", 19, Color(0.75, 0.8, 0.9), 600, true)
+	_g_desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_g_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_g_desc.custom_minimum_size = Vector2(560, 0)
-	namebox.add_child(_g_desc)
-	var next := _menu_button("▶", 40, Vector2(96, 96), Color(0.43, 0.91, 1.0))
-	next.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	next.pressed.connect(func(): _view(1))
-	nav.add_child(next)
-	for k in ["HIZ", "İVME", "YOL TUTUŞ", "NİTRO"]:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 16)
-		_garage.add_child(row)
-		var l := _label(k, 26, Color(0.85, 0.88, 0.95), 800)
-		l.custom_minimum_size = Vector2(200, 0)
-		row.add_child(l)
-		var bar := ProgressBar.new()
-		bar.min_value = 0.0
-		bar.max_value = 1.0
-		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(580, 22)
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color(0.1, 0.12, 0.18, 0.9)
-		bg.set_corner_radius_all(11)
-		var fg := StyleBoxFlat.new()
-		fg.bg_color = Color(1.0, 0.45, 0.15)
-		fg.set_corner_radius_all(11)
-		bar.add_theme_stylebox_override("background", bg)
-		bar.add_theme_stylebox_override("fill", fg)
-		row.add_child(bar)
-		_g_bars[k] = bar
-	_g_action = _menu_button("", 40, Vector2(820, 96), Color(1.0, 0.38, 0.14))
-	_g_action.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_g_desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cls_row.add_child(_g_desc)
+	_g_name = _label("", 50, Color.WHITE, 900, true)
+	_g_name.add_theme_constant_override("outline_size", 5)
+	_g_name.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	lv.add_child(_g_name)
+	var stats := [["HIZ", "Hız", Color(1.0, 0.3, 0.2)], ["İVME", "Güç", Color(1.0, 0.55, 0.15)], ["YOL TUTUŞ", "Yol Tutuşu", Color(1.0, 0.75, 0.2)], ["NİTRO", "Nitro", Color(0.35, 0.8, 1.0)]]
+	for s in stats:
+		var row := VBoxContainer.new()
+		row.add_theme_constant_override("separation", 2)
+		lv.add_child(row)
+		var hr := HBoxContainer.new()
+		row.add_child(hr)
+		var nl := _label(s[1], 24, Color(0.85, 0.88, 0.95), 800, true)
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hr.add_child(nl)
+		var vl := _label("", 24, Color.WHITE, 900, true)
+		hr.add_child(vl)
+		_g_vals[s[0]] = vl
+		var pb := _bar(Vector2(530, 14), s[2])
+		row.add_child(pb)
+		_g_bars[s[0]] = pb
+	var sep := HSeparator.new()
+	sep.add_theme_constant_override("separation", 14)
+	lv.add_child(sep)
+	# Sekme sayfaları
+	var p0 := VBoxContainer.new()
+	_g_action = _g_btn("", 32, Vector2(530, 84), G_ACC)
 	_g_action.pressed.connect(_garage_action)
-	_garage.add_child(_g_action)
-	var srow := HBoxContainer.new()
-	srow.add_theme_constant_override("separation", 12)
-	_garage.add_child(srow)
-	for key in ["paint", "rim", "wing", "neon", "livery", "lcolor"]:
-		if key == "livery":
-			srow = HBoxContainer.new()
-			srow.add_theme_constant_override("separation", 12)
-			_garage.add_child(srow)
-		var b := _menu_button("", 22, Vector2(196 if key not in ["livery", "lcolor"] else 404, 72), Color(0.8, 0.85, 0.95) if key not in ["livery", "lcolor"] else Color(1.0, 0.45, 0.85))
-		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p0.add_child(_g_action)
+	lv.add_child(p0)
+	var p1 := GridContainer.new()
+	p1.columns = 2
+	p1.add_theme_constant_override("h_separation", 12)
+	p1.add_theme_constant_override("v_separation", 12)
+	for key in ["paint", "rim", "wing", "neon"]:
+		var b := _g_btn("", 22, Vector2(259, 80), Color(1.0, 0.55, 0.15))
 		b.pressed.connect(func(): _style(key))
-		srow.add_child(b)
+		p1.add_child(b)
 		_g_style[key] = b
-	var urow := HBoxContainer.new()
-	urow.add_theme_constant_override("separation", 12)
-	_garage.add_child(urow)
+	lv.add_child(p1)
+	var p2 := VBoxContainer.new()
+	p2.add_theme_constant_override("separation", 8)
 	for part in ["motor", "nitro", "lastik"]:
-		var b2 := _menu_button("", 21, Vector2(265, 86), Color(0.5, 1.0, 0.6))
-		b2.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var b2 := _g_btn("", 22, Vector2(530, 58), Color(0.45, 1.0, 0.55))
 		b2.pressed.connect(func(): _upgrade(part))
-		urow.add_child(b2)
+		p2.add_child(b2)
 		_g_upg[part] = b2
-	var back := _menu_button("GERİ", 30, Vector2(820, 76), Color(0.75, 0.8, 0.9))
-	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	back.pressed.connect(_close_garage)
-	_garage.add_child(back)
+	lv.add_child(p2)
+	var p3 := VBoxContainer.new()
+	p3.add_theme_constant_override("separation", 12)
+	for key in ["livery", "lcolor"]:
+		var b3 := _g_btn("", 24, Vector2(530, 84), Color(1.0, 0.4, 0.85))
+		b3.pressed.connect(func(): _style(key))
+		p3.add_child(b3)
+		_g_style[key] = b3
+	lv.add_child(p3)
+	_g_pages = [p0, p1, p2, p3]
+
+	# Araç okları (araç ekranın ortasında)
+	_g_prev = _g_btn("◀", 54, Vector2(96, 120), Color(1, 1, 1, 0.6))
+	_g_prev.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	_g_prev.offset_left = 664
+	_g_prev.offset_right = 760
+	_g_prev.offset_top = -150
+	_g_prev.offset_bottom = -30
+	_g_prev.pressed.connect(func(): _view(-1))
+	g.add_child(_g_prev)
+	_g_next = _g_btn("▶", 54, Vector2(96, 120), Color(1, 1, 1, 0.6))
+	_g_next.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	_g_next.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_g_next.offset_left = -150
+	_g_next.offset_right = -54
+	_g_next.offset_top = -150
+	_g_next.offset_bottom = -30
+	_g_next.pressed.connect(func(): _view(1))
+	g.add_child(_g_next)
+
+	# Alt araç şeridi
+	_g_scroll = ScrollContainer.new()
+	_g_scroll.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_g_scroll.offset_left = 34
+	_g_scroll.offset_right = -34
+	_g_scroll.offset_top = -290
+	_g_scroll.offset_bottom = -116
+	_g_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_g_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_g_scroll.follow_focus = true
+	g.add_child(_g_scroll)
+	_g_strip = HBoxContainer.new()
+	_g_strip.add_theme_constant_override("separation", 12)
+	_g_scroll.add_child(_g_strip)
+	for i in CarCatalog.CARS.size():
+		var car: Dictionary = CarCatalog.CARS[i]
+		var cb := Button.new()
+		cb.custom_minimum_size = Vector2(250, 168)
+		cb.focus_mode = Control.FOCUS_ALL
+		cb.clip_contents = true
+		var th := TextureRect.new()
+		th.texture = _tex("cars/" + str(car["id"]))
+		th.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		th.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		th.set_anchors_preset(Control.PRESET_FULL_RECT)
+		th.offset_top = 4
+		th.offset_bottom = -52
+		th.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cb.add_child(th)
+		var nm := _label(str(car["name"]), 21, Color.WHITE, 900, true)
+		nm.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		nm.offset_left = 12
+		nm.offset_right = -10
+		nm.offset_top = -56
+		nm.offset_bottom = -26
+		nm.clip_text = true
+		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cb.add_child(nm)
+		var info := _label("", 17, Color(0.8, 0.84, 0.92), 800, true)
+		info.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		info.offset_left = 12
+		info.offset_right = -10
+		info.offset_top = -30
+		info.offset_bottom = -4
+		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cb.add_child(info)
+		var cls := _label(str(car["class"]), 22, Color.WHITE, 900, true)
+		cls.position = Vector2(12, 6)
+		cls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cb.add_child(cls)
+		var k := i
+		cb.pressed.connect(func(): _g_pick(k))
+		_g_strip.add_child(cb)
+		_g_cards.append([cb, info])
+
+	# Alt düğmeler
+	_g_back = _g_btn("‹  GERİ", 34, Vector2(250, 80), Color(0.8, 0.84, 0.92))
+	_g_back.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_g_back.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_g_back.offset_left = 34
+	_g_back.offset_right = 284
+	_g_back.offset_top = -100
+	_g_back.offset_bottom = -20
+	_g_back.pressed.connect(_close_garage)
+	g.add_child(_g_back)
+	_g_race = _g_btn("YARIŞA BAŞLA  »", 40, Vector2(460, 88), G_ACC)
+	var rn := neon_box(G_ACC, 16, Color(0.55, 0.04, 0.03, 0.95), -0.18, 3)
+	var rf := neon_box(Color(1.0, 0.75, 0.55), 26, Color(0.75, 0.08, 0.05, 1.0), -0.18, 4)
+	_g_race.add_theme_stylebox_override("normal", rn)
+	_g_race.add_theme_stylebox_override("hover", rf)
+	_g_race.add_theme_stylebox_override("focus", rf)
+	_g_race.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_g_race.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_g_race.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_g_race.offset_left = -494
+	_g_race.offset_right = -34
+	_g_race.offset_top = -104
+	_g_race.offset_bottom = -16
+	_g_race.pressed.connect(_g_start)
+	g.add_child(_g_race)
+	var hint := _label("LB RB: Araç   •   A: Seç   •   B: Geri", 22, Color(0.7, 0.74, 0.82), 800, true)
+	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.offset_left = -400
+	hint.offset_right = 400
+	hint.offset_top = -78
+	hint.offset_bottom = -40
+	g.add_child(hint)
+
+## Garaj düğmesi: eğik neon çerçeve, ortalanmış italik yazı
+func _g_btn(text: String, px: int, sz: Vector2, accent: Color) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = sz
+	b.focus_mode = Control.FOCUS_ALL
+	b.add_theme_font_override("font", menu_font(900))
+	b.add_theme_font_size_override("font_size", int(px * 1.18))
+	b.add_theme_color_override("font_color", Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Color(0.55, 0.58, 0.65))
+	b.add_theme_stylebox_override("normal", neon_box(Color(accent.r, accent.g, accent.b, 0.6), 4, Color(0.03, 0.03, 0.045, 0.86), -0.12, 2))
+	var f := neon_box(accent.lightened(0.4), 18, Color(accent.r * 0.35, accent.g * 0.25, accent.b * 0.22 + 0.03, 0.95), -0.12, 3)
+	b.add_theme_stylebox_override("hover", f)
+	b.add_theme_stylebox_override("focus", f)
+	b.add_theme_stylebox_override("pressed", neon_box(Color.WHITE, 22, Color(accent.r * 0.5, accent.g * 0.35, accent.b * 0.3, 1.0), -0.12, 3))
+	b.add_theme_stylebox_override("disabled", neon_box(Color(1, 1, 1, 0.15), 0, Color(0.03, 0.03, 0.04, 0.7), -0.12, 2))
+	return b
+
+func _g_set_tab(i: int) -> void:
+	if i == 4:
+		_close_garage()
+		_open_settings()
+		return
+	_g_tab = i
+	_garage_refresh()
+	var first: Control = [_g_action, _g_style["paint"], _g_upg["motor"], _g_style["livery"]][i]
+	if GameState.pad_active and not first.disabled:
+		first.grab_focus()
+
+func _g_pick(i: int) -> void:
+	if i == _view_idx:
+		_garage_action()
+		return
+	_view_idx = i
+	_garage_refresh()
+	_rebuild_car()
+
+func _g_start() -> void:
+	var id: String = CarCatalog.CARS[_view_idx]["id"]
+	if GameState.owns(id):
+		GameState.select_car(id)
+	_start(GameState.MODE_RACE)
 
 func _open_garage() -> void:
 	_view_idx = CarCatalog.index_of(GameState.car_id)
+	_g_tab = 0
 	_menu_col.visible = false
 	_garage.visible = true
 	_garage_refresh()
 	_rebuild_car()
 	_place_camera()
-	_g_action.grab_focus()
+	_g_cards[_view_idx][0].grab_focus()
 
 func _close_garage() -> void:
 	_garage.visible = false
@@ -790,14 +1266,20 @@ var _diag_last := "—"
 
 func _build_diag(root: Control) -> void:
 	_diag = Label.new()
-	_diag.add_theme_font_override("font", GameState.ui_font(700))
-	_diag.add_theme_font_size_override("font_size", 22)
-	_diag.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	_diag.add_theme_font_override("font", menu_font(800))
+	_diag.add_theme_font_size_override("font_size", 26)
+	_diag.add_theme_color_override("font_color", Color(0.72, 0.75, 0.82))
 	_diag.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_diag.add_theme_constant_override("outline_size", 6)
 	_diag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_diag.position = Vector2(1000, 990)
-	_diag.size = Vector2(880, 70)
+	_diag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_diag.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_diag.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_diag.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_diag.offset_left = -1000
+	_diag.offset_right = -30
+	_diag.offset_top = -64
+	_diag.offset_bottom = -16
 	root.add_child(_diag)
 	_diag_refresh()
 
@@ -808,7 +1290,7 @@ func _diag_refresh() -> void:
 	var names := []
 	for d in pads:
 		names.append("%d:%s" % [d, Input.get_joy_name(d)])
-	_diag.text = GameState.GAME_NAME + " %s  ·  KOL: %s\nSON GİRİŞ: %s" % [GameState.VERSION_NAME, "bağlı değil" if pads.is_empty() else ", ".join(names), _diag_last]
+	_diag.text = GameState.GAME_NAME + " %s   |   KOL: %s   |   SON GİRİŞ: %s" % [GameState.VERSION_NAME, "bağlı değil" if pads.is_empty() else ", ".join(names), _diag_last]
 
 func _input(event: InputEvent) -> void:
 	var t := ""
@@ -823,7 +1305,16 @@ func _input(event: InputEvent) -> void:
 		_diag_refresh()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _garage != null and _garage.visible and event.is_action_pressed("ui_cancel"):
+	if _menu_col.visible and event is InputEventJoypadButton and event.pressed:
+		if event.button_index == JOY_BUTTON_LEFT_SHOULDER or event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+			_drag_yaw += 0.5 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else -0.5
+			_idle_t = 0.0
+			get_viewport().set_input_as_handled()
+			return
+	if _garage != null and _garage.visible and event is InputEventJoypadButton and event.pressed and (event.button_index == JOY_BUTTON_LEFT_SHOULDER or event.button_index == JOY_BUTTON_RIGHT_SHOULDER):
+		_view(1 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1)
+		get_viewport().set_input_as_handled()
+	elif _garage != null and _garage.visible and event.is_action_pressed("ui_cancel"):
 		_close_garage()
 		get_viewport().set_input_as_handled()
 	elif _settings != null and _settings.visible and event.is_action_pressed("ui_cancel"):
@@ -874,11 +1365,27 @@ func _garage_refresh() -> void:
 	var owned := GameState.owns(id)
 	var cfg := GameState.car_cfg(id)
 	_g_money.text = GameState.format_money(GameState.money) + " ₺"
-	_g_name.text = "%s   [%s]" % [car["name"], car["class"]]
+	_g_star.text = "%d/%d" % [GameState.total_stars(), GameState.CAREER.size() * 3]
+	_g_class.text = "%s SINIFI" % car["class"]
+	_g_name.text = str(car["name"])
 	_g_desc.text = car["desc"]
-	var r := CarCatalog.ratings(GameState.car_stats(id))
+	var st := GameState.car_stats(id)
+	var r := CarCatalog.ratings(st)
 	for k in _g_bars:
 		_g_bars[k].value = r[k]
+	_g_vals["HIZ"].text = "%d km/s" % int(round(float(st["top"]) * 3.6))
+	_g_vals["İVME"].text = "%d kW" % int(st.get("kw", 250.0))
+	_g_vals["YOL TUTUŞ"].text = "%.1f" % (r["YOL TUTUŞ"] * 10.0)
+	_g_vals["NİTRO"].text = "%.1f" % (r["NİTRO"] * 10.0)
+	for i in _g_tabs.size():
+		var on: bool = i == _g_tab
+		var acc := G_ACC if on else Color(1, 1, 1, 0.25)
+		_g_tabs[i].add_theme_stylebox_override("normal", neon_box(acc, 10 if on else 0, Color(0.35, 0.03, 0.02, 0.92) if on else Color(0.03, 0.03, 0.045, 0.7), -0.15, 2))
+		var f := neon_box(Color(1.0, 0.7, 0.5), 18, Color(0.5, 0.05, 0.03, 0.95), -0.15, 3)
+		_g_tabs[i].add_theme_stylebox_override("hover", f)
+		_g_tabs[i].add_theme_stylebox_override("focus", f)
+	for i in _g_pages.size():
+		_g_pages[i].visible = i == _g_tab
 	if GameState.car_id == id:
 		_g_action.text = "✔ KULLANILIYOR"
 	elif owned:
@@ -889,16 +1396,41 @@ func _garage_refresh() -> void:
 	_g_style["rim"].text = "JANT\n" + CarCatalog.RIMS[int(cfg["rim"]) % CarCatalog.RIMS.size()]["name"]
 	_g_style["wing"].text = "KANAT\n" + CarCatalog.WINGS[int(cfg["wing"]) % CarCatalog.WINGS.size()]
 	_g_style["neon"].text = "NEON\n" + CarCatalog.NEONS[int(cfg["neon"]) % CarCatalog.NEONS.size()]["name"]
-	_g_style["livery"].text = "KAPLAMA\n" + CarCatalog.LIVERIES[int(cfg.get("livery", 0)) % CarCatalog.LIVERIES.size()]
-	_g_style["lcolor"].text = "KAPLAMA RENGİ\n" + CarCatalog.LIVERY_COLORS[int(cfg.get("lcolor", 0)) % CarCatalog.LIVERY_COLORS.size()]["name"]
+	_g_style["livery"].text = "KAPLAMA:  " + CarCatalog.LIVERIES[int(cfg.get("livery", 0)) % CarCatalog.LIVERIES.size()]
+	_g_style["lcolor"].text = "KAPLAMA RENGİ:  " + CarCatalog.LIVERY_COLORS[int(cfg.get("lcolor", 0)) % CarCatalog.LIVERY_COLORS.size()]["name"]
 	for key in _g_style:
 		_g_style[key].disabled = not owned
 	for part in _g_upg:
 		var lvl := int(cfg.get(part, 0))
 		var nm: String = CarCatalog.UPGRADES[part]["name"]
-		var bars := "■".repeat(lvl) + "□".repeat(CarCatalog.MAX_LEVEL - lvl)
-		_g_upg[part].text = "%s %s\n%s" % [nm, bars, "EN ÜST" if lvl >= CarCatalog.MAX_LEVEL else GameState.format_money(GameState.upgrade_price(part, id)) + " ₺"]
+		var bars := "SV %d/%d" % [lvl, CarCatalog.MAX_LEVEL]
+		_g_upg[part].text = "%s  %s   %s" % [nm, bars, "EN ÜST" if lvl >= CarCatalog.MAX_LEVEL else GameState.format_money(GameState.upgrade_price(part, id)) + " ₺"]
 		_g_upg[part].disabled = not owned or lvl >= CarCatalog.MAX_LEVEL
+	_g_race.disabled = not owned
+	for i in _g_cards.size():
+		var cid: String = CarCatalog.CARS[i]["id"]
+		var sel := i == _view_idx
+		var cur := GameState.car_id == cid
+		var acc := G_ACC if sel else (Color(1.0, 0.75, 0.2, 0.8) if cur else Color(1, 1, 1, 0.22))
+		var bg := Color(0.25, 0.03, 0.02, 0.9) if sel else Color(0.03, 0.03, 0.045, 0.82)
+		var cb: Button = _g_cards[i][0]
+		cb.add_theme_stylebox_override("normal", neon_box(acc, 14 if sel else 0, bg, 0.0, 3 if sel else 2))
+		var f2 := neon_box(Color(1.0, 0.7, 0.5), 18, Color(0.35, 0.04, 0.03, 0.95), 0.0, 3)
+		cb.add_theme_stylebox_override("hover", f2)
+		cb.add_theme_stylebox_override("focus", f2)
+		var info: Label = _g_cards[i][1]
+		if cur:
+			info.text = "✔ KULLANILIYOR"
+			info.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
+		elif GameState.owns(cid):
+			info.text = "SAHİPSİN"
+			info.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6))
+		else:
+			info.text = "%s ₺" % GameState.format_money(int(CarCatalog.CARS[i]["price"]))
+			info.add_theme_color_override("font_color", Color(0.8, 0.84, 0.92))
+			cb.get_child(0).modulate = Color(0.55, 0.55, 0.6, 0.85)
+		if GameState.owns(cid):
+			cb.get_child(0).modulate = Color.WHITE
 
 func _cycle_quality() -> void:
 	GameState.cycle_quality()

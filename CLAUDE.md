@@ -216,6 +216,18 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   bar on the nose cap, larger corner intakes, larger headlight lens with two LED units + thin DRL, flush side skirts, separate roof
   panel removed (it made a strip over the windscreen); `car_glass.gdshader` windscreen ends at the roof (f ≥ 0.69), so the roof is
   body colour. Checked with `tools/car_studio.gd` (xvfb, compatibility); not seen on a device.
+- 4.3.0 (owner 2026-12-13: "Bu mu araba. Düzgün araç tasarla", "Garaj bire bir böyle olsun", main menu reference image): new
+  car body `scripts/car_body.gd` (`CarBody`): one continuous mesh from z stations (underbody → rocker → side → shoulder crease →
+  max(deck with fender humps, cabin)), wheel arches cut from the wheel circles, superellipse nose/tail rounding; `CarVisual.build`
+  uses it (old BODY/CABIN loft kept only for `cockpit_eye`/interior). Glass, headlights, tail lights (+ `brake` uniform set by
+  `RaceCar`), honeycomb intakes, door seams, side vent, sill, diffuser and plate are drawn in `car_paint.gdshader` (`detailed`,
+  vertex COLOR.r = cabin). Main menu redesigned after the owner's image: logo, neon slanted mode cards with icons
+  (`assets/ui/*.png` cut from that image), level/money/star chips, daily tasks, selected 3D car on wet asphalt at dusk with a
+  skyline, car card, big YARIŞA BAŞLA (quick race), pad hints, LB/RB rotate the car; Barlow Condensed italic fonts (OFL,
+  `assets/fonts`). Garage like the owner's mock-up (real brands/logos replaced by the game's own cars): tabs GARAJ / MODİFİYE /
+  YÜKSELTME / KAPLAMA / AYARLAR, money + stars, left panel (class badge, name, Hız km/s, Güç kW, Yol Tutuşu, Nitro), ◀ ▶,
+  bottom strip of car cards (`assets/ui/cars/<id>.png`, made by `tools/car_thumbs.gd`), GERİ and YARIŞA BAŞLA; LB/RB change car.
+  Screenshots: `tools/menu_shot.gd` (SHOT_VIEW=garage, SHOT_TAB, SHOT_W/H). Not seen on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.
