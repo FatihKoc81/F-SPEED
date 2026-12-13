@@ -7,11 +7,11 @@ extends RefCounted
 ## Gerçek oranlar (2.2.0): çamurluk kavisleri tekerleğin üstünde (lastik ~%85 görünür), ön/arka çamurluk tümsekleri,
 ## geniş arka iz. Yarış içinde gövde görseli 5 cm aşağıda (VISUAL_DROP); tekerlek merkezi gövdeye göre ~0,29 m.
 const BODY := [
-	[2.31, 0.620, 0.22, 0.450],
-	[2.24, 0.800, 0.14, 0.510],
-	[2.08, 0.920, 0.12, 0.550],
-	[1.88, 0.992, 0.16, 0.640],
-	[1.70, 1.022, 0.50, 0.710],
+	[2.33, 0.580, 0.24, 0.420],
+	[2.25, 0.780, 0.15, 0.470],
+	[2.08, 0.920, 0.13, 0.530],
+	[1.88, 0.992, 0.16, 0.610],
+	[1.70, 1.022, 0.50, 0.695],
 	[1.52, 1.037, 0.64, 0.745],
 	[1.38, 1.040, 0.67, 0.750],
 	[1.24, 1.034, 0.65, 0.750],
@@ -46,6 +46,13 @@ const CABIN := [
 const VISUAL_DROP := 0.05
 const STRIPE_X := [0.11, 0.27]
 
+## 4.2 (sahip: "oyuncak arabaya benziyor"): kaput ve arka güverte ortası çamurluklardan alçak (gerçek spor araba
+## gibi çamurluk tepeleri belirgin); xf kesitte yatay oran (0 orta, 1 kenar), h yükseklik oranı (PROFILE)
+static func _valley(z: float, xf: float, h: float) -> float:
+	var front := clampf((z - 1.0) / 0.45, 0.0, 1.0) * clampf((2.32 - z) / 0.4, 0.0, 1.0)
+	var rear := clampf((-z - 1.05) / 0.45, 0.0, 1.0) * clampf((z + 2.3) / 0.45, 0.0, 1.0)
+	return (0.055 * front + 0.03 * rear) * smoothstep(0.62, 0.96, h) * (1.0 - smoothstep(0.3, 0.82, xf))
+
 ## Süperelipsin üst yüzeyinde x yatay konumundaki yükseklik
 static func _top_y(hw: float, y0: float, y1: float, x: float, expo: float, top_only: bool) -> float:
 	var c := pow(clampf(absf(x) / hw, 0.0, 0.999), expo * 0.5)
@@ -76,10 +83,12 @@ static func _stripes(root: Node3D, mat: Material) -> void:
 				var qb := _section_at(secs, zb)
 				var xi: float = STRIPE_X[0] * side
 				var xo: float = STRIPE_X[1] * side
-				var p1 := Vector3(xi, _top_y(qa[0], qa[1], qa[2], xi, expo, top) + lift, za)
-				var p2 := Vector3(xo, _top_y(qa[0], qa[1], qa[2], xo, expo, top) + lift, za)
-				var p3 := Vector3(xo, _top_y(qb[0], qb[1], qb[2], xo, expo, top) + lift, zb)
-				var p4 := Vector3(xi, _top_y(qb[0], qb[1], qb[2], xi, expo, top) + lift, zb)
+				var va := 0.0 if top else _valley(za, absf(xi) / qa[0], 1.0)
+				var vb := 0.0 if top else _valley(zb, absf(xi) / qb[0], 1.0)
+				var p1 := Vector3(xi, _top_y(qa[0], qa[1], qa[2], xi, expo, top) + lift - va, za)
+				var p2 := Vector3(xo, _top_y(qa[0], qa[1], qa[2], xo, expo, top) + lift - (0.0 if top else _valley(za, absf(xo) / qa[0], 1.0)), za)
+				var p3 := Vector3(xo, _top_y(qb[0], qb[1], qb[2], xo, expo, top) + lift - (0.0 if top else _valley(zb, absf(xo) / qb[0], 1.0)), zb)
+				var p4 := Vector3(xi, _top_y(qb[0], qb[1], qb[2], xi, expo, top) + lift - vb, zb)
 				if side > 0:
 					st.add_vertex(p1); st.add_vertex(p3); st.add_vertex(p2)
 					st.add_vertex(p1); st.add_vertex(p4); st.add_vertex(p3)
@@ -229,7 +238,8 @@ static func _ring(st: SurfaceTool, z: float, hw: float, y0: float, y1: float, se
 		for k in seg:
 			var q: Vector2 = pts[k]
 			st.set_uv(Vector2(float(k) / seg, z))
-			st.add_vertex(Vector3(signf(q.x) * pow(absf(q.x), ex) * hw, y0 + (y1 - y0) * q.y, z))
+			var xf := pow(absf(q.x), ex)
+			st.add_vertex(Vector3(signf(q.x) * xf * hw, y0 + (y1 - y0) * q.y - _valley(z, xf, q.y), z))
 		return
 	var cy := (y0 + y1) * 0.5
 	var hh := (y1 - y0) * 0.5
@@ -391,15 +401,7 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	gm.set_shader_parameter("doors", float(body.get("doors", 2)))
 	cabin.material_override = gm
 	root.add_child(cabin)
-	# Gövde renginde tavan paneli (A/C sütunları hissi)
-	var roof_secs := []
-	# 4.0: tavan paneli yalnız ön cam ile arka cam arası (camları örtmesin)
-	for sec in cab_secs.slice(2, maxi(cab_secs.size() - 2, 4)):
-		roof_secs.append([sec[0] - 0.03, sec[1] * 0.9, sec[3] - 0.07, sec[3] + 0.012])
-	var roof := MeshInstance3D.new()
-	roof.mesh = _loft(roof_secs, 16, 3.0, true)
-	roof.material_override = paint
-	root.add_child(roof)
+	# 4.2: ayrı tavan paneli kaldırıldı (tavan zaten cam gölgelendiricisinde gövde renginde; panel ön camın üstünde şerit yapıyordu)
 
 	# 3.6 (sahip: "gerçek spor arabalara benzesin, oyuncak gibi değil"): farlar, stoplar, hava girişleri gövde yüzeyine
 	# oturan ince yamalar (kutu değil); aynalar ayaklı damla gövde; ön/arka yüz panelleri düz kapakla aynı hizada.
@@ -410,7 +412,7 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	_box(root, Vector3(1.5, 0.035, 0.34), Vector3(0, front[2] - 0.08, front[0] - 0.2), carbon)
 	for sx: float in [-1.0, 1.0]:
 		var sk := _section_at(body_secs, 0.0)
-		_box(root, Vector3(0.05, 0.05, 1.6), Vector3(sx * (sk[0] - 0.02), sk[1] + 0.02, 0.0), carbon)
+		_box(root, Vector3(0.04, 0.06, 1.7), Vector3(sx * sk[0] * 0.9, sk[1] + 0.035, 0.0), carbon)
 		# Ayna: kapı üstünde ayak + damla gövde
 		var mz: float = 0.66 + float(body.get("cab", 0.0))
 		var bsec := _section_at(body_secs, mz)
@@ -432,7 +434,7 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		root.add_child(mirror)
 	# Arka yan hava girişleri (kapı arkasında), ön köşe girişleri
 	_patch(root, body_secs, ex, -0.6, -0.97, 0.26, 0.5, carbon, 0.004)
-	_patch(root, body_secs, ex, front[0] - 0.3, front[0] - 0.03, 0.1, 0.34, carbon, 0.004)
+	_patch(root, body_secs, ex, front[0] - 0.36, front[0] - 0.02, 0.04, 0.4, carbon, 0.004)
 	# Spoiler: 0 yok, 1 bagaj üstü dudak, 2 büyük yarış kanadı (ince profil, uç plakaları)
 	var trunk_y: float = body_secs[body_secs.size() - 3][3]
 	if wing == 2:
@@ -453,12 +455,21 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	lens_m.albedo_color = Color(0.03, 0.035, 0.045)
 	lens_m.metallic = 0.6
 	lens_m.roughness = 0.08
-	_patch(root, body_secs, ex, front[0] - 0.42, front[0] - 0.06, 0.5, 0.74, lens_m, 0.004)
-	_patch(root, body_secs, ex, front[0] - 0.3, front[0] - 0.08, 0.56, 0.66, head, 0.007)
-	_patch(root, body_secs, ex, front[0] - 0.42, front[0] - 0.1, 0.69, 0.72, drl, 0.008)
+	_patch(root, body_secs, ex, front[0] - 0.56, front[0] - 0.04, 0.48, 0.8, lens_m, 0.004)
+	_patch(root, body_secs, ex, front[0] - 0.22, front[0] - 0.07, 0.55, 0.68, head, 0.007)
+	_patch(root, body_secs, ex, front[0] - 0.4, front[0] - 0.26, 0.55, 0.68, head, 0.007)
+	_patch(root, body_secs, ex, front[0] - 0.54, front[0] - 0.08, 0.72, 0.755, drl, 0.008)
 	# Ön yüz (düz burun kapağı): ızgara paneli, kapakla aynı hizada
 	var fw: float = front[1] * pow(_prof_x(0.5), ex)
-	_box(root, Vector3(fw * 1.2, (front[3] - front[2]) * 0.34, 0.01), Vector3(0, front[2] + (front[3] - front[2]) * 0.3, front[0] + 0.004), carbon, Vector3.ZERO, false)
+	# 4.2: büyük koyu alt hava girişi (ızgara çıtalı) + iki yan giriş: burun tek renk sabun kalıbı gibi görünmesin
+	var nh: float = front[3] - front[2]
+	var grille := StandardMaterial3D.new()
+	grille.albedo_color = Color(0.012, 0.012, 0.014)
+	grille.roughness = 0.6
+	_box(root, Vector3(fw * 1.25, nh * 0.6, 0.012), Vector3(0, front[2] + nh * 0.36, front[0] + 0.004), grille, Vector3.ZERO, false)
+	for k in 3:
+		_box(root, Vector3(fw * 1.22, 0.008, 0.016), Vector3(0, front[2] + nh * (0.17 + 0.13 * k), front[0] + 0.008), carbon, Vector3.ZERO, false)
+	_box(root, Vector3(fw * 1.29, 0.012, 0.014), Vector3(0, front[2] + nh * 0.67, front[0] + 0.009), chrome, Vector3.ZERO, false)
 	# Stop lambaları: arka köşe yamaları + kapak üstünde tam genişlik şerit
 	# 4.1: koyu füme lens bandı + içinde parlak LED çizgileri (kırmızı boyada da seçilir)
 	var tail := _glow(Color(1.0, 0.02, 0.02), 7.0)

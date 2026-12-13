@@ -14,17 +14,17 @@ void fragment() {
 	float f = (z - z_rear) / len;              // 0 arka, 1 ön
 	float side = min(u, 1.0 - u);              // 0 alt kenar, 0,5 tavan ortası
 	float glass = 0.0;
-	// Ön cam: kabinin ön %30'u, yanlardan sütun payı
-	glass = max(glass, step(0.6, f) * step(0.13, side) * step(f, 0.99));
+	// Ön cam: kabinin ön %31'i (4.2: tavana taşmıyor, tavan gövde renginde), yanlardan sütun payı
+	glass = max(glass, step(0.69, f) * step(0.13, side) * step(f, 0.99));
 	// Arka cam: arka %22, biraz daha dar
 	glass = max(glass, step(f, 0.27) * step(0.2, side) * step(0.01, f));
 	// Yan camlar: alt şeritte, A sütunu ile C sütunu (yelken) arasında
-	float sidewin = step(side, 0.28) * step(0.02, side) * step(0.26, f) * step(f, 0.64) * step(side, 0.28 - (f - 0.26) * 0.0);
+	float sidewin = step(side, 0.28) * step(0.02, side) * step(0.26, f) * step(f, 0.72);
 	// B sütunu (dört kapılıda belirgin, ikide ince ayrım yok)
 	float bp = 1.0 - step(abs(f - (0.5 + b_pillar)), doors > 3.0 ? 0.025 : 0.0);
 	glass = max(glass, sidewin * bp);
 	// Cam kenarında ince siyah çerçeve
-	float trim = step(side, 0.3) * step(0.25, f) * step(f, 0.655) * (1.0 - sidewin);
+	float trim = step(side, 0.3) * step(0.25, f) * step(f, 0.735) * (1.0 - sidewin);
 	vec3 glass_col = vec3(0.02, 0.03, 0.045);
 	vec3 trim_col = vec3(0.015, 0.015, 0.018);
 	vec3 col = mix(paint_color.rgb, glass_col, glass);

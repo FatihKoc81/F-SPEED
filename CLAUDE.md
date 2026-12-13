@@ -211,6 +211,11 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   corner at ~115 km/s, STEER, THR): THR=1 slides to lat ~10 m/s (≈27°), THR=0 stays gripped. Chase camera lower/closer
   (back 5.7, up 1.95) and turns toward the velocity while drifting; bigger tyre smoke. Look: body `expo` × 1.3 (min 3.6, sharper
   shoulders), tail lights = dark smoked lens band with bright LED strips (red light was invisible on red paint).
+- 4.2.0 (owner 2026-12-13: "arabalar oyuncak arabaya benziyor, gerçek arabaya benzesin"): hood and rear deck centre sit lower than
+  the fenders (`CarVisual._valley`, 5.5 / 3 cm, body loft + stripes), lower wedge nose, big dark lower intake with slats and chrome
+  bar on the nose cap, larger corner intakes, larger headlight lens with two LED units + thin DRL, flush side skirts, separate roof
+  panel removed (it made a strip over the windscreen); `car_glass.gdshader` windscreen ends at the roof (f ≥ 0.69), so the roof is
+  body colour. Checked with `tools/car_studio.gd` (xvfb, compatibility); not seen on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.
