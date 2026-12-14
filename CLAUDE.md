@@ -237,6 +237,21 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   (cylinder wall, light panels, turntable with red ring), car slides in on change (`_swap_anim`), right stick rotates.
   Pad: A = confirm (ui_accept only, no longer gas), R2 gas, L2 brake and reverse when slow, R1 nitro (X too), L1 camera, B handbrake.
   Validation checks fleet size, migration and pad layout. Not tested on a device.
+- 5.0.0 (owner 2026-12-14 "KAPSAMLI YENİLEME VE PROFESYONEL ARAÇ TASARIMI"): why cars looked bad (studio renders, Vulkan Mobile):
+  glass edge was a stair-step (cabin flag in vertex colour interpolated over coarse triangles), every shader-drawn detail had
+  aliased hard `step` edges, "eye"-like round headlight projectors, a splitter board floating ahead of the nose, cars 4.9-5.3 m long
+  with flat slab sides. Fixes: `CarBody` writes the signed cabin-minus-deck height into UV2 (`top_full`, `roof_ext`) so the glass
+  line is straight; `car_paint.gdshader` `aa()` (fwidth smoothstep) replaces `step` in all details; headlight lens tapers back,
+  smaller/dimmer projectors, quad style = four vertical LED bars, oval style = slim lens with an upper LED arc; side sections have
+  a character line, tucked sill and tumblehome; narrower door waist (flared haunches); longer carbon sill + side scoop ahead of
+  the rear wheel; splitter tucked under the nose; diffuser fins shorter; mirrors smaller; L scales 0.96-1.05; smaller greenhouse.
+  New body keys `box` (0 fastback … 1 upright roof/hatch, squarer ends, higher nose) and `ws` (wheel size; `CarCatalog.wheel_r`
+  used by physics, menu, studio and thumbnails). Two new cars: SOVEREIGN S (4-door performance sedan, B) and SUMMIT X (luxury SUV,
+  A, ws 1.12) → 12 cars. Garage shows 0-100 (`CarCatalog.zero_to_100`), 100-0 braking (`brake_100`) and mass. Settings: ÖLÜ BÖLGE
+  (pad dead zone 0.08/0.15/0.25 on steer/throttle/brake, `apply_deadzone`) and RAKİPLER KOLAY/NORMAL/ZOR (`ai_skill_offset`,
+  non-career races). AI slows behind a car that blocks its lane until it can pass. `tools/race_shot.gd`: near/far race shots.
+  Not done: surface-dependent grip (track has no dirt/grass driving surface), new hand-made 3D model files (cars stay procedural),
+  device FPS measurement. Not tested on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

@@ -313,6 +313,8 @@ func _spawn_cars() -> void:
 		car.setup(track, color, not is_player, "SEN" if is_player else names[slot % names.size()], spec, stats, style)
 		car.name = "Player" if is_player else "Rival%d" % slot
 		car.ai_skill = 1.0 if is_player else rng.randf_range(0.9, 0.99) - slot * 0.015
+		if not is_player and GameState.career_event < 0:
+			car.ai_skill += GameState.ai_skill_offset()
 		if not is_player and GameState.career_event >= 0:
 			var tier: int = GameState.event()["tier"]
 			car.ai_skill = minf(car.ai_skill + float(GameState.TIERS[tier]["skill"]) + (0.03 if GameState.event()["type"] == "duel" else 0.0), 1.03)

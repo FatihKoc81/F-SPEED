@@ -406,7 +406,7 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	var dr := maxf(df - 1.3 * float(body.get("cab_len", 1.0)), -0.88)
 	var four := int(body.get("doors", 2)) == 4
 	paint.set_shader_parameter("door_z", Vector3(df, (df + dr) * 0.5 + 0.05 if four else 9.0, dr))
-	paint.set_shader_parameter("vent_z", Vector2(dr - 0.04, -0.92))
+	paint.set_shader_parameter("vent_z", Vector2(dr + 0.18, -0.98))
 	paint.set_shader_parameter("louvres", cb.cab > 0.15)
 	paint.set_shader_parameter("head_style", int(body.get("head", 0)))
 	paint.set_shader_parameter("rear_style", int(body.get("rear", 0)))
@@ -421,14 +421,14 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		_box(root, Vector3(0.1, 0.03, 0.05), Vector3(sx * (mx + 0.03), my + 0.03, mz), carbon, Vector3(0, 0, sx * 0.25), false)
 		var mirror := MeshInstance3D.new()
 		var mm := SphereMesh.new()
-		mm.radius = 0.08
-		mm.height = 0.12
+		mm.radius = 0.062
+		mm.height = 0.09
 		mm.radial_segments = 16
 		mm.rings = 8
 		mirror.mesh = mm
 		mirror.material_override = plain
 		mirror.scale = Vector3(1.3, 0.72, 0.9)
-		mirror.position = Vector3(sx * (mx + 0.12), my + 0.07, mz - 0.02)
+		mirror.position = Vector3(sx * (mx + 0.1), my + 0.06, mz - 0.02)
 		mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mirror)
 		# Yan etek (karbon), aks arası
@@ -437,13 +437,15 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	var nb := cb.bottom_y(2.1)
 	var spl := float(body.get("splitter", 0.3))
 	if spl > 0.05:
-		_box(root, Vector3(1.62, 0.02, 0.22 + spl * 0.4), Vector3(0, nb - 0.01, 2.06 + spl * 0.12), carbon, Vector3.ZERO, false)
-		for sx: float in [-0.7, 0.7]:
-			_box(root, Vector3(0.015, 0.06, 0.2 + spl * 0.3), Vector3(sx, nb + 0.01, 2.08), carbon, Vector3.ZERO, false)
+		var sd := 0.3 + spl * 0.12
+		var sf := 2.17 + spl * 0.05
+		_box(root, Vector3(1.48, 0.018, sd), Vector3(0, nb - 0.004, sf - sd * 0.5), carbon, Vector3.ZERO, false)
+		for sx: float in [-0.66, 0.66]:
+			_box(root, Vector3(0.012, 0.045, sd * 0.8), Vector3(sx, nb + 0.016, sf - sd * 0.45), carbon, Vector3.ZERO, false)
 	var fins := int(body.get("fins", 5))
 	for k in fins:
 		var fx := 0.0 if fins == 1 else -0.62 + k * 1.24 / float(fins - 1)
-		_box(root, Vector3(0.018, 0.1 + spl * 0.08, 0.34), Vector3(fx, cb.bottom_y(-2.1) - 0.02, -2.05), carbon, Vector3.ZERO, false)
+		_box(root, Vector3(0.014, 0.075, 0.3), Vector3(fx, cb.bottom_y(-2.1) + 0.012, -2.06), carbon, Vector3.ZERO, false)
 	# Köpek balığı yüzgeci (tavandan arka güverteye) ve tavan hava alığı
 	var roof_mid := cb.roof_y((cb.zb + cb.ze) * 0.5)
 	if body.get("fin", false):

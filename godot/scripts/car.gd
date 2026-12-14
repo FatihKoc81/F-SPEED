@@ -188,7 +188,7 @@ func _ready() -> void:
 	for spec in [[0.93, 1.38, true, false], [-0.93, 1.38, true, false], [0.95, -1.33, false, true], [-0.95, -1.33, false, true]]:
 		var w := VehicleWheel3D.new()
 		w.position = Vector3(spec[0] * W, 0.35, spec[1] * L)
-		w.wheel_radius = WHEEL_RADIUS
+		w.wheel_radius = CarCatalog.wheel_r(body)
 		w.wheel_rest_length = 0.16
 		w.suspension_travel = 0.18
 		w.suspension_stiffness = 58.0
@@ -200,7 +200,7 @@ func _ready() -> void:
 		w.use_as_steering = spec[2]
 		w.use_as_traction = spec[3]
 		add_child(w)
-		CarVisual.build_wheel(w, WHEEL_RADIUS, spec[0] > 0, rim_col, int(body.get("rim", 0)))
+		CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, rim_col, int(body.get("rim", 0)))
 		wheels.append(w)
 	_build_fx()
 	var rain := GameState.race_weather() == GameState.WEATHER_RAIN
@@ -863,6 +863,15 @@ func _ai_drive(delta: float) -> void:
 	for k in range(0, 18, 3):
 		vmax = minf(vmax, track.target_speed[track.widx(track_idx + k * 2)])
 	vmax *= ai_skill
+	# 5.0: önündeki araç şeridi kapatıyorsa ve henüz yanından geçemiyorsa çarpmadan arkasında yavaşla
+	if role != "police":
+		for other in ai_neighbors:
+			if other == self or not is_instance_valid(other):
+				continue
+			var rel2: Vector3 = other.global_position - global_position
+			var ah := rel2.dot(global_transform.basis.z)
+			if ah > 2.0 and ah < 10.0 and absf(rel2.dot(global_transform.basis.x)) < 1.7:
+				vmax = minf(vmax, other.speed + (ah - 4.0) * 0.8)
 	if role == "traffic":
 		vmax = minf(vmax * 0.55, 24.0)
 	elif role == "police" and chase_target != null and is_instance_valid(chase_target):

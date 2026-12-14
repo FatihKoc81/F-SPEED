@@ -109,8 +109,8 @@ func _run() -> void:
 	gst._migrate_fleet()
 	if gst.car_id != "eclipse" or not gst.owns("eclipse") or int(gst.car_cfg("eclipse")["motor"]) != 2 or gst.garage.has("boga"):
 		failures.append("Garaj: eski kayıt yeni filoya taşınmadı")
-	if CarCatalog.CARS.size() != 10:
-		failures.append("Araç filosu 10 araç değil")
+	if CarCatalog.CARS.size() != 12:
+		failures.append("Araç filosu 12 araç değil")
 	# Prosedürel ArrayMesh gövdeleri headless dummy renderer'da yüzey sorgusu hatası üretiyor.
 	# Araç gövdesi üretimi gerçek oyun sahnesinde ayrıca yüklenir; CI burada garaj mantığını doğrular.
 	gst.garage = old_garage

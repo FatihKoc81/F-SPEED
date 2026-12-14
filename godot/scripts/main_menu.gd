@@ -8,6 +8,8 @@ var _angle := 0.0
 var _quality_btn: Button
 var _control_btn: Button
 var _sens_btn: Button
+var _dead_btn: Button
+var _ai_btn: Button
 var _assist_btn: Button
 var _laps_btn: Button
 var _rivals_btn: Button
@@ -22,6 +24,7 @@ var _garage: VBoxContainer
 var _view_idx := 0
 var _g_money: Label
 var _g_name: Label
+var _g_perf: Label
 var _g_desc: Label
 var _g_bars := {}
 var _g_action: Button
@@ -335,7 +338,8 @@ func _rebuild_car() -> void:
 	_car_root.add_child(vis)
 	var body_node := Node3D.new()
 	# Yarıştaki gibi: tekerlek merkezi gövdeye göre ~0,29 m (0,35 yarıçaplı lastik yere basar)
-	body_node.position.y = RaceCar.WHEEL_RADIUS - 0.29
+	var wr := CarCatalog.wheel_r(car["body"])
+	body_node.position.y = wr - 0.29
 	vis.add_child(body_node)
 	var d := CarVisual.build(body_node, style["paint"], false, car["body"], style)
 	_car_paint = d["paint"]
@@ -343,8 +347,8 @@ func _rebuild_car() -> void:
 	var W: float = car["body"]["W"]
 	for spec in [[0.93, 1.38], [-0.93, 1.38], [0.95, -1.33], [-0.95, -1.33]]:
 		var w := Node3D.new()
-		w.position = Vector3(spec[0] * W, 0.35, spec[1] * L)
-		CarVisual.build_wheel(w, RaceCar.WHEEL_RADIUS, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)))
+		w.position = Vector3(spec[0] * W, wr, spec[1] * L)
+		CarVisual.build_wheel(w, wr, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)))
 		vis.add_child(w)
 	vis.position.y = 0.0
 	if not (_garage != null and _garage.visible):
@@ -359,13 +363,13 @@ func _rebuild_car() -> void:
 		mvis.position.y = 0.0
 		mirror.add_child(mvis)
 		var mbody := Node3D.new()
-		mbody.position.y = RaceCar.WHEEL_RADIUS - 0.29
+		mbody.position.y = wr - 0.29
 		mvis.add_child(mbody)
 		CarVisual.build(mbody, style["paint"], false, car["body"], style)
 		for spec in [[0.93, 1.38], [-0.93, 1.38], [0.95, -1.33], [-0.95, -1.33]]:
 			var w2 := Node3D.new()
-			w2.position = Vector3(spec[0] * W, 0.35, spec[1] * L)
-			CarVisual.build_wheel(w2, RaceCar.WHEEL_RADIUS, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)))
+			w2.position = Vector3(spec[0] * W, wr, spec[1] * L)
+			CarVisual.build_wheel(w2, wr, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)))
 			mvis.add_child(w2)
 
 func _place_camera() -> void:
@@ -855,7 +859,7 @@ func _build_settings(root: Control) -> void:
 	grid.add_theme_constant_override("v_separation", 14)
 	_settings.add_child(grid)
 	var mk := func(accent: Color, cb: Callable) -> Button:
-		var b := _menu_button("", 26, Vector2(323, 88), accent)
+		var b := _menu_button("", 24, Vector2(323, 76), accent)
 		b.pressed.connect(cb)
 		grid.add_child(b)
 		return b
@@ -868,6 +872,8 @@ func _build_settings(root: Control) -> void:
 	_quality_btn = mk.call(Color(0.8, 0.85, 0.95), _cycle_quality)
 	_control_btn = mk.call(Color(1.0, 0.62, 0.15), func(): GameState.cycle_gearbox(); _refresh())
 	_sens_btn = mk.call(Color(1.0, 0.62, 0.15), func(): GameState.cycle_sens(); _refresh())
+	_dead_btn = mk.call(Color(1.0, 0.62, 0.15), func(): GameState.cycle_dead(); _refresh())
+	_ai_btn = mk.call(Color(1.0, 0.35, 0.3), func(): GameState.cycle_ai(); _refresh())
 	_assist_btn = mk.call(Color(0.5, 1.0, 0.6), func(): GameState.cycle_assist(); _refresh())
 	_music_btn = mk.call(Color(1.0, 0.45, 0.85), func(): GameState.cycle_music(); _refresh())
 	_reset_btn = mk.call(Color(0.6, 0.65, 0.75), func(): GameState.cycle_camera_default(); _refresh())
@@ -950,6 +956,8 @@ func _refresh() -> void:
 	_pad_btn.text = "KONTROL\n" + GameState.control_name()
 	_control_btn.text = "VİTES\n" + GameState.gearbox_name()
 	_sens_btn.text = "HASSASİYET\n" + GameState.sens_name()
+	_dead_btn.text = "ÖLÜ BÖLGE\n" + GameState.dead_name()
+	_ai_btn.text = "RAKİPLER\n" + GameState.ai_name()
 	_assist_btn.text = "SÜRÜŞ YARDIMI\n" + GameState.assist_name()
 	_music_btn.text = "MÜZİK\n" + GameState.music_name()
 	_reset_btn.text = "KAMERA\n" + ChaseCamera.MODE_NAMES[clampi(GameState.camera_mode, 0, ChaseCamera.MODE_NAMES.size() - 1)]
@@ -1165,6 +1173,9 @@ func _build_garage(root: Control) -> void:
 		var pb := _bar(Vector2(530, 14), s[2])
 		row.add_child(pb)
 		_g_bars[s[0]] = pb
+	# 5.0: hızlanma, fren mesafesi, ağırlık (fizik değerlerinden hesaplanır)
+	_g_perf = _label("", 21, Color(0.8, 0.84, 0.92), 800, true)
+	lv.add_child(_g_perf)
 	var sep := HSeparator.new()
 	sep.add_theme_constant_override("separation", 14)
 	lv.add_child(sep)
@@ -1497,6 +1508,7 @@ func _garage_refresh() -> void:
 	_g_vals["İVME"].text = "%d kW" % int(st.get("kw", 250.0))
 	_g_vals["YOL TUTUŞ"].text = "%.1f" % (r["YOL TUTUŞ"] * 10.0)
 	_g_vals["NİTRO"].text = "%.1f" % (r["NİTRO"] * 10.0)
+	_g_perf.text = "0-100: %.1f sn   ·   Fren 100-0: %d m   ·   %d kg" % [CarCatalog.zero_to_100(st), int(round(CarCatalog.brake_100(st))), int(st.get("mass", 1500.0))]
 	for i in _g_tabs.size():
 		var on: bool = i == _g_tab
 		var acc := G_ACC if on else Color(1, 1, 1, 0.25)

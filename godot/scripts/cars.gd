@@ -1,7 +1,7 @@
 class_name CarCatalog
 extends RefCounted
 ## Özgün araç kataloğu ve garaj parçaları. Hiçbiri gerçek marka/model değildir; ultra lüks süper/hiper otomobil
-## sınıfından ilham alan F-SPEED tasarımlarıdır (sahip 2026-12-13: "lüks otomobil yenileme", 10 araç).
+## sınıfından ilham alan F-SPEED tasarımlarıdır (sahip 2026-12-13: "lüks otomobil yenileme", 10 araç; 5.0: +performans sedanı, +lüks SUV = 12).
 ##
 ## stats: top (m/s, nitrosuz son hız), power (motor kuvveti), grip (lastik tutuşu çarpanı), steer (direksiyon çarpanı),
 ##        nitro (nitro kuvveti çarpanı), mass (kg), kw (motor gücü, ivmeyi belirler), aero (hava direnci çarpanı),
@@ -18,64 +18,99 @@ const CARS := [
 	{"id": "falcon", "paint": 0, "name": "FALCON R", "class": "C", "price": 0,
 		"desc": "Yüksek performanslı arkadan motorlu coupe. Dengeli, çevik, her pistte güvenilir.",
 		"stats": {"kw": 320.0, "top": 76.0, "power": 7400.0, "grip": 1.08, "steer": 1.08, "nitro": 1.0, "mass": 1420.0},
-		"body": {"L": 0.98, "W": 1.0, "H": 0.98, "cab": 0.02, "cab_h": 0.98, "nose": 0.05, "tail": 0.05, "wing": 1,
+		"body": {"L": 0.96, "W": 1.0, "H": 0.98, "cab": 0.02, "cab_h": 0.98, "nose": 0.05, "tail": 0.05, "wing": 1,
 			"head": 3, "rear": 0, "grille": 0, "rim": 0, "ex": 0, "fins": 4, "splitter": 0.3,
 			"eng": {"cyl": 6, "pitch": 1.1, "growl": 0.5}}},
 	{"id": "eclipse", "paint": 3, "name": "ECLIPSE V8", "class": "B", "price": 45000,
 		"desc": "Orta motorlu, çift turbo V8 süper otomobil. Modern, keskin ve çok güçlü.",
 		"stats": {"kw": 470.0, "top": 83.0, "power": 8400.0, "grip": 1.1, "steer": 1.06, "nitro": 1.1, "mass": 1450.0},
-		"body": {"L": 1.03, "W": 1.05, "H": 0.9, "cab": 0.28, "cab_h": 0.87, "nose": 0.12, "tail": 0.06, "wing": 1,
+		"body": {"L": 0.99, "W": 1.05, "H": 0.9, "cab": 0.28, "cab_h": 0.87, "nose": 0.12, "tail": 0.06, "wing": 1,
 			"head": 0, "rear": 1, "grille": 0, "rim": 2, "ex": 2, "fins": 5, "splitter": 0.4,
 			"eng": {"cyl": 8, "pitch": 1.15, "growl": 0.7}}},
+	{"id": "sovereign", "paint": 5, "name": "SOVEREIGN S", "class": "B", "price": 55000,
+		"desc": "Dört kapılı performans sedanı. Uzun aks mesafesi, çift turbo V8, ailece pist günü.",
+		"stats": {"kw": 460.0, "top": 82.0, "power": 8500.0, "grip": 1.04, "steer": 1.0, "nitro": 1.05, "mass": 1820.0},
+		"body": {"L": 1.0, "W": 1.03, "H": 1.06, "cab": -0.1, "cab_h": 1.04, "cab_len": 1.1, "nose": 0.0, "tail": 0.12, "wing": 1,
+			"box": 0.45, "doors": 4, "head": 4, "rear": 1, "grille": 1, "rim": 3, "ex": 1, "fins": 3, "splitter": 0.2,
+			"eng": {"cyl": 8, "pitch": 1.0, "growl": 0.65}}},
 	{"id": "imperial", "paint": 8, "name": "IMPERIAL S", "class": "B", "price": 70000,
 		"desc": "Uzun kaputlu, önden motorlu prestij spor otomobili. V12'nin asil sesi, rahat ve hızlı.",
 		"stats": {"kw": 450.0, "top": 82.0, "power": 8600.0, "grip": 1.04, "steer": 0.98, "nitro": 1.05, "mass": 1690.0},
-		"body": {"L": 1.06, "W": 1.04, "H": 0.97, "cab": -0.3, "cab_h": 0.95, "cab_len": 0.95, "nose": 0.06, "tail": 0.02, "wing": 0,
+		"body": {"L": 1.0, "W": 1.04, "H": 0.97, "cab": -0.3, "cab_h": 0.95, "cab_len": 0.95, "nose": 0.06, "tail": 0.02, "wing": 0,
 			"head": 1, "rear": 2, "grille": 2, "rim": 3, "ex": 1, "fins": 3, "splitter": 0.25,
 			"eng": {"cyl": 12, "pitch": 0.95, "growl": 0.45}}},
+	{"id": "summit", "paint": 10, "name": "SUMMIT X", "class": "A", "price": 85000,
+		"desc": "Lüks performans SUV. Yüksek oturuş, büyük jantlar, ağır ama V8 ile şaşırtıcı hızlı.",
+		"stats": {"kw": 520.0, "top": 80.0, "power": 9400.0, "grip": 0.98, "steer": 0.9, "nitro": 1.1, "mass": 2300.0},
+		"body": {"L": 1.02, "W": 1.08, "H": 1.16, "cab": -0.1, "cab_h": 1.55, "cab_len": 1.15, "nose": 0.0, "tail": 0.12, "wing": 0,
+			"box": 1.0, "ws": 1.12, "doors": 4, "head": 5, "rear": 4, "grille": 1, "rim": 1, "ex": 1, "fins": 0, "splitter": 0.0,
+			"eng": {"cyl": 8, "pitch": 0.8, "growl": 0.6}}},
 	{"id": "noctis", "paint": 10, "name": "NOCTIS GT", "class": "A", "price": 100000,
 		"desc": "Lüks grand tourer. Uzun fastback çatı, 2+2 kabin, kıtalar arası hız için V8.",
 		"stats": {"kw": 530.0, "top": 86.0, "power": 9200.0, "grip": 1.08, "steer": 0.98, "nitro": 1.1, "mass": 1760.0},
-		"body": {"L": 1.1, "W": 1.05, "H": 0.97, "cab": -0.16, "cab_h": 0.97, "cab_len": 1.08, "nose": 0.05, "tail": 0.03, "wing": 0,
+		"body": {"L": 1.02, "W": 1.05, "H": 0.97, "cab": -0.16, "cab_h": 0.97, "cab_len": 1.08, "nose": 0.05, "tail": 0.03, "wing": 0,
 			"head": 0, "rear": 0, "grille": 1, "rim": 1, "ex": 4, "fins": 3, "splitter": 0.2,
 			"eng": {"cyl": 8, "pitch": 0.85, "growl": 0.85}}},
 	{"id": "phantom", "paint": 5, "name": "PHANTOM GT", "class": "A", "price": 130000,
 		"desc": "Elektrikli premium grand tourer. Sessiz, ağır, krom ızgaralı ve anında torklu.",
 		"stats": {"kw": 480.0, "top": 80.0, "power": 9800.0, "grip": 1.0, "steer": 0.92, "nitro": 1.15, "mass": 2250.0},
-		"body": {"L": 1.16, "W": 1.08, "H": 1.1, "cab": -0.32, "cab_h": 1.02, "cab_len": 1.12, "nose": -0.06, "tail": -0.02, "wing": 0,
+		"body": {"L": 1.05, "W": 1.08, "H": 1.1, "cab": -0.32, "cab_h": 1.02, "cab_len": 1.12, "nose": -0.06, "tail": -0.02, "wing": 0,
 			"head": 4, "rear": 4, "grille": 1, "rim": 3, "ex": 3, "fins": 0, "splitter": 0.0,
 			"eng": {"cyl": 0, "pitch": 0.7, "growl": 0.0}}},
 	{"id": "vortex", "paint": 4, "name": "VORTEX RS", "class": "S", "price": 165000,
 		"desc": "Pist odaklı yarış otomobili. Kuğu boyunlu dev kanat, hafif gövde, en yüksek viraj tutuşu.",
 		"stats": {"kw": 390.0, "top": 84.0, "power": 8200.0, "grip": 1.3, "steer": 1.16, "nitro": 1.0, "mass": 1440.0},
-		"body": {"L": 0.99, "W": 1.04, "H": 0.97, "cab": 0.02, "cab_h": 0.97, "nose": 0.08, "tail": 0.06, "wing": 2,
+		"body": {"L": 0.96, "W": 1.04, "H": 0.97, "cab": 0.02, "cab_h": 0.97, "nose": 0.08, "tail": 0.06, "wing": 2,
 			"head": 3, "rear": 0, "grille": 0, "rim": 4, "ex": 0, "fins": 6, "vents": true, "splitter": 0.5,
 			"eng": {"cyl": 6, "pitch": 1.35, "growl": 0.35}}},
 	{"id": "venom", "paint": 2, "name": "VENOM X", "class": "S", "price": 210000,
 		"desc": "Agresif aerodinamik süper otomobil. Kama burun, Y farlar, çığlık atan V12.",
 		"stats": {"kw": 740.0, "top": 94.0, "power": 11000.0, "grip": 1.18, "steer": 1.05, "nitro": 1.2, "mass": 1550.0},
-		"body": {"L": 1.06, "W": 1.1, "H": 0.86, "cab": 0.35, "cab_h": 0.81, "nose": 0.18, "tail": 0.1, "wing": 1,
+		"body": {"L": 1.0, "W": 1.1, "H": 0.86, "cab": 0.35, "cab_h": 0.81, "nose": 0.18, "tail": 0.1, "wing": 1,
 			"head": 2, "rear": 2, "grille": 0, "rim": 2, "ex": 2, "fins": 5, "vents": true, "splitter": 0.45,
 			"eng": {"cyl": 12, "pitch": 1.3, "growl": 0.55}}},
 	{"id": "velocity", "paint": 6, "name": "VELOCITY Z", "class": "S", "price": 260000,
 		"desc": "Aerodinamik yarış canavarı. Tavan hava alığı, köpek balığı yüzgeci, dev kanat.",
 		"stats": {"kw": 900.0, "top": 100.0, "power": 13000.0, "grip": 1.26, "steer": 1.02, "nitro": 1.4, "mass": 1420.0, "aero": 0.65, "tank": 1.4},
-		"body": {"L": 1.1, "W": 1.1, "H": 0.82, "cab": 0.28, "cab_h": 0.79, "nose": 0.16, "tail": 0.08, "wing": 2,
+		"body": {"L": 1.02, "W": 1.1, "H": 0.82, "cab": 0.28, "cab_h": 0.79, "nose": 0.16, "tail": 0.08, "wing": 2,
 			"head": 0, "rear": 3, "grille": 0, "rim": 4, "ex": 2, "fins": 7, "fin": true, "scoop": true, "vents": true, "splitter": 0.55,
 			"eng": {"cyl": 8, "pitch": 1.55, "growl": 0.4}}},
 	{"id": "aurelion", "paint": 1, "name": "AURELION V12", "class": "X", "price": 330000,
 		"desc": "Ultra lüks hiper otomobil. At nalı ızgara, dörtlü farlar, düzlükte 450 km/s üstü.",
 		"stats": {"kw": 1100.0, "top": 115.0, "power": 20000.0, "grip": 1.22, "steer": 0.96, "nitro": 2.3, "mass": 1950.0, "aero": 0.45, "tank": 2.0},
-		"body": {"L": 1.14, "W": 1.12, "H": 0.9, "cab": 0.1, "cab_h": 0.86, "nose": 0.08, "tail": 0.06, "wing": 1,
+		"body": {"L": 1.03, "W": 1.12, "H": 0.9, "cab": 0.1, "cab_h": 0.86, "nose": 0.08, "tail": 0.06, "wing": 1,
 			"head": 1, "rear": 0, "grille": 2, "rim": 3, "ex": 4, "fins": 5, "splitter": 0.35,
 			"eng": {"cyl": 16, "pitch": 0.9, "growl": 0.75}}},
 	{"id": "titanium", "paint": 7, "name": "TITANIUM ONE", "class": "X", "price": 400000,
 		"desc": "Geleceğin elektrikli hiper otomobili. Tam genişlik ışık bandı, aero jantlar, nitroyla 500 km/s.",
 		"stats": {"kw": 1250.0, "top": 122.0, "power": 23000.0, "grip": 1.28, "steer": 1.0, "nitro": 2.6, "mass": 1380.0, "aero": 0.4, "tank": 2.2},
-		"body": {"L": 1.16, "W": 1.12, "H": 0.8, "cab": 0.32, "cab_h": 0.74, "nose": 0.2, "tail": 0.1, "wing": 2,
+		"body": {"L": 1.04, "W": 1.12, "H": 0.8, "cab": 0.32, "cab_h": 0.74, "nose": 0.2, "tail": 0.1, "wing": 2,
 			"head": 5, "rear": 0, "grille": 0, "rim": 5, "ex": 3, "fins": 6, "fin": true, "splitter": 0.5,
 			"eng": {"cyl": 0, "pitch": 1.2, "growl": 0.0}}},
 ]
+
+## 5.0: tekerlek yarıçapı (SUV'de büyük; fizik ve görsel aynı değeri kullanır)
+static func wheel_r(body: Dictionary) -> float:
+	return 0.35 * float(body.get("ws", 1.0))
+
+## 5.0: garaj için 0-100 km/s süresi (güç sınırlı ivme + lastik tutuşu sınırı + hava direnci, 0,01 s adımlarla)
+static func zero_to_100(st: Dictionary) -> float:
+	var m := float(st.get("mass", 1500.0))
+	var p := float(st.get("kw", 300.0)) * 1000.0 * 0.86
+	var a_grip := 9.81 * float(st.get("grip", 1.0)) * 0.92
+	var top := float(st.get("top", 80.0))
+	var k := p / pow(top, 3.0)
+	var v := 0.0
+	var t := 0.0
+	while v < 27.78 and t < 30.0:
+		var a := minf(a_grip, p / (m * maxf(v, 1.0))) - k * v * v / m
+		v += a * 0.01
+		t += 0.01
+	return t + 0.25
+
+## 5.0: 100 km/s'ten durma mesafesi (m)
+static func brake_100(st: Dictionary) -> float:
+	return 27.78 * 27.78 / (2.0 * 9.81 * float(st.get("grip", 1.0)) * 1.12)
 
 ## 4.4: eski kayıtlardaki araç kimlikleri → yeni filo (sahip olunan araç ve parça seviyeleri taşınır)
 const LEGACY := {"kivilcim": "falcon", "ruzgar": "noctis", "toz": "vortex", "boga": "eclipse", "golge": "vortex",

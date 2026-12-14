@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 42
-const VERSION_NAME := "4.4.0"
+const VERSION_CODE := 43
+const VERSION_NAME := "5.0.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -90,6 +90,11 @@ const CONTROL_PAD := 2
 var control: int = CONTROL_PAD
 ## Direksiyon hassasiyeti (sahip: "az çevirince çok dönüyor"): 0 düşük, 1 orta, 2 yüksek
 var steer_sens: int = 1
+## 5.0: kol analog ölü bölgesi (0 küçük, 1 orta, 2 büyük)
+var pad_dead: int = 1
+const PAD_DEADS := [0.08, 0.15, 0.25]
+## 5.0: rakip zorluğu (kariyer dışı yarışlar; kariyerde kademe belirler)
+var ai_level: int = 1
 ## Sürüş yardımı: 0 kapalı, 1 orta, 2 yüksek (varsayılan yüksek; sahip: "yolda tutamıyorum")
 var assist: int = 2
 const STEER_SENS := [0.55, 0.7, 0.85]
@@ -491,6 +496,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_input()
 	load_data()
+	apply_deadzone()
 	low_gpu = (RenderingServer.get_rendering_device() == null and not OS.has_feature("editor")) or OS.get_environment("FSPEED_LOW_GPU") == "1"
 	if low_gpu:
 		# Compatibility/GLES cihazlarda ilk açılışta en güvenli profili seç; sonraki açılışlarda
@@ -657,6 +663,31 @@ func cycle_sens() -> void:
 	steer_sens = (steer_sens + 1) % 3
 	save_data()
 
+func ai_name() -> String:
+	return ["KOLAY", "NORMAL", "ZOR"][clampi(ai_level, 0, 2)]
+
+func cycle_ai() -> void:
+	ai_level = (ai_level + 1) % 3
+	save_data()
+
+func ai_skill_offset() -> float:
+	return [-0.06, 0.0, 0.04][clampi(ai_level, 0, 2)]
+
+func dead_name() -> String:
+	return ["KÜÇÜK", "ORTA", "BÜYÜK"][clampi(pad_dead, 0, 2)]
+
+func cycle_dead() -> void:
+	pad_dead = (pad_dead + 1) % 3
+	apply_deadzone()
+	save_data()
+
+## Analog direksiyon ve tetiklerin ölü bölgesi
+func apply_deadzone() -> void:
+	var dz: float = PAD_DEADS[clampi(pad_dead, 0, 2)]
+	for a in ["steer_left", "steer_right", "throttle", "brake"]:
+		if InputMap.has_action(a):
+			InputMap.action_set_deadzone(a, dz)
+
 func assist_name() -> String:
 	return ["KAPALI", "ORTA", "YÜKSEK"][clampi(assist, 0, 2)]
 
@@ -815,6 +846,8 @@ func load_data() -> void:
 	if not owns(car_id):
 		car_id = CarCatalog.CARS[0]["id"]
 	steer_sens = int(cfg.get_value("settings", "steer_sens", 1))
+	pad_dead = int(cfg.get_value("settings", "pad_dead", 1))
+	ai_level = int(cfg.get_value("settings", "ai_level", 1))
 	gearbox = int(cfg.get_value("settings", "gearbox", GEARBOX_AUTO))
 	camera_mode = int(cfg.get_value("settings", "camera", 0))
 	if not bool(cfg.get_value("settings", "cam_chase", false)):
@@ -862,6 +895,8 @@ func save_data() -> void:
 	cfg.set_value("garage", "car", car_id)
 	cfg.set_value("garage", "cars", garage)
 	cfg.set_value("settings", "steer_sens", steer_sens)
+	cfg.set_value("settings", "pad_dead", pad_dead)
+	cfg.set_value("settings", "ai_level", ai_level)
 	cfg.set_value("settings", "gearbox", gearbox)
 	cfg.set_value("settings", "camera", camera_mode)
 	cfg.set_value("driver", "xp", xp)

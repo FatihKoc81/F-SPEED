@@ -40,6 +40,15 @@ varying float cabf;
 varying vec3 lpos;
 varying float dmg;
 
+varying float cabd;
+
+// 5.0: kenar yumuşatmalı step (çizimli ayrıntılar pikselli/basamaklı görünmesin)
+float aa(float e, float x) {
+	float d = x - e;
+	float w = max(fwidth(d), 1e-5) * 0.75;
+	return smoothstep(-w, w, d);
+}
+
 float hash13(vec3 p) {
 	p = fract(p * 0.1031);
 	p += dot(p, p.zyx + 31.32);
@@ -50,6 +59,7 @@ void vertex() {
 	lpos = VERTEX;
 	lnrm = NORMAL;
 	cabf = COLOR.r;
+	cabd = UV2.x;
 	float d = 0.0;
 	for (int i = 0; i < 8; i++) {
 		vec4 dn = dents[i];
@@ -73,18 +83,18 @@ void fragment() {
 		float m = 0.0;
 		vec3 lc = livery_color.rgb;
 		if (livery == 1) {
-			m = step(0.09, rx) * step(rx, 0.27) * step(-0.25, lnrm.y);
+			m = aa(0.09, rx) * aa(rx, 0.27) * aa(-0.25, lnrm.y);
 		} else if (livery == 2) {
-			m = step(0.62, rx) * (step(0.4, ry) * step(ry, 0.5) + step(0.54, ry) * step(ry, 0.57));
+			m = aa(0.62, rx) * (aa(0.4, ry) * aa(ry, 0.5) + aa(0.54, ry) * aa(ry, 0.57));
 		} else if (livery == 3) {
-			m = step(ry, 0.42);
+			m = aa(ry, 0.42);
 		} else if (livery == 4) {
 			float h = 0.18 + 0.55 * clamp((rz + 0.25) / 1.25, 0.0, 1.0) + 0.07 * sin(rz * 36.0) + 0.04 * sin(rz * 77.0 + 1.3);
-			m = step(0.55, rx) * step(-0.25, rz) * step(ry, h);
+			m = aa(0.55, rx) * aa(-0.25, rz) * aa(ry, h);
 			lc = mix(lc, vec3(1.0, 0.82, 0.18), clamp((h - ry) * 5.0, 0.0, 1.0));
 		} else if (livery == 5) {
-			m = step(0.36, rz) * step(0.35, lnrm.y);
-			float weave = step(0.5, fract((lpos.x + lpos.z) * 18.0)) * 0.5 + step(0.5, fract((lpos.x - lpos.z) * 18.0)) * 0.5;
+			m = aa(0.36, rz) * aa(0.35, lnrm.y);
+			float weave = aa(0.5, fract((lpos.x + lpos.z) * 18.0)) * 0.5 + aa(0.5, fract((lpos.x - lpos.z) * 18.0)) * 0.5;
 			lc = mix(vec3(0.03, 0.033, 0.04), vec3(0.09, 0.095, 0.11), weave);
 			liv_rough = 0.12 * m;
 		}
@@ -110,16 +120,16 @@ void fragment() {
 		vec3 n = normalize(lnrm);
 		float ax = abs(p.x);
 		// ---- camlar (kabin yüzeyi)
-		float cab = step(0.5, cabf);
-		float ws = cab * step(0.28, n.z) * step(abs(n.x), 0.5);
-		float rw = cab * step(n.z, -0.14) * step(abs(n.x), 0.5);
-		float sw = cab * step(0.5, abs(n.x)) * step(p.z, z_ws - 0.24) * step(z_cab_end + 0.5, p.z);
-		float dlo = cab * step(0.34, abs(n.x)) * step(p.z, z_ws - 0.1) * step(z_cab_end + 0.3, p.z);
+		float cab = aa(0.0, cabd);
+		float ws = cab * aa(0.28, n.z) * aa(abs(n.x), 0.5);
+		float rw = cab * aa(n.z, -0.14) * aa(abs(n.x), 0.5);
+		float sw = cab * aa(0.5, abs(n.x)) * aa(p.z, z_ws - 0.24) * aa(z_cab_end + 0.5, p.z);
+		float dlo = cab * aa(0.34, abs(n.x)) * aa(p.z, z_ws - 0.1) * aa(z_cab_end + 0.3, p.z);
 		// 4 kapıda B sütunu
-		sw *= 1.0 - step(abs(p.z - door_z.y), 0.035) * step(door_z.y, door_z.x - 0.1);
+		sw *= 1.0 - aa(abs(p.z - door_z.y), 0.035) * aa(door_z.y, door_z.x - 0.1);
 		float glass = max(max(ws, rw), sw);
 		if (louvres) {
-			glass = max(max(ws, sw), rw * step(0.5, fract(p.z * 14.0)));
+			glass = max(max(ws, sw), rw * aa(0.5, fract(p.z * 14.0)));
 		}
 		vec3 trim = vec3(0.012, 0.012, 0.014);
 		col = mix(col, trim, dlo * (1.0 - glass));
@@ -127,11 +137,11 @@ void fragment() {
 		met = mix(met, 0.2, max(glass, dlo));
 		rough = mix(rough, 0.02, glass);
 		// ---- ön alt hava girişleri (bal peteği), ortada ve iki yanda; aralarında gövde renginde dikmeler
-		float frontf = step(z_front - 0.42, p.z) * step(0.15, n.z);
-		float intake = frontf * step(p.y, intake_y) * step(sill_y - 0.03, p.y) * step(ax, 0.86);
-		intake *= 1.0 - step(abs(ax - 0.36), 0.035);
+		float frontf = aa(z_front - 0.42, p.z) * aa(0.15, n.z);
+		float intake = frontf * aa(p.y, intake_y) * aa(sill_y - 0.03, p.y) * aa(ax, 0.86);
+		intake *= 1.0 - aa(abs(ax - 0.36), 0.035);
 		vec2 hc = vec2(p.x * 38.0, p.y * 44.0);
-		float hex = step(0.25, abs(fract(hc.x + step(0.5, fract(hc.y)) * 0.5) - 0.5)) * step(0.22, abs(fract(hc.y) - 0.5));
+		float hex = aa(0.25, abs(fract(hc.x + aa(0.5, fract(hc.y)) * 0.5) - 0.5)) * aa(0.22, abs(fract(hc.y) - 0.5));
 		vec3 grille = mix(vec3(0.004), vec3(0.03, 0.032, 0.036), hex);
 		col = mix(col, grille, intake);
 		met = mix(met, 0.5, intake);
@@ -139,9 +149,9 @@ void fragment() {
 		coat = mix(coat, 0.0, intake);
 		// ---- farlar: ön köşelerde arkaya doğru kalkan bant, koyu lens + LED çizgisi + iki projektör
 		float hz = z_front - p.z;
-		float hy0 = head_y.x + hz * 0.1;
+		float hy0 = head_y.x + hz * 0.1 + hz * hz * 0.32;
 		float hy1 = head_y.y + hz * 0.12;
-		float headl = step(0.36, ax) * step(hz, 0.5) * step(hy0, p.y) * step(p.y, hy1) * step(-0.2, n.z) * step(ax, 0.98);
+		float headl = aa(0.36 + hz * 0.25, ax) * aa(hz, 0.5) * aa(hy0, p.y) * aa(p.y, hy1) * aa(-0.2, n.z) * aa(ax, 0.98);
 		col = mix(col, vec3(0.03, 0.035, 0.045), headl);
 		met = mix(met, 0.9, headl);
 		rough = mix(rough, 0.05, headl);
@@ -151,102 +161,101 @@ void fragment() {
 		float proj = 0.0;
 		if (head_style == 0) {
 			// ince LED bıçak + iki küçük projektör
-			led = headl * step(hy1 - 0.014, p.y);
-			proj = headl * step(length(vec2(ax - 0.62, (p.y - hmid) * 1.3)), 0.028);
-			proj = max(proj, headl * step(length(vec2(ax - 0.76, (p.y - hmid) * 1.3)), 0.028));
+			led = headl * aa(hy1 - 0.014, p.y);
+			proj = headl * aa(length(vec2(ax - 0.62, (p.y - hmid) * 1.3)), 0.02);
+			proj = max(proj, headl * aa(length(vec2(ax - 0.76, (p.y - hmid) * 1.3)), 0.02));
 		} else if (head_style == 1) {
-			// dörtlü yuvarlak projektör, LED çerçeve
-			for (int k = 0; k < 4; k++) {
-				float cx = 0.5 + float(k) * 0.11;
-				float d = length(vec2(ax - cx, (p.y - hmid) * 1.15));
-				proj = max(proj, headl * step(d, 0.034));
-				led = max(led, headl * step(0.036, d) * step(d, 0.043));
-			}
+			// dörtlü dikey LED modül: koyu lens içinde dört ince ışık çubuğu ve üstte ince çizgi
+			float cell = fract((ax - 0.47) / 0.105);
+			float inside = aa(0.47, ax) * aa(ax, 0.89);
+			led = headl * inside * aa(0.38, cell) * aa(cell, 0.52) * aa(hy0 + hh * 0.2, p.y) * aa(p.y, hy1 - hh * 0.25);
+			led = max(led, headl * aa(hy1 - 0.01, p.y) * 0.8);
 		} else if (head_style == 2) {
 			// Y pençe: iki çapraz LED çizgi ve dikey kol
 			float u = (ax - 0.4) / 0.55;
 			float v = (p.y - hy0) / hh;
-			float l1 = step(abs(v - (0.95 - u * 0.9)), 0.11) * step(0.35, u);
-			float l2 = step(abs(v - (0.05 + u * 0.9)), 0.11) * step(0.35, u);
-			float l3 = step(abs(u - 0.38), 0.05);
+			float l1 = aa(abs(v - (0.95 - u * 0.9)), 0.07) * aa(0.35, u);
+			float l2 = aa(abs(v - (0.05 + u * 0.9)), 0.07) * aa(0.35, u);
+			float l3 = aa(abs(u - 0.38), 0.03);
 			led = headl * clamp(l1 + l2 + l3, 0.0, 1.0);
 		} else if (head_style == 3) {
-			// oval lens içinde halka LED ve tek projektör
-			vec2 q = vec2((ax - 0.7) / 0.17, (p.y - hmid) / (hh * 0.5));
+			// yatay ince oval lens: üst kenarda kavisli LED, içte krom yansıtıcı, küçük koyu projektör
+			vec2 q = vec2((ax - 0.7) / 0.2, (p.y - hmid) / (hh * 0.5));
 			float r = length(q);
-			headl *= step(r, 1.0);
-			led = headl * step(0.78, r);
-			proj = headl * step(r, 0.3);
+			headl *= aa(r, 1.0);
+			led = headl * aa(0.8, r) * aa(-0.1, q.y);
+			col = mix(col, vec3(0.22, 0.23, 0.25), headl * aa(r, 0.75) * aa(q.y, 0.2));
+			proj = headl * aa(length(q - vec2(-0.35, -0.15)), 0.16) * 0.5;
 		} else if (head_style == 4) {
 			// ince lüks far: yalnızca üst LED çizgisi, alt lens krom
-			led = headl * step(hy1 - 0.02, p.y);
-			col = mix(col, vec3(0.55, 0.57, 0.6), headl * step(p.y, hy0 + 0.02));
+			led = headl * aa(hy1 - 0.02, p.y);
+			col = mix(col, vec3(0.3, 0.31, 0.33), headl * aa(p.y, hy0 + 0.02));
 		} else {
 			// tam genişlik ışık bandı (ortada da devam eder)
-			float band = step(z_front - 0.3, p.z) * step(-0.2, n.z) * step(abs(p.y - (hy1 - 0.008)), 0.008) * step(ax, 0.95);
-			led = max(headl * step(hy1 - 0.016, p.y), band);
-			proj = headl * step(length(vec2(ax - 0.78, (p.y - hmid) * 1.3)), 0.022);
+			float band = aa(z_front - 0.3, p.z) * aa(-0.2, n.z) * aa(abs(p.y - (hy1 - 0.008)), 0.008) * aa(ax, 0.95);
+			led = max(headl * aa(hy1 - 0.016, p.y), band);
+			proj = headl * aa(length(vec2(ax - 0.78, (p.y - hmid) * 1.3)), 0.022);
 		}
-		emit += vec3(0.75, 0.88, 1.0) * (led * 5.0 + proj * 3.0);
+		emit += vec3(0.75, 0.88, 1.0) * (led * 4.0 + proj * 1.3);
 		// ---- ön ızgara: 1 dik krom çubuklu büyük ızgara, 2 ortada at nalı
-		float face = step(z_front - 0.18, p.z) * step(0.3, n.z);
+		float face = aa(z_front - 0.18, p.z) * aa(0.3, n.z);
 		if (grille_style == 1) {
-			float gm = face * step(ax, 0.34) * step(intake_y + 0.02, p.y) * step(p.y, head_y.y - 0.01);
-			float slat = step(0.5, fract(p.x * 30.0));
+			float gm = face * aa(ax, 0.34) * aa(intake_y + 0.02, p.y) * aa(p.y, head_y.y - 0.01);
+			float slat = aa(0.5, fract(p.x * 30.0));
 			vec3 gc = mix(vec3(0.02), vec3(0.75, 0.77, 0.8), slat);
-			float frame = gm * (1.0 - step(ax, 0.32) * step(intake_y + 0.04, p.y) * step(p.y, head_y.y - 0.03));
+			float frame = gm * (1.0 - aa(ax, 0.32) * aa(intake_y + 0.04, p.y) * aa(p.y, head_y.y - 0.03));
 			col = mix(col, mix(gc, vec3(0.8, 0.82, 0.86), frame), gm);
 			met = mix(met, 0.95, gm);
 			rough = mix(rough, 0.12, gm);
 		} else if (grille_style == 2) {
 			float gy = (p.y - (intake_y - 0.06)) / max(head_y.y - intake_y, 0.05);
-			float hsh = step(ax, 0.17 * (0.65 + 0.35 * clamp(gy, 0.0, 1.0))) * step(0.0, gy) * step(gy, 1.0);
+			float hsh = aa(ax, 0.17 * (0.65 + 0.35 * clamp(gy, 0.0, 1.0))) * aa(0.0, gy) * aa(gy, 1.0);
 			float gm = face * hsh;
-			float rimg = gm * (1.0 - step(ax, 0.17 * (0.65 + 0.35 * clamp(gy, 0.0, 1.0)) - 0.025) * step(0.06, gy) * step(gy, 0.94));
+			float rimg = gm * (1.0 - aa(ax, 0.17 * (0.65 + 0.35 * clamp(gy, 0.0, 1.0)) - 0.025) * aa(0.06, gy) * aa(gy, 0.94));
 			vec2 hc2 = vec2(p.x * 60.0, p.y * 60.0);
-			float mesh = step(0.3, abs(fract(hc2.x + hc2.y) - 0.5)) * step(0.3, abs(fract(hc2.x - hc2.y) - 0.5));
+			float mesh = aa(0.3, abs(fract(hc2.x + hc2.y) - 0.5)) * aa(0.3, abs(fract(hc2.x - hc2.y) - 0.5));
 			col = mix(col, mix(mix(vec3(0.005), vec3(0.06), mesh), vec3(0.82, 0.84, 0.88), rimg), gm);
 			met = mix(met, 0.95, gm);
 			rough = mix(rough, 0.15, gm);
 		}
 		// ---- kaput panjurları
 		if (hood_vents) {
-			float hood = step(0.6, n.y) * (1.0 - cab) * step(z_ws + 0.25, p.z) * step(p.z, z_front - 0.4) * step(0.12, ax) * step(ax, 0.42);
-			float lv = step(0.45, fract(p.z * 22.0));
+			float hood = aa(0.6, n.y) * (1.0 - cab) * aa(z_ws + 0.25, p.z) * aa(p.z, z_front - 0.4) * aa(0.12, ax) * aa(ax, 0.42);
+			float lv = aa(0.45, fract(p.z * 22.0));
 			col = mix(col, vec3(0.006), hood * lv);
 			coat = mix(coat, 0.0, hood);
 		}
 		// ---- stoplar: arka yüzde tam genişlik ince ışık çubuğu + koyu füme lens
-		float back = step(p.z, z_rear + 0.3) * step(n.z, 0.25);
-		float lens = back * step(tail_y - 0.085, p.y) * step(p.y, tail_y - 0.02) * step(ax, 0.97);
+		float back = aa(p.z, z_rear + 0.3) * aa(n.z, 0.25);
+		float lens = back * aa(tail_y - 0.085, p.y) * aa(p.y, tail_y - 0.02) * aa(ax, 0.97);
 		float ty = tail_y - 0.05;
 		float bar = 0.0;
 		float cluster = 0.0;
 		if (rear_style == 0) {
-			bar = lens * step(abs(p.y - ty), 0.009);
-			cluster = lens * step(0.62, ax) * step(abs(p.y - ty), 0.026);
+			bar = lens * aa(abs(p.y - ty), 0.009);
+			cluster = lens * aa(0.62, ax) * aa(abs(p.y - ty), 0.026);
 		} else if (rear_style == 1) {
-			lens *= step(0.5, ax);
-			cluster = lens * (step(abs(p.y - ty + 0.018), 0.008) + step(abs(p.y - ty - 0.018), 0.008));
-			bar = lens * step(0.88, ax);
+			lens *= aa(0.5, ax);
+			cluster = lens * (aa(abs(p.y - ty + 0.018), 0.008) + aa(abs(p.y - ty - 0.018), 0.008));
+			bar = lens * aa(0.88, ax);
 		} else if (rear_style == 2) {
 			// C / Y biçimi: yanlarda dikey kol + iki yatay kol
-			lens *= step(0.55, ax);
-			float vert = step(abs(ax - 0.62), 0.012);
-			float hor = step(0.62, ax) * (step(abs(p.y - (tail_y - 0.025)), 0.008) + step(abs(p.y - (tail_y - 0.075)), 0.008));
+			lens *= aa(0.55, ax);
+			float vert = aa(abs(ax - 0.62), 0.012);
+			float hor = aa(0.62, ax) * (aa(abs(p.y - (tail_y - 0.025)), 0.008) + aa(abs(p.y - (tail_y - 0.075)), 0.008));
 			cluster = lens * clamp(vert + hor, 0.0, 1.0);
 		} else if (rear_style == 3) {
 			// yuvarlak çift stop
 			float d1 = length(vec2(ax - 0.62, (p.y - ty) * 1.2));
 			float d2 = length(vec2(ax - 0.8, (p.y - ty) * 1.2));
-			lens *= step(0.5, ax);
-			cluster = lens * (step(abs(d1 - 0.035), 0.009) + step(abs(d2 - 0.035), 0.009));
-			bar = lens * (step(d1, 0.018) + step(d2, 0.018));
+			lens *= aa(0.5, ax);
+			cluster = lens * (aa(abs(d1 - 0.035), 0.009) + aa(abs(d2 - 0.035), 0.009));
+			bar = lens * (aa(d1, 0.018) + aa(d2, 0.018));
 		} else {
 			// ince lüks: dikey dar lambalar, ortada krom şerit
-			lens *= step(0.7, ax);
-			cluster = lens * step(abs(ax - 0.82), 0.05);
-			float chrome = back * step(abs(p.y - ty), 0.006) * step(ax, 0.68);
+			lens *= aa(0.7, ax);
+			cluster = lens * aa(abs(ax - 0.82), 0.05);
+			float chrome = back * aa(abs(p.y - ty), 0.006) * aa(ax, 0.68);
 			col = mix(col, vec3(0.8, 0.82, 0.86), chrome);
 			met = mix(met, 1.0, chrome);
 		}
@@ -255,23 +264,23 @@ void fragment() {
 		rough = mix(rough, 0.06, lens);
 		emit += vec3(1.0, 0.03, 0.03) * clamp(bar + cluster * 0.8, 0.0, 1.2) * (2.2 + brake * 5.5);
 		// ---- arka alt: difüzör/koyu tampon altı, plaka
-		float diff = step(p.z, z_rear + 0.35) * step(n.z, -0.1) * step(p.y, sill_y + 0.17);
+		float diff = aa(p.z, z_rear + 0.35) * aa(n.z, -0.1) * aa(p.y, sill_y + 0.17);
 		col = mix(col, vec3(0.012), diff);
 		coat = mix(coat, 0.0, diff);
-		float plate = step(p.z, z_rear + 0.3) * step(n.z, -0.55) * step(ax, 0.25) * step(sill_y + 0.2, p.y) * step(p.y, sill_y + 0.31);
-		col = mix(col, vec3(0.9, 0.9, 0.86), plate);
+		float plate = aa(p.z, z_rear + 0.3) * aa(n.z, -0.55) * aa(ax, 0.25) * aa(sill_y + 0.2, p.y) * aa(p.y, sill_y + 0.31);
+		col = mix(col, vec3(0.72, 0.72, 0.7), plate);
 		met = mix(met, 0.0, plate);
 		// ---- yan: kapı çizgileri, yan hava girişi, koyu marşpiyel
-		float sidef = step(0.55, abs(n.x)) * (1.0 - cab);
-		float seam = sidef * step(sill_y + 0.05, p.y) * (step(abs(p.z - door_z.x), 0.005) + step(abs(p.z - door_z.z), 0.005)
-			+ step(abs(p.z - door_z.y), 0.005) * step(door_z.y, door_z.x - 0.1));
+		float sidef = aa(0.55, abs(n.x)) * (1.0 - cab);
+		float seam = sidef * aa(sill_y + 0.05, p.y) * (aa(abs(p.z - door_z.x), 0.005) + aa(abs(p.z - door_z.z), 0.005)
+			+ aa(abs(p.z - door_z.y), 0.005) * aa(door_z.y, door_z.x - 0.1));
 		col = mix(col, vec3(0.01), clamp(seam, 0.0, 1.0) * 0.85);
-		float vy = (p.y - (sill_y + 0.12));
-		float vent = sidef * step(vent_z.y, p.z) * step(p.z, vent_z.x) * step(0.0, vy) * step(vy, 0.2 - (vent_z.x - p.z) * 0.25)
-			* step(vent_z.y + 0.08, vent_z.x);
+		float vy = (p.y - (sill_y + 0.1));
+		float vent = sidef * aa(vent_z.y, p.z) * aa(p.z, vent_z.x) * aa(0.0, vy) * aa(vy, 0.05 + (vent_z.x - p.z) * 0.22)
+			* aa(vent_z.y + 0.08, vent_z.x);
 		col = mix(col, vec3(0.006), vent);
 		coat = mix(coat, 0.0, vent);
-		float sill = step(0.3, abs(n.x)) * step(p.y, sill_y + 0.05) * (1.0 - frontf) * step(z_rear + 0.35, p.z);
+		float sill = aa(0.3, abs(n.x)) * aa(p.y, sill_y + 0.085 - abs(p.z) * 0.012) * (1.0 - frontf) * aa(z_rear + 0.35, p.z);
 		col = mix(col, vec3(0.02, 0.021, 0.024), sill);
 		met = mix(met, 0.3, sill);
 		rough = mix(rough, 0.4, sill);

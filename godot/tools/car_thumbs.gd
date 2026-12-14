@@ -45,16 +45,16 @@ func _run() -> void:
 		var holder := Node3D.new()
 		world.add_child(holder)
 		var vis := Node3D.new()
-		vis.position.y = 0.35 - 0.29
+		vis.position.y = CarCatalog.wheel_r(car["body"]) - 0.29
 		holder.add_child(vis)
 		var body: Dictionary = car["body"]
 		var style: Dictionary = gs.style_for(car["id"])
 		CarVisual.build(vis, style["paint"], false, body, {"wing": body.get("wing", 0)})
 		for spec in [[0.93, 1.38], [-0.93, 1.38], [0.95, -1.33], [-0.95, -1.33]]:
 			var w := Node3D.new()
-			w.position = Vector3(spec[0] * float(body.get("W", 1.0)), 0.35, spec[1] * float(body.get("L", 1.0)))
+			w.position = Vector3(spec[0] * float(body.get("W", 1.0)), CarCatalog.wheel_r(body), spec[1] * float(body.get("L", 1.0)))
 			holder.add_child(w)
-			CarVisual.build_wheel(w, 0.35, spec[0] > 0, style["rim"], int(body.get("rim", 0)))
+			CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, style["rim"], int(body.get("rim", 0)))
 		for i in 4:
 			await process_frame
 		await RenderingServer.frame_post_draw
