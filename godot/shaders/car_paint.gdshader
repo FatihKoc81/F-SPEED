@@ -123,8 +123,9 @@ void fragment() {
 		float cab = aa(0.0, cabd);
 		float ws = cab * aa(0.28, n.z) * aa(abs(n.x), 0.5);
 		float rw = cab * aa(n.z, -0.14) * aa(abs(n.x), 0.5);
-		float sw = cab * aa(0.5, abs(n.x)) * aa(p.z, z_ws - 0.24) * aa(z_cab_end + 0.5, p.z);
-		float dlo = cab * aa(0.34, abs(n.x)) * aa(p.z, z_ws - 0.1) * aa(z_cab_end + 0.3, p.z);
+		float cpz = z_cab_end + 0.62 + (p.y - tail_y) * 1.4;
+		float sw = cab * aa(0.5, abs(n.x)) * aa(p.z, z_ws - 0.24) * aa(cpz, p.z);
+		float dlo = cab * aa(0.34, abs(n.x)) * aa(p.z, z_ws - 0.1) * aa(cpz - 0.06, p.z);
 		// 4 kapıda B sütunu
 		sw *= 1.0 - aa(abs(p.z - door_z.y), 0.035) * aa(door_z.y, door_z.x - 0.1);
 		float glass = max(max(ws, rw), sw);
@@ -276,11 +277,11 @@ void fragment() {
 			+ aa(abs(p.z - door_z.y), 0.005) * aa(door_z.y, door_z.x - 0.1));
 		col = mix(col, vec3(0.01), clamp(seam, 0.0, 1.0) * 0.85);
 		float vy = (p.y - (sill_y + 0.1));
-		float vent = sidef * aa(vent_z.y, p.z) * aa(p.z, vent_z.x) * aa(0.0, vy) * aa(vy, 0.05 + (vent_z.x - p.z) * 0.22)
+		float vent = sidef * aa(vent_z.y, p.z) * aa(p.z, vent_z.x) * aa(0.0, vy) * aa(vy, 0.035 + (vent_z.x - p.z) * 0.1)
 			* aa(vent_z.y + 0.08, vent_z.x);
 		col = mix(col, vec3(0.006), vent);
 		coat = mix(coat, 0.0, vent);
-		float sill = aa(0.3, abs(n.x)) * aa(p.y, sill_y + 0.085 - abs(p.z) * 0.012) * (1.0 - frontf) * aa(z_rear + 0.35, p.z);
+		float sill = aa(0.3, abs(n.x)) * aa(p.y, sill_y + 0.055 - abs(p.z) * 0.008) * (1.0 - frontf) * aa(z_rear + 0.35, p.z);
 		col = mix(col, vec3(0.02, 0.021, 0.024), sill);
 		met = mix(met, 0.3, sill);
 		rough = mix(rough, 0.4, sill);

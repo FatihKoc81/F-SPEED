@@ -257,6 +257,12 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   (`atan(26·grip·2.7/v²) + 0.035`; AI/autopilot unchanged), power slide milder (rear friction 3.9 → 2.5, tail torque 0.55, grip back
   from ~15°), and above ~22° slip the car catches itself (yaw damping + rear lateral damping, even with assist off).
   `tools/slide_test.gd` (now prints max slip angle): full lock + full throttle gives 10-23° slip, no spin (was 110-177°).
+- 5.1.0 (owner 2026-12-14: "Daha gerçekçi olsun. Özellikle arabalar. Çok çirkinler."): `CarBody` — shorter greenhouse
+  (windscreen base mid+1.3, cabin end mid-1.32), side windows end at a forward-leaning C pillar (`cpz` in `car_paint.gdshader`),
+  lower front fender humps with a crisp hood/fender transition and higher hood centre (no "frog eye" nose), front/rear ends keep a
+  vertical bumper below the rounding pivot (no blob chin), concave door scallop toward the rear wheel, SUV (`box`) hood high and
+  flat, smaller side vent and thinner sill. Night race: ambient light 0.55 → 0.24, road lamp-pool base emission and dry specular
+  lower (the road looked like bright grey concrete). Thumbnails regenerated. Checked with studio/race/garage shots (xvfb); not on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

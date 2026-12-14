@@ -64,9 +64,9 @@ void fragment() {
 		float dx = (UV.x - (0.5 + side * lamp_x)) * road_width;
 		pool += exp(-(dy * dy * 0.6 + dx * dx * 0.5) / 80.0);
 	}
-	EMISSION = pool_color * (0.3 + 2.2 * pool) * pool_strength * (0.05 + min(ALBEDO.r, 0.25) * 1.1) * (1.0 - 0.35 * wet);
-	ROUGHNESS = mix(mix(0.72, 0.06, wet), 0.45, paint);
-	SPECULAR = mix(0.5, 0.65, damp);
+	EMISSION = pool_color * (0.08 + 1.5 * pool) * pool_strength * (0.05 + min(ALBEDO.r, 0.25) * 1.1) * (1.0 - 0.35 * wet);
+	ROUGHNESS = mix(mix(0.86, 0.06, wet), 0.5, paint);
+	SPECULAR = mix(0.22, 0.62, wet);
 	METALLIC = 0.0;
 	NORMAL_MAP = texture(noise_normal, wxz * 0.45).rgb;
 	NORMAL_MAP_DEPTH = mix(0.9, 0.08, wet);
