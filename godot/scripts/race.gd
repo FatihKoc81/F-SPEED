@@ -365,7 +365,7 @@ func _spawn_traffic(rng: RandomNumberGenerator) -> void:
 ## Polis aracı: oyuncunun arkasında, görüş dışında belirir
 func _spawn_police(k: int) -> void:
 	var car := RaceCar.new()
-	var spec: Dictionary = CarCatalog.by_id("sahin")
+	var spec: Dictionary = CarCatalog.by_id("eclipse")
 	car.role = "police"
 	car.chase_target = player
 	var st: Dictionary = spec["stats"].duplicate()

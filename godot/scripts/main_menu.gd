@@ -121,6 +121,7 @@ func _build_scene() -> void:
 	barrier.position = Vector3(5.6, 0, -3.5)
 	barrier.rotation.y = deg_to_rad(-62)
 	add_child(barrier)
+	_barrier = barrier
 	var bm := BoxMesh.new()
 	bm.size = Vector3(4.6, 0.75, 0.25)
 	var bmi := MeshInstance3D.new()
@@ -138,6 +139,7 @@ func _build_scene() -> void:
 			ch.position = Vector3(-1.6 + k * 0.9, 0.38 + sgn * 0.12, 0.14)
 			ch.rotation.z = sgn * 0.75
 			barrier.add_child(ch)
+	_build_showroom()
 	_car_root = Node3D.new()
 	add_child(_car_root)
 	_rebuild_car()
@@ -163,6 +165,111 @@ func _build_scene() -> void:
 	add_child(_cam)
 	_cam.make_current()
 	_place_camera()
+
+var _barrier: Node3D
+var _showroom: Node3D
+const CAR_POS := Vector3(1.6, 0, -0.4)
+
+## 4.4 garaj showroom'u (sahip: "karanlık, lüks ve modern showroom, zeminde yansıma, sinematik ışık"): aracın etrafında
+## koyu silindir duvar, yerde kırmızı ışıklı döner platform, tavanda halka ışıklar, duvarda dikey ışık panelleri.
+## Yalnız garaj açıkken görünür; zemin ve araç yansıması ana sahneyle ortaktır.
+func _build_showroom() -> void:
+	_showroom = Node3D.new()
+	_showroom.position = CAR_POS
+	_showroom.visible = false
+	add_child(_showroom)
+	var wall_m := StandardMaterial3D.new()
+	wall_m.albedo_color = Color(0.018, 0.018, 0.022)
+	wall_m.roughness = 0.55
+	wall_m.metallic = 0.3
+	wall_m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var wall := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 15.0
+	cm.bottom_radius = 15.0
+	cm.height = 10.0
+	cm.radial_segments = 48
+	cm.cap_bottom = false
+	wall.mesh = cm
+	wall.material_override = wall_m
+	wall.position.y = 5.0
+	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_showroom.add_child(wall)
+	var red := Track.glow(Color(1.0, 0.08, 0.06), 4.0)
+	var white := Track.glow(Color(1.0, 0.97, 0.92), 3.0)
+	var ring := func(r: float, y: float, thick: float, mat: Material) -> void:
+		var t := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = r - thick
+		tm.outer_radius = r
+		tm.rings = 64
+		tm.ring_segments = 6
+		t.mesh = tm
+		t.material_override = mat
+		t.position.y = y
+		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_showroom.add_child(t)
+	# Döner platform: koyu parlak metal disk, kırmızı ışıklı kenar
+	var plat := MeshInstance3D.new()
+	var pcm := CylinderMesh.new()
+	pcm.top_radius = 3.6
+	pcm.bottom_radius = 3.65
+	pcm.height = 0.05
+	pcm.radial_segments = 64
+	plat.mesh = pcm
+	var pmat := StandardMaterial3D.new()
+	pmat.albedo_color = Color(0.03, 0.03, 0.035, 0.85)
+	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pmat.metallic = 0.6
+	pmat.roughness = 0.18
+	plat.material_override = pmat
+	plat.position.y = 0.0
+	_showroom.add_child(plat)
+	ring.call(3.66, 0.02, 0.05, red)
+	ring.call(14.9, 0.25, 0.06, red)
+	ring.call(14.9, 3.2, 0.03, red)
+	ring.call(3.0, 6.0, 0.1, white)
+	ring.call(4.8, 6.4, 0.06, red)
+	# Duvarda dikey ışık panelleri (arka yarıda)
+	for k in 14:
+		var a := -PI * 0.15 + k * (PI * 1.3 / 13.0) + PI
+		var pnl := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.12, 4.2, 0.05)
+		pnl.mesh = bm
+		pnl.material_override = white if k % 3 == 1 else red
+		pnl.position = Vector3(sin(a) * 14.85, 2.6, cos(a) * 14.85)
+		pnl.rotation.y = a
+		pnl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_showroom.add_child(pnl)
+	# Tavandan dar spot (sinematik üst ışık) ve kırmızı kontur ışığı
+	var top := SpotLight3D.new()
+	top.position = Vector3(0, 7.5, 0.5)
+	top.rotation = Vector3(-PI * 0.5, 0, 0)
+	top.spot_angle = 28.0
+	top.spot_range = 12.0
+	top.light_energy = 6.0
+	top.light_color = Color(1.0, 0.96, 0.9)
+	top.shadow_enabled = not GameState.low_gpu
+	_showroom.add_child(top)
+	var rim := OmniLight3D.new()
+	rim.position = Vector3(0, 1.2, -6.0)
+	rim.light_color = Color(1.0, 0.15, 0.1)
+	rim.light_energy = 3.0
+	rim.omni_range = 10.0
+	_showroom.add_child(rim)
+
+func _set_showroom(on: bool) -> void:
+	_showroom.visible = on
+	_barrier.visible = not on
+
+## Garajda araç değişince: yeni araç yandan kayarak gelir
+func _swap_anim(d: int) -> void:
+	_car_root.position = CAR_POS + Vector3(-6.0 * d, 0, 0)
+	_car_root.scale = Vector3.ONE * 0.92
+	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_car_root, "position", CAR_POS, 0.45)
+	tw.tween_property(_car_root, "scale", Vector3.ONE, 0.45)
 
 ## Uzakta dağ silüeti ve ışıklı gökdelenler (building.gdshader); kameranın baktığı yönde (-Z) yay şeklinde
 func _build_skyline(rng: RandomNumberGenerator) -> void:
@@ -237,10 +344,11 @@ func _rebuild_car() -> void:
 	for spec in [[0.93, 1.38], [-0.93, 1.38], [0.95, -1.33], [-0.95, -1.33]]:
 		var w := Node3D.new()
 		w.position = Vector3(spec[0] * W, 0.35, spec[1] * L)
-		CarVisual.build_wheel(w, RaceCar.WHEEL_RADIUS, spec[0] > 0, style["rim"])
+		CarVisual.build_wheel(w, RaceCar.WHEEL_RADIUS, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)))
 		vis.add_child(w)
 	vis.position.y = 0.0
-	_car_root.position = Vector3(1.6, 0, -0.4)
+	if not (_garage != null and _garage.visible):
+		_car_root.position = CAR_POS
 	# 3.0 parlak zemin yansıması: aracın y=0,12 düzlemine göre ayna kopyası (yarı saydam zeminin altında)
 	if not GameState.low_gpu:
 		var mirror := Node3D.new()
@@ -257,7 +365,7 @@ func _rebuild_car() -> void:
 		for spec in [[0.93, 1.38], [-0.93, 1.38], [0.95, -1.33], [-0.95, -1.33]]:
 			var w2 := Node3D.new()
 			w2.position = Vector3(spec[0] * W, 0.35, spec[1] * L)
-			CarVisual.build_wheel(w2, RaceCar.WHEEL_RADIUS, spec[0] > 0, style["rim"])
+			CarVisual.build_wheel(w2, RaceCar.WHEEL_RADIUS, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)))
 			mvis.add_child(w2)
 
 func _place_camera() -> void:
@@ -278,6 +386,11 @@ func _process(delta: float) -> void:
 	_angle += delta
 	_idle_t += delta
 	# Ana sayfa ve garaj: sabit 3/4 duruş, hafif salınım; sürüklenince döner, bırakınca yavaşça geri gelir
+	for dev in Input.get_connected_joypads():
+		var ax := Input.get_joy_axis(dev, JOY_AXIS_RIGHT_X)
+		if absf(ax) > 0.2:
+			_drag_yaw += ax * delta * 2.2
+			_idle_t = 0.0
 	if _idle_t > 2.5:
 		_drag_yaw = lerpf(_drag_yaw, 0.0, 1.0 - exp(-delta * 1.2))
 	_car_root.rotation.y = MENU_YAW + _drag_yaw + sin(_angle * 0.4) * 0.06
@@ -480,7 +593,7 @@ func _build_ui() -> void:
 	hints.add_theme_constant_override("separation", 30)
 	hints.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hints)
-	for h in [["A", "Seç"], ["B", "Geri"], ["LB RB", "Aracı döndür"]]:
+	for h in [["A", "Seç"], ["B", "Geri"], ["LB RB", "Aracı döndür"], ["R2 L2", "Gaz / Fren-Geri"], ["R1 L1", "Turbo / Kamera"]]:
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 8)
 		hints.add_child(hb)
@@ -1232,9 +1345,11 @@ func _g_pick(i: int) -> void:
 	if i == _view_idx:
 		_garage_action()
 		return
+	var d := 1 if i > _view_idx else -1
 	_view_idx = i
 	_garage_refresh()
 	_rebuild_car()
+	_swap_anim(d)
 
 func _g_start() -> void:
 	var id: String = CarCatalog.CARS[_view_idx]["id"]
@@ -1247,6 +1362,7 @@ func _open_garage() -> void:
 	_g_tab = 0
 	_menu_col.visible = false
 	_garage.visible = true
+	_set_showroom(true)
 	_garage_refresh()
 	_rebuild_car()
 	_place_camera()
@@ -1254,6 +1370,9 @@ func _open_garage() -> void:
 
 func _close_garage() -> void:
 	_garage.visible = false
+	_set_showroom(false)
+	_car_root.position = CAR_POS
+	_car_root.scale = Vector3.ONE
 	_menu_col.visible = true
 	_rebuild_car()
 	_place_camera()
@@ -1331,6 +1450,7 @@ func _view(d: int) -> void:
 	_view_idx = posmod(_view_idx + d, CarCatalog.CARS.size())
 	_garage_refresh()
 	_rebuild_car()
+	_swap_anim(d)
 
 func _garage_action() -> void:
 	var id: String = CarCatalog.CARS[_view_idx]["id"]
@@ -1448,7 +1568,7 @@ const TIPS := [
 	"Polisten kaçmak için 140 m uzaklaş ve orada kal.",
 	"Garajda motor, nitro ve lastik yükselt; sınıfın yükselsin.",
 	"Çarpmalar araçta göçük ve çizik bırakır. Temiz sür!",
-	"KAMERA ya da RB ile araç içi kameraya geç.",
+	"KAMERA ya da L1 ile kamerayı değiştir. R1 turbo, L2 fren ve geri vites.",
 	"Kariyer yıldızları yeni kademeleri açar.",
 ]
 

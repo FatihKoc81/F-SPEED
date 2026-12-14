@@ -180,7 +180,10 @@ func _ready() -> void:
 	vis.name = "Visual"
 	vis.position.y = -CarVisual.VISUAL_DROP
 	add_child(vis)
-	visual = CarVisual.build(vis, paint, not is_ai, body, car_style)
+	var vstyle := car_style.duplicate()
+	if is_ai:
+		vstyle["lod"] = true  # 4.4: rakip/trafik/polis araçları uzakta düşük ayrıntı
+	visual = CarVisual.build(vis, paint, not is_ai, body, vstyle)
 	var rim_col: Color = car_style.get("rim", Color(0.12, 0.12, 0.13) if paint.get_luminance() > 0.5 else Color(0.78, 0.8, 0.84))
 	for spec in [[0.93, 1.38, true, false], [-0.93, 1.38, true, false], [0.95, -1.33, false, true], [-0.95, -1.33, false, true]]:
 		var w := VehicleWheel3D.new()
@@ -197,7 +200,7 @@ func _ready() -> void:
 		w.use_as_steering = spec[2]
 		w.use_as_traction = spec[3]
 		add_child(w)
-		CarVisual.build_wheel(w, WHEEL_RADIUS, spec[0] > 0, rim_col)
+		CarVisual.build_wheel(w, WHEEL_RADIUS, spec[0] > 0, rim_col, int(body.get("rim", 0)))
 		wheels.append(w)
 	_build_fx()
 	var rain := GameState.race_weather() == GameState.WEATHER_RAIN
@@ -585,7 +588,8 @@ func _physics_process(delta: float) -> void:
 	if in_brake > 0.1 and forward_speed > 1.5:
 		br = BRAKE_FORCE * in_brake
 	elif in_brake > 0.1:
-		ef = -mass * 2.4 / 2.0 * in_brake if forward_speed > -12.0 else 0.0
+		# 4.4: durunca fren = geri vites + gaz (sahip: "fren aynı zamanda geri vitese takıp gaza basmak gibi")
+		ef = -mass * 3.6 / 2.0 * in_brake if forward_speed > -14.0 else 0.0
 	if in_throttle > 0.05:
 		ef = power * in_throttle
 		if forward_speed < -1.0:

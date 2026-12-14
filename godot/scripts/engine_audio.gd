@@ -28,7 +28,15 @@ func _process(_delta: float) -> void:
 	if frames <= 0:
 		return
 	var rpm := car.rpm
-	var f := rpm / 60.0 * 2.0 # 4 silindir ateşleme frekansı
+	# 4.4: araca özgü motor: silindir sayısı (ateşleme frekansı = devir/60 × silindir/2), perde, hırıltı; 0 = elektrik
+	var eng: Dictionary = car.car_spec.get("body", {}).get("eng", {})
+	var cyl := int(eng.get("cyl", 4))
+	var pitch := float(eng.get("pitch", 1.0))
+	var growl := float(eng.get("growl", 0.5))
+	var electric := cyl == 0
+	var f := rpm / 60.0 * (maxf(float(cyl), 4.0) / 2.0) * pitch * (0.5 if cyl >= 12 else 1.0)
+	if electric:
+		f = 180.0 + car.speed * 14.0 * pitch
 	var thr := clampf(car.in_throttle, 0.0, 1.0)
 	var screech := clampf(car.drift_amount * 1.2, 0.0, 1.0) if car._grounded() else 0.0
 	var wind := clampf(car.speed / 80.0, 0.0, 1.0)
@@ -45,11 +53,15 @@ func _process(_delta: float) -> void:
 		var saw := _phase * 2.0 - 1.0
 		var pulse := 1.0 if _phase < 0.3 else -0.4
 		var sub := sin(_phase2 * TAU)
-		var raw := saw * 0.45 + pulse * 0.25 * thr + sub * 0.5
+		var raw := saw * 0.45 + pulse * 0.25 * thr * (0.5 + growl) + sub * (0.25 + growl * 0.5)
+		if cyl >= 12:
+			raw = saw * 0.3 + sin(_phase * TAU * 2.0) * 0.35 + sub * (0.2 + growl * 0.3) + pulse * 0.12 * thr
+		if electric:
+			raw = sin(_phase * TAU) * 0.55 + sin(_phase * TAU * 3.0) * 0.18 + sub * 0.15
 		_lp += (raw - _lp) * clampf(0.12 + thr * 0.35, 0.0, 1.0)
 		var n := randf() * 2.0 - 1.0
 		_noise_lp += (n - _noise_lp) * 0.08
-		var s := _lp * amp + _noise_lp * (0.06 + thr * 0.08) * (0.4 + rpm / 9000.0)
+		var s := _lp * amp * (0.6 if electric else 1.0) + _noise_lp * (0.02 if electric else (0.06 + thr * 0.08) * (0.4 + rpm / 9000.0))
 		s += sin(_screech_phase * TAU) * screech * 0.12 * (0.6 + n * 0.4)
 		s += _noise_lp * wind * 0.35
 		s = clampf(s, -1.0, 1.0)

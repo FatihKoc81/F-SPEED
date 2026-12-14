@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 41
-const VERSION_NAME := "4.3.0"
+const VERSION_CODE := 42
+const VERSION_NAME := "4.4.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -51,6 +51,10 @@ const PAINTS := [
 	{"name": "Kar Beyazı", "color": Color("#e8edf2")},
 	{"name": "Siyah İnci", "color": Color("#121418")},
 	{"name": "Neon Mor", "color": Color("#8b2cf5")},
+	{"name": "Titanyum Gri", "color": Color("#7d838c")},
+	{"name": "Bordo", "color": Color("#6a0b16")},
+	{"name": "Şampanya", "color": Color("#c9b48a")},
+	{"name": "Okyanus Mavisi", "color": Color("#0b2a55")},
 ]
 
 const RIVAL_NAMES := ["KARTAL", "GÖLGE", "FIRTINA", "TURBO", "ŞİMŞEK"]
@@ -63,7 +67,7 @@ var paint_index: int = 0
 ## Deneme için (sahip 2026-11-29: "başlangıçta tüm arabaları alacak param olsun"): tüm araçlar + tüm parçalar ≈ 1,07 milyon
 const START_MONEY := 1500000
 var money: int = START_MONEY
-var car_id: String = "kivilcim"
+var car_id: String = "falcon"
 var garage := {}
 var _tv_tuned := false
 var quality: int = 2 # 0 düşük, 1 orta, 2 yüksek, 3 ultra
@@ -535,9 +539,27 @@ func car_cfg(id: String = "") -> Dictionary:
 		id = car_id
 	if not garage.has(id):
 		var car := CarCatalog.by_id(id)
-		garage[id] = {"owned": id == CarCatalog.CARS[0]["id"], "paint": CarCatalog.index_of(id) % PAINTS.size(), "rim": 0,
+		garage[id] = {"owned": id == CarCatalog.CARS[0]["id"], "paint": int(car.get("paint", CarCatalog.index_of(id))) % PAINTS.size(), "rim": 0,
 			"wing": int(car["body"]["wing"]), "neon": 0, "motor": 0, "nitro": 0, "lastik": 0}
 	return garage[id]
+
+## 4.4: eski araç kimlikleri yeni lüks filoya taşınır (sahiplik ve en yüksek parça seviyeleri korunur)
+func _migrate_fleet() -> void:
+	var olds: Array = []
+	for k in garage.keys():
+		if CarCatalog.LEGACY.has(k):
+			olds.append(k)
+	for k in olds:
+		var old: Dictionary = garage[k] if garage[k] is Dictionary else {}
+		var nid: String = CarCatalog.LEGACY[k]
+		var cfg := car_cfg(nid)
+		if bool(old.get("owned", false)):
+			cfg["owned"] = true
+		for part in ["motor", "nitro", "lastik"]:
+			cfg[part] = maxi(int(cfg.get(part, 0)), int(old.get(part, 0)))
+		garage.erase(k)
+	if CarCatalog.LEGACY.has(car_id):
+		car_id = CarCatalog.LEGACY[car_id]
 
 func car() -> Dictionary:
 	return CarCatalog.by_id(car_id)
@@ -783,9 +805,10 @@ func load_data() -> void:
 	money = int(cfg.get_value("garage", "money", START_MONEY))
 	if not bool(cfg.get_value("garage", "test_bonus", false)):
 		money = maxi(money, START_MONEY)
-	car_id = str(cfg.get_value("garage", "car", "kivilcim"))
+	car_id = str(cfg.get_value("garage", "car", "falcon"))
 	var g = cfg.get_value("garage", "cars", {})
 	garage = g if g is Dictionary else {}
+	_migrate_fleet()
 	if not garage.has(car_id):
 		# eski kayıt: tek rengi başlangıç aracına aktar
 		car_cfg(car_id)["paint"] = paint_index
@@ -884,15 +907,16 @@ static func format_time(t: float) -> String:
 	return "%d:%05.2f" % [m, s]
 
 func _setup_input() -> void:
-	_bind("throttle", [KEY_W, KEY_UP], [JOY_BUTTON_A], JOY_AXIS_TRIGGER_RIGHT)
-	_bind("brake", [KEY_S, KEY_DOWN], [JOY_BUTTON_B], JOY_AXIS_TRIGGER_LEFT)
+	# 4.4 kol düzeni (sahip 2026-12-13): R2 gaz, L2 fren (durunca geri vites), R1 turbo, L1 kamera, A onay, B el freni
+	_bind("throttle", [KEY_W, KEY_UP], [], JOY_AXIS_TRIGGER_RIGHT)
+	_bind("brake", [KEY_S, KEY_DOWN], [], JOY_AXIS_TRIGGER_LEFT)
 	_bind("steer_left", [KEY_A, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT], -1, JOY_AXIS_LEFT_X, -1.0)
 	_bind("steer_right", [KEY_D, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT], -1, JOY_AXIS_LEFT_X, 1.0)
-	_bind("nitro", [KEY_SHIFT, KEY_N], [JOY_BUTTON_X], -1)
-	_bind("handbrake", [KEY_SPACE], [JOY_BUTTON_LEFT_SHOULDER], -1)
+	_bind("nitro", [KEY_SHIFT, KEY_N], [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_X], -1)
+	_bind("handbrake", [KEY_SPACE], [JOY_BUTTON_B], -1)
 	_bind("reset_car", [KEY_R], [JOY_BUTTON_Y], -1)
 	_bind("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], -1)
-	_bind("camera", [KEY_C], [JOY_BUTTON_RIGHT_SHOULDER], -1)
+	_bind("camera", [KEY_C], [JOY_BUTTON_LEFT_SHOULDER], -1)
 	# Manuel vites: D-pad yukarı / aşağı (sahip 2026-12-04: Shift tarzı)
 	_bind("shift_up", [KEY_E], [JOY_BUTTON_DPAD_UP], -1)
 	_bind("shift_down", [KEY_Q], [JOY_BUTTON_DPAD_DOWN], -1)
@@ -901,7 +925,16 @@ func _setup_input() -> void:
 	_bind_extra_axis("steer_left", JOY_AXIS_RIGHT_X, -1.0)
 	_bind_extra_axis("steer_right", JOY_AXIS_RIGHT_X, 1.0)
 	# Menüde çalışan her yön/onay girdisi yarışta da çalışsın: ui_* eylemlerinin kol olaylarını kopyala
-	for pair in [["ui_up", "throttle"], ["ui_down", "brake"], ["ui_left", "steer_left"], ["ui_right", "steer_right"], ["ui_accept", "throttle"]]:
+	# Menü gezinmesi: Godot varsayılanı yalnız kol 0'ı dinler ve ui_accept'te A yoktu (sahip: "A onay olarak oyunu
+	# başlatmıyor") → tüm kollar (device -1): A onay, B geri, Y seç, D-pad ve sol analog yön
+	_ui_pad("ui_accept", [JOY_BUTTON_A], -1, 0.0)
+	_ui_pad("ui_cancel", [JOY_BUTTON_B], -1, 0.0)
+	_ui_pad("ui_select", [JOY_BUTTON_Y], -1, 0.0)
+	_ui_pad("ui_left", [JOY_BUTTON_DPAD_LEFT], JOY_AXIS_LEFT_X, -1.0)
+	_ui_pad("ui_right", [JOY_BUTTON_DPAD_RIGHT], JOY_AXIS_LEFT_X, 1.0)
+	_ui_pad("ui_up", [JOY_BUTTON_DPAD_UP], JOY_AXIS_LEFT_Y, -1.0)
+	_ui_pad("ui_down", [JOY_BUTTON_DPAD_DOWN], JOY_AXIS_LEFT_Y, 1.0)
+	for pair in [["ui_left", "steer_left"], ["ui_right", "steer_right"]]:
 		for e in InputMap.action_get_events(pair[0]):
 			if e is InputEventKey and (e as InputEventKey).keycode == KEY_SPACE:
 				continue
@@ -909,6 +942,23 @@ func _setup_input() -> void:
 				continue  # D-pad ▲▼ manuel vites için
 			if not InputMap.action_has_event(pair[1], e):
 				InputMap.action_add_event(pair[1], e)
+
+func _ui_pad(action: String, buttons: Array, axis: int, dir: float) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action, 0.5)
+	for b in buttons:
+		var jb := InputEventJoypadButton.new()
+		jb.device = -1
+		jb.button_index = b
+		if not InputMap.action_has_event(action, jb):
+			InputMap.action_add_event(action, jb)
+	if axis >= 0:
+		var ja := InputEventJoypadMotion.new()
+		ja.device = -1
+		ja.axis = axis
+		ja.axis_value = dir
+		if not InputMap.action_has_event(action, ja):
+			InputMap.action_add_event(action, ja)
 
 func _bind(action: String, keys: Array, buttons: Array, trigger_axis: int, stick_axis: int = -1, stick_dir: float = 0.0) -> void:
 	if InputMap.has_action(action):

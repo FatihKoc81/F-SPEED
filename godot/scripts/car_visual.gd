@@ -44,6 +44,8 @@ const CABIN := [
 	[-1.90, 0.86, 0.795, 0.81],
 ]
 const VISUAL_DROP := 0.05
+## 4.4 LOD: bu mesafeden sonra rakip araçlarda düşük çözünürlüklü gövde
+const LOD_FAR := 38.0
 const STRIPE_X := [0.11, 0.27]
 
 ## 4.2 (sahip: "oyuncak arabaya benziyor"): kaput ve arka güverte ortası çamurluklardan alçak (gerçek spor araba
@@ -364,13 +366,25 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	chrome.albedo_color = Color(0.8, 0.82, 0.86)
 	chrome.metallic = 1.0
 	chrome.roughness = 0.12
-	var hi := GameState.quality >= 3
-	var lo := GameState.quality <= 0
+	var hi := _q() >= 3
+	var lo := _q() <= 0
 	var body_mi := MeshInstance3D.new()
 	body_mi.name = "Body"
 	body_mi.mesh = cb.build_mesh(110 if hi else (56 if lo else 84), 28 if hi else (14 if lo else 22))
 	body_mi.material_override = paint
 	root.add_child(body_mi)
+	# 4.4 LOD (rakip/trafik araçları): uzakta düşük çözünürlüklü gövde, küçük parçalar gizlenir
+	var lod: bool = style.get("lod", false)
+	if lod:
+		body_mi.visibility_range_end = LOD_FAR
+		body_mi.visibility_range_end_margin = 4.0
+		var low := MeshInstance3D.new()
+		low.name = "BodyLow"
+		low.mesh = cb.build_mesh(34, 9)
+		low.material_override = paint
+		low.visibility_range_begin = LOD_FAR
+		low.visibility_range_begin_margin = 4.0
+		root.add_child(low)
 	# Gölgelendirici ayrıntıları
 	var roof_top := 0.0
 	for i in 20:
@@ -394,6 +408,10 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	paint.set_shader_parameter("door_z", Vector3(df, (df + dr) * 0.5 + 0.05 if four else 9.0, dr))
 	paint.set_shader_parameter("vent_z", Vector2(dr - 0.04, -0.92))
 	paint.set_shader_parameter("louvres", cb.cab > 0.15)
+	paint.set_shader_parameter("head_style", int(body.get("head", 0)))
+	paint.set_shader_parameter("rear_style", int(body.get("rear", 0)))
+	paint.set_shader_parameter("grille_style", int(body.get("grille", 0)))
+	paint.set_shader_parameter("hood_vents", bool(body.get("vents", false)))
 
 	# Aynalar: ön cam tabanının hemen arkasında, kapı omzunda ayak + damla gövde
 	for sx: float in [-1.0, 1.0]:
@@ -417,9 +435,46 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		_box(root, Vector3(0.05, 0.045, 1.75), Vector3(sx * (cb.half_width(0.0) * 0.9), 0.13, 0.03), carbon, Vector3.ZERO, false)
 	# Ön ayırıcı (splitter) ve arka difüzör kanatçıkları
 	var nb := cb.bottom_y(2.1)
-	_box(root, Vector3(1.62, 0.02, 0.4), Vector3(0, nb - 0.01, 2.06), carbon, Vector3.ZERO, false)
-	for k in 5:
-		_box(root, Vector3(0.018, 0.1, 0.34), Vector3(-0.5 + k * 0.25, cb.bottom_y(-2.1) - 0.02, -2.05), carbon, Vector3.ZERO, false)
+	var spl := float(body.get("splitter", 0.3))
+	if spl > 0.05:
+		_box(root, Vector3(1.62, 0.02, 0.22 + spl * 0.4), Vector3(0, nb - 0.01, 2.06 + spl * 0.12), carbon, Vector3.ZERO, false)
+		for sx: float in [-0.7, 0.7]:
+			_box(root, Vector3(0.015, 0.06, 0.2 + spl * 0.3), Vector3(sx, nb + 0.01, 2.08), carbon, Vector3.ZERO, false)
+	var fins := int(body.get("fins", 5))
+	for k in fins:
+		var fx := 0.0 if fins == 1 else -0.62 + k * 1.24 / float(fins - 1)
+		_box(root, Vector3(0.018, 0.1 + spl * 0.08, 0.34), Vector3(fx, cb.bottom_y(-2.1) - 0.02, -2.05), carbon, Vector3.ZERO, false)
+	# Köpek balığı yüzgeci (tavandan arka güverteye) ve tavan hava alığı
+	var roof_mid := cb.roof_y((cb.zb + cb.ze) * 0.5)
+	if body.get("fin", false):
+		# ince, yumuşak profilli tek parça plaka (çift yüzlü)
+		var fz0 := (cb.zb + cb.ze) * 0.5 - 0.15
+		var fz1 := -2.08
+		var fst := SurfaceTool.new()
+		fst.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var steps := 14
+		for k in steps + 1:
+			var t := float(k) / steps
+			var z := lerpf(fz0, fz1, t)
+			var yb := maxf(cb.top_at(z, 0.0).x, cb.deck_center(z)) - 0.02
+			var h := 0.2 * sin(PI * clampf(t * 1.15, 0.0, 1.0) * 0.5) * (1.0 - 0.25 * t)
+			fst.add_vertex(Vector3(0, yb, z))
+			fst.add_vertex(Vector3(0, yb + h, z))
+		for k in steps:
+			var i := k * 2
+			fst.add_index(i); fst.add_index(i + 1); fst.add_index(i + 2)
+			fst.add_index(i + 1); fst.add_index(i + 3); fst.add_index(i + 2)
+		fst.generate_normals()
+		var finm := plain.duplicate() as StandardMaterial3D
+		finm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var fmi := MeshInstance3D.new()
+		fmi.mesh = fst.commit()
+		fmi.material_override = finm
+		root.add_child(fmi)
+	if body.get("scoop", false):
+		var sz := (cb.zb + cb.ze) * 0.5
+		_box(root, Vector3(0.34, 0.08, 0.5), Vector3(0, roof_mid + 0.015, sz - 0.05), plain)
+		_box(root, Vector3(0.28, 0.07, 0.02), Vector3(0, roof_mid + 0.05, sz + 0.2), carbon, Vector3.ZERO, false)
 	# Spoiler: 0 yok (gövde ördek kuyruğu), 1 bagaj dudağı, 2 büyük yarış kanadı (kuğu boynu ayaklar, uç plakaları)
 	var deck_y := cb.deck_center(-2.0)
 	if wing == 2:
@@ -434,29 +489,60 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		_box(root, Vector3(1.5, 0.018, 0.16), Vector3(0, ly + 0.012, -2.17), carbon, Vector3(deg_to_rad(-14), 0, 0))
 	# Egzoz çıkışları (difüzör üstünde, ortada ikili)
 	var exhausts: Array[Vector3] = []
+	var ex := int(body.get("ex", 0))
 	var ey := cb.bottom_y(-2.2) + 0.09
-	for sx: float in [-0.13, 0.13]:
+	var epos: Array[Vector3] = []
+	var er := 0.052
+	match ex:
+		1:
+			for sx: float in [-0.62, -0.5, 0.5, 0.62]:
+				epos.append(Vector3(sx, ey - 0.01, -2.2))
+			er = 0.042
+		2:
+			var hy2 := cb.deck_center(-2.22) - 0.13
+			for sx: float in [-0.09, 0.09]:
+				epos.append(Vector3(sx, hy2, -2.2))
+			er = 0.06
+		3:
+			pass
+		4:
+			for sx: float in [-0.22, -0.08, 0.08, 0.22]:
+				epos.append(Vector3(sx, ey, -2.2))
+			er = 0.045
+		_:
+			for sx: float in [-0.13, 0.13]:
+				epos.append(Vector3(sx, ey, -2.2))
+	for ep in epos:
 		var exm := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
-		cm.top_radius = 0.052
-		cm.bottom_radius = 0.052
+		cm.top_radius = er
+		cm.bottom_radius = er
 		cm.height = 0.16
+		cm.radial_segments = 16
 		exm.mesh = cm
 		exm.material_override = chrome
-		exm.position = Vector3(sx, ey, -2.2)
+		exm.position = ep
 		exm.rotation = Vector3(PI * 0.5, 0, 0)
+		if lod:
+			exm.visibility_range_end = LOD_FAR
 		root.add_child(exm)
 		var hole := MeshInstance3D.new()
 		var hm := CylinderMesh.new()
-		hm.top_radius = 0.04
-		hm.bottom_radius = 0.04
+		hm.top_radius = er * 0.77
+		hm.bottom_radius = er * 0.77
 		hm.height = 0.01
+		hm.radial_segments = 16
 		hole.mesh = hm
 		hole.material_override = _glow(Color(0.02, 0.01, 0.01), 0.0)
-		hole.position = Vector3(sx, ey, -2.281)
+		hole.position = ep + Vector3(0, 0, -0.081)
 		hole.rotation = Vector3(PI * 0.5, 0, 0)
+		if lod:
+			hole.visibility_range_end = LOD_FAR
 		root.add_child(hole)
-		exhausts.append(Vector3(sx, ey, -2.32))
+		exhausts.append(ep + Vector3(0, 0, -0.12))
+	if exhausts.is_empty():
+		# elektrikli: nitro alevi difüzörün ortasından
+		exhausts.append(Vector3(0, ey, -2.32))
 	# Koyu çamurluk içleri (tekerlek arkasında gövde içi görünmesin)
 	var liner := StandardMaterial3D.new()
 	liner.albedo_color = Color(0.012, 0.012, 0.014)
@@ -501,7 +587,7 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 			sl.spot_range = 60.0
 			sl.spot_angle = 26.0
 			sl.spot_attenuation = 0.8
-			sl.shadow_enabled = GameState.quality >= 2
+			sl.shadow_enabled = _q() >= 2
 			sl.position = Vector3(sx, 0.5, 2.25)
 			sl.rotation = Vector3(deg_to_rad(-4), PI, 0)
 			root.add_child(sl)
@@ -611,7 +697,7 @@ static func build_interior(root: Node3D, body_secs: Array, cab_secs: Array, body
 ## Tekerlek görseli; VehicleWheel3D'nin çocuğu olarak döner. 3.6: alçak profilli yuvarlak omuzlu lastik (döndürülmüş kesit),
 ## büyük çok kollu jant (çukur yüz, dış dudak), fren diski ve renkli kaliper (kaliper dönmez: tekerleğin dönen düğümüne
 ## değil, ayrı "Caliper" düğümüne konur; RaceCar bulamazsa birlikte döner, görsel fark küçük).
-static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Color) -> void:
+static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Color, design := 0) -> void:
 	var rubber := StandardMaterial3D.new()
 	rubber.albedo_color = Color(0.028, 0.028, 0.032)
 	rubber.roughness = 0.85
@@ -626,7 +712,7 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	var side := 1.0 if left else -1.0
 	var w := 0.26
 	var rr := radius * 0.79  # 4.0: büyük jant, ince yanak (alçak profil lastik)
-	var segs := 40 if GameState.quality >= 2 else 28
+	var segs := 40 if _q() >= 2 else 28
 	# Lastik: kesit (eksen x, yarıçap r) etrafında döndürülür
 	var prof := [Vector2(w * 0.5, rr), Vector2(w * 0.5, radius - 0.045), Vector2(w * 0.47, radius - 0.016),
 		Vector2(w * 0.4, radius - 0.002), Vector2(-w * 0.4, radius - 0.002), Vector2(-w * 0.47, radius - 0.016),
@@ -670,18 +756,25 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	cal.rotation = Vector3(-0.3, 0, 0)
 	cal.name = "Caliper"
 	wheel.add_child(cal)
-	# Jant yüzü: 5 çift kol (10), göbekten dudağa, dışa doğru incelen çukur yüz
+	# Jant yüzü (4.4: araca özgü tasarım). Kollar tek ağda birleştirilir (tek çizim çağrısı).
 	var face_x := side * (w * 0.5 - 0.035)
-	for k in 10:
-		var spoke := MeshInstance3D.new()
-		var sm := BoxMesh.new()
-		sm.size = Vector3(0.028, rr * 0.82, 0.032)
-		spoke.mesh = sm
-		spoke.material_override = rim
-		var ang := TAU * float(k / 2) / 5.0 + (0.12 if k % 2 == 0 else -0.12)
-		spoke.position = Vector3(face_x - side * 0.012, cos(ang) * rr * 0.5, sin(ang) * rr * 0.5)
-		spoke.rotation = Vector3(ang, 0, 0)
-		wheel.add_child(spoke)
+	var spokes := MeshInstance3D.new()
+	spokes.mesh = _rim_face(design, rr, side, face_x - side * 0.012)
+	spokes.material_override = rim
+	wheel.add_child(spokes)
+	if design == 4:
+		# yarış tipi tek merkez somun
+		var nut := MeshInstance3D.new()
+		var nm := CylinderMesh.new()
+		nm.top_radius = rr * 0.13
+		nm.bottom_radius = rr * 0.13
+		nm.height = 0.07
+		nm.radial_segments = 6
+		nut.mesh = nm
+		nut.material_override = _glow(Color(0.85, 0.08, 0.05), 0.2)
+		nut.rotation = Vector3(0, 0, PI * 0.5)
+		nut.position = Vector3(face_x + side * 0.01, 0, 0)
+		wheel.add_child(nut)
 	var hub := MeshInstance3D.new()
 	var hm := CylinderMesh.new()
 	hm.top_radius = rr * 0.24
@@ -704,6 +797,62 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	cap.rotation = Vector3(0, 0, PI * 0.5)
 	cap.position = Vector3(face_x + side * 0.006, 0, 0)
 	wheel.add_child(cap)
+
+static var _rim_cache := {}
+
+## Grafik kalitesi (GameState otomatik yüklemesi yoksa, ör. geliştirici araçları: 2)
+static func _q() -> int:
+	var gs: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("GameState")
+	return int(gs.get("quality")) if gs else 2
+
+## Jant kolları: 0 beş çift kol, 1 örgü, 2 türbin kanatları, 3 çok kollu, 4 yarış (10 düz kol), 5 aero disk
+static func _rim_face(design: int, rr: float, side: float, fx: float) -> ArrayMesh:
+	var key := "%d_%.3f_%d" % [design, rr, int(side)]
+	if _rim_cache.has(key):
+		return _rim_cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var add := func(size: Vector3, ang: float, twist: float, rad: float) -> void:
+		var bm := BoxMesh.new()
+		bm.size = size
+		var basis := Basis(Vector3.RIGHT, ang) * Basis(Vector3.UP, twist)
+		var t := Transform3D(basis, Vector3(fx, cos(ang) * rad, sin(ang) * rad))
+		st.append_from(bm, 0, t)
+	match design:
+		1:
+			for k in 10:
+				var a := TAU * k / 10.0
+				add.call(Vector3(0.016, rr * 0.86, 0.02), a + 0.22, 0.0, rr * 0.5)
+				add.call(Vector3(0.016, rr * 0.86, 0.02), a - 0.22, 0.0, rr * 0.5)
+		2:
+			for k in 12:
+				var a := TAU * k / 12.0
+				add.call(Vector3(0.022, rr * 0.8, 0.05), a, 0.55, rr * 0.52)
+		3:
+			for k in 15:
+				var a := TAU * k / 15.0
+				add.call(Vector3(0.02, rr * 0.82, 0.018), a, 0.0, rr * 0.52)
+		4:
+			for k in 10:
+				var a := TAU * k / 10.0
+				add.call(Vector3(0.026, rr * 0.84, 0.026), a, 0.0, rr * 0.5)
+		5:
+			var cm := CylinderMesh.new()
+			cm.top_radius = rr * 0.95
+			cm.bottom_radius = rr * 0.95
+			cm.height = 0.012
+			cm.radial_segments = 32
+			st.append_from(cm, 0, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(fx, 0, 0)))
+			for k in 5:
+				var a := TAU * k / 5.0
+				add.call(Vector3(0.02, rr * 0.5, 0.05), a, 0.9, rr * 0.55)
+		_:
+			for k in 10:
+				var a := TAU * float(k / 2) / 5.0 + (0.12 if k % 2 == 0 else -0.12)
+				add.call(Vector3(0.028, rr * 0.82, 0.032), a, 0.0, rr * 0.5)
+	var m := st.commit()
+	_rim_cache[key] = m
+	return m
 
 ## Kesit noktalarını (x ekseni boyunca konum, yarıçap) x ekseni etrafında döndürüp kabuk üretir
 static func _lathe(prof: Array, segs: int, mat: Material, inward := false) -> MeshInstance3D:

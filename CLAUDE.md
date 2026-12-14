@@ -228,6 +228,15 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   YÜKSELTME / KAPLAMA / AYARLAR, money + stars, left panel (class badge, name, Hız km/s, Güç kW, Yol Tutuşu, Nitro), ◀ ▶,
   bottom strip of car cards (`assets/ui/cars/<id>.png`, made by `tools/car_thumbs.gd`), GERİ and YARIŞA BAŞLA; LB/RB change car.
   Screenshots: `tools/menu_shot.gd` (SHOT_VIEW=garage, SHOT_TAB, SHOT_W/H). Not seen on a device.
+- 4.4.0 (owner 2026-12-13 "LÜKS OTOMOBİL YENİLEME" + pad layout): fleet replaced by 10 original luxury cars (no real brands/shapes
+  copied): FALCON R (C, free), ECLIPSE V8, IMPERIAL S, NOCTIS GT, PHANTOM GT (electric), VORTEX RS, VENOM X, VELOCITY Z, AURELION V12
+  (16 cyl), TITANIUM ONE (electric, X). Identity keys in `body`: head 0-5 / rear 0-4 / grille 0-2 (drawn in `car_paint.gdshader`),
+  rim 0-5 (merged cached spoke meshes, `_rim_cache`), ex 0-4 exhaust layout, fins/fin/scoop/vents/splitter, `eng` {cyl, pitch, growl}
+  for `engine_audio.gd` (cyl 0 = electric whine); catalog `paint`. Old saves move via `CarCatalog.LEGACY` (`_migrate_fleet`: owned
+  + max upgrade levels). AI cars get LOD (`style.lod`: detail body to 38 m, low mesh beyond). Garage/menu: dark red showroom
+  (cylinder wall, light panels, turntable with red ring), car slides in on change (`_swap_anim`), right stick rotates.
+  Pad: A = confirm (ui_accept only, no longer gas), R2 gas, L2 brake and reverse when slow, R1 nitro (X too), L1 camera, B handbrake.
+  Validation checks fleet size, migration and pad layout. Not tested on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

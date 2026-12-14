@@ -30,6 +30,11 @@ uniform vec2 vent_z = vec2(-0.6, -0.9);
 uniform float sill_y = 0.2;
 uniform float brake = 0.0;
 uniform bool louvres = false;
+// 4.4 araç kimliği: far, stop, ızgara biçimleri ve kaput panjurları
+uniform int head_style = 0;
+uniform int rear_style = 0;
+uniform int grille_style = 0;
+uniform bool hood_vents = false;
 varying float cabf;
 
 varying vec3 lpos;
@@ -140,19 +145,115 @@ void fragment() {
 		col = mix(col, vec3(0.03, 0.035, 0.045), headl);
 		met = mix(met, 0.9, headl);
 		rough = mix(rough, 0.05, headl);
-		float led = headl * step(hy1 - 0.014, p.y);
-		float proj = headl * step(length(vec2((ax - 0.62) * 1.0, (p.y - (hy0 + hy1) * 0.5) * 1.3)), 0.028);
-		proj = max(proj, headl * step(length(vec2((ax - 0.76) * 1.0, (p.y - (hy0 + hy1) * 0.5) * 1.3)), 0.028));
+		float hmid = (hy0 + hy1) * 0.5;
+		float hh = max(hy1 - hy0, 0.01);
+		float led = 0.0;
+		float proj = 0.0;
+		if (head_style == 0) {
+			// ince LED bıçak + iki küçük projektör
+			led = headl * step(hy1 - 0.014, p.y);
+			proj = headl * step(length(vec2(ax - 0.62, (p.y - hmid) * 1.3)), 0.028);
+			proj = max(proj, headl * step(length(vec2(ax - 0.76, (p.y - hmid) * 1.3)), 0.028));
+		} else if (head_style == 1) {
+			// dörtlü yuvarlak projektör, LED çerçeve
+			for (int k = 0; k < 4; k++) {
+				float cx = 0.5 + float(k) * 0.11;
+				float d = length(vec2(ax - cx, (p.y - hmid) * 1.15));
+				proj = max(proj, headl * step(d, 0.034));
+				led = max(led, headl * step(0.036, d) * step(d, 0.043));
+			}
+		} else if (head_style == 2) {
+			// Y pençe: iki çapraz LED çizgi ve dikey kol
+			float u = (ax - 0.4) / 0.55;
+			float v = (p.y - hy0) / hh;
+			float l1 = step(abs(v - (0.95 - u * 0.9)), 0.11) * step(0.35, u);
+			float l2 = step(abs(v - (0.05 + u * 0.9)), 0.11) * step(0.35, u);
+			float l3 = step(abs(u - 0.38), 0.05);
+			led = headl * clamp(l1 + l2 + l3, 0.0, 1.0);
+		} else if (head_style == 3) {
+			// oval lens içinde halka LED ve tek projektör
+			vec2 q = vec2((ax - 0.7) / 0.17, (p.y - hmid) / (hh * 0.5));
+			float r = length(q);
+			headl *= step(r, 1.0);
+			led = headl * step(0.78, r);
+			proj = headl * step(r, 0.3);
+		} else if (head_style == 4) {
+			// ince lüks far: yalnızca üst LED çizgisi, alt lens krom
+			led = headl * step(hy1 - 0.02, p.y);
+			col = mix(col, vec3(0.55, 0.57, 0.6), headl * step(p.y, hy0 + 0.02));
+		} else {
+			// tam genişlik ışık bandı (ortada da devam eder)
+			float band = step(z_front - 0.3, p.z) * step(-0.2, n.z) * step(abs(p.y - (hy1 - 0.008)), 0.008) * step(ax, 0.95);
+			led = max(headl * step(hy1 - 0.016, p.y), band);
+			proj = headl * step(length(vec2(ax - 0.78, (p.y - hmid) * 1.3)), 0.022);
+		}
 		emit += vec3(0.75, 0.88, 1.0) * (led * 5.0 + proj * 3.0);
+		// ---- ön ızgara: 1 dik krom çubuklu büyük ızgara, 2 ortada at nalı
+		float face = step(z_front - 0.18, p.z) * step(0.3, n.z);
+		if (grille_style == 1) {
+			float gm = face * step(ax, 0.34) * step(intake_y + 0.02, p.y) * step(p.y, head_y.y - 0.01);
+			float slat = step(0.5, fract(p.x * 30.0));
+			vec3 gc = mix(vec3(0.02), vec3(0.75, 0.77, 0.8), slat);
+			float frame = gm * (1.0 - step(ax, 0.32) * step(intake_y + 0.04, p.y) * step(p.y, head_y.y - 0.03));
+			col = mix(col, mix(gc, vec3(0.8, 0.82, 0.86), frame), gm);
+			met = mix(met, 0.95, gm);
+			rough = mix(rough, 0.12, gm);
+		} else if (grille_style == 2) {
+			float gy = (p.y - (intake_y - 0.06)) / max(head_y.y - intake_y, 0.05);
+			float hsh = step(ax, 0.17 * (0.65 + 0.35 * clamp(gy, 0.0, 1.0))) * step(0.0, gy) * step(gy, 1.0);
+			float gm = face * hsh;
+			float rimg = gm * (1.0 - step(ax, 0.17 * (0.65 + 0.35 * clamp(gy, 0.0, 1.0)) - 0.025) * step(0.06, gy) * step(gy, 0.94));
+			vec2 hc2 = vec2(p.x * 60.0, p.y * 60.0);
+			float mesh = step(0.3, abs(fract(hc2.x + hc2.y) - 0.5)) * step(0.3, abs(fract(hc2.x - hc2.y) - 0.5));
+			col = mix(col, mix(mix(vec3(0.005), vec3(0.06), mesh), vec3(0.82, 0.84, 0.88), rimg), gm);
+			met = mix(met, 0.95, gm);
+			rough = mix(rough, 0.15, gm);
+		}
+		// ---- kaput panjurları
+		if (hood_vents) {
+			float hood = step(0.6, n.y) * (1.0 - cab) * step(z_ws + 0.25, p.z) * step(p.z, z_front - 0.4) * step(0.12, ax) * step(ax, 0.42);
+			float lv = step(0.45, fract(p.z * 22.0));
+			col = mix(col, vec3(0.006), hood * lv);
+			coat = mix(coat, 0.0, hood);
+		}
 		// ---- stoplar: arka yüzde tam genişlik ince ışık çubuğu + koyu füme lens
 		float back = step(p.z, z_rear + 0.3) * step(n.z, 0.25);
 		float lens = back * step(tail_y - 0.085, p.y) * step(p.y, tail_y - 0.02) * step(ax, 0.97);
+		float ty = tail_y - 0.05;
+		float bar = 0.0;
+		float cluster = 0.0;
+		if (rear_style == 0) {
+			bar = lens * step(abs(p.y - ty), 0.009);
+			cluster = lens * step(0.62, ax) * step(abs(p.y - ty), 0.026);
+		} else if (rear_style == 1) {
+			lens *= step(0.5, ax);
+			cluster = lens * (step(abs(p.y - ty + 0.018), 0.008) + step(abs(p.y - ty - 0.018), 0.008));
+			bar = lens * step(0.88, ax);
+		} else if (rear_style == 2) {
+			// C / Y biçimi: yanlarda dikey kol + iki yatay kol
+			lens *= step(0.55, ax);
+			float vert = step(abs(ax - 0.62), 0.012);
+			float hor = step(0.62, ax) * (step(abs(p.y - (tail_y - 0.025)), 0.008) + step(abs(p.y - (tail_y - 0.075)), 0.008));
+			cluster = lens * clamp(vert + hor, 0.0, 1.0);
+		} else if (rear_style == 3) {
+			// yuvarlak çift stop
+			float d1 = length(vec2(ax - 0.62, (p.y - ty) * 1.2));
+			float d2 = length(vec2(ax - 0.8, (p.y - ty) * 1.2));
+			lens *= step(0.5, ax);
+			cluster = lens * (step(abs(d1 - 0.035), 0.009) + step(abs(d2 - 0.035), 0.009));
+			bar = lens * (step(d1, 0.018) + step(d2, 0.018));
+		} else {
+			// ince lüks: dikey dar lambalar, ortada krom şerit
+			lens *= step(0.7, ax);
+			cluster = lens * step(abs(ax - 0.82), 0.05);
+			float chrome = back * step(abs(p.y - ty), 0.006) * step(ax, 0.68);
+			col = mix(col, vec3(0.8, 0.82, 0.86), chrome);
+			met = mix(met, 1.0, chrome);
+		}
 		col = mix(col, vec3(0.05, 0.004, 0.006), lens);
 		met = mix(met, 0.6, lens);
 		rough = mix(rough, 0.06, lens);
-		float bar = lens * step(abs(p.y - (tail_y - 0.05)), 0.009);
-		float cluster = lens * step(0.62, ax) * step(abs(p.y - (tail_y - 0.05)), 0.026);
-		emit += vec3(1.0, 0.03, 0.03) * (bar + cluster * 0.6) * (2.2 + brake * 5.5);
+		emit += vec3(1.0, 0.03, 0.03) * clamp(bar + cluster * 0.8, 0.0, 1.2) * (2.2 + brake * 5.5);
 		// ---- arka alt: difüzör/koyu tampon altı, plaka
 		float diff = step(p.z, z_rear + 0.35) * step(n.z, -0.1) * step(p.y, sill_y + 0.17);
 		col = mix(col, vec3(0.012), diff);

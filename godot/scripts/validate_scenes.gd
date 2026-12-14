@@ -94,14 +94,23 @@ func _run() -> void:
 	var old_money: int = gst.money
 	var old_car: String = gst.car_id
 	var old_garage: Dictionary = gst.garage.duplicate(true)
-	gst.garage.erase("ruzgar")
+	var buy_id: String = CarCatalog.CARS[1]["id"]
+	gst.garage.erase(buy_id)
 	gst.money = 50000
-	if not gst.buy_car("ruzgar") or gst.car_id != "ruzgar" or gst.money != 32000:
+	if not gst.buy_car(buy_id) or gst.car_id != buy_id or gst.money != 50000 - int(CarCatalog.CARS[1]["price"]):
 		failures.append("Garaj: araç satın alma çalışmıyor")
 	if not gst.buy_upgrade("motor") or int(gst.car_cfg()["motor"]) != 1:
 		failures.append("Garaj: motor parçası alınamıyor")
-	if gst.car_stats()["power"] <= CarCatalog.by_id("ruzgar")["stats"]["power"]:
+	if gst.car_stats()["power"] <= CarCatalog.by_id(buy_id)["stats"]["power"]:
 		failures.append("Garaj: motor parçası gücü artırmıyor")
+	# 4.4: eski kayıt kimlikleri yeni filoya taşınır
+	gst.garage = {"boga": {"owned": true, "motor": 2}, "kivilcim": {"owned": true}}
+	gst.car_id = "boga"
+	gst._migrate_fleet()
+	if gst.car_id != "eclipse" or not gst.owns("eclipse") or int(gst.car_cfg("eclipse")["motor"]) != 2 or gst.garage.has("boga"):
+		failures.append("Garaj: eski kayıt yeni filoya taşınmadı")
+	if CarCatalog.CARS.size() != 10:
+		failures.append("Araç filosu 10 araç değil")
 	# Prosedürel ArrayMesh gövdeleri headless dummy renderer'da yüzey sorgusu hatası üretiyor.
 	# Araç gövdesi üretimi gerçek oyun sahnesinde ayrıca yüklenir; CI burada garaj mantığını doğrular.
 	gst.garage = old_garage
@@ -138,7 +147,28 @@ func _run() -> void:
 		failures.append("Kol Start ile oyun devam etmedi")
 	if not root.get_node("GameState").pad_active:
 		failures.append("Kol kullanımı algılanmadı")
-	print("GAMEPAD OK: RT gaz, analog direksiyon, Start duraklat/devam, menü odağı")
+	# 4.4 kol düzeni: A onay (gaz değil), L2 fren, R1 turbo, L1 kamera, B el freni
+	var pad_map := {"ui_accept": JOY_BUTTON_A, "nitro": JOY_BUTTON_RIGHT_SHOULDER, "camera": JOY_BUTTON_LEFT_SHOULDER, "handbrake": JOY_BUTTON_B}
+	for act in pad_map:
+		var pe := InputEventJoypadButton.new()
+		pe.device = 3
+		pe.button_index = pad_map[act]
+		pe.pressed = true
+		if not InputMap.event_is_action(pe, act):
+			failures.append("Kol düzeni: %s tuşu %s değil" % [pad_map[act], act])
+	var ae := InputEventJoypadButton.new()
+	ae.device = 3
+	ae.button_index = JOY_BUTTON_A
+	ae.pressed = true
+	if InputMap.event_is_action(ae, "throttle"):
+		failures.append("Kol düzeni: A hâlâ gaz")
+	var lt := InputEventJoypadMotion.new()
+	lt.device = 3
+	lt.axis = JOY_AXIS_TRIGGER_LEFT
+	lt.axis_value = 1.0
+	if not InputMap.event_is_action(lt, "brake"):
+		failures.append("Kol düzeni: L2 fren değil")
+	print("GAMEPAD OK: R2 gaz, L2 fren, R1 turbo, L1 kamera, A onay, analog direksiyon, Start duraklat/devam, menü odağı")
 	# SHIFT: manuel vites D-pad yukarı/aşağı
 	player.manual = true
 	player.gear_sel = 1

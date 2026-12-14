@@ -54,11 +54,13 @@ func _run() -> void:
 			var w := Node3D.new()
 			w.position = Vector3(spec[0] * float(body.get("W", 1.0)), 0.35, spec[1] * float(body.get("L", 1.0)))
 			holder.add_child(w)
-			CarVisual.build_wheel(w, RaceCar.WHEEL_RADIUS, spec[0] > 0, style["rim"])
+			CarVisual.build_wheel(w, 0.35, spec[0] > 0, style["rim"], int(body.get("rim", 0)))
 		for i in 4:
 			await process_frame
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("res://assets/ui/cars/%s.png" % car["id"])
+		var img := root.get_texture().get_image()
+		var used := img.get_used_rect().grow(6).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+		img.get_region(used).save_png("res://assets/ui/cars/%s.png" % car["id"])
 		holder.queue_free()
 		await process_frame
 	quit()
