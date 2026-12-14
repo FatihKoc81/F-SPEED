@@ -252,6 +252,11 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   non-career races). AI slows behind a car that blocks its lane until it can pass. `tools/race_shot.gd`: near/far race shots.
   Not done: surface-dependent grip (track has no dirt/grass driving surface), new hand-made 3D model files (cars stay procedural),
   device FPS measurement. Not tested on a device.
+- 5.0.1 (owner 2026-12-14: "Virajda spin atıyor. Arkadan biraz kaysın. Ama aşırı değil."): cause = player steering angle at speed
+  (0.23 rad at 125 km/s → kinematic yaw ~3 rad/s, far beyond tyre grip). Player max steer now capped by lateral grip
+  (`atan(26·grip·2.7/v²) + 0.035`; AI/autopilot unchanged), power slide milder (rear friction 3.9 → 2.5, tail torque 0.55, grip back
+  from ~15°), and above ~22° slip the car catches itself (yaw damping + rear lateral damping, even with assist off).
+  `tools/slide_test.gd` (now prints max slip angle): full lock + full throttle gives 10-23° slip, no spin (was 110-177°).
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

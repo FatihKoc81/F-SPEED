@@ -37,13 +37,17 @@ func _run() -> void:
 	var lat := 0.0
 	var drift := 0.0
 	var yaw := 0.0
-	for f in 90:
+	var slip := 0.0
+	for f in 150:
 		await physics_frame
 		lat = maxf(lat, absf(p.lateral_speed))
 		drift = maxf(drift, p.drift_amount)
 		yaw = maxf(yaw, absf(p.angular_velocity.y))
-		if f % 6 == 5 and f < 60:
+		var v: Vector3 = p.linear_velocity
+		if v.length() > 3.0:
+			slip = maxf(slip, rad_to_deg(v.normalized().angle_to(p.global_transform.basis.z)))
+		if f % 6 == 5:
 			print("T %.1f lat=%.1f yaw=%.2f kmh=%.0f wall=%.2f" % [(f + 1) / 60.0, p.lateral_speed, p.angular_velocity.y, p.kmh(), p.wall_time])
-	print("SLIDE %s thr=%.0f lat=%.1f m/s drift=%.2f yaw=%.2f rad/s end=%.0f km/s" % [id, thr, lat, drift, yaw, p.kmh()])
+	print("SLIDE %s thr=%.0f lat=%.1f m/s drift=%.2f yaw=%.2f rad/s slip=%.0f deg end=%.0f km/s" % [id, thr, lat, drift, yaw, slip, p.kmh()])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://fspeed.cfg"))
 	quit()
