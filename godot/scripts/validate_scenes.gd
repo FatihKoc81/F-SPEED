@@ -96,8 +96,8 @@ func _run() -> void:
 	var old_garage: Dictionary = gst.garage.duplicate(true)
 	var buy_id: String = CarCatalog.CARS[1]["id"]
 	gst.garage.erase(buy_id)
-	gst.money = 50000
-	if not gst.buy_car(buy_id) or gst.car_id != buy_id or gst.money != 50000 - int(CarCatalog.CARS[1]["price"]):
+	gst.money = int(CarCatalog.CARS[1]["price"]) + 50000
+	if not gst.buy_car(buy_id) or gst.car_id != buy_id or gst.money != 50000:
 		failures.append("Garaj: araç satın alma çalışmıyor")
 	if not gst.buy_upgrade("motor") or int(gst.car_cfg()["motor"]) != 1:
 		failures.append("Garaj: motor parçası alınamıyor")
