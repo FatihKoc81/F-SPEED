@@ -263,6 +263,16 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   vertical bumper below the rounding pivot (no blob chin), concave door scallop toward the rear wheel, SUV (`box`) hood high and
   flat, smaller side vent and thinner sill. Night race: ambient light 0.55 → 0.24, road lamp-pool base emission and dry specular
   lower (the road looked like bright grey concrete). Thumbnails regenerated. Checked with studio/race/garage shots (xvfb); not on a device.
+- 5.2.0 (owner 2026-12-14, 9 reference images: NFS-style race HUD, hypercar showroom garage, UI mock-ups — style only, no
+  brands/logos copied; no online/tournament/gems/shop since those systems do not exist): garage rebuilt like the showroom image
+  (left nav HIZLI YARIŞ/KARİYER/GARAJ/MODİFİYE/YÜKSELTME/BOYA & KAPLAMA/AYARLAR, right panel with class stars, 5 rating bars, engine
+  card HP/kW/kg, upgrade panel "Seviye x/15" with segment bars and + buttons, 6 style tiles, hexagonal light frames + wall logo).
+  New upgrades FREN (`brake_mult`, brake force) and SÜSPANSİYON (`susp_mult`, spring stiffness, small grip/steer gain).
+  `scripts/career_map.gd` (`CareerMap`): KARİYER HARİTASI, 20 event nodes on a serpentine path over 5 tier bands, info card,
+  BAŞLA/GERİ, pad focus neighbours. `scripts/env_picker.gd` (`EnvPicker`): every mode start (`_start`) first opens YARIŞ ORTAMI —
+  track cards with the real layout drawn from `Track.LAYOUTS`, SAAT and HAVA tiles, saved to GameState; `_launch` starts the race.
+  Race HUD board: POZİSYON label, rows with gap to the player in seconds, player row red. Road: noise-based wet patches; nitro
+  flames blue; tail lights brighter. Validation `MENU SCREENS OK`. Cars stay procedural (no hand-made model files). Not on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

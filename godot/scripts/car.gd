@@ -56,6 +56,8 @@ var steer_mult := 1.0
 # Girdi (-1..1)
 var in_throttle := 0.0
 var in_brake := 0.0
+var brake_mult := 1.0
+var susp_mult := 1.0
 var in_steer := 0.0
 var in_nitro := false
 var in_handbrake := false
@@ -135,6 +137,8 @@ func setup(p_track: Track, color: Color, ai: bool, name_text: String, spec: Dict
 		aero = stats.get("aero", 1.0)
 		nitro_tank = stats.get("tank", 1.0)
 		power_w = stats.get("kw", 250.0) * 1000.0
+		brake_mult = stats.get("brake", 1.0)
+		susp_mult = stats.get("susp", 1.0)
 		nitro_mult = clampf(1.0 + 0.5 * stats["nitro"], 1.4, 1.65)
 		nitro_top = top_speed * pow(nitro_mult, 1.0 / 3.0)
 
@@ -191,7 +195,7 @@ func _ready() -> void:
 		w.wheel_radius = CarCatalog.wheel_r(body)
 		w.wheel_rest_length = 0.16
 		w.suspension_travel = 0.18
-		w.suspension_stiffness = 58.0
+		w.suspension_stiffness = 58.0 * susp_mult
 		w.suspension_max_force = 16000.0
 		w.damping_compression = 0.55
 		w.damping_relaxation = 0.75
@@ -228,7 +232,7 @@ func _build_fx() -> void:
 		f.scale_amount_min = 0.5
 		f.scale_amount_max = 0.9
 		var qm := QuadMesh.new()
-		qm.size = Vector2(0.22, 0.22)
+		qm.size = Vector2(0.3, 0.3)
 		var fm := StandardMaterial3D.new()
 		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		fm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
@@ -240,9 +244,9 @@ func _build_fx() -> void:
 		qm.material = fm
 		f.mesh = qm
 		var g := Gradient.new()
-		g.set_color(0, Color(0.5, 0.75, 1.0, 1.0))
-		g.set_color(1, Color(1.0, 0.35, 0.05, 0.0))
-		g.add_point(0.35, Color(1.0, 0.75, 0.35, 0.9))
+		g.set_color(0, Color(0.85, 0.92, 1.0, 1.0))
+		g.set_color(1, Color(0.15, 0.2, 1.0, 0.0))
+		g.add_point(0.35, Color(0.3, 0.55, 1.0, 0.9))
 		f.color_ramp = g
 		f.position = p + Vector3(0, -CarVisual.VISUAL_DROP, 0)
 		add_child(f)
@@ -590,7 +594,7 @@ func _physics_process(delta: float) -> void:
 	var ef := 0.0
 	var br := 0.0
 	if in_brake > 0.1 and forward_speed > 1.5:
-		br = BRAKE_FORCE * in_brake
+		br = BRAKE_FORCE * brake_mult * in_brake
 	elif in_brake > 0.1:
 		# 4.4: durunca fren = geri vites + gaz (sahip: "fren aynı zamanda geri vitese takıp gaza basmak gibi")
 		ef = -mass * 3.6 / 2.0 * in_brake if forward_speed > -14.0 else 0.0

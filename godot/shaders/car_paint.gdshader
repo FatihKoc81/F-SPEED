@@ -263,7 +263,7 @@ void fragment() {
 		col = mix(col, vec3(0.05, 0.004, 0.006), lens);
 		met = mix(met, 0.6, lens);
 		rough = mix(rough, 0.06, lens);
-		emit += vec3(1.0, 0.03, 0.03) * clamp(bar + cluster * 0.8, 0.0, 1.2) * (2.2 + brake * 5.5);
+		emit += vec3(1.0, 0.03, 0.03) * clamp(bar + cluster * 0.8, 0.0, 1.2) * (3.4 + brake * 5.5);
 		// ---- arka alt: difüzör/koyu tampon altı, plaka
 		float diff = aa(p.z, z_rear + 0.35) * aa(n.z, -0.1) * aa(p.y, sill_y + 0.17);
 		col = mix(col, vec3(0.012), diff);

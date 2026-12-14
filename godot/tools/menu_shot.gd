@@ -18,6 +18,10 @@ func _run() -> void:
 	root.add_child(menu)
 	for i in 10:
 		await process_frame
+	if OS.get_environment("SHOT_VIEW") == "env":
+		menu.call("_start", "race")
+	if OS.get_environment("SHOT_VIEW") == "career":
+		menu.call("_open_career")
 	if OS.get_environment("SHOT_VIEW") == "garage":
 		menu.call("_open_garage")
 		if OS.get_environment("SHOT_TAB") != "":

@@ -50,7 +50,7 @@ void fragment() {
 	}
 	float paint = clamp(edge + lane_lines * dash, 0.0, 1.0) * mix(0.75, 1.0, grain);
 
-	float wet = smoothstep(0.52, 0.72, texture(noise_tex, wxz * 0.018 + vec2(13.0, 7.0)).r);
+	float wet = smoothstep(0.4, 0.62, texture(noise_tex, wxz * 0.018 + vec2(13.0, 7.0)).r) * 0.85;
 	wet = max(wet, rain_wet * (0.72 + 0.28 * coarse));
 	float damp = 0.35 + 0.65 * wet;
 

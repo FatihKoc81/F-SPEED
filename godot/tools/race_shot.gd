@@ -21,7 +21,7 @@ func _run() -> void:
 	for i in 30:
 		await process_frame
 	var race := current_scene
-	var player: RaceCar = race.get("player")
+	var player = race.get("player")
 	player.autopilot = true
 	var t := 0.0
 	while t < 14.0:

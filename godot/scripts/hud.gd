@@ -66,6 +66,7 @@ func _ready() -> void:
 	tl.add_theme_constant_override("separation", 0)
 	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tl_card.add_child(tl)
+	tl.add_child(_label("POZİSYON", 18, Color(0.7, 0.75, 0.85), 800))
 	var pos_row := HBoxContainer.new()
 	pos_row.add_theme_constant_override("separation", 6)
 	tl.add_child(pos_row)
@@ -493,10 +494,52 @@ func standings() -> Array:
 	return order
 
 func _update_board(order: Array) -> void:
+	# 5.2 (sahip görseli): her satır kart; oyuncu satırı kırmızı, sağda oyuncuya göre fark (sn)
 	while _board.get_child_count() < order.size():
-		_board.add_child(_label("", 22, Color.WHITE, 700))
-	for i in order.size():
+		var row := PanelContainer.new()
+		row.custom_minimum_size = Vector2(300, 0)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 12)
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(hb)
+		var n := _label("", 22, Color.WHITE, 900, true)
+		n.custom_minimum_size = Vector2(26, 0)
+		hb.add_child(n)
+		var nm := _label("", 22, Color.WHITE, 700)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm.clip_text = true
+		hb.add_child(nm)
+		var gp := _label("", 20, Color(0.85, 0.9, 1.0), 700)
+		gp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		hb.add_child(gp)
+		_board.add_child(row)
+	var pp: float = player.progress()
+	var v := maxf(absf(player.linear_velocity.length()), 25.0)
+	for i in _board.get_child_count():
+		var row: PanelContainer = _board.get_child(i)
+		row.visible = i < order.size()
+		if not row.visible:
+			continue
 		var c: RaceCar = order[i]
-		var l: Label = _board.get_child(i)
-		l.text = "%d  %s" % [i + 1, c.driver_name]
-		l.add_theme_color_override("font_color", ORANGE if c == player else Color(0.85, 0.9, 1.0, 0.85))
+		var me := c == player
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.78, 0.07, 0.06, 0.88) if me else Color(0.02, 0.025, 0.035, 0.62)
+		sb.content_margin_left = 12
+		sb.content_margin_right = 12
+		sb.content_margin_top = 2
+		sb.content_margin_bottom = 2
+		sb.skew = Vector2(-0.12, 0)
+		row.add_theme_stylebox_override("panel", sb)
+		var hb: HBoxContainer = row.get_child(0)
+		(hb.get_child(0) as Label).text = str(i + 1)
+		(hb.get_child(1) as Label).text = "Sen" if me else c.driver_name
+		var gl: Label = hb.get_child(2)
+		if me:
+			gl.text = ""
+		elif c.is_finished and not player.is_finished:
+			gl.text = "BİTİRDİ"
+		else:
+			var gap := (pp - c.progress()) * 2.0 / v
+			gl.text = "%s%.3f" % ["+" if gap >= 0.0 else "-", absf(gap)]
+			gl.add_theme_color_override("font_color", Color(0.55, 1.0, 0.6) if gap >= 0.0 else Color(1.0, 0.75, 0.5))

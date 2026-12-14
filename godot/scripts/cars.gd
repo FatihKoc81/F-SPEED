@@ -110,7 +110,7 @@ static func zero_to_100(st: Dictionary) -> float:
 
 ## 5.0: 100 km/s'ten durma mesafesi (m)
 static func brake_100(st: Dictionary) -> float:
-	return 27.78 * 27.78 / (2.0 * 9.81 * float(st.get("grip", 1.0)) * 1.12)
+	return 27.78 * 27.78 / (2.0 * 9.81 * float(st.get("grip", 1.0)) * 1.12 * (0.85 + 0.15 * float(st.get("brake", 1.0))))
 
 ## 4.4: eski kayıtlardaki araç kimlikleri → yeni filo (sahip olunan araç ve parça seviyeleri taşınır)
 const LEGACY := {"kivilcim": "falcon", "ruzgar": "noctis", "toz": "vortex", "boga": "eclipse", "golge": "vortex",
@@ -149,6 +149,8 @@ const UPGRADES := {
 	"motor": {"name": "MOTOR", "price": 6000},
 	"nitro": {"name": "NİTRO", "price": 4000},
 	"lastik": {"name": "LASTİK", "price": 5000},
+	"fren": {"name": "FREN", "price": 3500},
+	"suspansiyon": {"name": "SÜSPANSİYON", "price": 4500},
 }
 const MAX_LEVEL := 3
 
@@ -175,6 +177,13 @@ static func final_stats(car: Dictionary, cfg: Dictionary) -> Dictionary:
 	s["top"] = s["top"] * (1.0 + 0.02 * m)
 	s["nitro"] = s["nitro"] * (1.0 + 0.10 * n)
 	s["grip"] = s["grip"] * (1.0 + 0.04 * l)
+	# 5.2: fren (fren kuvveti) ve süspansiyon (yay sertliği + yol tutuşu, direksiyon tepkisi)
+	var f := int(cfg.get("fren", 0))
+	var sp := int(cfg.get("suspansiyon", 0))
+	s["brake"] = float(s.get("brake", 1.0)) * (1.0 + 0.1 * f)
+	s["susp"] = 1.0 + 0.12 * sp
+	s["grip"] = s["grip"] * (1.0 + 0.015 * sp)
+	s["steer"] = s["steer"] * (1.0 + 0.02 * sp)
 	return s
 
 ## Garaj çubukları için 0..1 puanlar
@@ -184,6 +193,8 @@ static func ratings(s: Dictionary) -> Dictionary:
 		"İVME": clampf((s.get("kw", 250.0) / s["mass"] - 0.1) / 0.68, 0.05, 1.0),
 		"YOL TUTUŞ": clampf((s["grip"] * 0.6 + s["steer"] * 0.4 - 0.85) / 0.45, 0.05, 1.0),
 		"NİTRO": clampf((s["nitro"] - 0.8) / 1.8, 0.05, 1.0),
+		"FREN": clampf((50.0 - brake_100(s)) / 22.0, 0.05, 1.0),
+		"KONTROL": clampf((s["steer"] * 0.5 + s["grip"] * 0.3 + float(s.get("susp", 1.0)) * 0.2 - 0.85) / 0.45, 0.05, 1.0),
 	}
 
 ## Rakipler için rastgele araç (oyuncunun sınıfına yakın)

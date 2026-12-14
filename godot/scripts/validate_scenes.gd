@@ -46,6 +46,35 @@ func _run() -> void:
 		_fail(["Ana menüde kol için odaklı düğme yok"])
 		return
 	print("MENU PAD OK: odak '%s'" % focused.text)
+	# 5.2: kariyer haritası ve yarış ortamı ekranları gerçekten açılıp kapanıyor, seçim GameState'e yazılıyor
+	menu.call("_open_career")
+	await process_frame
+	var cm = menu.get("_career")
+	var cf := root.gui_get_focus_owner()
+	if cm == null or not cm.visible or cf == null or not cm.is_ancestor_of(cf):
+		_fail(["Kariyer haritası açılmadı / odak yok"])
+		return
+	cm.closed.emit()
+	await process_frame
+	var old_track: int = root.get_node("GameState").track_id
+	menu.call("_start", "race")
+	await process_frame
+	var ep = menu.get("_env")
+	var ef := root.gui_get_focus_owner()
+	if ep == null or not ep.visible or ef == null or not ep.is_ancestor_of(ef):
+		_fail(["Yarış ortamı ekranı açılmadı / odak yok"])
+		return
+	(ep.get("_tracks")[1] as Button).pressed.emit()
+	if root.get_node("GameState").track_id != 1:
+		_fail(["Yarış ortamı pist seçimi GameState'e yazılmadı"])
+		return
+	root.get_node("GameState").track_id = old_track
+	menu.call("_close_env")
+	await process_frame
+	if ep.visible or not menu.get("_menu_col").visible:
+		_fail(["Yarış ortamı kapanınca menü geri gelmedi"])
+		return
+	print("MENU SCREENS OK: kariyer haritası + yarış ortamı")
 	# Menüde sentetik kol olayı PAD modunu açar; dokunmatik test için varsayılan moda dön.
 	var menu_gs = root.get_node("GameState")
 	menu_gs.pad_active = false
