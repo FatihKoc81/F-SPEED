@@ -448,7 +448,7 @@ func _add_dent(world_pos: Vector3, strength: float) -> void:
 		visual["glass"].set_shader_parameter("dents", _dents)
 
 func gear_name() -> String:
-	if forward_speed < -0.5 and (not manual or in_brake > 0.1):
+	if forward_speed < -0.5 and (not manual or in_brake > 0.1 or in_handbrake):
 		return "R"
 	if speed < 0.5 and in_throttle <= 0.0:
 		return "N"
@@ -600,20 +600,24 @@ func _physics_process(delta: float) -> void:
 			power *= 1.06
 	var ef := 0.0
 	var br := 0.0
+	# 5.5.0 (sahip: "L1 normal fren, L2 el freni; araç durunca bu iki tuştan birine basmaya devam edince geri gitsin"):
+	# durmuşken (≤1.5 m/s) fren YA DA el freni basılı = geri vites + gaz
+	var rev_in := maxf(in_brake, 1.0 if in_handbrake else 0.0)
+	var reversing := rev_in > 0.1 and forward_speed <= 1.5 and in_throttle <= 0.05
 	if in_brake > 0.1 and forward_speed > 1.5:
 		br = BRAKE_FORCE * brake_mult * in_brake
-	elif in_brake > 0.1:
-		# 4.4: durunca fren = geri vites + gaz (sahip: "fren aynı zamanda geri vitese takıp gaza basmak gibi")
-		# 5.4.1: geri hareket daha belirgin (~4.5 m/s²), en fazla ~50 km/s
-		ef = -mass * 4.5 / 2.0 * maxf(in_brake, 0.6) if forward_speed > -14.0 else 0.0
+	elif reversing:
+		# ~4.5 m/s², en fazla ~50 km/s
+		ef = -mass * 4.5 / 2.0 * maxf(rev_in, 0.6) if forward_speed > -14.0 else 0.0
 	if in_throttle > 0.05:
 		ef = power * in_throttle
 		if forward_speed < -1.0:
 			br = BRAKE_FORCE * 0.6
-	elif in_brake <= 0.1:
+	elif in_brake <= 0.1 and not reversing:
 		br = 1.2 # motor freni
-	if in_handbrake:
-		br = maxf(br, 8.0)
+	if in_handbrake and not reversing:
+		# yavaşken el freni aracı tam durdurur (sonra basılı tutunca geri gider)
+		br = maxf(br, 8.0 if forward_speed > 8.0 else 22.0)
 	engine_force = ef
 	brake = br
 	# Drift: el freninde arka tutuş düşer.

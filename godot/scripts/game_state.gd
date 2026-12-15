@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 49
-const VERSION_NAME := "5.4.1"
+const VERSION_CODE := 50
+const VERSION_NAME := "5.5.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -942,18 +942,18 @@ static func format_time(t: float) -> String:
 	return "%d:%05.2f" % [m, s]
 
 func _setup_input() -> void:
-	# 4.4 kol düzeni (sahip 2026-12-13): R2 gaz, L2 fren (durunca geri vites), R1 turbo, L1 kamera, A onay, B el freni
-	# 5.4.1 (sahip: "kolda da L2 hem fren hem geri"): bazı Android kollar L2/R2'yi eksen değil tuş olarak gönderir;
+	# 5.5.0 kol düzeni (sahip 2026-12-15): R2 gaz, L1 fren, L2 el freni (ikisi de durunca geri vites), R1 turbo,
+	# Select/Back kamera, A onay, B el freni. Bazı Android kollar L2/R2'yi eksen değil tuş olarak gönderir:
 	# Godot Android bunları 15 (L2) / 16 (R2) numaralı kol tuşu yapar → tetik ekseninin yanında onlar da bağlı
 	_bind("throttle", [KEY_W, KEY_UP], [16], JOY_AXIS_TRIGGER_RIGHT)
-	_bind("brake", [KEY_S, KEY_DOWN], [15], JOY_AXIS_TRIGGER_LEFT)
+	_bind("brake", [KEY_S, KEY_DOWN], [JOY_BUTTON_LEFT_SHOULDER], -1)
 	_bind("steer_left", [KEY_A, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT], -1, JOY_AXIS_LEFT_X, -1.0)
 	_bind("steer_right", [KEY_D, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT], -1, JOY_AXIS_LEFT_X, 1.0)
 	_bind("nitro", [KEY_SHIFT, KEY_N], [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_X], -1)
-	_bind("handbrake", [KEY_SPACE], [JOY_BUTTON_B], -1)
+	_bind("handbrake", [KEY_SPACE], [JOY_BUTTON_B, 15], JOY_AXIS_TRIGGER_LEFT)
 	_bind("reset_car", [KEY_R], [JOY_BUTTON_Y], -1)
 	_bind("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], -1)
-	_bind("camera", [KEY_C], [JOY_BUTTON_LEFT_SHOULDER], -1)
+	_bind("camera", [KEY_C], [JOY_BUTTON_BACK], -1)
 	# Manuel vites: D-pad yukarı / aşağı (sahip 2026-12-04: Shift tarzı)
 	_bind("shift_up", [KEY_E], [JOY_BUTTON_DPAD_UP], -1)
 	_bind("shift_down", [KEY_Q], [JOY_BUTTON_DPAD_DOWN], -1)

@@ -618,7 +618,7 @@ func _build_ui() -> void:
 	hints.add_theme_constant_override("separation", 30)
 	hints.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hints)
-	for h in [["A", "Seç"], ["B", "Geri"], ["LB RB", "Aracı döndür"], ["R2 L2", "Gaz / Fren-Geri"], ["R1 L1", "Turbo / Kamera"]]:
+	for h in [["A", "Seç"], ["B", "Geri"], ["LB RB", "Aracı döndür"], ["R2 L1", "Gaz / Fren-Geri"], ["L2 R1", "El freni / Turbo"]]:
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 8)
 		hints.add_child(hb)
@@ -1733,7 +1733,7 @@ const TIPS := [
 	"Polisten kaçmak için 140 m uzaklaş ve orada kal.",
 	"Garajda motor, nitro ve lastik yükselt; sınıfın yükselsin.",
 	"Çarpmalar araçta göçük ve çizik bırakır. Temiz sür!",
-	"KAMERA ya da L1 ile kamerayı değiştir. R1 turbo, L2 fren ve geri vites.",
+	"KAMERA ya da Select ile kamerayı değiştir. R1 turbo, L1 fren, L2 el freni; durunca ikisi de geri vites.",
 	"Kariyer yıldızları yeni kademeleri açar.",
 ]
 

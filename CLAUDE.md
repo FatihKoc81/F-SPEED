@@ -291,6 +291,10 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   existed (brake above 1.5 m/s, reverse below); `tools/reverse_test.gd` (MANUAL=1) confirms R2 → L2 axis stops then reverses to ~50 km/s.
   Reverse stronger (~4.5 m/s²); brake/throttle also bound to joy buttons 15/16 (Godot Android's KEYCODE_BUTTON_L2/R2, pads that send
   triggers as keys). Validation checks button 15 = brake. Not tested on a device.
+- 5.5.0 (owner 2026-12-15: "Çalışmıyor fren. L1 normal fren, L2 el freni olsun. Araç durunca bu iki tuştan birine basmaya devam
+  edince araç geri gitsin"): pad layout R2 gas, L1 brake, L2 handbrake (trigger axis + Android button 15; B also handbrake), R1 nitro,
+  Select/Back camera (was L1). `RaceCar`: at ≤1.5 m/s holding brake OR handbrake = reverse (~4.5 m/s², ≤50 km/s); handbrake below
+  8 m/s brakes hard (22) so it comes to a stop first. `tools/reverse_test.gd` KEY=l1|l2 SECS=16 checks both. Not tested on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

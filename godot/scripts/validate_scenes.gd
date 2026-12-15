@@ -177,7 +177,7 @@ func _run() -> void:
 	if not root.get_node("GameState").pad_active:
 		failures.append("Kol kullanımı algılanmadı")
 	# 4.4 kol düzeni: A onay (gaz değil), L2 fren, R1 turbo, L1 kamera, B el freni
-	var pad_map := {"ui_accept": JOY_BUTTON_A, "nitro": JOY_BUTTON_RIGHT_SHOULDER, "camera": JOY_BUTTON_LEFT_SHOULDER, "handbrake": JOY_BUTTON_B}
+	var pad_map := {"ui_accept": JOY_BUTTON_A, "nitro": JOY_BUTTON_RIGHT_SHOULDER, "camera": JOY_BUTTON_BACK, "handbrake": JOY_BUTTON_B, "brake": JOY_BUTTON_LEFT_SHOULDER}
 	for act in pad_map:
 		var pe := InputEventJoypadButton.new()
 		pe.device = 3
@@ -195,15 +195,15 @@ func _run() -> void:
 	lt.device = 3
 	lt.axis = JOY_AXIS_TRIGGER_LEFT
 	lt.axis_value = 1.0
-	if not InputMap.event_is_action(lt, "brake"):
-		failures.append("Kol düzeni: L2 fren değil")
+	if not InputMap.event_is_action(lt, "handbrake"):
+		failures.append("Kol düzeni: L2 el freni değil")
 	var l2b := InputEventJoypadButton.new()
 	l2b.device = 3
 	l2b.button_index = 15
 	l2b.pressed = true
-	if not InputMap.event_is_action(l2b, "brake"):
-		failures.append("Kol düzeni: L2 tuşu (Android 15) fren değil")
-	print("GAMEPAD OK: R2 gaz, L2 fren, R1 turbo, L1 kamera, A onay, analog direksiyon, Start duraklat/devam, menü odağı")
+	if not InputMap.event_is_action(l2b, "handbrake"):
+		failures.append("Kol düzeni: L2 tuşu (Android 15) el freni değil")
+	print("GAMEPAD OK: R2 gaz, L1 fren, L2 el freni, R1 turbo, Select kamera, A onay, analog direksiyon, Start duraklat/devam, menü odağı")
 	# SHIFT: manuel vites D-pad yukarı/aşağı
 	player.manual = true
 	player.gear_sel = 1
