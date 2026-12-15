@@ -102,6 +102,9 @@ func _bars(show: bool) -> void:
 	tw.tween_property(_bot, "position:y", 1080.0 - BAR_H if show else 1080.0, 0.5)
 
 ## Yarış öncesi tanıtım. target: oyuncu aracı (gridde), end_cam: sürüş kamerası (son plan ona süzülür)
+var _tw_title: Tween
+var _tw_skip: Tween
+
 func play_intro(target: Node3D, end_cam: Camera3D, track_base: Transform3D, side: float, tag: String, title: String, sub: String) -> void:
 	_target = target
 	_base = target.global_transform
@@ -120,10 +123,11 @@ func play_intro(target: Node3D, end_cam: Camera3D, track_base: Transform3D, side
 	_shot = -1
 	cam.make_current()
 	_bars(true)
-	var tw := create_tween()
-	tw.tween_interval(0.5)
-	tw.tween_property(_title_box, "modulate:a", 1.0, 0.5)
-	create_tween().tween_property(_skip, "modulate:a", 1.0, 0.6).set_delay(0.8)
+	_tw_title = create_tween()
+	_tw_title.tween_interval(0.5)
+	_tw_title.tween_property(_title_box, "modulate:a", 1.0, 0.5)
+	_tw_skip = create_tween()
+	_tw_skip.tween_property(_skip, "modulate:a", 1.0, 0.6).set_delay(0.8)
 	_next_shot()
 
 func _next_shot() -> void:
@@ -158,6 +162,10 @@ func finish_intro() -> void:
 		return
 	_mode = ""
 	_bars(false)
+	# Erken geçilince gecikmeli belirme tween'leri yazıyı yeniden açmasın (sahip ekranında yarış boyunca kalıyordu)
+	for t in [_tw_title, _tw_skip]:
+		if t and t.is_valid():
+			t.kill()
 	var tw := create_tween().set_parallel()
 	tw.tween_property(_title_box, "modulate:a", 0.0, 0.3)
 	tw.tween_property(_skip, "modulate:a", 0.0, 0.3)

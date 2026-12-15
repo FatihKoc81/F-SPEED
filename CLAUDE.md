@@ -295,6 +295,12 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   edince araç geri gitsin"): pad layout R2 gas, L1 brake, L2 handbrake (trigger axis + Android button 15; B also handbrake), R1 nitro,
   Select/Back camera (was L1). `RaceCar`: at ≤1.5 m/s holding brake OR handbrake = reverse (~4.5 m/s², ≤50 km/s); handbrake below
   8 m/s brakes hard (22) so it comes to a stop first. `tools/reverse_test.gd` KEY=l1|l2 SECS=16 checks both. Not tested on a device.
+- 5.6.0 (owner 2026-12-15, screenshot without pad: no wheel/pedals, "direksiyon çok dandik"; the invisible gas still worked): cause =
+  saved KONTROL OYUN KOLU hid touch controls even with no pad. `touch_hidden()` = pad_active or (OYUN KOLU and a joypad connected);
+  a screen touch in OYUN KOLU switches to DİREKSİYON. Wheel: touch anywhere in the left 45 % (below 30 % height) and slide
+  left/right, 150 px (×h/1080) = full lock, anchor follows past the range, small dead zone; the wheel is only a gauge (120° lock)
+  with a drag guide. Cinematic: skipping early killed the delayed fade-in tweens (title + "GEÇ" stayed on screen). Validation checks
+  the drag steering. Not tested on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

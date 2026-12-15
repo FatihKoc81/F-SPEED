@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 50
-const VERSION_NAME := "5.5.0"
+const VERSION_CODE := 51
+const VERSION_NAME := "5.6.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -533,6 +533,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
 		# Ekrana dokununca dokunmatik kontroller geri gelir (kol yine çalışır)
 		_set_pad(false)
+		if control == CONTROL_PAD:
+			control = CONTROL_WHEEL
+			save_data()
 
 ## Bağlı tüm kollarda titreşim (zayıf/güçlü motor 0..1, süre sn)
 func rumble(weak: float, strong: float, duration: float) -> void:
@@ -700,7 +703,8 @@ func steer_scale() -> float:
 
 ## Dokunmatik kontroller gizli mi: OYUN KOLU seçiliyse ya da son girdi koldan geldiyse
 func touch_hidden() -> bool:
-	return control == CONTROL_PAD or pad_active
+	# 5.6.0 (sahip: "kol bağlı değil, hani gaz, direksiyon"): OYUN KOLU seçili kalsa da kol bağlı değilse ekran kontrolleri görünür
+	return pad_active or (control == CONTROL_PAD and Input.get_connected_joypads().size() > 0)
 
 ## Telefonun sağa/sola yatırılma açısı (radyan; sağ taraf aşağı = +). Godot yerçekimini ekran yönüne göre verir:
 ## x ekranın sağı, aşağıyı gösteren vektör. Yerçekimi sensörü yoksa ivmeölçer.

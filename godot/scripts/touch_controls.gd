@@ -21,10 +21,9 @@ var _hidden_for_pad := false
 var tilt := 0.0
 ## Gerçek direksiyon gibi çevirme (sahip 2026-11-29: "az çevirince çok dönüyor"): parmak simidin çevresinde döndükçe
 ## simit de aynı açıyla döner; tam kilit ±STEER_LOCK. Merkeze dokunulursa yatay sürükleme (geniş aralık).
-const STEER_LOCK := deg_to_rad(150.0)
+const STEER_LOCK := deg_to_rad(120.0)
+const STEER_DRAG := 150.0
 var _wheel_rot := 0.0
-var _wheel_last_angle := 0.0
-var _wheel_rotary := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -78,11 +77,9 @@ func _input(event: InputEvent) -> void:
 		var st := event as InputEventScreenTouch
 		var local := _to_local(st.position)
 		if st.pressed:
-			if GameState.control == GameState.CONTROL_WHEEL and local.distance_to(_wheel_center) < _wheel_radius * 1.35 and _wheel_touch < 0:
+			if GameState.control == GameState.CONTROL_WHEEL and _wheel_touch < 0 and _hit(local) == "" and _in_steer_zone(local):
 				_wheel_touch = st.index
 				_wheel_start = local
-				_wheel_rotary = local.distance_to(_wheel_center) > _wheel_radius * 0.4
-				_wheel_last_angle = (local - _wheel_center).angle()
 				_update_wheel(local)
 				get_viewport().set_input_as_handled()
 			else:
@@ -108,23 +105,25 @@ func _input(event: InputEvent) -> void:
 				_touch[sd.index] = id2
 			_refresh()
 
+## 5.6.0 (sahip: "direksiyon çok dandik"): ekranın sol yarısında herhangi bir yere dokunup parmağı sağa/sola kaydırmak
+## direksiyonu çevirir (dokunulan nokta merkez; STEER_DRAG piksel = tam kilit). Parmak aralığı aşarsa merkez onunla
+## kayar, böylece ters yöne çevirmek hemen tepki verir. Simit yalnız gösterge.
+func _in_steer_zone(p: Vector2) -> bool:
+	var s := _area()
+	return p.x < s.x * 0.45 and p.y > s.y * 0.3
+
 func _update_wheel(p: Vector2) -> void:
-	if _wheel_rotary:
-		var off := p - _wheel_center
-		if off.length() > _wheel_radius * 0.15:
-			var a := off.angle()
-			_wheel_rot = clampf(_wheel_rot + wrapf(a - _wheel_last_angle, -PI, PI), -STEER_LOCK, STEER_LOCK)
-			_wheel_last_angle = a
-		var v := _wheel_rot / STEER_LOCK
-		steer = 0.0 if absf(v) < 0.03 else v
-	else:
-		# Merkezden yatay sürükleme: simit yarıçapının 1,1 katı tam dönüş
-		var dx := (p.x - _wheel_center.x) / (_wheel_radius * 1.1)
-		var v2 := clampf(dx, -1.0, 1.0)
-		if absf(v2) < 0.06:
-			v2 = 0.0
-		steer = v2
-		_wheel_rot = steer * STEER_LOCK
+	var rng := STEER_DRAG * (_area().y / 1080.0)
+	var dx := p.x - _wheel_start.x
+	if dx > rng:
+		_wheel_start.x = p.x - rng
+	elif dx < -rng:
+		_wheel_start.x = p.x + rng
+	var v := clampf((p.x - _wheel_start.x) / rng, -1.0, 1.0)
+	# küçük ölü bölge, sonra doğrusal (ince düzeltmeler mümkün)
+	v = signf(v) * clampf((absf(v) - 0.04) / 0.96, 0.0, 1.0)
+	steer = v
+	_wheel_rot = steer * STEER_LOCK
 
 func release_all() -> void:
 	_touch.clear()
@@ -191,7 +190,7 @@ func _draw_wheel(u: float, font: Font) -> void:
 	draw_arc(c, r * 1.08, 0, TAU, 96, Color(1, 1, 1, 0.14), 2.0 * u, true)
 	var rot := _wheel_angle
 	# Dönüş miktarı yayı (merkezden sağa/sola)
-	var amt := clampf(rot / deg_to_rad(150.0), -1.0, 1.0)
+	var amt := clampf(rot / STEER_LOCK, -1.0, 1.0)
 	if absf(amt) > 0.02:
 		var a0 := -PI * 0.5
 		draw_arc(c, r * 1.08, minf(a0, a0 + amt * PI * 0.8), maxf(a0, a0 + amt * PI * 0.8), 48, Color(1.0, 0.45, 0.15, 0.95), 5.0 * u, true)
@@ -209,6 +208,19 @@ func _draw_wheel(u: float, font: Font) -> void:
 		draw_line(c + d * r * 0.22, c + d * r * 0.76, Color(1, 1, 1, 0.16), 1.5 * u, true)
 	draw_circle(c, r * 0.24, Color(0.05, 0.06, 0.08, 0.9))
 	draw_arc(c, r * 0.24, 0, TAU, 48, Color(1, 1, 1, 0.3), 2.0 * u, true)
+	if active:
+		# Sürükleme kılavuzu: dokunulan merkezden parmağa çubuk
+		var y0 := _wheel_start.y
+		var rng := STEER_DRAG * u
+		draw_line(Vector2(_wheel_start.x - rng, y0), Vector2(_wheel_start.x + rng, y0), Color(1, 1, 1, 0.18), 6.0 * u, true)
+		draw_line(Vector2(_wheel_start.x, y0), Vector2(_wheel_start.x + steer * rng, y0), Color(1.0, 0.45, 0.15, 0.9), 8.0 * u, true)
+		draw_circle(Vector2(_wheel_start.x + steer * rng, y0), 16.0 * u, Color(1.0, 0.45, 0.15, 0.9))
+	else:
+		var fs1 := int(20 * u)
+		var hint := "←  SOLDA PARMAĞINI KAYDIR  →"
+		var hs := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1)
+		if GameState.control == GameState.CONTROL_WHEEL:
+			draw_string(font, c + Vector2(-hs.x * 0.5, -r * 1.2), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1, Color(1, 1, 1, 0.4))
 	var t := "F"
 	var fs := int(r * 0.26)
 	var ts := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)

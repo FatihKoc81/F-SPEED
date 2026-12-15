@@ -118,7 +118,32 @@ func _run() -> void:
 	gst._input(touch_event)
 	if gst.touch_hidden():
 		failures.append("Ekrana dokununca direksiyon/gaz/fren/nitro/drift geri gelmedi")
-	print("TOUCH OK: kol ↔ ekran kontrolleri geçişi")
+	# 5.6.0: OYUN KOLU seçili ama kol bağlı/kullanılmıyor → ekran kontrolleri görünür; dokunmatik direksiyon sürüklemesi
+	gst.control = gst.CONTROL_PAD
+	gst.pad_active = false
+	if Input.get_connected_joypads().size() == 0 and gst.touch_hidden():
+		failures.append("Kol bağlı değilken ekran kontrolleri gizli")
+	gst.control = gst.CONTROL_WHEEL
+	var tc = race.hud.touch
+	var ar: Vector2 = tc._area()
+	var t0 := InputEventScreenTouch.new()
+	t0.index = 5
+	t0.pressed = true
+	t0.position = Vector2(ar.x * 0.2, ar.y * 0.8)
+	tc._input(t0)
+	var dr := InputEventScreenDrag.new()
+	dr.index = 5
+	dr.position = t0.position + Vector2(ar.y * 0.12, 0)
+	tc._input(dr)
+	var st_right: float = tc.steer
+	dr.position = t0.position + Vector2(-ar.y * 0.3, 0)
+	tc._input(dr)
+	var st_left: float = tc.steer
+	t0.pressed = false
+	tc._input(t0)
+	if st_right < 0.6 or st_left > -0.95 or tc.steer != 0.0:
+		failures.append("Dokunmatik direksiyon: sağ %.2f sol %.2f bırak %.2f" % [st_right, st_left, tc.steer])
+	print("TOUCH OK: kol ↔ ekran kontrolleri geçişi, kaydırmalı direksiyon sağ %.2f sol %.2f" % [st_right, st_left])
 	# Garaj: para, satın alma, parça, seçim; tüm araçlar kurulabilir
 	var old_money: int = gst.money
 	var old_car: String = gst.car_id
