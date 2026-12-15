@@ -604,7 +604,8 @@ func _physics_process(delta: float) -> void:
 		br = BRAKE_FORCE * brake_mult * in_brake
 	elif in_brake > 0.1:
 		# 4.4: durunca fren = geri vites + gaz (sahip: "fren aynı zamanda geri vitese takıp gaza basmak gibi")
-		ef = -mass * 3.6 / 2.0 * in_brake if forward_speed > -14.0 else 0.0
+		# 5.4.1: geri hareket daha belirgin (~4.5 m/s²), en fazla ~50 km/s
+		ef = -mass * 4.5 / 2.0 * maxf(in_brake, 0.6) if forward_speed > -14.0 else 0.0
 	if in_throttle > 0.05:
 		ef = power * in_throttle
 		if forward_speed < -1.0:

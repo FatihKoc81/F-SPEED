@@ -287,6 +287,10 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   tilted and slow, or off the road and stopped; after 2 s `reset_to_track()` (also for the player). Cars get real light geometry
   following the end surfaces (`CarBody.outline_x` / `end_point`, `CarVisual._end_strip`): full-width red LED bar across the tail
   (material `tail`, brighter on braking) over a gloss black panel, thin LED DRL strips on the headlights. Studio shots checked; not on a device.
+- 5.4.1 (owner 2026-12-15: "Fren aynı zamanda geri götürsün, kolda da L2 hem fren; araç durunca geri gitsin"): the logic already
+  existed (brake above 1.5 m/s, reverse below); `tools/reverse_test.gd` (MANUAL=1) confirms R2 → L2 axis stops then reverses to ~50 km/s.
+  Reverse stronger (~4.5 m/s²); brake/throttle also bound to joy buttons 15/16 (Godot Android's KEYCODE_BUTTON_L2/R2, pads that send
+  triggers as keys). Validation checks button 15 = brake. Not tested on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

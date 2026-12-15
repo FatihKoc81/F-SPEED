@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 48
-const VERSION_NAME := "5.4.0"
+const VERSION_CODE := 49
+const VERSION_NAME := "5.4.1"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -943,8 +943,10 @@ static func format_time(t: float) -> String:
 
 func _setup_input() -> void:
 	# 4.4 kol düzeni (sahip 2026-12-13): R2 gaz, L2 fren (durunca geri vites), R1 turbo, L1 kamera, A onay, B el freni
-	_bind("throttle", [KEY_W, KEY_UP], [], JOY_AXIS_TRIGGER_RIGHT)
-	_bind("brake", [KEY_S, KEY_DOWN], [], JOY_AXIS_TRIGGER_LEFT)
+	# 5.4.1 (sahip: "kolda da L2 hem fren hem geri"): bazı Android kollar L2/R2'yi eksen değil tuş olarak gönderir;
+	# Godot Android bunları 15 (L2) / 16 (R2) numaralı kol tuşu yapar → tetik ekseninin yanında onlar da bağlı
+	_bind("throttle", [KEY_W, KEY_UP], [16], JOY_AXIS_TRIGGER_RIGHT)
+	_bind("brake", [KEY_S, KEY_DOWN], [15], JOY_AXIS_TRIGGER_LEFT)
 	_bind("steer_left", [KEY_A, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT], -1, JOY_AXIS_LEFT_X, -1.0)
 	_bind("steer_right", [KEY_D, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT], -1, JOY_AXIS_LEFT_X, 1.0)
 	_bind("nitro", [KEY_SHIFT, KEY_N], [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_X], -1)

@@ -197,6 +197,12 @@ func _run() -> void:
 	lt.axis_value = 1.0
 	if not InputMap.event_is_action(lt, "brake"):
 		failures.append("Kol düzeni: L2 fren değil")
+	var l2b := InputEventJoypadButton.new()
+	l2b.device = 3
+	l2b.button_index = 15
+	l2b.pressed = true
+	if not InputMap.event_is_action(l2b, "brake"):
+		failures.append("Kol düzeni: L2 tuşu (Android 15) fren değil")
 	print("GAMEPAD OK: R2 gaz, L2 fren, R1 turbo, L1 kamera, A onay, analog direksiyon, Start duraklat/devam, menü odağı")
 	# SHIFT: manuel vites D-pad yukarı/aşağı
 	player.manual = true
