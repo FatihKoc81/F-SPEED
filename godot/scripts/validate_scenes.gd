@@ -129,7 +129,7 @@ func _run() -> void:
 	var t0 := InputEventScreenTouch.new()
 	t0.index = 5
 	t0.pressed = true
-	t0.position = Vector2(ar.x * 0.2, ar.y * 0.8)
+	t0.position = Vector2(ar.x * 0.38, ar.y * 0.5)
 	tc._input(t0)
 	var dr := InputEventScreenDrag.new()
 	dr.index = 5
@@ -141,9 +141,35 @@ func _run() -> void:
 	var st_left: float = tc.steer
 	t0.pressed = false
 	tc._input(t0)
+	# Simidin altından sağa itmek gerçek simit gibi SOLA çevirir; üstünden sağa = SAĞA
+	tc._layout()
+	var wc: Vector2 = tc._wheel_center
+	var wr: float = tc._wheel_radius
+	var tb := InputEventScreenTouch.new()
+	tb.index = 6
+	tb.pressed = true
+	tb.position = wc + Vector2(0, wr * 0.85)
+	tc._input(tb)
+	var db := InputEventScreenDrag.new()
+	db.index = 6
+	db.position = wc + Vector2(wr * 0.6, wr * 0.65)
+	tc._input(db)
+	var st_bottom: float = tc.steer
+	tb.pressed = false
+	tc._input(tb)
+	tb.pressed = true
+	tb.position = wc + Vector2(0, -wr * 0.85)
+	tc._input(tb)
+	db.position = wc + Vector2(wr * 0.6, -wr * 0.65)
+	tc._input(db)
+	var st_top: float = tc.steer
+	tb.pressed = false
+	tc._input(tb)
+	if st_bottom > -0.3 or st_top < 0.3:
+		failures.append("Simit dönüşü yanlış: alttan sağa %.2f, üstten sağa %.2f" % [st_bottom, st_top])
 	if st_right < 0.6 or st_left > -0.95 or tc.steer != 0.0:
 		failures.append("Dokunmatik direksiyon: sağ %.2f sol %.2f bırak %.2f" % [st_right, st_left, tc.steer])
-	print("TOUCH OK: kol ↔ ekran kontrolleri geçişi, kaydırmalı direksiyon sağ %.2f sol %.2f" % [st_right, st_left])
+	print("TOUCH OK: kol ↔ ekran kontrolleri geçişi, kaydırmalı direksiyon sağ %.2f sol %.2f, simit alt→sağ %.2f üst→sağ %.2f" % [st_right, st_left, st_bottom, st_top])
 	# Garaj: para, satın alma, parça, seçim; tüm araçlar kurulabilir
 	var old_money: int = gst.money
 	var old_car: String = gst.car_id

@@ -21,9 +21,11 @@ var _hidden_for_pad := false
 var tilt := 0.0
 ## Gerçek direksiyon gibi çevirme (sahip 2026-11-29: "az çevirince çok dönüyor"): parmak simidin çevresinde döndükçe
 ## simit de aynı açıyla döner; tam kilit ±STEER_LOCK. Merkeze dokunulursa yatay sürükleme (geniş aralık).
-const STEER_LOCK := deg_to_rad(120.0)
+const STEER_LOCK := deg_to_rad(110.0)
 const STEER_DRAG := 150.0
 var _wheel_rot := 0.0
+var _wheel_rotary := false
+var _wheel_last_angle := 0.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -80,6 +82,11 @@ func _input(event: InputEvent) -> void:
 			if GameState.control == GameState.CONTROL_WHEEL and _wheel_touch < 0 and _hit(local) == "" and _in_steer_zone(local):
 				_wheel_touch = st.index
 				_wheel_start = local
+				# 5.7.0 (sahip: "orta alt kısmından çevirince terse dönüyor"): simidin üstüne dokunulursa gerçek simit gibi
+				# parmağın açısıyla döner (alttan sağa itmek = sola); simit dışında/göbekte yatay kaydırma
+				var dc := local.distance_to(_wheel_center)
+				_wheel_rotary = dc > _wheel_radius * 0.3 and dc < _wheel_radius * 1.5
+				_wheel_last_angle = (local - _wheel_center).angle()
 				_update_wheel(local)
 				get_viewport().set_input_as_handled()
 			else:
@@ -113,6 +120,15 @@ func _in_steer_zone(p: Vector2) -> bool:
 	return p.x < s.x * 0.45 and p.y > s.y * 0.3
 
 func _update_wheel(p: Vector2) -> void:
+	if _wheel_rotary:
+		var off := p - _wheel_center
+		if off.length() > _wheel_radius * 0.2:
+			var a := off.angle()
+			_wheel_rot = clampf(_wheel_rot + wrapf(a - _wheel_last_angle, -PI, PI), -STEER_LOCK, STEER_LOCK)
+			_wheel_last_angle = a
+		var r := _wheel_rot / STEER_LOCK
+		steer = signf(r) * clampf((absf(r) - 0.03) / 0.97, 0.0, 1.0)
+		return
 	var rng := STEER_DRAG * (_area().y / 1080.0)
 	var dx := p.x - _wheel_start.x
 	if dx > rng:
@@ -212,12 +228,13 @@ func _draw_wheel(u: float, font: Font) -> void:
 		# Sürükleme kılavuzu: dokunulan merkezden parmağa çubuk
 		var y0 := _wheel_start.y
 		var rng := STEER_DRAG * u
-		draw_line(Vector2(_wheel_start.x - rng, y0), Vector2(_wheel_start.x + rng, y0), Color(1, 1, 1, 0.18), 6.0 * u, true)
-		draw_line(Vector2(_wheel_start.x, y0), Vector2(_wheel_start.x + steer * rng, y0), Color(1.0, 0.45, 0.15, 0.9), 8.0 * u, true)
-		draw_circle(Vector2(_wheel_start.x + steer * rng, y0), 16.0 * u, Color(1.0, 0.45, 0.15, 0.9))
+		if not _wheel_rotary:
+			draw_line(Vector2(_wheel_start.x - rng, y0), Vector2(_wheel_start.x + rng, y0), Color(1, 1, 1, 0.18), 6.0 * u, true)
+			draw_line(Vector2(_wheel_start.x, y0), Vector2(_wheel_start.x + steer * rng, y0), Color(1.0, 0.45, 0.15, 0.9), 8.0 * u, true)
+			draw_circle(Vector2(_wheel_start.x + steer * rng, y0), 16.0 * u, Color(1.0, 0.45, 0.15, 0.9))
 	else:
 		var fs1 := int(20 * u)
-		var hint := "←  SOLDA PARMAĞINI KAYDIR  →"
+		var hint := "SİMİDİ ÇEVİR  ya da  SOLDA KAYDIR"
 		var hs := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1)
 		if GameState.control == GameState.CONTROL_WHEEL:
 			draw_string(font, c + Vector2(-hs.x * 0.5, -r * 1.2), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1, Color(1, 1, 1, 0.4))

@@ -1767,6 +1767,10 @@ func _go_race(title: String) -> void:
 	var brand := _label("F-SPEED", 44, Color(1.0, 0.36, 0.14), 900, true)
 	brand.position = Vector2(1640, 60)
 	ld.add_child(brand)
+	# geniş ekranda ortala (sahip: "her şey sola kayık")
+	var ldx := maxf((get_viewport().get_visible_rect().size.x - 1920.0) * 0.5, 0.0)
+	for c in [stripe, lt, li, tip, lo, brand]:
+		c.position.x += ldx
 	await get_tree().process_frame
 	await get_tree().process_frame
 	get_tree().change_scene_to_file("res://scenes/Race.tscn")

@@ -52,10 +52,22 @@ var _tods: Array = []
 var _weathers: Array = []
 var _go: Button
 
+## 5.7.0 (sahip: "açılışta her şey sola kayık"): 1920 genişliğinde kurulan içerik geniş telefon ekranında ortalanır
+var _dx := 0.0
+func _center_children() -> void:
+	var w := get_viewport_rect().size.x
+	var dx := maxf((w - 1920.0) * 0.5, 0.0)
+	for c in get_children():
+		if c is Control:
+			(c as Control).position.x += dx - _dx
+	_dx = dx
+	queue_redraw()
+
 func setup(m: Node) -> void:
 	menu = m
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_center_children.call_deferred()
 	_title = menu._label("YARIŞ ORTAMI", 52, Color.WHITE, 900, true)
 	_title.position = Vector2(60, 40)
 	add_child(_title)
@@ -152,9 +164,9 @@ func _paint(arr: Array, sel: int) -> void:
 		b.add_theme_stylebox_override("pressed", fb)
 
 func _draw() -> void:
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(size.x / 1920.0, size.y / 1080.0))
-	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.012, 0.016, 0.03, 1.0))
-	for gx in range(0, 1920, 60):
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.012, 0.016, 0.03, 1.0))
+	draw_set_transform(Vector2(_dx, 0.0), 0.0, Vector2.ONE)
+	for gx in range(-int(_dx) / 60 * 60, int(size.x - _dx), 60):
 		draw_line(Vector2(gx, 0), Vector2(gx, 1080), Color(0.3, 0.5, 0.8, 0.04), 1.0)
 	draw_rect(Rect2(60, 140, 1800, 2), Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.5))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

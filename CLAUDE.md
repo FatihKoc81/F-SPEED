@@ -301,6 +301,11 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   left/right, 150 px (×h/1080) = full lock, anchor follows past the range, small dead zone; the wheel is only a gauge (120° lock)
   with a drag guide. Cinematic: skipping early killed the delayed fade-in tweens (title + "GEÇ" stayed on screen). Validation checks
   the drag steering. Not tested on a device.
+- 5.7.0 (owner 2026-12-15, 20:9 phone screenshots: "açılışta her şey sola kayık", "direksiyonun orta alt kısmından çevirince terse
+  dönüyor"): YARIŞ ORTAMI, KARİYER HARİTASI (`_center_children`, draw offset `_dx`; the map path used to be stretched while its nodes
+  were not) and the loading screen centre their 1920-wide content on wider screens. Wheel is hybrid: touching the rim (0.3-1.5 r)
+  turns it like a real wheel by finger angle (pushing the bottom right = left, 110° lock); elsewhere in the left zone horizontal drag.
+  Validation checks bottom→right = left, top→right = right. Not tested on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

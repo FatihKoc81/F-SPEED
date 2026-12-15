@@ -23,10 +23,22 @@ var _i_body: Label
 var _go: Button
 var _back: Button
 
+## 5.7.0 (sahip: "açılışta her şey sola kayık"): 1920 genişliğinde kurulan içerik geniş telefon ekranında ortalanır
+var _dx := 0.0
+func _center_children() -> void:
+	var w := get_viewport_rect().size.x
+	var dx := maxf((w - 1920.0) * 0.5, 0.0)
+	for c in get_children():
+		if c is Control:
+			(c as Control).position.x += dx - _dx
+	_dx = dx
+	queue_redraw()
+
 func setup(m: Node) -> void:
 	menu = m
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_center_children.call_deferred()
 	var n := GameState.CAREER.size()
 	for i in n:
 		var ev: Dictionary = GameState.CAREER[i]
@@ -195,8 +207,7 @@ func _press(i: int) -> void:
 func _draw() -> void:
 	# Koyu harita zemini: ince ızgara + kademe bantları
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.012, 0.016, 0.03, 0.99))
-	var sx := size.x / 1920.0
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(sx, size.y / 1080.0))
+	draw_set_transform(Vector2(_dx, 0.0), 0.0, Vector2.ONE)
 	for gx in range(0, 1360, 60):
 		draw_line(Vector2(gx, 140), Vector2(gx, 1000), Color(0.3, 0.5, 0.8, 0.05), 1.0)
 	for gy in range(140, 1000, 60):
