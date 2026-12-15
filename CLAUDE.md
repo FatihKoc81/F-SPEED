@@ -273,6 +273,15 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   track cards with the real layout drawn from `Track.LAYOUTS`, SAAT and HAVA tiles, saved to GameState; `_launch` starts the race.
   Race HUD board: POZİSYON label, rows with gap to the player in seconds, player row red. Road: noise-based wet patches; nitro
   flames blue; tail lights brighter. Validation `MENU SCREENS OK`. Cars stay procedural (no hand-made model files). Not on a device.
+- 5.3.0 (owner 2026-12-15: "Araçların 3D modellerini de yeniden yap"): `CarBody.build_mesh(rings, deck_n, part)` — hard creases
+  (shoulder and character-line columns doubled with separate smooth groups; windscreen base ring doubled), sharper nose/tail ends.
+  Cars with an interior (player car, garage/menu showroom via `style.interior`) build the body without the cabin (part 1) and the
+  cabin separately (part 2) with `shaders/car_paint_glass.gdshader` (same code as `car_paint.gdshader` through
+  `car_paint.gdshaderinc`, `GLASS_PASS`: glass transparent with Fresnel, pillars/roof opaque paint, double sided); `visual["glass"]`
+  gets wet/dents too. New `CarVisual.build_cabin` measures the interior from `CarBody`: floor, firewall, dash with screens, console,
+  bucket seats with bolsters (rear bench on 4-door/SUV), door cards, rear bulkhead + engine cover, steering wheel. Headlights:
+  chrome reflector bowl under smoked glass, thinner/dimmer LEDs; rear bumper honeycomb outlets. AI cars keep the opaque one-piece
+  body. Still procedural (no hand-made model files). Checked with studio/garage/race shots (xvfb); not on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

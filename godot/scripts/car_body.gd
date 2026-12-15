@@ -191,11 +191,12 @@ func top_full(z: float, x: float) -> Vector3:
 
 ## Uçlarda yuvarlatma çarpanları (plan genişliği, düşey)
 func _end(z: float) -> Vector3:
-	var lf := 0.28
-	var lr := 0.26
+	# 6.0: daha keskin uçlar (yumru burun yerine preslenmiş tampon köşesi)
+	var lf := 0.2
+	var lr := 0.2
 	if z > Z_F - lf:
 		var t := clampf((z - (Z_F - lf)) / lf, 0.0, 1.0)
-		var ep := 3.6 + box * 3.0
+		var ep := 4.4 + box * 3.0
 		return Vector3(pow(1.0 - pow(t, ep), 1.0 / ep), pow(1.0 - pow(t, 4.0 + box * 3.0), 1.0 / (4.0 + box * 3.0)), 0.36)
 	if z < Z_R + lr:
 		var t := clampf(((Z_R + lr) - z) / lr, 0.0, 1.0)
@@ -240,44 +241,83 @@ func section(z: float, deck_n: int) -> Array:
 	return [pts, flags, dist]
 
 ## Gövde ağı. Halkalar: uçlarda sıklaşan z dağılımı.
-func build_mesh(rings: int, deck_n: int) -> ArrayMesh:
+## 6.0: keskin çizgiler — omuz ve karakter çizgisi sütunları ile ön cam tabanı halkası çift köşeyle üretilir (her iki
+## yanın normali ayrı), böylece gövde "şişirilmiş" değil preslenmiş sac gibi ışık kırar. part: 0 tam gövde,
+## 1 kabin hariç (iç mekânlı araçta cam yerine ayrı kabin ağı), 2 yalnız kabin (camlı üst gövde).
+const CREASES := [5, 7]
+
+func build_mesh(rings: int, deck_n: int, part := 0) -> ArrayMesh:
 	var zs: Array[float] = []
 	for i in rings + 1:
 		var s := float(i) / rings
 		# uçlarda sık: cos dağılımı + doğrusal karışım
 		var c := 0.5 - 0.5 * cos(PI * s)
 		zs.append(lerpf(Z_F, Z_R, lerpf(s, c, 0.55)))
+	# ön cam tabanı: aynı z'de iki halka (kırık çizgi)
+	var dup_row := -1
+	for i in range(1, zs.size()):
+		if zs[i] < zb:
+			zs.insert(i, zb)
+			zs.insert(i, zb)
+			dup_row = i + 1
+			break
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cols := 0
+	var cab_rows: Array = []
+	var row_i := 0
 	for z in zs:
 		var sec := section(z, deck_n)
 		var pts: Array = sec[0]
 		var fl: Array = sec[1]
 		var ds: Array = sec[2]
-		# tam halka: sağ yarı + sol yarı (ayna, uçlar hariç)
+		# tam halka: sağ yarı + sol yarı (ayna, uçlar hariç); kırık sütunlar iki kez
 		var ring: Array[Vector3] = []
 		var rf: Array[float] = []
 		var rd: Array[float] = []
+		var idx: Array[int] = []
+		var sec_copy: Array[int] = []
 		for i in pts.size():
-			ring.append(Vector3(-pts[i].x, pts[i].y, z))
-			rf.append(fl[i])
-			rd.append(ds[i])
+			idx.append(i)
+			sec_copy.append(0)
+			if i in CREASES:
+				idx.append(i)
+				sec_copy.append(1)
 		for i in range(pts.size() - 2, 0, -1):
-			ring.append(Vector3(pts[i].x, pts[i].y, z))
+			if i in CREASES:
+				idx.append(-i)
+				sec_copy.append(0)
+			idx.append(-i)
+			sec_copy.append(1 if i in CREASES else 0)
+		var grp: Array[int] = []
+		for j in idx:
+			var i := absi(j)
+			var sx := -1.0 if (j > 0 or (j == 0)) else 1.0
+			ring.append(Vector3(sx * pts[i].x, pts[i].y, z))
 			rf.append(fl[i])
 			rd.append(ds[i])
+			grp.append(sec_copy[grp.size()] + (2 if row_i == dup_row else 0))
+		row_i += 1
 		cols = ring.size()
+		cab_rows.append(rf)
 		for i in cols:
 			st.set_color(Color(rf[i], 0, 0))
 			st.set_uv(Vector2(float(i) / cols, z))
 			st.set_uv2(Vector2(rd[i], 0.0))
+			st.set_smooth_group(grp[i])
 			st.add_vertex(ring[i])
 	var rows := zs.size()
 	for r in rows - 1:
+		if r + 1 == dup_row:
+			continue
 		for k in cols:
+			var k2 := (k + 1) % cols
+			if part != 0:
+				var all_cab: bool = cab_rows[r][k] > 0.5 and cab_rows[r][k2] > 0.5 and cab_rows[r + 1][k] > 0.5 and cab_rows[r + 1][k2] > 0.5
+				if all_cab != (part == 2):
+					continue
 			var a := r * cols + k
-			var b := r * cols + (k + 1) % cols
+			var b := r * cols + k2
 			var c := a + cols
 			var d := b + cols
 			st.add_index(a); st.add_index(c); st.add_index(b)

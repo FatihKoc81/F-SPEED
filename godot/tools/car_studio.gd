@@ -54,7 +54,7 @@ func _run() -> void:
 		holder.add_child(vis)
 		var body: Dictionary = car["body"]
 		var col: Color = gs.PAINTS[int(sid) % gs.PAINTS.size()]["color"]
-		CarVisual.build(vis, col, false, body, {"wing": body.get("wing", 0)})
+		CarVisual.build(vis, col, false, body, {"wing": body.get("wing", 0), "interior": true})
 		var W: float = body.get("W", 1.0)
 		var L: float = body.get("L", 1.0)
 		for spec in [[0.93, 1.38], [-0.93, 1.38], [0.95, -1.33], [-0.95, -1.33]]:

@@ -210,6 +210,8 @@ func _ready() -> void:
 	var rain := GameState.race_weather() == GameState.WEATHER_RAIN
 	if visual.get("paint") is ShaderMaterial:
 		visual["paint"].set_shader_parameter("wet", 1.0 if rain else 0.0)
+		if visual.get("glass") is ShaderMaterial:
+			visual["glass"].set_shader_parameter("wet", 1.0 if rain else 0.0)
 	if GameState.quality >= 1 and not GameState.low_gpu:
 		FX.add_car_lights(self, vis, 1.0 if rain else 0.3, true)
 	if role == "police":
@@ -435,10 +437,14 @@ func _add_dent(world_pos: Vector3, strength: float) -> void:
 			d.a = minf(d.a + strength * 0.5, 1.0)
 			_dents[i] = d
 			paint.set_shader_parameter("dents", _dents)
+			if visual.get("glass") is ShaderMaterial:
+				visual["glass"].set_shader_parameter("dents", _dents)
 			return
 	_dents[_dent_next] = Color(lp.x, lp.y, lp.z, strength)
 	_dent_next = (_dent_next + 1) % _dents.size()
 	paint.set_shader_parameter("dents", _dents)
+	if visual.get("glass") is ShaderMaterial:
+		visual["glass"].set_shader_parameter("dents", _dents)
 
 func gear_name() -> String:
 	if forward_speed < -0.5 and (not manual or in_brake > 0.1):

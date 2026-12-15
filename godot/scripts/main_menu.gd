@@ -360,7 +360,9 @@ func _rebuild_car() -> void:
 	var wr := CarCatalog.wheel_r(car["body"])
 	body_node.position.y = wr - 0.29
 	vis.add_child(body_node)
-	var d := CarVisual.build(body_node, style["paint"], false, car["body"], style)
+	var st2: Dictionary = style.duplicate()
+	st2["interior"] = true
+	var d := CarVisual.build(body_node, style["paint"], false, car["body"], st2)
 	_car_paint = d["paint"]
 	var L: float = car["body"]["L"]
 	var W: float = car["body"]["W"]
