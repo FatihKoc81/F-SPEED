@@ -282,6 +282,11 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   bucket seats with bolsters (rear bench on 4-door/SUV), door cards, rear bulkhead + engine cover, steering wheel. Headlights:
   chrome reflector bowl under smoked glass, thinner/dimmer LEDs; rear bumper honeycomb outlets. AI cars keep the opaque one-piece
   body. Still procedural (no hand-made model files). Checked with studio/garage/race shots (xvfb); not on a device.
+- 5.4.0 (owner 2026-12-15, screenshot: car stuck outside the barrier at 1 km/s: "Yola geri dönemiyorsa yolda yeniden belirsin",
+  "araçlar hala çirkin"): `RaceCar._recover` counts `_lost_time` while the car is behind the wall line (lat > WALL_OFFSET+0.3),
+  tilted and slow, or off the road and stopped; after 2 s `reset_to_track()` (also for the player). Cars get real light geometry
+  following the end surfaces (`CarBody.outline_x` / `end_point`, `CarVisual._end_strip`): full-width red LED bar across the tail
+  (material `tail`, brighter on braking) over a gloss black panel, thin LED DRL strips on the headlights. Studio shots checked; not on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

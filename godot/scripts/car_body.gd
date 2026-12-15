@@ -324,3 +324,30 @@ func build_mesh(rings: int, deck_n: int, part := 0) -> ArrayMesh:
 			st.add_index(b); st.add_index(c); st.add_index(d)
 	st.generate_normals()
 	return st.commit()
+
+## 6.0: kesitin (sağ yarı) y yüksekliğindeki en dış x'i; kesit o yüksekliğe ulaşmıyorsa -1
+func outline_x(z: float, y: float) -> float:
+	var pts: Array = section(z, 10)[0]
+	var best := -1.0
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		if (a.y - y) * (b.y - y) <= 0.0 and absf(b.y - a.y) > 1e-5:
+			best = maxf(best, lerpf(a.x, b.x, (y - a.y) / (b.y - a.y)))
+	return best
+
+## 6.0: ön (front) ya da arka uç yüzeyinde (x, y) noktası: uçtan içeri doğru kesit o x'e ilk ulaştığı z (ikili arama)
+func end_point(x: float, y: float, front: bool) -> Vector3:
+	var tip := Z_F if front else Z_R
+	var inner := tip - 0.7 if front else tip + 0.7
+	if outline_x(inner, y) < x:
+		return Vector3(x, y, inner)
+	var lo := tip
+	var hi := inner
+	for k in 18:
+		var m := (lo + hi) * 0.5
+		if outline_x(m, y) >= x:
+			hi = m
+		else:
+			lo = m
+	return Vector3(x, y, hi)

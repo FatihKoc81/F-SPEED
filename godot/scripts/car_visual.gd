@@ -298,6 +298,43 @@ static func _loft(sections: Array, seg: int, expo: float, top_only: bool) -> Arr
 	st.generate_normals()
 	return st.commit()
 
+const Z_TAIL_SAMPLE := -1.95
+
+## 6.0: uç yüzeyini izleyen şerit (x0..x1, y0..y1), dışa doğru `out` kadar taşar
+static func _end_strip(root: Node3D, cb: CarBody, x0: float, x1: float, y0: float, y1: float, front: bool, mat: Material, out: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 24
+	var dir := 1.0 if front else -1.0
+	for i in n + 1:
+		var x := lerpf(x0, x1, float(i) / n)
+		for y: float in [y0, y1]:
+			var p := cb.end_point(absf(x), y, front)
+			var q := cb.end_point(absf(x) + 0.02, y, front)
+			# yüzey normali (plan görünüşünde): uç yüzeyine dik
+			var tng := Vector2(q.x - p.x, q.z - p.z).normalized()
+			var nrm := Vector2(tng.y, -tng.x) * (-dir)
+			if nrm.y * dir < 0.0:
+				nrm = -nrm
+			var sx := signf(x) if absf(x) > 1e-4 else 1.0
+			st.add_vertex(Vector3(sx * (p.x + nrm.x * out), y, p.z + nrm.y * out))
+	for i in n:
+		var a := i * 2
+		if front:
+			st.add_index(a); st.add_index(a + 1); st.add_index(a + 2)
+			st.add_index(a + 1); st.add_index(a + 3); st.add_index(a + 2)
+		else:
+			st.add_index(a); st.add_index(a + 2); st.add_index(a + 1)
+			st.add_index(a + 1); st.add_index(a + 2); st.add_index(a + 3)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	if mat is StandardMaterial3D:
+		(mat as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+
 static func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot := Vector3.ZERO, shadow := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -430,6 +467,26 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		cab_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		root.add_child(cab_mi)
 
+	# 6.0: uçlarda gerçek ışık geometrisi (yüzeyi saran, hafif taşan şeritler): arka tam genişlik LED stop çubuğu,
+	# altında parlak siyah panel; önde farın üst kenarında ince LED gündüz ışığı. Stop malzemesi "tail": frende parlar.
+	var tail_mat := _glow(Color(1.0, 0.04, 0.03), 2.4)
+	var ty: float = cb.top_at(-2.12, 0.5).x - 0.05
+	var rhw := cb.outline_x(Z_TAIL_SAMPLE, ty)
+	if rhw > 0.3:
+		_end_strip(root, cb, -rhw * 0.97, rhw * 0.97, ty - 0.012, ty + 0.012, false, tail_mat, 0.012)
+		var gloss := StandardMaterial3D.new()
+		gloss.albedo_color = Color(0.01, 0.01, 0.012)
+		gloss.metallic = 0.6
+		gloss.roughness = 0.08
+		_end_strip(root, cb, -rhw * 0.7, rhw * 0.7, ty - 0.085, ty - 0.02, false, gloss, 0.006)
+	var drl := _glow(Color(0.85, 0.93, 1.0), 3.2)
+	var hy1: float = hy - 0.012
+	for sd: float in [-1.0, 1.0]:
+		var fx := cb.outline_x(CarBody.Z_F - 0.35, hy1)
+		if fx > 0.4:
+			var a := fx * 0.5
+			var b := fx * 0.93
+			_end_strip(root, cb, sd * a if sd > 0 else -b, sd * b if sd > 0 else -a, hy1 - 0.007, hy1 + 0.007, true, drl, 0.01)
 	# Aynalar: ön cam tabanının hemen arkasında, kapı omzunda ayak + damla gövde
 	for sx: float in [-1.0, 1.0]:
 		var mz: float = cb.zb - 0.16
@@ -629,7 +686,7 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	var ex_scaled: Array[Vector3] = []
 	for e in exhausts:
 		ex_scaled.append(e * sc)
-	return {"paint": paint, "glass": glass_mat, "tail": null, "exhausts": ex_scaled, "lights": lights, "steering_wheel": interior.get("wheel")}
+	return {"paint": paint, "glass": glass_mat, "tail": tail_mat, "exhausts": ex_scaled, "lights": lights, "steering_wheel": interior.get("wheel")}
 
 ## 6.0: iç mekân yeni gövdeden (CarBody) ölçülür: taban, torpido (cam tabanına oturur), gösterge ve orta ekran,
 ## orta konsol, kenar destekli iki kova koltuk (4 kapılıda arka kanepe), kapı panelleri, arka bölme, tavan döşemesi,

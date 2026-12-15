@@ -95,6 +95,7 @@ var is_finished := false
 var wrong_way_time := 0.0
 var _upside_time := 0.0
 var _stuck_time := 0.0
+var _lost_time := 0.0
 var _ai_lane_target := 0.0
 var _ai_avoid := 0.0
 
@@ -787,6 +788,7 @@ func reset_to_track() -> void:
 	steer_angle = 0.0
 	_upside_time = 0.0
 	_stuck_time = 0.0
+	_lost_time = 0.0
 
 func _recover(delta: float) -> void:
 	if global_transform.basis.y.dot(Vector3.UP) < 0.35:
@@ -797,8 +799,17 @@ func _recover(delta: float) -> void:
 		_stuck_time += delta
 	else:
 		_stuck_time = 0.0
-	var off_track := absf(track.lateral_offset(global_position, track_idx)) > Track.WALL_OFFSET + 3.0
-	if _upside_time > 1.4 or _stuck_time > (2.5 if is_ai else 4.0) or off_track or global_position.y < -5.0:
+	var lat := absf(track.lateral_offset(global_position, track_idx))
+	var off_track := lat > Track.WALL_OFFSET + 3.0
+	# 6.0 (sahip: "yola geri dönemiyorsa yolda yeniden belirsin"): bariyerin dışında, yan yatmış ya da yol dışında
+	# hareketsiz kalan araç kısa sürede yola geri konur (gaz basılmasa da)
+	var tilted := global_transform.basis.y.dot(Vector3.UP) < 0.8
+	var bad := (lat > Track.WALL_OFFSET + 0.3) or (tilted and speed < 4.0) or (lat > Track.ROAD_WIDTH * 0.5 + 1.0 and speed < 2.0)
+	if bad and not frozen and not is_finished:
+		_lost_time += delta
+	else:
+		_lost_time = 0.0
+	if _upside_time > 1.4 or _stuck_time > (2.5 if is_ai else 4.0) or off_track or global_position.y < -5.0 or _lost_time > 2.0:
 		reset_to_track()
 
 # ---------------------------------------------------------------- yapay zekâ
