@@ -316,6 +316,13 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   `"model": "<id>"`; `CarVisual.build()` uses `build_model()` when the GLB exists (old procedural body stays as fallback).
   Wheels are still `build_wheel()`. Thumbnails regenerated. Mobile-renderer screenshots under lavapipe segfault in
   `menu_shot.gd` also on 5.7.0 (environment issue). Not tested on a device.
+- 6.1.0 / versionCode 58 (coordinator relay: "sürüş hissini, hızlanmayı ve drifti gerçekçi yap"): sustained drift
+  (`drift_hold`): DRİFT + steer above ~40 km/h starts it; after releasing DRİFT it lasts while throttle is held; front wheels
+  counter-steer automatically, player steer sets the angle (~13-35°), velocity is bent toward the nose so the car slides
+  round the corner, yaw rate capped by speed (no spin), speed partly kept. Handbrake steering angle now shrinks with speed
+  (at 120 km/h DRİFT used to spin the car at once). Visual body weight transfer (`_update_body_motion`: nose lifts under
+  throttle, dives under braking, rolls out in corners; wheels stay). Tool `tools/drift_test.gd` (FOLLOW=1 emulates a
+  driver). Normal driving without DRİFT unchanged. Not tested on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.
