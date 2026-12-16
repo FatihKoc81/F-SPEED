@@ -24,14 +24,8 @@ func _draw() -> void:
 	var vmax := 320.0 if car.nitro_top * 3.6 < 400.0 else 520.0
 	var f := clampf(kmh / vmax, 0.0, 1.0)
 	var col := Color(1.0, 0.34, 0.12).lerp(Color(1.0, 0.1, 0.25), clampf((kmh - vmax * 0.69) / (vmax * 0.25), 0.0, 1.0))
-	# Modern iğneli + dijital hibrit
-	var needle_a := lerpf(a0, a1, f)
-	var needle_dir := Vector2(cos(needle_a), sin(needle_a))
-	draw_line(c, c + needle_dir * (r * 0.82), col, 5.0, true)
-	draw_circle(c, 8, Color(0.08, 0.08, 0.1))
-	draw_circle(c, 5, col.lightened(0.3))
-	# İç disk
-	draw_circle(c, r * 0.55, Color(0.015, 0.02, 0.04, 0.85))
+	if f > 0.002:
+		draw_arc(c, r, a0, lerpf(a0, a1, f), 96, col, 16, true)
 	# Tik işaretleri
 	for k in 17:
 		var t := float(k) / 16.0

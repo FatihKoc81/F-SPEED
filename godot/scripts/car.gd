@@ -224,18 +224,18 @@ func _build_fx() -> void:
 	for p in exhausts:
 		var f := CPUParticles3D.new()
 		f.emitting = false
-		f.amount = 28
-		f.lifetime = 0.22
+		f.amount = 18
+		f.lifetime = 0.16
 		f.local_coords = false
 		f.direction = Vector3(0, 0, -1)
-		f.spread = 8.0
-		f.initial_velocity_min = 12.0
-		f.initial_velocity_max = 18.0
+		f.spread = 6.0
+		f.initial_velocity_min = 9.0
+		f.initial_velocity_max = 13.0
 		f.gravity = Vector3.ZERO
-		f.scale_amount_min = 0.6
-		f.scale_amount_max = 1.2
+		f.scale_amount_min = 0.5
+		f.scale_amount_max = 0.9
 		var qm := QuadMesh.new()
-		qm.size = Vector2(0.42, 0.42)
+		qm.size = Vector2(0.3, 0.3)
 		var fm := StandardMaterial3D.new()
 		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		fm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
@@ -709,12 +709,7 @@ func _update_audio_state(delta: float) -> void:
 		target_rpm = 900.0 + in_throttle * 5600.0
 	rpm = lerpf(rpm, target_rpm, clampf(delta * 9.0, 0.0, 1.0))
 	for fl in flames:
-		var flame_on := nitro_active or (in_throttle > 0.75 and speed > 8.0 and not frozen)
-		# amount değişince Godot tüm parçacıkları sıfırlar; yalnız değer değiştiğinde ata
-		var want := 36 if nitro_active else 14
-		if flame_on and fl.amount != want:
-			fl.amount = want
-		fl.emitting = flame_on
+		fl.emitting = nitro_active
 	var smoking := drifting or (in_brake > 0.5 and forward_speed > 20.0 and false)
 	for sm in smoke:
 		sm.emitting = smoking and _grounded()

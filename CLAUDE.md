@@ -306,10 +306,8 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   were not) and the loading screen centre their 1920-wide content on wider screens. Wheel is hybrid: touching the rim (0.3-1.5 r)
   turns it like a real wheel by finger angle (pushing the bottom right = left, 110° lock); elsewhere in the left zone horizontal drag.
   Validation checks bottom→right = left, top→right = right. Not tested on a device.
-- 5.8.0 (owner 2026-12-16, own zip "F-SPEED-5.8.0-improved"): richer engine audio (3rd/5th harmonics, load factor), needle + dark
-  inner disk speedometer (arc fill removed), bigger exhaust flames also at >75 % throttle above 8 m/s, nitro denser.
-- 5.8.1: the zip set `CPUParticles3D.amount` every physics frame (Godot resets all particles and reallocates on each set): flames
-  never showed and validation took >6x longer. Amount is now set only when it changes.
+- 2026-12-16 (owner: "değişmedi, iptal et, 8 saat önceki haline getir"): 5.7.1 (boot splash), 5.8.0 and 5.8.1 reverted; game = 5.7.0
+  content, published as versionCode 56 (name stays "5.7.0") so phones on 53-55 accept it as an update.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.
