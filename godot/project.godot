@@ -8,7 +8,10 @@ config/icon="res://assets/fspeed_icon.png"
 run/main_scene="res://scenes/MainMenu.tscn"
 run/max_fps=60
 boot_splash/bg_color=Color(0.027, 0.039, 0.07, 1)
-boot_splash/show_image=false
+boot_splash/show_image=true
+boot_splash/image="res://assets/boot_splash.png"
+boot_splash/fullsize=false
+boot_splash/use_filter=true
 config/features=PackedStringArray("4.3", "Mobile")
 
 [autoload]

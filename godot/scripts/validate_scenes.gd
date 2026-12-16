@@ -534,6 +534,9 @@ func _run() -> void:
 	if gs.daily.size() != 3 or ids.size() != 3:
 		failures.append("Günlük görevler: 3 farklı görev üretilmedi")
 	gs.daily[0] = {"id": "km", "goal": 5, "base": gs.total_km, "done": false}
+	# Bugünün diğer görevleri (tarihe bağlı; ör. ikinci bir km görevi) sonucu bozmasın
+	gs.daily[1]["done"] = true
+	gs.daily[2]["done"] = true
 	var m0: int = gs.money
 	gs.total_km += 2.5
 	if absf(gs.daily_progress(gs.daily[0]) - 0.5) > 0.01:
