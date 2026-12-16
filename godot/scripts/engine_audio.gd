@@ -53,12 +53,18 @@ func _process(_delta: float) -> void:
 		var saw := _phase * 2.0 - 1.0
 		var pulse := 1.0 if _phase < 0.3 else -0.4
 		var sub := sin(_phase2 * TAU)
-		var raw := saw * 0.45 + pulse * 0.25 * thr * (0.5 + growl) + sub * (0.25 + growl * 0.5)
+		var raw := saw * 0.35 + pulse * 0.22 * thr * (0.45 + growl) + sub * (0.28 + growl * 0.55)
+		# Ek harmonikler: yük altında daha zengin, "racing" karakteri
+		var harm3 := sin(_phase * TAU * 3.0) * 0.18 * thr
+		var harm5 := sin(_phase * TAU * 5.0) * 0.08 * thr * (0.3 + growl)
+		raw += harm3 + harm5
 		if cyl >= 12:
-			raw = saw * 0.3 + sin(_phase * TAU * 2.0) * 0.35 + sub * (0.2 + growl * 0.3) + pulse * 0.12 * thr
+			raw = saw * 0.25 + sin(_phase * TAU * 2.0) * 0.32 + sub * (0.22 + growl * 0.35) + pulse * 0.1 * thr + harm3 * 0.6
 		if electric:
-			raw = sin(_phase * TAU) * 0.55 + sin(_phase * TAU * 3.0) * 0.18 + sub * 0.15
-		_lp += (raw - _lp) * clampf(0.12 + thr * 0.35, 0.0, 1.0)
+			raw = sin(_phase * TAU) * 0.5 + sin(_phase * TAU * 2.5) * 0.15 + sin(_phase * TAU * 4.0) * 0.08 + sub * 0.12
+		# Yük (throttle) artınca daha "boğuk" ve güçlü, rölantide daha temiz
+		var load_factor := 0.65 + thr * 0.55
+		_lp += (raw * load_factor - _lp) * clampf(0.1 + thr * 0.4, 0.0, 1.0)
 		var n := randf() * 2.0 - 1.0
 		_noise_lp += (n - _noise_lp) * 0.08
 		var s := _lp * amp * (0.6 if electric else 1.0) + _noise_lp * (0.02 if electric else (0.06 + thr * 0.08) * (0.4 + rpm / 9000.0))

@@ -13,6 +13,12 @@ F-SPEED, Godot 4.3 ile geliştirilen yerel 3D gece sokak yarışı oyunudur. **Y
 - Yarış: 2,3 km kapalı şehir pisti, AI rakipler, nitro, drift, trafik/polis modları, garaj ve araç geliştirmeleri.
 - Grafik: cihaz performansına göre DÜŞÜK–MAKSİMUM kalite seçenekleri.
 
+## 5.8.0 Geliştirmeleri
+- Motor sesi zenginleştirildi (ek harmonikler, yük tepkisi).
+- Hız göstergesi modern iğneli + dijital hibrit tasarım.
+- Egzoz alevleri güçlendirildi; yüksek gazda da hafif alev, nitroda daha yoğun.
+- Sürüm kodu 54.
+
 ## Android APK
 
 GitHub Actions, `godot/` içindeki değişiklikler `main` dalına gönderildiğinde Android APK'sını derler ve başarılı olursa `godot-android-latest` sürümüne yükler. Dosya: `F-SPEED-Android.apk`.
