@@ -348,6 +348,198 @@ static func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot
 	parent.add_child(mi)
 	return mi
 
+## 6.0: Blender'da üretilen 3B model (tools/make_cars.py → assets/cars/<id>.glb). Yoksa eski kod gövdesi kullanılır.
+static func model_path(body: Dictionary) -> String:
+	var id := String(body.get("model", ""))
+	if id == "":
+		return ""
+	var p := "res://assets/cars/%s.glb" % id
+	return p if ResourceLoader.exists(p) else ""
+
+static var _model_cache := {}
+static var _mat_cache := {}
+
+static func _std(c: Color, metal: float, rough: float, coat := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.metallic = metal
+	m.roughness = rough
+	if coat > 0.0:
+		m.clearcoat_enabled = true
+		m.clearcoat = coat
+		m.clearcoat_roughness = 0.03
+	return m
+
+## Modelin paylaşılan (renksiz) malzemeleri: her araçta aynı nesne, çizim çağrıları birleşebilir
+static func _shared_mat(name: String) -> Material:
+	if _mat_cache.has(name):
+		return _mat_cache[name]
+	var m: Material
+	match name:
+		"black":
+			m = _std(Color(0.012, 0.012, 0.014), 0.3, 0.12, 1.0)
+		"carbon":
+			m = _std(Color(0.035, 0.037, 0.042), 0.5, 0.28, 0.8)
+		"mesh":
+			var mm := _std(Color(0.008, 0.008, 0.009), 0.0, 0.7)
+			m = mm
+		"chrome":
+			m = _std(Color(0.86, 0.87, 0.9), 1.0, 0.08)
+		"housing":
+			m = _std(Color(0.03, 0.032, 0.038), 0.9, 0.08, 1.0)
+		"led":
+			m = _glow(Color(1.0, 0.98, 0.95), 5.0)
+		"drl":
+			m = _glow(Color(0.82, 0.92, 1.0), 6.0)
+		"lens":
+			m = _std(Color(0.22, 0.008, 0.01), 0.4, 0.06, 1.0)
+		"liner", "under":
+			m = _std(Color(0.012, 0.012, 0.014), 0.0, 0.95)
+		"interior":
+			m = _std(Color(0.035, 0.035, 0.04), 0.0, 0.7)
+		"seat":
+			m = _std(Color(0.06, 0.055, 0.055), 0.0, 0.85)
+		"accent":
+			m = _std(Color(0.6, 0.08, 0.05), 0.0, 0.6)
+		"screen":
+			m = _glow(Color(0.12, 0.3, 0.5), 1.2)
+		_:
+			m = _std(Color(0.1, 0.1, 0.1), 0.0, 0.6)
+	_mat_cache[name] = m
+	return m
+
+static func _glass_mat(see_through: bool) -> StandardMaterial3D:
+	var key := "glass_t" if see_through else "glass_o"
+	if _mat_cache.has(key):
+		return _mat_cache[key]
+	var m := _std(Color(0.015, 0.02, 0.026), 0.0, 0.03, 1.0)
+	m.metallic_specular = 0.9
+	if see_through:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color.a = 0.74
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat_cache[key] = m
+	return m
+
+static func build_model(root: Node3D, path: String, color: Color, with_lights: bool, body: Dictionary, style: Dictionary) -> Dictionary:
+	if not _model_cache.has(path):
+		_model_cache[path] = load(path)
+	var scene: Node3D = (_model_cache[path] as PackedScene).instantiate()
+	root.add_child(scene)
+	var paint := paint_material(color)
+	var with_int: bool = with_lights or bool(style.get("interior", false))
+	var lod: bool = style.get("lod", false)
+	var wing: int = int(style.get("wing", body.get("wing", 1)))
+	var tail_mat := _glow(Color(1.0, 0.03, 0.025), 2.4)
+	var glass := _glass_mat(with_int)
+	var aabb := AABB()
+	var exhausts: Array[Vector3] = []
+	var eye := Vector3.ZERO
+	var sw_pos := Vector3.ZERO
+	var sw_mesh: MeshInstance3D = null
+	for n in scene.find_children("*", "", true, false):
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			var nm := String(mi.name)
+			if nm.begins_with("Wing"):
+				mi.visible = (nm == "Wing1" and wing == 1) or (nm == "Wing2" and wing == 2)
+			if nm == "Interior" and not with_int:
+				mi.queue_free()
+				continue
+			if nm == "SteeringWheel":
+				if not with_int:
+					mi.queue_free()
+					continue
+				sw_mesh = mi
+			for i in mi.mesh.get_surface_count():
+				var sm := mi.mesh.surface_get_material(i)
+				var mn := String(sm.resource_name) if sm else ""
+				var m: Material
+				match mn:
+					"paint":
+						m = paint
+					"glass":
+						m = glass
+					"tail":
+						m = tail_mat
+					_:
+						m = _shared_mat(mn)
+				mi.set_surface_override_material(i, m)
+			if nm == "Body":
+				aabb = mi.mesh.get_aabb()
+				if lod:
+					mi.lod_bias = 0.6
+			elif lod and nm != "Body":
+				mi.visibility_range_end = LOD_FAR
+				mi.visibility_range_end_margin = 4.0
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if nm == "Body" or nm.begins_with("Wing") \
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif n is Node3D:
+			var nm2 := String(n.name)
+			if nm2.begins_with("EX_"):
+				exhausts.append((n as Node3D).position)
+			elif nm2 == "Eye":
+				eye = (n as Node3D).position
+			elif nm2 == "SteeringPivot":
+				sw_pos = (n as Node3D).position
+	paint.set_shader_parameter("body_box", Vector4(aabb.size.x * 0.5, aabb.position.y + 0.05, aabb.end.y, aabb.end.z))
+	paint.set_shader_parameter("livery", int(style.get("livery", 0)))
+	paint.set_shader_parameter("livery_color", style.get("lcolor", Color.WHITE))
+	paint.set_shader_parameter("detailed", false)
+	var steering: Node3D = null
+	if sw_mesh:
+		var tilt := Node3D.new()
+		tilt.position = sw_pos
+		tilt.rotation = Vector3(-1.1, 0, 0)
+		scene.add_child(tilt)
+		steering = Node3D.new()
+		tilt.add_child(steering)
+		sw_mesh.get_parent().remove_child(sw_mesh)
+		steering.add_child(sw_mesh)
+		sw_mesh.transform = Transform3D.IDENTITY
+	var neon: Color = style.get("neon", Color(0, 0, 0, 0))
+	if neon.a > 0.0:
+		var nm3 := _glow(neon, 5.0)
+		for sx: float in [-1.0, 1.0]:
+			_box(root, Vector3(0.04, 0.03, 3.4), Vector3(sx * 0.82, 0.1, 0.0), nm3, Vector3.ZERO, false)
+		var nl := OmniLight3D.new()
+		nl.light_color = neon
+		nl.light_energy = 2.6
+		nl.omni_range = 4.5
+		nl.position = Vector3(0, 0.05, 0)
+		nl.shadow_enabled = false
+		root.add_child(nl)
+	var lights := {}
+	if with_lights:
+		for sx: float in [-0.6, 0.6]:
+			var sl := SpotLight3D.new()
+			sl.light_color = Color(0.9, 0.95, 1.0)
+			sl.light_energy = 9.0
+			sl.spot_range = 60.0
+			sl.spot_angle = 26.0
+			sl.spot_attenuation = 0.8
+			sl.shadow_enabled = _q() >= 2
+			sl.position = Vector3(sx, 0.5, aabb.end.z - 0.05)
+			sl.rotation = Vector3(deg_to_rad(-4), PI, 0)
+			root.add_child(sl)
+		var under := OmniLight3D.new()
+		under.light_color = color.lightened(0.3)
+		under.light_energy = 1.4
+		under.omni_range = 4.0
+		under.position = Vector3(0, 0.08, 0)
+		under.shadow_enabled = false
+		root.add_child(under)
+		var rear := OmniLight3D.new()
+		rear.light_color = Color(1, 0.05, 0.05)
+		rear.light_energy = 0.0
+		rear.omni_range = 5.0
+		rear.position = Vector3(0, 0.6, aabb.position.z - 0.3)
+		root.add_child(rear)
+		lights["rear"] = rear
+	root.scale = Vector3.ONE
+	return {"paint": paint, "glass": glass, "tail": tail_mat, "exhausts": exhausts, "lights": lights, "steering_wheel": steering,
+		"eye": eye, "model": true}
+
 static func _glow(color: Color, energy: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
@@ -391,6 +583,9 @@ static func cabin_sections(body: Dictionary) -> Array:
 ## 4.3: gövde tek parça CarBody ağı; camlar/farlar/stoplar/girişler boya gölgelendiricisinde yüzeye çizilir.
 ## Kök düğüm L/W/H ile ölçeklenir; tekerlekler ayrı (VehicleWheel3D) olduğu için etkilenmez.
 static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionary = {}, style: Dictionary = {}) -> Dictionary:
+	var mp := model_path(body)
+	if mp != "":
+		return build_model(root, mp, color, with_lights, body, style)
 	var paint := paint_material(color)
 	var plain := paint_plain(color)
 	var cb := CarBody.new(body)

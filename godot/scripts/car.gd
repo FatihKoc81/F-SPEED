@@ -823,6 +823,8 @@ var ai_neighbors: Array = []
 
 ## Araç içi kamera: sürücü göz hizası (yerel koordinat, gövde ölçeğine göre)
 func cockpit_eye() -> Vector3:
+	if visual.has("eye") and visual["eye"] != Vector3.ZERO:
+		return visual["eye"] - Vector3(0, CarVisual.VISUAL_DROP, 0)
 	var body: Dictionary = car_spec.get("body", {})
 	var cab: float = body.get("cab", 0.0)
 	var top: float = CarVisual._section_at(CarVisual.cabin_sections(body), -0.4 + cab)[2]
