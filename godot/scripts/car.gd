@@ -710,11 +710,11 @@ func _update_audio_state(delta: float) -> void:
 	rpm = lerpf(rpm, target_rpm, clampf(delta * 9.0, 0.0, 1.0))
 	for fl in flames:
 		var flame_on := nitro_active or (in_throttle > 0.75 and speed > 8.0 and not frozen)
+		# amount değişince Godot tüm parçacıkları sıfırlar; yalnız değer değiştiğinde ata
+		var want := 36 if nitro_active else 14
+		if flame_on and fl.amount != want:
+			fl.amount = want
 		fl.emitting = flame_on
-		if flame_on and not nitro_active:
-			fl.amount = 14
-		elif nitro_active:
-			fl.amount = 36
 	var smoking := drifting or (in_brake > 0.5 and forward_speed > 20.0 and false)
 	for sm in smoke:
 		sm.emitting = smoking and _grounded()
