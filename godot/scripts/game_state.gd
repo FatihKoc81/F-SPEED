@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 59
-const VERSION_NAME := "6.2.0"
+const VERSION_CODE := 60
+const VERSION_NAME := "7.0.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -64,10 +64,10 @@ var laps: int = 3
 var rivals: int = 3
 var paint_index: int = 0
 ## Garaj (1. aşama): para, seçili araç ve araç başına ayarlar/parçalar
-## Deneme için (sahip 2026-11-29: "başlangıçta tüm arabaları alacak param olsun"): tüm araçlar + tüm parçalar ≈ 1,07 milyon
-const START_MONEY := 1500000
+## Deneme için (sahip 2026-11-29: "başlangıçta tüm arabaları alacak param olsun"); 7.0: 32 aracın toplamı 4,56 milyon
+const START_MONEY := 5000000
 var money: int = START_MONEY
-var car_id: String = "falcon"
+var car_id: String = "auren"
 var garage := {}
 var _tv_tuned := false
 var quality: int = 2 # 0 düşük, 1 orta, 2 yüksek, 3 ultra
@@ -840,7 +840,7 @@ func load_data() -> void:
 	money = int(cfg.get_value("garage", "money", START_MONEY))
 	if not bool(cfg.get_value("garage", "test_bonus", false)):
 		money = maxi(money, START_MONEY)
-	car_id = str(cfg.get_value("garage", "car", "falcon"))
+	car_id = str(cfg.get_value("garage", "car", "auren"))
 	var g = cfg.get_value("garage", "cars", {})
 	garage = g if g is Dictionary else {}
 	_migrate_fleet()

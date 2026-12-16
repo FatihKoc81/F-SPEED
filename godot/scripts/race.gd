@@ -2,6 +2,8 @@ extends Node3D
 ## Yarış sahnesi: ortam (gece göğü, sis, glow), pist, araçlar, kamera, HUD; geri sayım, tur ve bitiş akışı.
 
 const COUNTDOWN := 3.0
+## 7.0: trafikte dolaşan sıradan araçlar (hatchback, sedan, SUV, kamyonet, station wagon)
+const TRAFFIC_CARS := ["auren", "piccolo", "sovereign", "terra", "tourer", "summit", "aero", "desert", "quadra"]
 
 var track: Track
 var player: RaceCar
@@ -349,7 +351,7 @@ func _spawn_traffic(rng: RandomNumberGenerator) -> void:
 	var cols := [Color(0.75, 0.76, 0.78), Color(0.12, 0.13, 0.15), Color(0.55, 0.12, 0.1), Color(0.15, 0.25, 0.45), Color(0.85, 0.8, 0.7), Color(0.3, 0.32, 0.3)]
 	for k in n:
 		var car := RaceCar.new()
-		var spec: Dictionary = CarCatalog.CARS[rng.randi_range(0, 2)]
+		var spec: Dictionary = CarCatalog.by_id(TRAFFIC_CARS[rng.randi_range(0, TRAFFIC_CARS.size() - 1)])
 		car.role = "traffic"
 		car.setup(track, cols[k % cols.size()], true, "SİVİL", spec, spec["stats"], {"wing": 0})
 		car.ai_skill = 1.0

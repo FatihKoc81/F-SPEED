@@ -403,6 +403,17 @@ static func _shared_mat(name: String) -> Material:
 			m = _std(Color(0.6, 0.08, 0.05), 0.0, 0.6)
 		"screen":
 			m = _glow(Color(0.12, 0.3, 0.5), 1.2)
+		# 7.0: yeni gövde üreticisinin parçaları
+		"trim", "tonneau":
+			m = _std(Color(0.02, 0.02, 0.022), 0.0, 0.6)
+		"tyre":
+			m = _std(Color(0.03, 0.03, 0.03), 0.0, 0.9)
+		"amber":
+			m = _glow(Color(1.0, 0.45, 0.03), 1.2)
+		"plate":
+			m = _std(Color(0.85, 0.86, 0.85), 0.0, 0.4)
+		"plateb":
+			m = _std(Color(0.03, 0.12, 0.6), 0.0, 0.4)
 		_:
 			m = _std(Color(0.1, 0.1, 0.1), 0.0, 0.6)
 	_mat_cache[name] = m
@@ -458,8 +469,8 @@ static func build_model(root: Node3D, path: String, color: Color, with_lights: b
 				match mn:
 					"paint":
 						m = paint
-					"glass":
-						m = glass
+					"glass", "glassd":
+						m = glass if mn == "glass" else _glass_mat(false)
 					"tail":
 						m = tail_mat
 					_:

@@ -1634,7 +1634,7 @@ func _garage_refresh() -> void:
 	_g_class.text = str(car["class"])
 	_g_name.text = str(car["name"])
 	_g_desc.text = car["desc"]
-	var nstar: int = {"C": 2, "B": 3, "A": 4, "S": 5, "X": 5}.get(str(car["class"]), 3)
+	var nstar: int = {"D": 1, "C": 2, "B": 3, "A": 4, "S": 5, "X": 5}.get(str(car["class"]), 3)
 	_g_stars_row.text = "★".repeat(nstar) + "☆".repeat(5 - nstar)
 	var st := GameState.car_stats(id)
 	var r := CarCatalog.ratings(st)

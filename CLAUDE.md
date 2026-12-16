@@ -325,6 +325,14 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   driver). Normal driving without DRİFT unchanged. Not tested on a device.
 - 6.2.0 (owner 2026-12-16: "gazı bırakıp nitroya bassak da nitro çalışsın"): `RaceCar` treats nitro as full throttle when the brake
   is not pressed (player nitro alone accelerates). Headless check: nitro only, no gas → 67 km/s in 4 s on OTOBAN. Not tested on a device.
+- 7.0.0 / versionCode 60 (owner 2026-12-16: "gerçek dünyada var olan arabalara benzesin, en az 30 araba, farklı markalar"):
+  32 cars. `godot/tools/make_cars.py` rewritten: each car is built from a real car type's measurements (wheelbase,
+  overhangs, width, height, tyre radius) and body kind (hatch/fr/rr/sedan/wagon/suv/box/pickup/mid), with lamp, grille,
+  tail-light and window styles per car. Names and brands are fictional (AUREN, KESSLER, VANDORF, TAKUMI, HAYASE, ...);
+  no real logos or model names (trademarks / Play rules). Catalog body: `L = wb/2.71`, `W = (width/2 − 0.145)/0.93`,
+  `ws = tyre r/0.35` so physics wheels sit in the model arches. New class "D" (entry). First car (free) is now AUREN HT-S
+  (`auren`); old saves keep owned cars; police = `eclipse`; traffic = `race.gd TRAFFIC_CARS`. START_MONEY 5 M (sum of all
+  cars 4.56 M). Windows are opaque dark decals (`glassd`). Validation checks ≥30 cars and a GLB for each. Not tested on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.
