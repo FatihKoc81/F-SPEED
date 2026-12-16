@@ -579,6 +579,9 @@ func _physics_process(delta: float) -> void:
 	if sw:
 		sw.rotation.y = clampf(steer_angle * 6.0, -2.6, 2.6)
 	# Nitro
+	# 6.2.0 (sahip: "gazı bırakıp nitroya bassak da nitro çalışsın"): nitro tek başına tam gaz sayılır (fren basılı değilken)
+	if in_nitro and nitro > 0.02 and in_brake <= 0.1 and not is_finished and forward_speed > -1.0:
+		in_throttle = maxf(in_throttle, 1.0)
 	nitro_active = in_nitro and nitro > 0.02 and in_throttle > 0.1 and not is_finished
 	if nitro_active:
 		nitro = maxf(0.0, nitro - delta * 0.28 / nitro_tank)

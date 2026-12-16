@@ -323,6 +323,8 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   (at 120 km/h DRİFT used to spin the car at once). Visual body weight transfer (`_update_body_motion`: nose lifts under
   throttle, dives under braking, rolls out in corners; wheels stay). Tool `tools/drift_test.gd` (FOLLOW=1 emulates a
   driver). Normal driving without DRİFT unchanged. Not tested on a device.
+- 6.2.0 (owner 2026-12-16: "gazı bırakıp nitroya bassak da nitro çalışsın"): `RaceCar` treats nitro as full throttle when the brake
+  is not pressed (player nitro alone accelerates). Headless check: nitro only, no gas → 67 km/s in 4 s on OTOBAN. Not tested on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.
