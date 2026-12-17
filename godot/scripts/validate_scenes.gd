@@ -192,7 +192,23 @@ func _run() -> void:
 	if CarCatalog.CARS.size() < 30:
 		failures.append("Araç filosu 30 araçtan az")
 	var loaded_car_models := 0
+	var catalog_ids := {}
 	for c in CarCatalog.CARS:
+		var car_id := str(c.get("id", ""))
+		if car_id.is_empty() or catalog_ids.has(car_id):
+			failures.append("Araç kataloğunda boş/tekrarlanan kimlik: %s" % car_id)
+		else:
+			catalog_ids[car_id] = true
+		var stats: Dictionary = c.get("stats", {})
+		var body: Dictionary = c.get("body", {})
+		for stat_key in ["kw", "top", "power", "grip", "steer", "nitro", "mass"]:
+			if not stats.has(stat_key) or float(stats.get(stat_key, 0.0)) <= 0.0:
+				failures.append("Araç performans verisi geçersiz: %s / %s" % [car_id, stat_key])
+		for body_key in ["L", "W", "H", "ws"]:
+			if not body.has(body_key) or float(body.get(body_key, 0.0)) <= 0.0:
+				failures.append("Araç gövde ölçüsü geçersiz: %s / %s" % [car_id, body_key])
+		if str(c.get("class", "")) not in ["D", "C", "B", "A", "S", "X"]:
+			failures.append("Araç sınıfı geçersiz: %s" % car_id)
 		var model_file := CarVisual.model_path(c["body"])
 		if model_file == "":
 			failures.append("Araç modeli eksik: %s" % c["id"])
