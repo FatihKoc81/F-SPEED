@@ -110,6 +110,14 @@ CARS = {
     "atlas": dict(W=1.1, L=1.14, ws=1.2, kind="suv", roof=1.82, nose=0.0, head=3, rear=2, grille=1, fins=0, ex=1, wing=0, doors=4, box=True),
     "solstice": dict(W=1.07, L=1.0, ws=1.0, kind="mid", roof=1.1, nose=0.08, head=5, rear=0, grille=0, fins=6, ex=3, wing=2, vents=True, side=2),
     "tempest": dict(W=0.95, L=0.94, ws=1.08, kind="sedan", hatch=True, roof=1.44, nose=0.0, head=2, rear=1, grille=0, fins=3, ex=0, wing=2, scoop=True, doors=4),
+    "regent": dict(W=1, L=1.08, ws=1.02, kind="sedan", roof=1.4, nose=0.0, head=4, rear=4, grille=2, fins=3, ex=1, wing=0, doors=4),
+    "montero": dict(W=1.04, L=1.1, ws=1.04, kind="gt", roof=1.2, nose=0.0, head=1, rear=2, grille=1, fins=1, ex=1, wing=0, doors=2),
+    "heritage": dict(W=0.94, L=1.02, ws=0.94, kind="sedan", roof=1.42, nose=0.0, head=3, rear=3, grille=1, fins=1, ex=0, wing=0, doors=4),
+    "grandtour": dict(W=0.97, L=1.08, ws=0.98, kind="gt", roof=1.24, nose=0.0, head=3, rear=3, grille=2, fins=1, ex=0, wing=0, doors=2),
+    "trailforge": dict(W=1.04, L=1.12, ws=1.22, kind="suv", roof=1.82, nose=0.0, head=3, rear=1, grille=1, fins=1, ex=1, wing=0, doors=4 , box=True),
+    "ironclad": dict(W=1.18, L=1.42, ws=1.32, kind="suv", roof=1.9, nose=0.0, head=1, rear=1, grille=1, fins=3, ex=1, wing=0, doors=4 , box=True),
+    "oldtimer": dict(W=0.9, L=0.98, ws=0.9, kind="sedan", roof=1.48, nose=0.0, head=3, rear=3, grille=2, fins=1, ex=0, wing=0, doors=4),
+    "sportclassic": dict(W=1, L=1.04, ws=1, kind="gt", roof=1.25, nose=0.0, head=3, rear=2, grille=1, fins=3, ex=1, wing=0, doors=2),
 }
 
 # ------------------------------------------------------------------ gövde biçimleri (yerden yükseklik, L = 1 boyunda z)
