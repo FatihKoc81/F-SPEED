@@ -67,6 +67,9 @@ jobs:
           test -s godot/assets/cars/tempest.glb
           for id in regent montero heritage grandtour trailforge ironclad oldtimer sportclassic; do test -s "godot/assets/cars/$id.glb"; done
 
+      - name: Import project and register global script classes
+        run: godot --headless --editor --path godot --quit
+
       - name: Generate all garage thumbnails
         run: xvfb-run -a godot --rendering-method gl_compatibility --path godot --script res://tools/car_thumbs.gd
 
