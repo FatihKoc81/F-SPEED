@@ -453,6 +453,10 @@ static func build_model(root: Node3D, path: String, color: Color, with_lights: b
 	for n in scene.find_children("*", "", true, false):
 		if n is MeshInstance3D:
 			var mi := n as MeshInstance3D
+			if mi.mesh == null:
+				mi.visible = false
+				continue
+			mi.visible = true
 			var nm := String(mi.name)
 			if nm.begins_with("Wing"):
 				mi.visible = (nm == "Wing1" and wing == 1) or (nm == "Wing2" and wing == 2)
@@ -595,13 +599,31 @@ static func cabin_sections(body: Dictionary) -> Array:
 ## body: CarCatalog gövdesi (boşsa temel coupe). style: {wing 0/1/2, neon Color (a=0 yok), livery, lcolor}.
 ## 4.3: gövde tek parça CarBody ağı; camlar/farlar/stoplar/girişler boya gölgelendiricisinde yüzeye çizilir.
 ## Kök düğüm L/W/H ile ölçeklenir; tekerlekler ayrı (VehicleWheel3D) olduğu için etkilenmez.
+static func _has_valid_model_body(scene: Node) -> bool:
+	if scene == null:
+		return false
+	for node in scene.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.name != "Body" or mi.mesh == null or mi.mesh.get_surface_count() == 0:
+			continue
+		var bounds := mi.mesh.get_aabb()
+		if bounds.size.x > 0.5 and bounds.size.y > 0.15 and bounds.size.z > 1.0:
+			return true
+	return false
+
 static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionary = {}, style: Dictionary = {}) -> Dictionary:
 	var mp := model_path(body)
 	if mp != "":
 		var packed := load(mp) as PackedScene
 		if packed != null:
-			return build_model(root, mp, color, with_lights, body, style)
-		push_warning("Araç GLB yüklenemedi, prosedürel gövde kullanılacak: %s" % mp)
+			var probe := packed.instantiate()
+			var valid := _has_valid_model_body(probe)
+			probe.free()
+			if valid:
+				return build_model(root, mp, color, with_lights, body, style)
+			push_warning("Araç GLB içinde geçerli Body mesh'i yok; prosedürel gövde kullanılacak: %s" % mp)
+		else:
+			push_warning("Araç GLB yüklenemedi, prosedürel gövde kullanılacak: %s" % mp)
 	var paint := paint_material(color)
 	var plain := paint_plain(color)
 	var cb := CarBody.new(body)
