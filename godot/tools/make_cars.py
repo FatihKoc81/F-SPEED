@@ -1,4 +1,4 @@
-"""F-SPEED 7.1 araç modelleri (geliştirici aracı, dışa aktarılmaz).
+"""F-SPEED 7.4 araç modelleri (geliştirici aracı, dışa aktarılmaz).
 
 Blender (bpy modülü) ile her araç için alt bölümlemeli (subdivision) yüzey kafesinden modern spor araba gövdesi,
 yüzeye oturan far/stop/hava girişi parçaları, cam, iç mekân, kanatlar ve egzozlar üretir; assets/cars/<id>.glb yazar.
@@ -102,6 +102,14 @@ CARS = {
     "terra":     dict(W=1.0, L=1.052, ws=1.143, kind="suv", roof=1.76, nose=0.0, head=3, rear=3, grille=1, fins=0, ex=0, wing=0, doors=4, box=True),
     "desert":    dict(W=1.08, L=1.362, ws=1.257, kind="suv", roof=1.74, nose=0.0, head=2, rear=2, grille=0, fins=0, ex=1, wing=0, doors=4),
     "toro":      dict(W=1.04, L=1.107, ws=1.143, kind="suv", roof=1.6, nose=0.02, head=0, rear=0, grille=0, fins=0, ex=4, wing=0, doors=4),
+    "vanta": dict(W=1.01, L=0.96, ws=0.986, kind="gt", roof=1.12, nose=0.02, head=2, rear=3, grille=1, fins=4, ex=0, wing=1, side=1),
+    "celeste": dict(W=0.99, L=1.08, ws=1.0, kind="gt", roof=1.28, nose=0.0, head=4, rear=0, grille=2, fins=2, ex=1, wing=0, side=1),
+    "ardent": dict(W=1.08, L=1.02, ws=1.029, kind="mid", roof=1.08, nose=0.05, head=5, rear=2, grille=0, fins=7, ex=4, wing=2, vents=True, side=2),
+    "kestrel": dict(W=0.97, L=1.03, ws=1.0, kind="sedan", roof=1.42, nose=0.02, head=0, rear=1, grille=0, fins=2, ex=3, wing=1, doors=4),
+    "monarch": dict(W=1.02, L=1.12, ws=1.029, kind="gt", roof=1.34, nose=-0.02, head=1, rear=4, grille=2, fins=1, ex=1, wing=0, side=1),
+    "atlas": dict(W=1.1, L=1.14, ws=1.2, kind="suv", roof=1.82, nose=0.0, head=3, rear=2, grille=1, fins=0, ex=1, wing=0, doors=4, box=True),
+    "solstice": dict(W=1.07, L=1.0, ws=1.0, kind="mid", roof=1.1, nose=0.08, head=5, rear=0, grille=0, fins=6, ex=3, wing=2, vents=True, side=2),
+    "tempest": dict(W=0.95, L=0.94, ws=1.08, kind="sedan", hatch=True, roof=1.44, nose=0.0, head=2, rear=1, grille=0, fins=3, ex=0, wing=2, scoop=True, doors=4),
 }
 
 # ------------------------------------------------------------------ gövde biçimleri (yerden yükseklik, L = 1 boyunda z)
