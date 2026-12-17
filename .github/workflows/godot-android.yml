@@ -56,7 +56,7 @@ jobs:
 
       - name: Generate eight new 3D vehicle models
         run: |
-          blender --background --python godot/tools/make_cars.py -- vanta celeste ardent kestrel monarch atlas solstice tempest
+          blender --background --python godot/tools/make_cars.py -- vanta celeste ardent kestrel monarch atlas solstice tempest regent montero heritage grandtour trailforge ironclad oldtimer sportclassic
           test -s godot/assets/cars/vanta.glb
           test -s godot/assets/cars/celeste.glb
           test -s godot/assets/cars/ardent.glb
