@@ -10,41 +10,12 @@ const WALL_OFFSET := 11.2
 const SPACING := 2.0
 const CHUNK := 40
 
-## 3.0: pistler. Hepsi (0,0)'dan -Z yönünde başlayan düzlükle açılır (grid ve ay/güneş görünümü için).
-## theme: city (şehir), coast (kıyı: bir yanda deniz), harbor (liman: konteyner yığınları, vinçler, deniz), airport (havalimanı)
-const LAYOUTS := [
-	{"id": "merkez", "name": "MERKEZ", "theme": "city", "points": [
-		Vector2(0, 0), Vector2(0, -260), Vector2(40, -400), Vector2(160, -470), Vector2(300, -440),
-		Vector2(370, -330), Vector2(340, -200), Vector2(250, -140), Vector2(230, -40), Vector2(300, 60),
-		Vector2(330, 200), Vector2(250, 320), Vector2(110, 360), Vector2(-30, 330), Vector2(-120, 250),
-		Vector2(-150, 130), Vector2(-80, 60)]},
-	# 3.0: sahil yolu. Batı (-X) deniz, uzun sahil düzlüğü gün batımına doğru; uzakta köprü ve karşı kıyı
-	{"id": "kiyi", "name": "KIYI", "theme": "coast", "sea_x": -40.0, "fog": 0.75, "points": [
-		Vector2(0, 0), Vector2(0, -400), Vector2(30, -520), Vector2(120, -600), Vector2(240, -610),
-		Vector2(330, -560), Vector2(350, -470), Vector2(300, -390), Vector2(310, -300), Vector2(390, -250),
-		Vector2(420, -150), Vector2(390, -50), Vector2(310, 0), Vector2(230, -10), Vector2(160, 40),
-		Vector2(140, 130), Vector2(80, 190), Vector2(10, 170), Vector2(-5, 90)]},
-	# 3.0: konteyner limanı. Kuzey (-Z) deniz; rıhtım düzlüğü vinçlerin altından geçer, yanaşmış gemi
-	{"id": "liman", "name": "LİMAN", "theme": "harbor", "sea_z": -352.0, "fog": 0.9, "points": [
-		Vector2(0, 0), Vector2(0, -190), Vector2(35, -285), Vector2(130, -320), Vector2(450, -320),
-		Vector2(525, -290), Vector2(535, -215), Vector2(475, -165), Vector2(385, -160), Vector2(335, -100),
-		Vector2(345, -15), Vector2(410, 50), Vector2(395, 150), Vector2(300, 180), Vector2(215, 130),
-		Vector2(140, 140), Vector2(80, 190), Vector2(20, 160), Vector2(2, 80)]},
-	# 3.3: havalimanı. Batıda uçak pisti; ana düzlük pistle paralel 650 m, iç sahada şikan
-	{"id": "havalimani", "name": "HAVALİMANI", "theme": "airport", "runway_x": -150.0, "fog": 0.8, "points": [
-		Vector2(0, 0), Vector2(0, -350), Vector2(10, -650), Vector2(60, -740), Vector2(150, -770),
-		Vector2(230, -720), Vector2(250, -620), Vector2(200, -540), Vector2(190, -450), Vector2(260, -380),
-		Vector2(330, -300), Vector2(340, -180), Vector2(280, -100), Vector2(290, 0), Vector2(250, 110),
-		Vector2(150, 150), Vector2(60, 130), Vector2(5, 70)]},
-	# 3.8: OTOBAN hız oval (sahip 2026-12-11: "hız 500'e kadar mümkün olsun"). İki 2 km düzlük, 260 m yarıçaplı virajlar;
-	# yapay zekâ hız sınırı 82 yerine 140 m/s
-	{"id": "otoban", "name": "OTOBAN", "theme": "city", "vmax": 140.0, "points": [
-		Vector2(0, 0), Vector2(0, -500), Vector2(0, -1000), Vector2(76, -1184), Vector2(260, -1260), Vector2(444, -1184),
-		Vector2(520, -1000), Vector2(520, -500), Vector2(520, 0), Vector2(520, 500), Vector2(520, 1000), Vector2(444, 1184),
-		Vector2(260, 1260), Vector2(76, 1184), Vector2(0, 1000), Vector2(0, 500)]},
+const CONTROL_POINTS := [
+	Vector2(0, 0), Vector2(0, -260), Vector2(40, -400), Vector2(160, -470), Vector2(300, -440),
+	Vector2(370, -330), Vector2(340, -200), Vector2(250, -140), Vector2(230, -40), Vector2(300, 60),
+	Vector2(330, 200), Vector2(250, 320), Vector2(110, 360), Vector2(-30, 330), Vector2(-120, 250),
+	Vector2(-150, 130), Vector2(-80, 60),
 ]
-var layout: Dictionary = LAYOUTS[0]
-var CONTROL_POINTS: Array = LAYOUTS[0]["points"]
 
 var points := PackedVector3Array()
 var tangents := PackedVector3Array()
@@ -58,16 +29,7 @@ var building_count := 0
 var _noise_tex: NoiseTexture2D
 var _noise_nrm: NoiseTexture2D
 
-var road_mat: ShaderMaterial
-## 3.0: ıslak asfalt ışık yansımaları (sokak lambaları, reklam panoları, start kapısı)
-var lamp_heads := PackedVector3Array()
-var glow_spots: Array = []
-var streak_mats: Array[ShaderMaterial] = []
-var wet := 0.3
-
-func build(quality: int = 2, layout_index: int = 0) -> void:
-	layout = LAYOUTS[clampi(layout_index, 0, LAYOUTS.size() - 1)]
-	CONTROL_POINTS = layout["points"]
+func build(quality: int = 2) -> void:
 	_compute_samples()
 	_compute_speeds()
 	_make_noise()
@@ -78,16 +40,7 @@ func build(quality: int = 2, layout_index: int = 0) -> void:
 	_build_start_line()
 	_build_lights(quality)
 	_build_city(quality)
-	match layout.get("theme", "city"):
-		"coast":
-			TrackThemes.build_coast(self, quality)
-		"harbor":
-			TrackThemes.build_harbor(self, quality)
-		"airport":
-			TrackThemes.build_airport(self, quality)
 	_build_billboards()
-	if quality >= 1 and not GameState.low_gpu:
-		_build_reflections()
 
 func count() -> int:
 	return points.size()
@@ -190,7 +143,7 @@ func _compute_speeds() -> void:
 		var s := (ab + bc + ca) * 0.5
 		var area := sqrt(maxf(0.0, s * (s - ab) * (s - bc) * (s - ca)))
 		radii[i] = 9999.0 if area < 0.001 else ab * bc * ca / (4.0 * area)
-		target_speed[i] = minf(sqrt(15.0 * radii[i]), float(layout.get("vmax", 82.0)))
+		target_speed[i] = minf(sqrt(15.0 * radii[i]), 82.0)
 	# Fren mesafesi: virajdan geriye doğru yavaşlama yayılır
 	for pass_i in 2:
 		for k in range(n * 2, 0, -1):
@@ -255,18 +208,6 @@ func _build_ground() -> void:
 	plane.size = Vector2(2400, 2400)
 	mi.mesh = plane
 	mi.position = Vector3(100, -0.02, -60)
-	# Kıyı/liman: kara deniz kenarında biter (deniz TrackThemes'te)
-	if layout.has("sea_x"):
-		plane.size = Vector2(1500, 2600)
-		mi.position = Vector3(float(layout["sea_x"]) + 750.0, -0.02, -60)
-	elif layout["id"] == "otoban":
-		box.size = Vector3(3000, 2, 3600)
-		plane.size = Vector2(2400, 3200)
-		mi.position = Vector3(260, -0.02, 0)
-		shape.position = Vector3(260, -1, 0)
-	elif layout.has("sea_z"):
-		plane.size = Vector2(2600, 1500)
-		mi.position = Vector3(100, -0.02, float(layout["sea_z"]) + 750.0)
 	var m := pbr(Color(0.045, 0.05, 0.06), 0.95)
 	m.albedo_texture = _noise_tex
 	m.uv1_scale = Vector3(60, 60, 1)
@@ -312,21 +253,17 @@ func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ua: 
 
 func _build_road() -> void:
 	var mat := ShaderMaterial.new()
-	road_mat = mat
 	mat.shader = load("res://shaders/road.gdshader")
 	mat.set_shader_parameter("noise_tex", _noise_tex)
 	mat.set_shader_parameter("noise_normal", _noise_nrm)
 	mat.set_shader_parameter("lanes", float(LANES))
-	mat.set_shader_parameter("lamp_spacing", float(int(42.0 / SPACING)) * SPACING)
-	mat.set_shader_parameter("lamp_x", (WALL_OFFSET + 0.7 - 2.3) / ROAD_WIDTH)
-	mat.set_shader_parameter("road_width", ROAD_WIDTH)
-	# Gerçek nokta ışığı her lambada varsa (YÜKSEK+, Vulkan) havuz yarı güçte; yoksa tam güç
-	mat.set_shader_parameter("pool_strength", 0.55 if (GameState.quality >= 2 and not GameState.low_gpu) else 1.0)
+	mat.set_shader_parameter("roughness", 0.25)
+	mat.set_shader_parameter("metallic", 0.1)
 	_strip(-ROAD_WIDTH * 0.5, ROAD_WIDTH * 0.5, 0.012, 0.012, mat, Vector2(0, 1), "Road")
 
 func _build_curbs() -> void:
-	var red := pbr(Color(0.42, 0.05, 0.05), 0.6)
-	var white := pbr(Color(0.62, 0.63, 0.64), 0.6)
+	var red := pbr(Color(0.75, 0.06, 0.08), 0.5)
+	var white := pbr(Color(0.86, 0.87, 0.9), 0.5)
 	var n := points.size()
 	for side: float in [-1.0, 1.0]:
 		var st_r := SurfaceTool.new()
@@ -362,7 +299,7 @@ func _build_curbs() -> void:
 	_strip(-WALL_OFFSET, -ROAD_WIDTH * 0.5 - CURB_WIDTH, 0.09, 0.09, walk, Vector2(0, 1), "WalkL")
 
 func _build_walls() -> void:
-	var concrete := pbr(Color(0.27, 0.265, 0.26), 0.8)
+	var concrete := pbr(Color(0.34, 0.35, 0.38), 0.7)
 	concrete.albedo_texture = _noise_tex
 	concrete.uv1_scale = Vector3(0.2, 0.2, 1)
 	var neon_colors := [Color(1.0, 0.33, 0.12), Color(0.2, 0.85, 1.0)]
@@ -472,10 +409,9 @@ func _build_start_line() -> void:
 	strip.transform = t
 	strip.position += Vector3.UP * 7.15
 	add_child(strip)
-	glow_spots.append([strip.position, Color(1.0, 0.35, 0.12), 1.6])
 	for face: float in [1.0, -1.0]:
 		var lbl := Label3D.new()
-		lbl.text = GameState.GAME_NAME + "  ·  " + ("AKŞAM YARIŞI" if GameState.race_tod() == GameState.TOD_DUSK else "GECE YARIŞI")
+		lbl.text = "F-SPEED  ·  GECE YARIŞI"
 		lbl.font_size = 160
 		lbl.pixel_size = 0.006
 		lbl.modulate = Color(1.0, 0.9, 0.8)
@@ -485,6 +421,14 @@ func _build_start_line() -> void:
 		add_child(lbl)
 
 func _build_lights(quality: int) -> void:
+	# ReflectionProbe YÜKSEK kalitede
+	if quality == 2:
+		var probe := ReflectionProbe.new()
+		probe.update_mode = ReflectionProbe.UPDATE_ONCE
+		probe.box_projection = true
+		probe.extents = Vector3(200, 200, 200)
+		add_child(probe)
+
 	var pole_mat := pbr(Color(0.1, 0.11, 0.13), 0.4, 0.7)
 	var lamp_mat := glow(Color(1.0, 0.82, 0.58), 6.0)
 	var pole_mesh := CylinderMesh.new()
@@ -518,8 +462,7 @@ func _build_lights(quality: int) -> void:
 	poles.instance_count = list.size()
 	arms.instance_count = list.size()
 	heads.instance_count = list.size()
-	# GLES TV'lerde dinamik noktasal ışıklar pahalıdır; emissive lamba geometrileri görünümü korur.
-	var light_every := 4 if GameState.low_gpu else (1 if quality >= 2 else 2)
+	var light_every := 1 if quality >= 2 else 2
 	for k in list.size():
 		var tr := list[k]
 		var right_dir := tr.basis.x * sides[k]
@@ -527,7 +470,6 @@ func _build_lights(quality: int) -> void:
 		arms.set_instance_transform(k, Transform3D(tr.basis, tr.origin + right_dir * 1.2 + Vector3.UP * 8.9))
 		var head_pos := tr.origin + right_dir * 2.3 + Vector3.UP * 8.78
 		heads.set_instance_transform(k, Transform3D(tr.basis, head_pos))
-		lamp_heads.append(head_pos)
 		if lights_enabled and k % light_every == 0:
 			var l := OmniLight3D.new()
 			l.light_color = Color(1.0, 0.8, 0.58)
@@ -553,18 +495,6 @@ func _min_track_dist(p: Vector3) -> float:
 		best = minf(best, _flat_dist2(points[i], p))
 	return sqrt(best)
 
-## Tema kuralı: denizde bina yok; limanda pistin yakını konteyner sahası
-func _city_allowed(p: Vector3, w: float, d: float, dist: float) -> bool:
-	if layout.has("sea_x") and p.x - w * 0.5 < float(layout["sea_x"]) + 6.0:
-		return false
-	if layout.has("sea_z") and p.z - d * 0.5 < float(layout["sea_z"]) + 6.0:
-		return false
-	if layout.get("theme", "city") == "harbor" and dist < TrackThemes.YARD_RANGE + 14.0:
-		return false
-	if layout.has("runway_x") and p.x + w * 0.5 > float(layout["runway_x"]) - 40.0 and p.x - w * 0.5 < float(layout["runway_x"]) + 190.0:
-		return false
-	return true
-
 func _build_city(quality: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7741
@@ -581,14 +511,14 @@ func _build_city(quality: int) -> void:
 			var d := rng.randf_range(16, 28)
 			var dist := _min_track_dist(p)
 			var clear := sqrt(w * w + d * d) * 0.5 + WALL_OFFSET + 5.0
-			if dist > clear and dist < 330.0 and _city_allowed(p, w, d, dist):
+			if dist > clear and dist < 330.0:
 				var near := clampf(1.0 - (dist - clear) / 240.0, 0.0, 1.0)
 				var h := rng.randf_range(14, 40) + near * rng.randf_range(10, 90) * (1.0 if rng.randf() > 0.35 else 0.35)
 				boxes.append([p, Vector3(w, h, d), rng.randf(), rng.randf()])
 			z += cell
 		x += cell
 	if quality <= 0:
-		boxes = boxes.filter(func(b): return _min_track_dist(b[0]) < (125.0 if GameState.low_gpu else 160.0))
+		boxes = boxes.filter(func(b): return _min_track_dist(b[0]) < 160.0)
 	building_count = boxes.size()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -637,7 +567,7 @@ func _build_city(quality: int) -> void:
 	add_child(nmi)
 
 func _build_billboards() -> void:
-	var texts := ["NİTRO", "HIZ SINIRI YOK", GameState.GAME_NAME, "GECE KRALI", "DRIFT BÖLGESİ", "TURBO"]
+	var texts := ["NİTRO", "HIZ SINIRI YOK", "F-SPEED", "GECE KRALI", "DRIFT BÖLGESİ", "TURBO"]
 	var colors := [Color(1.0, 0.3, 0.12), Color(0.2, 0.85, 1.0), Color(1.0, 0.85, 0.2), Color(0.85, 0.3, 1.0)]
 	var frame := pbr(Color(0.05, 0.055, 0.07), 0.4, 0.6)
 	var k := 0
@@ -661,7 +591,6 @@ func _build_billboards() -> void:
 		edge.material_override = glow(col, 3.0)
 		edge.transform = Transform3D(face, pos - face.z * 0.12)
 		add_child(edge)
-		glow_spots.append([pos - Vector3.UP * 1.5, col, 2.6])
 		var lbl := Label3D.new()
 		lbl.text = texts[k % texts.size()]
 		lbl.font_size = 220
@@ -678,45 +607,3 @@ func _build_billboards() -> void:
 			post.transform = Transform3D(face, pos + face.x * leg - Vector3.UP * 5.6)
 			add_child(post)
 		k += 1
-
-## Islak asfalt yansımaları: her ışığın tabanından kameraya doğru uzayan şerit (yağmurda uzun ve parlak)
-func _build_reflections() -> void:
-	var lamp_mat := FX.streak_material(Color(1.0, 0.78, 0.52), wet, 1.0, 1.6, 0.75)
-	streak_mats.append(lamp_mat)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = FX.streak_mesh()
-	mm.instance_count = lamp_heads.size()
-	for k in lamp_heads.size():
-		mm.set_instance_transform(k, Transform3D(Basis(), lamp_heads[k]))
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = "LampReflections"
-	mmi.multimesh = mm
-	mmi.material_override = lamp_mat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.custom_aabb = AABB(Vector3(-2000, -10, -2000), Vector3(4000, 40, 4000))
-	add_child(mmi)
-	var neon_mat := FX.streak_material(Color.WHITE, wet, 0.9, 1.0, 1.0)
-	streak_mats.append(neon_mat)
-	var nm := MultiMesh.new()
-	nm.transform_format = MultiMesh.TRANSFORM_3D
-	nm.use_colors = true
-	nm.mesh = FX.streak_mesh()
-	nm.instance_count = glow_spots.size()
-	for k in glow_spots.size():
-		var g: Array = glow_spots[k]
-		nm.set_instance_transform(k, Transform3D(Basis().scaled(Vector3.ONE * float(g[2])), g[0]))
-		nm.set_instance_color(k, g[1])
-	var nmi := MultiMeshInstance3D.new()
-	nmi.name = "NeonReflections"
-	nmi.multimesh = nm
-	nmi.material_override = neon_mat
-	nmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	nmi.custom_aabb = AABB(Vector3(-2000, -10, -2000), Vector3(4000, 40, 4000))
-	add_child(nmi)
-
-## Yol ıslaklığı (0 kuru … 1 yağmur): yansıma şeritlerinin uzunluğu/parlaklığı
-func set_wet(w: float) -> void:
-	wet = w
-	for m in streak_mats:
-		m.set_shader_parameter("wet", w)

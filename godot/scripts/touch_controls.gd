@@ -17,15 +17,6 @@ var _rects := {}
 var _wheel_center := Vector2.ZERO
 var _wheel_radius := 100.0
 var _hidden_for_pad := false
-## Jiroskop modunda yarışın hesapladığı direksiyon (simit bunu gösterir, dokunmayla dönmez)
-var tilt := 0.0
-## Gerçek direksiyon gibi çevirme (sahip 2026-11-29: "az çevirince çok dönüyor"): parmak simidin çevresinde döndükçe
-## simit de aynı açıyla döner; tam kilit ±STEER_LOCK. Merkeze dokunulursa yatay sürükleme (geniş aralık).
-const STEER_LOCK := deg_to_rad(110.0)
-const STEER_DRAG := 150.0
-var _wheel_rot := 0.0
-var _wheel_rotary := false
-var _wheel_last_angle := 0.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -49,16 +40,13 @@ func _layout() -> void:
 	var m := 52.0 * u
 	_wheel_radius = 175.0 * u
 	_wheel_center = Vector2(m + _wheel_radius * 1.3, h - m - _wheel_radius)
-	# Sağ kenardan içeride (telefon köşe yuvarlaklığı / hareket çubuğu; sahip: "gaz sağa çok yakın")
-	var mr := 150.0 * u
-	var pw := 158.0 * u
-	var ph := 290.0 * u
-	var gap := 34.0 * u
+	var pw := 170.0 * u
+	var ph := 300.0 * u
 	_rects = {
-		"gas": Rect2(w - mr - pw, h - m - ph, pw, ph),
-		"brake": Rect2(w - mr - pw * 2.0 - gap, h - m - ph * 0.7, pw, ph * 0.7),
-		"nitro": Rect2(w - mr - pw * 0.5 - 68.0 * u, h - m - ph - gap - 136.0 * u, 136.0 * u, 136.0 * u),
-		"drift": Rect2(w - mr - pw * 1.5 - gap - 60.0 * u, h - m - ph * 0.7 - gap - 120.0 * u, 120.0 * u, 120.0 * u),
+		"gas": Rect2(w - m - pw, h - m - ph, pw, ph),
+		"brake": Rect2(w - m * 1.6 - pw * 2.0, h - m - ph * 0.72, pw, ph * 0.72),
+		"nitro": Rect2(w - m - pw * 0.95, h - m * 1.5 - ph - 150.0 * u, pw * 0.95, 130.0 * u),
+		"drift": Rect2(w - m * 1.6 - pw * 2.0, h - m * 1.5 - ph * 0.72 - 130.0 * u, pw, 115.0 * u),
 	}
 
 func _hit(pos: Vector2) -> String:
@@ -79,14 +67,9 @@ func _input(event: InputEvent) -> void:
 		var st := event as InputEventScreenTouch
 		var local := _to_local(st.position)
 		if st.pressed:
-			if GameState.control == GameState.CONTROL_WHEEL and _wheel_touch < 0 and _hit(local) == "" and _in_steer_zone(local):
+			if local.distance_to(_wheel_center) < _wheel_radius * 1.35 and _wheel_touch < 0:
 				_wheel_touch = st.index
-				_wheel_start = local
-				# 5.7.0 (sahip: "orta alt kısmından çevirince terse dönüyor"): simidin üstüne dokunulursa gerçek simit gibi
-				# parmağın açısıyla döner (alttan sağa itmek = sola); simit dışında/göbekte yatay kaydırma
-				var dc := local.distance_to(_wheel_center)
-				_wheel_rotary = dc > _wheel_radius * 0.3 and dc < _wheel_radius * 1.5
-				_wheel_last_angle = (local - _wheel_center).angle()
+				_wheel_start = _wheel_center
 				_update_wheel(local)
 				get_viewport().set_input_as_handled()
 			else:
@@ -98,7 +81,6 @@ func _input(event: InputEvent) -> void:
 			if st.index == _wheel_touch:
 				_wheel_touch = -1
 				steer = 0.0
-				_wheel_rot = 0.0
 			_touch.erase(st.index)
 		_refresh()
 	elif event is InputEventScreenDrag:
@@ -112,40 +94,18 @@ func _input(event: InputEvent) -> void:
 				_touch[sd.index] = id2
 			_refresh()
 
-## 5.6.0 (sahip: "direksiyon çok dandik"): ekranın sol yarısında herhangi bir yere dokunup parmağı sağa/sola kaydırmak
-## direksiyonu çevirir (dokunulan nokta merkez; STEER_DRAG piksel = tam kilit). Parmak aralığı aşarsa merkez onunla
-## kayar, böylece ters yöne çevirmek hemen tepki verir. Simit yalnız gösterge.
-func _in_steer_zone(p: Vector2) -> bool:
-	var s := _area()
-	return p.x < s.x * 0.45 and p.y > s.y * 0.3
-
 func _update_wheel(p: Vector2) -> void:
-	if _wheel_rotary:
-		var off := p - _wheel_center
-		if off.length() > _wheel_radius * 0.2:
-			var a := off.angle()
-			_wheel_rot = clampf(_wheel_rot + wrapf(a - _wheel_last_angle, -PI, PI), -STEER_LOCK, STEER_LOCK)
-			_wheel_last_angle = a
-		var r := _wheel_rot / STEER_LOCK
-		steer = signf(r) * clampf((absf(r) - 0.03) / 0.97, 0.0, 1.0)
-		return
-	var rng := STEER_DRAG * (_area().y / 1080.0)
-	var dx := p.x - _wheel_start.x
-	if dx > rng:
-		_wheel_start.x = p.x - rng
-	elif dx < -rng:
-		_wheel_start.x = p.x + rng
-	var v := clampf((p.x - _wheel_start.x) / rng, -1.0, 1.0)
-	# küçük ölü bölge, sonra doğrusal (ince düzeltmeler mümkün)
-	v = signf(v) * clampf((absf(v) - 0.04) / 0.96, 0.0, 1.0)
-	steer = v
-	_wheel_rot = steer * STEER_LOCK
+	# Parmağın simit merkezine göre yatay konumu = direksiyon (analog, ölü bölgeli)
+	var dx := (p.x - _wheel_center.x) / (_wheel_radius * 0.85)
+	var v := clampf(dx, -1.0, 1.0)
+	if absf(v) < 0.08:
+		v = 0.0
+	steer = signf(v) * pow(absf(v), 1.0)
 
 func release_all() -> void:
 	_touch.clear()
 	_wheel_touch = -1
 	steer = 0.0
-	_wheel_rot = 0.0
 	_refresh()
 
 func _refresh() -> void:
@@ -164,18 +124,13 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	# Oyun kolu kullanılırken ekran temiz kalsın; ekrana dokununca kontroller geri gelir
-	var pad: bool = GameState.touch_hidden()
+	var pad: bool = GameState.pad_active
 	if pad != _hidden_for_pad:
 		_hidden_for_pad = pad
 		if pad:
 			release_all()
 	_layout()
-	var hedef := _wheel_rot
-	if GameState.control == GameState.CONTROL_TILT:
-		hedef = tilt * STEER_LOCK
-	elif _wheel_touch < 0:
-		hedef = 0.0
-	_wheel_angle = hedef if _wheel_touch >= 0 else lerpf(_wheel_angle, hedef, clampf(delta * 10.0, 0.0, 1.0))
+	_wheel_angle = lerpf(_wheel_angle, steer * deg_to_rad(110.0), clampf(delta * 14.0, 0.0, 1.0))
 	queue_redraw()
 
 func _draw() -> void:
@@ -195,98 +150,75 @@ func _draw_wheel(u: float, font: Font) -> void:
 	var c := _wheel_center
 	var r := _wheel_radius
 	var active := _wheel_touch >= 0
-	if GameState.control == GameState.CONTROL_TILT:
-		# Jiroskop: simit yalnız gösterge (telefonu yatırınca döner)
-		var fs0 := int(22 * u)
-		var tt := "TELEFONU YATIR"
-		var ts0 := font.get_string_size(tt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs0)
-		draw_string(font, c + Vector2(-ts0.x * 0.5, -r * 1.18), tt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs0, Color(1, 1, 1, 0.5))
-	# Cam taban + ince dış halka
-	draw_circle(c, r * 1.08, Color(0.0, 0.0, 0.0, 0.22 if not active else 0.32))
-	draw_arc(c, r * 1.08, 0, TAU, 96, Color(1, 1, 1, 0.14), 2.0 * u, true)
+	draw_circle(c, r * 1.12, Color(0.02, 0.03, 0.06, 0.35))
 	var rot := _wheel_angle
-	# Dönüş miktarı yayı (merkezden sağa/sola)
-	var amt := clampf(rot / STEER_LOCK, -1.0, 1.0)
-	if absf(amt) > 0.02:
-		var a0 := -PI * 0.5
-		draw_arc(c, r * 1.08, minf(a0, a0 + amt * PI * 0.8), maxf(a0, a0 + amt * PI * 0.8), 48, Color(1.0, 0.45, 0.15, 0.95), 5.0 * u, true)
-	# Simit: koyu gövde + açık kenar
-	draw_arc(c, r * 0.84, 0, TAU, 96, Color(0.06, 0.07, 0.09, 0.82), r * 0.17, true)
-	draw_arc(c, r * 0.925, 0, TAU, 96, Color(1, 1, 1, 0.28 if not active else 0.5), 2.0 * u, true)
-	draw_arc(c, r * 0.755, 0, TAU, 96, Color(1, 1, 1, 0.12), 1.5 * u, true)
-	# Üst işaret
+	var ring_col := Color(0.82, 0.86, 0.92, 0.92 if active else 0.75)
+	# Simit (kalın halka + iç gölge)
+	draw_arc(c, r * 0.86, 0, TAU, 72, Color(0.05, 0.06, 0.08, 0.9), r * 0.24, true)
+	draw_arc(c, r * 0.86, 0, TAU, 72, ring_col, r * 0.15, true)
+	draw_arc(c, r * 0.93, 0, TAU, 72, Color(1, 1, 1, 0.35), 2.0 * u, true)
+	# Tutma yerleri (deri dokusu hissi)
+	for k in 2:
+		var a0 := rot + PI + (0.0 if k == 0 else PI) - 0.55
+		draw_arc(c, r * 0.86, a0, a0 + 1.1, 24, Color(0.12, 0.13, 0.16, 0.95), r * 0.17, true)
+	# Üst merkez işareti
 	var top := rot - PI * 0.5
-	draw_arc(c, r * 0.84, top - 0.07, top + 0.07, 8, Color(1.0, 0.45, 0.15), r * 0.17, true)
-	# İnce kollar ve göbek
+	draw_arc(c, r * 0.86, top - 0.09, top + 0.09, 8, Color(1.0, 0.38, 0.14), r * 0.17, true)
+	# Kollar
 	for a: float in [rot, rot + PI, rot + PI * 0.5]:
 		var d := Vector2(cos(a), sin(a))
-		draw_line(c + d * r * 0.22, c + d * r * 0.76, Color(0.08, 0.09, 0.11, 0.85), r * 0.1, true)
-		draw_line(c + d * r * 0.22, c + d * r * 0.76, Color(1, 1, 1, 0.16), 1.5 * u, true)
-	draw_circle(c, r * 0.24, Color(0.05, 0.06, 0.08, 0.9))
-	draw_arc(c, r * 0.24, 0, TAU, 48, Color(1, 1, 1, 0.3), 2.0 * u, true)
-	if active:
-		# Sürükleme kılavuzu: dokunulan merkezden parmağa çubuk
-		var y0 := _wheel_start.y
-		var rng := STEER_DRAG * u
-		if not _wheel_rotary:
-			draw_line(Vector2(_wheel_start.x - rng, y0), Vector2(_wheel_start.x + rng, y0), Color(1, 1, 1, 0.18), 6.0 * u, true)
-			draw_line(Vector2(_wheel_start.x, y0), Vector2(_wheel_start.x + steer * rng, y0), Color(1.0, 0.45, 0.15, 0.9), 8.0 * u, true)
-			draw_circle(Vector2(_wheel_start.x + steer * rng, y0), 16.0 * u, Color(1.0, 0.45, 0.15, 0.9))
-	else:
-		var fs1 := int(20 * u)
-		var hint := "SİMİDİ ÇEVİR  ya da  SOLDA KAYDIR"
-		var hs := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1)
-		if GameState.control == GameState.CONTROL_WHEEL:
-			draw_string(font, c + Vector2(-hs.x * 0.5, -r * 1.2), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1, Color(1, 1, 1, 0.4))
+		draw_line(c + d * r * 0.2, c + d * r * 0.78, Color(0.6, 0.65, 0.72, 0.9), r * 0.13, true)
+	draw_circle(c, r * 0.27, Color(0.08, 0.09, 0.12, 0.95))
+	draw_arc(c, r * 0.27, 0, TAU, 48, Color(0.75, 0.8, 0.88, 0.9), 3.0 * u, true)
 	var t := "F"
-	var fs := int(r * 0.26)
+	var fs := int(r * 0.32)
 	var ts := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-	draw_string(font, c + Vector2(-ts.x * 0.5, fs * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.45, 0.15))
+	draw_string(font, c + Vector2(-ts.x * 0.5, fs * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.38, 0.14))
+	# Yön ipucu okları
+	for dir: float in [-1.0, 1.0]:
+		var p := c + Vector2(dir * r * 1.22, 0)
+		var sz := r * 0.11
+		var lit: bool = (steer * dir) > 0.2
+		draw_colored_polygon(PackedVector2Array([p + Vector2(dir * sz, 0), p + Vector2(-dir * sz * 0.6, -sz), p + Vector2(-dir * sz * 0.6, sz)]), Color(1, 0.45, 0.2, 0.95) if lit else Color(1, 1, 1, 0.4))
 
-## Modern yarı saydam pedal: cam gövde, basılınca alttan dolan renk, ok simgesi
 func _draw_pedal(id: String, label: String, acc: Color, u: float, font: Font) -> void:
 	var r: Rect2 = _rects[id]
 	var held := _is_held(id)
-	var rr := r.grow(-3.0 * u) if held else r
-	var rad := int(minf(rr.size.x, 60.0 * u) * 0.5)
+	var press := 6.0 * u if held else 0.0
+	var rr := Rect2(r.position + Vector2(0, press), r.size - Vector2(0, press))
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.0, 0.0, 0.0, 0.26)
-	sb.border_color = Color(1, 1, 1, 0.22)
-	sb.set_border_width_all(int(2 * u))
-	sb.set_corner_radius_all(rad)
+	sb.bg_color = Color(0.13, 0.14, 0.17, 0.9) if not held else Color(acc.r * 0.35, acc.g * 0.35, acc.b * 0.35, 0.95)
+	sb.border_color = Color(acc.r, acc.g, acc.b, 0.7 if not held else 1.0)
+	sb.set_border_width_all(int(4 * u))
+	sb.set_corner_radius_all(int(26 * u))
+	sb.corner_radius_bottom_left = int(14 * u)
+	sb.corner_radius_bottom_right = int(14 * u)
+	sb.shadow_color = Color(0, 0, 0, 0.5) if not held else Color(acc.r, acc.g, acc.b, 0.45)
+	sb.shadow_size = int(12 * u)
+	sb.shadow_offset = Vector2(0, 8 * u) if not held else Vector2.ZERO
 	draw_style_box(sb, rr)
-	if held:
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = Color(acc.r, acc.g, acc.b, 0.42)
-		fill.border_color = Color(acc.r, acc.g, acc.b, 0.95)
-		fill.set_border_width_all(int(3 * u))
-		fill.set_corner_radius_all(rad)
-		fill.shadow_color = Color(acc.r, acc.g, acc.b, 0.35)
-		fill.shadow_size = int(16 * u)
-		draw_style_box(fill, rr)
-	# Ok simgesi (gaz yukarı, fren aşağı)
-	var cx := rr.get_center().x
-	var up := id == "gas"
-	for k in 2:
-		var cy := rr.position.y + rr.size.y * (0.3 + 0.14 * k)
-		var sz := rr.size.x * 0.2
-		var dy := -sz * 0.6 if up else sz * 0.6
-		var col := Color(acc.r, acc.g, acc.b, (0.95 if held else 0.75) - 0.3 * k)
-		draw_polyline(PackedVector2Array([Vector2(cx - sz, cy - dy * 0.5), Vector2(cx, cy + dy * 0.5), Vector2(cx + sz, cy - dy * 0.5)]), col, 6.0 * u, true)
-	var fs := int(26 * u)
+	# Kaymaz pedal yüzeyi çizgileri
+	var lines := 6 if id == "gas" else 4
+	for k in lines:
+		var y := rr.position.y + rr.size.y * (0.16 + 0.11 * k)
+		draw_line(Vector2(rr.position.x + rr.size.x * 0.18, y), Vector2(rr.end.x - rr.size.x * 0.18, y), Color(0.02, 0.02, 0.03, 0.85), 7.0 * u, true)
+		draw_line(Vector2(rr.position.x + rr.size.x * 0.18, y - 3 * u), Vector2(rr.end.x - rr.size.x * 0.18, y - 3 * u), Color(1, 1, 1, 0.12), 2.0 * u, true)
+	var fs := int(38 * u)
 	var ts := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-	draw_string(font, Vector2(cx - ts.x * 0.5, rr.end.y - 26 * u), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.92 if held else 0.7))
+	draw_string(font, Vector2(rr.get_center().x - ts.x * 0.5, rr.end.y - 22 * u), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(acc.r, acc.g, acc.b, 1.0))
 
-## Yuvarlak cam düğme (NİTRO / DRİFT)
 func _draw_button(id: String, label: String, acc: Color, u: float, font: Font) -> void:
 	var r: Rect2 = _rects[id]
 	var held := _is_held(id)
-	var c := r.get_center()
-	var rad := r.size.x * 0.5 * (0.95 if held else 1.0)
-	draw_circle(c, rad, Color(acc.r * 0.3, acc.g * 0.3, acc.b * 0.3, 0.6) if held else Color(0, 0, 0, 0.26))
-	draw_arc(c, rad, 0, TAU, 64, Color(acc.r, acc.g, acc.b, 1.0 if held else 0.7), (4.0 if held else 2.5) * u, true)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.05, 0.09, 0.55 if not held else 0.85)
+	sb.border_color = Color(acc.r, acc.g, acc.b, 0.65 if not held else 1.0)
+	sb.set_border_width_all(int(4 * u))
+	sb.set_corner_radius_all(int(r.size.y * 0.5))
 	if held:
-		draw_arc(c, rad + 6.0 * u, 0, TAU, 64, Color(acc.r, acc.g, acc.b, 0.3), 6.0 * u, true)
-	var fs := int(24 * u)
+		sb.shadow_color = Color(acc.r, acc.g, acc.b, 0.5)
+		sb.shadow_size = int(18 * u)
+	draw_style_box(sb, r)
+	var fs := int(34 * u)
 	var ts := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-	draw_string(font, c + Vector2(-ts.x * 0.5, fs * 0.36), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.95) if held else acc)
+	draw_string(font, r.get_center() + Vector2(-ts.x * 0.5, fs * 0.36), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, acc)
