@@ -208,7 +208,39 @@ const CARS := [
 		"stats": {"kw": 1250.0, "top": 122.0, "power": 23000.0, "grip": 1.28, "steer": 1.0, "nitro": 2.6, "mass": 1380.0, "aero": 0.4, "tank": 2.2},
 		"body": {"model": "titanium", "L": 1.015, "W": 1.1, "H": 0.931, "ws": 1.029, "cab": 0.0, "cab_h": 0.931, "nose": 0.0, "tail": 0.0, "wing": 1,
 			"box": 0.0, "doors": 2, "head": 5, "rear": 0, "grille": 0, "rim": 5, "ex": 3, "fins": 6, "splitter": 0.5,
-			"eng": {"cyl": 0, "pitch": 1.2, "growl": 0.0}}}
+			"eng": {"cyl": 0, "pitch": 1.2, "growl": 0.0}}},
+	{"id": "vanta", "paint": 8, "name": "VANTA RS", "class": "B", "price": 72000,
+		"desc": "Alçak burunlu, arkadan itişli V8 spor coupe. Dengeli şasi ve güçlü ara hızlanma.",
+		"stats": {"kw": 390.0, "top": 82.0, "power": 8200.0, "grip": 1.08, "steer": 1.04, "nitro": 1.05, "mass": 1510.0},
+		"body": {"model": "vanta", "L": 0.96, "W": 1.01, "H": 0.91, "ws": 0.986, "cab": 0.0, "cab_h": 0.91, "nose": 0.02, "tail": 0.0, "wing": 1, "box": 0.0, "doors": 2, "head": 2, "rear": 3, "grille": 1, "rim": 3, "ex": 0, "fins": 4, "splitter": 0.3, "eng": {"cyl": 8, "pitch": 1.25, "growl": 0.7}}},
+	{"id": "celeste", "paint": 1, "name": "CELESTE GT", "class": "B", "price": 88000,
+		"desc": "Uzun kaputlu grand tourer. Yüksek hız dengesi ve konforlu uzun yol karakteri.",
+		"stats": {"kw": 360.0, "top": 86.0, "power": 7900.0, "grip": 1.04, "steer": 0.98, "nitro": 1.0, "mass": 1680.0},
+		"body": {"model": "celeste", "L": 1.08, "W": 0.99, "H": 1.02, "ws": 1.0, "cab": 0.0, "cab_h": 1.02, "nose": 0.0, "tail": 0.0, "wing": 0, "box": 0.0, "doors": 2, "head": 4, "rear": 0, "grille": 2, "rim": 1, "ex": 1, "fins": 2, "splitter": 0.15, "eng": {"cyl": 8, "pitch": 1.05, "growl": 0.6}}},
+	{"id": "ardent", "paint": 0, "name": "ARDENT V12", "class": "S", "price": 285000,
+		"desc": "Geniş izli, orta motorlu V12 pist otomobili. Keskin aerodinamik ve yüksek viraj tutuşu.",
+		"stats": {"kw": 690.0, "top": 96.0, "power": 11200.0, "grip": 1.24, "steer": 1.12, "nitro": 1.18, "mass": 1460.0},
+		"body": {"model": "ardent", "L": 1.02, "W": 1.08, "H": 0.88, "ws": 1.029, "cab": 0.0, "cab_h": 0.88, "nose": 0.05, "tail": 0.0, "wing": 2, "box": 0.0, "doors": 2, "head": 5, "rear": 2, "grille": 0, "rim": 4, "ex": 4, "fins": 7, "splitter": 0.5, "vents": true, "eng": {"cyl": 12, "pitch": 1.42, "growl": 0.62}}},
+	{"id": "kestrel", "paint": 6, "name": "KESTREL X", "class": "A", "price": 168000,
+		"desc": "Hafif, elektrik destekli dört kapılı performans sedanı. Ani tork ve hızlı yön değişimi.",
+		"stats": {"kw": 620.0, "top": 91.0, "power": 10300.0, "grip": 1.12, "steer": 1.08, "nitro": 1.25, "mass": 1840.0},
+		"body": {"model": "kestrel", "L": 1.03, "W": 0.97, "H": 1.18, "ws": 1.0, "cab": 0.0, "cab_h": 1.18, "nose": 0.02, "tail": 0.0, "wing": 1, "box": 0.3, "doors": 4, "head": 0, "rear": 1, "grille": 0, "rim": 5, "ex": 3, "fins": 2, "splitter": 0.18, "eng": {"cyl": 0, "pitch": 1.1, "growl": 0.0}}},
+	{"id": "monarch", "paint": 3, "name": "MONARCH S", "class": "A", "price": 210000,
+		"desc": "El işçiliği hissi veren büyük lüks coupe. Uzun dingil mesafesi ve yüksek sürat konforu.",
+		"stats": {"kw": 510.0, "top": 88.0, "power": 9600.0, "grip": 1.06, "steer": 0.94, "nitro": 1.1, "mass": 1980.0},
+		"body": {"model": "monarch", "L": 1.12, "W": 1.02, "H": 1.12, "ws": 1.029, "cab": 0.0, "cab_h": 1.12, "nose": -0.02, "tail": 0.0, "wing": 0, "box": 0.0, "doors": 2, "head": 1, "rear": 4, "grille": 2, "rim": 1, "ex": 1, "fins": 1, "splitter": 0.08, "eng": {"cyl": 12, "pitch": 0.95, "growl": 0.5}}},
+	{"id": "atlas", "paint": 7, "name": "ATLAS R", "class": "B", "price": 112000,
+		"desc": "Geniş gövdeli performans SUV. Yüksek sürüş pozisyonu, dört çeker ve güçlü çekiş.",
+		"stats": {"kw": 440.0, "top": 79.0, "power": 9000.0, "grip": 1.1, "steer": 0.96, "nitro": 1.08, "mass": 2180.0},
+		"body": {"model": "atlas", "L": 1.14, "W": 1.1, "H": 1.65, "ws": 1.2, "cab": 0.0, "cab_h": 1.65, "nose": 0.0, "tail": 0.0, "wing": 0, "box": 0.7, "doors": 4, "head": 3, "rear": 2, "grille": 1, "rim": 2, "ex": 1, "fins": 0, "splitter": 0.05, "eng": {"cyl": 8, "pitch": 0.95, "growl": 0.65}}},
+	{"id": "solstice", "paint": 9, "name": "SOLSTICE E", "class": "S", "price": 345000,
+		"desc": "Tam elektrikli hiper coupe. Dört motorlu çekiş, kapalı ön yüz ve düşük ağırlık merkezi.",
+		"stats": {"kw": 1050.0, "top": 108.0, "power": 15800.0, "grip": 1.3, "steer": 1.1, "nitro": 1.55, "mass": 1720.0, "aero": 0.48, "tank": 1.8},
+		"body": {"model": "solstice", "L": 1.0, "W": 1.07, "H": 0.9, "ws": 1.0, "cab": 0.0, "cab_h": 0.9, "nose": 0.08, "tail": 0.0, "wing": 2, "box": 0.0, "doors": 2, "head": 5, "rear": 0, "grille": 0, "rim": 5, "ex": 3, "fins": 6, "splitter": 0.48, "vents": true, "eng": {"cyl": 0, "pitch": 1.2, "growl": 0.0}}},
+	{"id": "tempest", "paint": 5, "name": "TEMPEST XR", "class": "C", "price": 54000,
+		"desc": "Ralli ayarlı kompakt spor hatchback. Kısa oranlı şanzıman ve bozuk zeminde yüksek kontrol.",
+		"stats": {"kw": 280.0, "top": 74.0, "power": 7200.0, "grip": 1.14, "steer": 1.12, "nitro": 1.0, "mass": 1320.0},
+		"body": {"model": "tempest", "L": 0.94, "W": 0.95, "H": 1.2, "ws": 1.08, "cab": 0.0, "cab_h": 1.2, "nose": 0.0, "tail": 0.0, "wing": 2, "box": 0.25, "doors": 4, "head": 2, "rear": 1, "grille": 0, "rim": 4, "ex": 0, "fins": 3, "splitter": 0.24, "eng": {"cyl": 4, "pitch": 1.4, "growl": 0.48}}}
 ]
 
 ## 5.0: tekerlek yarıçapı (SUV'de büyük; fizik ve görsel aynı değeri kullanır)
@@ -280,11 +312,11 @@ const MAX_LEVEL := 3
 const CATEGORIES := ["HYPER", "SUPER", "GT", "LÜKS", "SUV", "OFF-ROAD"]
 const CATEGORY_COLORS := {"HYPER": Color(1.0, 0.2, 0.16), "SUPER": Color(1.0, 0.6, 0.12), "GT": Color(0.3, 0.65, 1.0),
 	"LÜKS": Color(0.8, 0.6, 1.0), "SUV": Color(0.35, 0.9, 0.55), "OFF-ROAD": Color(0.85, 0.7, 0.4)}
-const _CATEGORY := {"titanium": "HYPER", "aurelion": "HYPER", "venom": "HYPER", "velocity": "HYPER", "vortex": "HYPER",
+const _CATEGORY := {"titanium": "HYPER", "solstice": "HYPER", "ardent": "HYPER", "aurelion": "HYPER", "venom": "HYPER", "velocity": "HYPER", "vortex": "HYPER",
 	"rossa": "SUPER", "zr8": "SUPER", "r10": "SUPER", "falcon": "SUPER", "hxr": "SUPER", "aero": "SUPER",
-	"roadster": "GT", "zeta": "GT", "sora": "GT", "raven": "GT", "eclipse": "GT", "gtx": "GT", "imperial": "GT", "noctis": "GT",
-	"outlaw": "GT", "auren": "LÜKS", "piccolo": "LÜKS", "quadra": "LÜKS", "sovereign": "LÜKS", "tourer": "LÜKS", "phantom": "LÜKS",
-	"summit": "SUV", "toro": "SUV", "fort": "OFF-ROAD", "terra": "OFF-ROAD", "desert": "OFF-ROAD", "rally": "OFF-ROAD"}
+	"roadster": "GT", "celeste": "GT", "monarch": "GT", "zeta": "GT", "sora": "GT", "raven": "GT", "eclipse": "GT", "gtx": "GT", "imperial": "GT", "noctis": "GT",
+	"outlaw": "GT", "vanta": "GT", "kestrel": "GT", "auren": "LÜKS", "piccolo": "LÜKS", "quadra": "LÜKS", "sovereign": "LÜKS", "tourer": "LÜKS", "phantom": "LÜKS",
+	"summit": "SUV", "atlas": "SUV", "tempest": "OFF-ROAD", "toro": "SUV", "fort": "OFF-ROAD", "terra": "OFF-ROAD", "desert": "OFF-ROAD", "rally": "OFF-ROAD"}
 
 static func category(id: String) -> String:
 	return _CATEGORY.get(id, "GT")
