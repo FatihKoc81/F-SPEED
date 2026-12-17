@@ -767,6 +767,20 @@ func _build_home(root: Control) -> void:
 	_home.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_home.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_home)
+	# Açılış ekranında depodaki showroom görselini düşük opaklıkla 3B sahnenin arkasına uygula.
+	var backdrop := TextureRect.new()
+	backdrop.texture = load("res://assets/ui/backdrops/garage.svg")
+	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.modulate = Color(1.0, 1.0, 1.0, 0.16)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_home.add_child(backdrop)
+	var shade := ColorRect.new()
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.color = Color(0.008, 0.01, 0.018, 0.22)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_home.add_child(shade)
 	var logo := TextureRect.new()
 	logo.texture = _tex("logo")
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
