@@ -51,7 +51,7 @@ jobs:
       - name: Install Blender for new vehicle assets
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
           blender --version
 
       - name: Generate eight new 3D vehicle models
