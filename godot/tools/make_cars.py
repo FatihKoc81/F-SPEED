@@ -226,6 +226,29 @@ def shapes(kind, c):
             s["floor"] = [(z, y + 0.05) for (z, y) in s["floor"]]
         else:
             s["hw"] = [(z, w * (1.0 - 0.07 * ss(1.6, 2.3, z))) for (z, w) in s["hw"]]
+    # Her model için özgün silüet profili: tavan-kabin yüksekliği/genişliği,
+    # omuz hacmi ve burun-kuyruk akışı birbirinden ayrılır.
+    style = int(c.get("style", 0)) % 8
+    roof_height = [0.00, -0.055, 0.045, -0.025, 0.075, -0.04, 0.025, -0.065][style]
+    roof_width = [1.00, 0.91, 1.07, 0.96, 0.88, 1.10, 0.94, 1.04][style]
+    shoulder = [1.00, 1.035, 0.97, 1.055, 0.985, 1.02, 0.955, 1.045][style]
+    hood = [0.0, 0.035, -0.025, 0.055, -0.045, 0.02, -0.015, 0.04][style]
+    # Roof contour only: preserve glass boundaries while changing the actual mesh profile.
+    for key in ("x7", "x8"):
+        if key in s:
+            s[key] = [(z, x * roof_width) for z, x in s[key]]
+    for key in ("y7", "y8"):
+        if key in s:
+            adjusted = []
+            for z, y in s[key]:
+                cabin_weight = max(0.0, 1.0 - abs(z + 0.25) / 2.0)
+                adjusted.append((z, y + roof_height * cabin_weight))
+            s[key] = adjusted
+    for key in ("hw",):
+        s[key] = [(z, x * (shoulder if -1.65 <= z <= 1.65 else 1.0)) for z, x in s[key]]
+    for key in ("sh", "y5"):
+        if key in s:
+            s[key] = [(z, y + hood * max(0.0, min(1.0, (z - 0.7) / 1.6))) for z, y in s[key]]
     return s
 
 
@@ -1060,6 +1083,7 @@ def build_car(cid):
     mats()
     c = dict(CARS[cid])
     c["sigil"] = sum(ord(ch) for ch in cid) % 6
+    c["style"] = sum(ord(ch) for ch in cid) % 8
     s = shapes(c["kind"], c)
     body, _ = build_body(c, s)
     parts = cut_arches(body, c)
