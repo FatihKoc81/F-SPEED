@@ -717,14 +717,31 @@ def front(body, c, s, parts):
     if kind != "suv":
         parts.append(box("Splitter", (1.7 * W, 0.016, 0.22), (0, base - 0.012, 2.12 * c["L"]), "carbon", bevel=0.004))
         parts.append(box("GlowF", (1.5 * W, 0.006, 0.012), (0, base - 0.012, 2.12 * c["L"] + 0.112), "glow"))
-    # F rozeti: krom kalkan + kırmızı F (burun ucunda)
+    # Her hayali üretici ailesi için ayrı, geometrik ve özgün burun amblemi.
+    # Amblemler gerçek marka işaretlerinden türetilmez; araç kimliğinden deterministik üretilir.
     by = nose_top - (0.11 if kind != "suv" else 0.16)
-    sh = [(-0.045, by + 0.04), (0.045, by + 0.04), (0.045, by - 0.01), (0.0, by - 0.045), (-0.045, by - 0.01)]
-    parts.append(decal(body, "Badge", sh, "chrome", "front", 0.0035, level=1))
-    for fp in ([(-0.022, by + 0.026), (-0.008, by + 0.026), (-0.008, by - 0.03), (-0.022, by - 0.03)],
-               [(-0.022, by + 0.026), (0.026, by + 0.026), (0.026, by + 0.013), (-0.022, by + 0.013)],
-               [(-0.022, by + 0.004), (0.016, by + 0.004), (0.016, by - 0.008), (-0.022, by - 0.008)]):
-        parts.append(decal(body, "BadgeF", fp, "glow", "front", 0.005, level=1))
+    sigil = int(c.get("sigil", 0)) % 6
+    shields = [
+        [(-0.05, by + 0.035), (0.0, by + 0.052), (0.05, by + 0.035), (0.038, by - 0.018), (0.0, by - 0.05), (-0.038, by - 0.018)],
+        [(-0.052, by + 0.025), (0.0, by + 0.045), (0.052, by + 0.025), (0.0, by - 0.045)],
+        [(-0.05, by + 0.03), (0.05, by + 0.03), (0.035, by - 0.03), (-0.035, by - 0.03)],
+        [(-0.05, by), (-0.025, by + 0.045), (0.025, by + 0.045), (0.05, by), (0.025, by - 0.045), (-0.025, by - 0.045)],
+        [(-0.05, by + 0.035), (0.0, by + 0.01), (0.05, by + 0.035), (0.035, by - 0.04), (-0.035, by - 0.04)],
+        [(-0.05, by + 0.02), (-0.02, by + 0.045), (0.02, by + 0.045), (0.05, by + 0.02), (0.0, by - 0.05)]
+    ]
+    parts.append(decal(body, "MakerEmblem", shields[sigil], "chrome", "front", 0.0035, level=1))
+    # İç işaret: her ailede farklı kesik, çizgi veya merkez noktası.
+    marks = [
+        [[(-0.006, by + 0.026), (0.006, by + 0.026), (0.006, by - 0.026), (-0.006, by - 0.026)]],
+        [[(-0.026, by + 0.004), (0.026, by + 0.004), (0.0, by - 0.026)]],
+        [[(-0.025, by + 0.012), (0.025, by + 0.012), (0.025, by - 0.002), (-0.025, by - 0.002)]],
+        [[(-0.008, by + 0.025), (0.008, by + 0.025), (0.008, by - 0.025), (-0.008, by - 0.025)],
+         [(-0.025, by + 0.006), (0.025, by + 0.006), (0.025, by - 0.006), (-0.025, by - 0.006)]],
+        [[(-0.022, by + 0.018), (0.0, by + 0.03), (0.022, by + 0.018), (0.0, by - 0.025)]],
+        [[(-0.025, by + 0.01), (0.025, by + 0.01), (0.0, by - 0.025)]]
+    ]
+    for mark in marks[sigil]:
+        parts.append(decal(body, "MakerEmblemCore", mark, "glow", "front", 0.005, level=1))
     # Kaput havalandırmaları
     if c.get("vents"):
         for sd in (1, -1):
@@ -1042,6 +1059,7 @@ def build_car(cid):
     MATS.clear()
     mats()
     c = dict(CARS[cid])
+    c["sigil"] = sum(ord(ch) for ch in cid) % 6
     s = shapes(c["kind"], c)
     body, _ = build_body(c, s)
     parts = cut_arches(body, c)
