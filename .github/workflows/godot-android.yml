@@ -65,6 +65,10 @@ jobs:
           test -s godot/assets/cars/atlas.glb
           test -s godot/assets/cars/solstice.glb
           test -s godot/assets/cars/tempest.glb
+          for id in regent montero heritage grandtour trailforge ironclad oldtimer sportclassic; do test -s "godot/assets/cars/$id.glb"; done
+
+      - name: Generate all garage thumbnails
+        run: xvfb-run -a godot --rendering-method gl_compatibility --path godot --script res://tools/car_thumbs.gd
 
       - name: Install Android SDK 34
         uses: android-actions/setup-android@v3
