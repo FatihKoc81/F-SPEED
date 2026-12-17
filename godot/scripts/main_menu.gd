@@ -146,6 +146,7 @@ func _build_scene() -> void:
 	_car_root = Node3D.new()
 	add_child(_car_root)
 	_rebuild_car()
+	_build_side_cars()
 	# Işıklar: soğuk anahtar ışık, sıcak arka kontur (gün batımı), kırmızı ve mavi neon dolgular
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-20), deg_to_rad(160), 0)
@@ -400,6 +401,11 @@ func _place_camera() -> void:
 		_cam.position = Vector3(0.6, 1.75, 9.9)
 		_cam.look_at(Vector3(1.95, 0.3, -0.4), Vector3.UP)
 		return
+	if _home_active:
+		# 7.2 açılış ekranı: araç ortada, iki yanında sedan ve arazi aracı
+		_cam.position = Vector3(CAR_POS.x, 1.45, 8.6)
+		_cam.look_at(Vector3(CAR_POS.x, 0.55, -1.2), Vector3.UP)
+		return
 	# 4.3: alçak 3/4 ön açı; araç ekranın sağ ortasında (sol sütun ve alttaki YARIŞA BAŞLA ile çakışmaz)
 	_cam.position = Vector3(-0.9, 1.35, 7.4)
 	_cam.look_at(Vector3(0.75, 0.62, -0.4), Vector3.UP)
@@ -419,7 +425,7 @@ func _process(delta: float) -> void:
 			_idle_t = 0.0
 	if _idle_t > 2.5:
 		_drag_yaw = lerpf(_drag_yaw, 0.0, 1.0 - exp(-delta * 1.2))
-	_car_root.rotation.y = MENU_YAW + _drag_yaw + sin(_angle * 0.4) * 0.06
+	_car_root.rotation.y = (HOME_YAW if _home_active and not (_garage != null and _garage.visible) else MENU_YAW) + _drag_yaw + sin(_angle * 0.4) * 0.06
 	if _car_card:
 		var home := _menu_col.visible
 		_car_card.visible = home
@@ -427,9 +433,14 @@ func _process(delta: float) -> void:
 		_start_btn.visible = home
 		_hints.visible = home
 		var gar := _garage != null and _garage.visible
+		# 7.2: YARIŞ ORTAMI ve KARİYER HARİTASI kendi üst barını çizer
+		for sc in [get("_career"), get("_env")]:
+			if sc is Control and (sc as Control).visible:
+				gar = true
 		_top_chips.visible = not gar
 		if _diag:
 			_diag.visible = not gar
+	_home_tick()
 
 var _start_btn: Button
 var _top_chips: Control
@@ -719,6 +730,7 @@ func _build_ui() -> void:
 	shb.add_child(stl)
 	shb.add_child(_label("»", 72, Color(1.0, 0.25, 0.18), 900, true))
 
+	_build_home(root)
 	_build_settings(root)
 	_build_garage(root)
 	_build_career(root)
@@ -728,12 +740,214 @@ func _build_ui() -> void:
 	Input.joy_connection_changed.connect(func(_d, _c): _diag_refresh())
 	_refresh()
 	if GameState.pad_active:
-		_first_btn.call_deferred("grab_focus")
+		_play_btn.call_deferred("grab_focus")
 	GameState.input_mode_changed.connect(_on_input_mode)
 	if not TitleScreen.shown:
 		var intro := TitleScreen.new()
 		add_child(intro)
-		intro.dismissed.connect(func(): _first_btn.grab_focus())
+		intro.dismissed.connect(func(): (_play_btn if _home.visible else _first_btn).grab_focus())
+
+# ---- 7.2 açılış ekranı (sahip referansı): üstte F-SPEED logosu, ortada seçili araç ve iki yanında sedan + arazi aracı,
+# altta eğik düğmeler GARAJ · KARİYER · OYNA · DRİFT · AYARLAR · ÇIKIŞ; sol altta sürücü seviyesi ve yıldız, sağ altta slogan.
+# OYNA eski ana sayfayı (tüm modlar, günlük görevler, araç kartı) açar; GERİ / B açılışa döner.
+const HOME_YAW := -0.42
+var _home: Control
+var _home_active := true
+var _play_btn: Button
+var _play_back: Button
+var _home_lv: Label
+var _home_xp: ProgressBar
+var _home_star: Label
+var _side_cars: Node3D
+
+func _build_home(root: Control) -> void:
+	_home = Control.new()
+	_home.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_home.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_home)
+	var logo := TextureRect.new()
+	logo.texture = _tex("logo")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	logo.offset_left = -400
+	logo.offset_right = 400
+	logo.offset_top = 22
+	logo.offset_bottom = 210
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_home.add_child(logo)
+	# Alt düğme sırası (ortalı)
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	row.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	row.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	row.offset_left = -820
+	row.offset_right = 820
+	row.offset_top = -250
+	row.offset_bottom = -120
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	_home.add_child(row)
+	var items := [["GARAJ", "ic_garage", func(): _home_open(_open_garage)], ["KARİYER", "ic_career", func(): _home_open(_open_career)],
+		["OYNA", "ic_start", _go_play], ["DRİFT", "ic_drift", func(): _home_open(func(): _start(GameState.MODE_DRIFT))],
+		["AYARLAR", "ic_settings", func(): _home_open(_open_settings)], ["ÇIKIŞ", "", func(): get_tree().quit()]]
+	var btns: Array = []
+	for it in items:
+		var big: bool = it[0] == "OYNA"
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_ALL
+		b.custom_minimum_size = Vector2(400 if big else 228, 118 if big else 92)
+		b.size_flags_vertical = Control.SIZE_SHRINK_END
+		var acc := RED if big else Color(1, 1, 1, 0.35)
+		b.add_theme_stylebox_override("normal", neon_box(acc, 20 if big else 0, Color(0.55, 0.04, 0.03, 0.95) if big else Color(0.02, 0.02, 0.03, 0.86), -0.32, 3 if big else 2))
+		var f := neon_box(Color(1.0, 0.75, 0.6), 24, Color(0.7, 0.08, 0.05, 0.98) if big else Color(0.32, 0.03, 0.03, 0.95), -0.32, 3)
+		b.add_theme_stylebox_override("hover", f)
+		b.add_theme_stylebox_override("focus", f)
+		b.add_theme_stylebox_override("pressed", f)
+		var hb := HBoxContainer.new()
+		hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		hb.alignment = BoxContainer.ALIGNMENT_CENTER
+		hb.add_theme_constant_override("separation", 12)
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(hb)
+		if it[1] != "":
+			hb.add_child(_icon(it[1], 58 if big else 40))
+		var l := _label(it[0], 60 if big else 34, Color.WHITE, 900, true)
+		l.add_theme_constant_override("outline_size", 5)
+		l.add_theme_color_override("font_outline_color", Color(0.15, 0.0, 0.0, 0.7))
+		hb.add_child(l)
+		b.pressed.connect(it[2])
+		row.add_child(b)
+		btns.append(b)
+		if big:
+			_play_btn = b
+	for i in btns.size():
+		var b: Button = btns[i]
+		b.focus_neighbor_left = btns[posmod(i - 1, btns.size())].get_path()
+		b.focus_neighbor_right = btns[(i + 1) % btns.size()].get_path()
+		b.focus_neighbor_top = b.get_path()
+		b.focus_neighbor_bottom = b.get_path()
+	# Sol alt: sürücü seviyesi + yıldız
+	var bl := HBoxContainer.new()
+	bl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	bl.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bl.offset_left = 36
+	bl.offset_top = -96
+	bl.offset_bottom = -24
+	bl.add_theme_constant_override("separation", 16)
+	_home.add_child(bl)
+	var lc := _chip(bl, Color(1.0, 0.75, 0.2))
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 4)
+	lc.add_child(lv)
+	_home_lv = _label("", 28, Color.WHITE, 900, true)
+	lv.add_child(_home_lv)
+	_home_xp = _bar(Vector2(280, 9), Color(1.0, 0.72, 0.12))
+	lv.add_child(_home_xp)
+	var sc := _chip(bl, Color(1.0, 0.72, 0.15))
+	var sr := HBoxContainer.new()
+	sr.add_theme_constant_override("separation", 10)
+	sc.add_child(sr)
+	sr.add_child(_icon("ic_star", 40))
+	_home_star = _label("", 32, Color(1.0, 0.92, 0.75), 900, true)
+	sr.add_child(_home_star)
+	# Sağ alt: slogan
+	var sl := _label("DAHA HIZLI  |  DAHA GÜÇLÜ  |  DAHA İLERİ", 30, Color(0.92, 0.94, 1.0), 900, true)
+	sl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	sl.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	sl.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	sl.offset_left = -700
+	sl.offset_right = -40
+	sl.offset_top = -78
+	sl.offset_bottom = -34
+	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	sl.add_theme_constant_override("outline_size", 4)
+	sl.add_theme_color_override("font_outline_color", Color(0.6, 0.02, 0.02, 0.6))
+	_home.add_child(sl)
+	# Oyna görünümünde açılışa dönüş düğmesi
+	_play_back = _g_btn("‹  GERİ", 30, Vector2(220, 66), Color(0.75, 0.8, 0.9))
+	_play_back.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_play_back.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_play_back.offset_left = 30
+	_play_back.offset_right = 250
+	_play_back.offset_top = -86
+	_play_back.offset_bottom = -20
+	_play_back.pressed.connect(_go_home)
+	root.add_child(_play_back)
+	_hints.offset_left = 290
+	_menu_col.visible = false
+
+func _home_open(open: Callable) -> void:
+	_home.visible = false
+	open.call()
+
+func _go_play() -> void:
+	_home_active = false
+	_home.visible = false
+	_menu_col.visible = true
+	_refresh()
+	_place_camera()
+	_first_btn.grab_focus()
+
+func _go_home() -> void:
+	_home_active = true
+	_menu_col.visible = false
+	_home.visible = true
+	_refresh()
+	_place_camera()
+	_play_btn.grab_focus()
+
+## Her karede: alt ekranlar kapanınca (menü sütunu geri açılınca) açılış etkinse açılışa dön; 3B yan araçlar ve bariyer
+func _home_tick() -> void:
+	if _home == null:
+		return
+	var gar := _garage != null and _garage.visible
+	var sub := gar or (_settings != null and _settings.visible) or (_career != null and _career.visible) or (_ach != null and _ach.visible) or (_env != null and _env.visible)
+	if sub:
+		_home.visible = false
+	elif _home_active and _menu_col.visible:
+		_menu_col.visible = false
+		_home.visible = true
+		_place_camera()
+		if GameState.pad_active:
+			_play_btn.grab_focus()
+	var home_on := _home.visible
+	if _side_cars:
+		_side_cars.visible = home_on
+	if _barrier:
+		_barrier.visible = not home_on and not gar
+	_play_back.visible = _menu_col.visible and not _home_active
+	if home_on:
+		_top_chips.visible = false
+		if _diag:
+			_diag.visible = false
+
+func _make_car(parent: Node3D, id: String) -> void:
+	var car := CarCatalog.by_id(id)
+	var style := GameState.style_for(id)
+	var wr := CarCatalog.wheel_r(car["body"])
+	var body_node := Node3D.new()
+	body_node.position.y = wr - 0.29
+	parent.add_child(body_node)
+	var st2: Dictionary = style.duplicate()
+	CarVisual.build(body_node, style["paint"], false, car["body"], st2)
+	var L: float = car["body"]["L"]
+	var W: float = car["body"]["W"]
+	for spec in [[0.93, 1.38], [-0.93, 1.38], [0.95, -1.33], [-0.95, -1.33]]:
+		var w := Node3D.new()
+		w.position = Vector3(spec[0] * W, wr, spec[1] * L)
+		CarVisual.build_wheel(w, wr, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)))
+		parent.add_child(w)
+
+func _build_side_cars() -> void:
+	_side_cars = Node3D.new()
+	add_child(_side_cars)
+	for spec in [["sovereign", Vector3(CAR_POS.x - 4.6, 0, -4.6), -0.32], ["summit", Vector3(CAR_POS.x + 4.7, 0, -4.8), 0.34]]:
+		var n := Node3D.new()
+		n.position = spec[1]
+		n.rotation.y = spec[2]
+		_side_cars.add_child(n)
+		_make_car(n, spec[0])
 
 ## Kol odağı: sütundaki kartlar arasında ve en alttan YARIŞA BAŞLA'ya
 func _wire_focus(col: Control, race_btn: Button, free_btn: Button, chase_btn: Button, time_btn: Button, drift_btn: Button, elim_btn: Button) -> void:
@@ -803,6 +1017,32 @@ func _chip(parent: Control, accent: Color) -> PanelContainer:
 	parent.add_child(p)
 	return p
 
+## 7.2: alt ekranların (YARIŞ ORTAMI, KARİYER HARİTASI) üst barı: seviye, para, yıldız; ekran her açıldığında ana menü etiketlerinden kopyalanır
+func screen_chips(screen: Control, pos: Vector2) -> HBoxContainer:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 14)
+	hb.position = pos
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(hb)
+	var labs: Array = []
+	for d in [["", Color(0.75, 0.78, 0.85), Color.WHITE], ["ic_coin", Color(0.35, 0.95, 0.55), Color(0.45, 1.0, 0.62)], ["ic_star", Color(1.0, 0.72, 0.15), Color(1.0, 0.92, 0.75)]]:
+		var c := _chip(hb, d[1])
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		c.add_child(row)
+		if d[0] != "":
+			row.add_child(_icon(d[0], 38))
+		var l := _label("", 28, d[2], 900, true)
+		row.add_child(l)
+		labs.append(l)
+	var upd := func():
+		labs[0].text = "SÜRÜCÜ  SV %d" % GameState.driver_level()
+		labs[1].text = GameState.format_money(GameState.money) + " ₺"
+		labs[2].text = "%d / %d" % [GameState.total_stars(), GameState.CAREER.size() * 3]
+	upd.call()
+	screen.visibility_changed.connect(func(): if screen.visible: upd.call())
+	return hb
+
 ## Mod kartı (tasarım referansı): eğik neon çerçeve, solda simge, büyük italik başlık + açıklama; sağda süs görseli
 func _card(parent: Control, title: String, desc: String, accent: Color, sz: Vector2, title_px: int, icon := "", deco := "") -> Button:
 	var b := Button.new()
@@ -869,45 +1109,80 @@ func _card(parent: Control, title: String, desc: String, accent: Color, sz: Vect
 ## AYARLAR paneli: yarış ve kontrol ayarları (kol ve dokunmatik)
 func _build_settings(root: Control) -> void:
 	_settings = VBoxContainer.new()
-	_settings.position = Vector2(72, 60)
-	_settings.size = Vector2(660, 960)
-	_settings.add_theme_constant_override("separation", 14)
+	# 7.2 (sahip referansı): koyu kırmızı neon; logo, dişli + AYARLAR başlığı, iki sütun simgeli ayar düğmesi,
+	# altta GÜNCELLEME DENETLE + sürüm ve GERİ yan yana; araç sağda görünür kalır
+	_settings.position = Vector2(40, 18)
+	_settings.size = Vector2(720, 1040)
+	_settings.add_theme_constant_override("separation", 10)
 	_settings.visible = false
 	root.add_child(_settings)
-	_settings.add_child(_label("AYARLAR", 64, Color(0.8, 0.85, 1.0), 900, true))
+	var slogo := _icon("logo", 84, 270)
+	slogo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_settings.add_child(slogo)
+	var th := HBoxContainer.new()
+	th.add_theme_constant_override("separation", 14)
+	_settings.add_child(th)
+	th.add_child(_icon("ic_settings", 54))
+	th.add_child(_label("AYARLAR", 56, Color.WHITE, 900, true))
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 14)
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 10)
 	_settings.add_child(grid)
-	var mk := func(accent: Color, cb: Callable) -> Button:
-		var b := _menu_button("", 24, Vector2(323, 76), accent)
+	var mk := func(icon: String, cb: Callable) -> Button:
+		var b := _set_button(icon)
 		b.pressed.connect(cb)
 		grid.add_child(b)
 		return b
-	_track_btn = mk.call(Color(1.0, 0.62, 0.15), func(): GameState.cycle_track(); _refresh())
-	_tod_btn = mk.call(Color(0.85, 0.55, 1.0), func(): GameState.cycle_tod(); _refresh())
-	_laps_btn = mk.call(Color(0.8, 0.85, 0.95), _cycle_laps)
-	_rivals_btn = mk.call(Color(0.8, 0.85, 0.95), _cycle_rivals)
-	_weather_btn = mk.call(Color(0.43, 0.91, 1.0), func(): GameState.cycle_weather(); _refresh())
-	_pad_btn = mk.call(Color(1.0, 0.62, 0.15), func(): GameState.cycle_control(); _refresh())
-	_quality_btn = mk.call(Color(0.8, 0.85, 0.95), _cycle_quality)
-	_control_btn = mk.call(Color(1.0, 0.62, 0.15), func(): GameState.cycle_gearbox(); _refresh())
-	_sens_btn = mk.call(Color(1.0, 0.62, 0.15), func(): GameState.cycle_sens(); _refresh())
-	_dead_btn = mk.call(Color(1.0, 0.62, 0.15), func(): GameState.cycle_dead(); _refresh())
-	_ai_btn = mk.call(Color(1.0, 0.35, 0.3), func(): GameState.cycle_ai(); _refresh())
-	_assist_btn = mk.call(Color(0.5, 1.0, 0.6), func(): GameState.cycle_assist(); _refresh())
-	_music_btn = mk.call(Color(1.0, 0.45, 0.85), func(): GameState.cycle_music(); _refresh())
-	_reset_btn = mk.call(Color(0.6, 0.65, 0.75), func(): GameState.cycle_camera_default(); _refresh())
+	_track_btn = mk.call("ic_race", func(): GameState.cycle_track(); _refresh())
+	_tod_btn = mk.call("ic_time", func(): GameState.cycle_tod(); _refresh())
+	_laps_btn = mk.call("ic_start", _cycle_laps)
+	_rivals_btn = mk.call("ic_elim", _cycle_rivals)
+	_weather_btn = mk.call("ic_free", func(): GameState.cycle_weather(); _refresh())
+	_pad_btn = mk.call("ic_car", func(): GameState.cycle_control(); _refresh())
+	_quality_btn = mk.call("ic_settings", _cycle_quality)
+	_control_btn = mk.call("ic_drift", func(): GameState.cycle_gearbox(); _refresh())
+	_sens_btn = mk.call("ic_chase", func(): GameState.cycle_sens(); _refresh())
+	_dead_btn = mk.call("ic_daily", func(): GameState.cycle_dead(); _refresh())
+	_ai_btn = mk.call("ic_career", func(): GameState.cycle_ai(); _refresh())
+	_assist_btn = mk.call("ic_garage", func(): GameState.cycle_assist(); _refresh())
+	_music_btn = mk.call("ic_star", func(): GameState.cycle_music(); _refresh())
+	_reset_btn = mk.call("ic_ach", func(): GameState.cycle_camera_default(); _refresh())
 	# Güncelleme denetimi AYARLAR içinde (sahip 2026-12-04)
-	_update_btn = _menu_button("GÜNCELLEME DENETLE  ·  SÜRÜM %s" % GameState.VERSION_NAME, 28, Vector2(660, 90), Color(0.3, 0.6, 1.0))
-	_update_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var brow := HBoxContainer.new()
+	brow.add_theme_constant_override("separation", 12)
+	_settings.add_child(brow)
+	_update_btn = _g_btn("GÜNCELLEME DENETLE  ·  SÜRÜM %s" % GameState.VERSION_NAME, 22, Vector2(470, 70), Color(0.35, 0.6, 1.0))
 	_update_btn.pressed.connect(func(): _updater.check_manual())
-	_settings.add_child(_update_btn)
-	var back := _menu_button("GERİ", 30, Vector2(660, 80), Color(0.75, 0.8, 0.9))
-	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	brow.add_child(_update_btn)
+	var back := _g_btn("‹  GERİ", 28, Vector2(226, 70), Color(0.75, 0.8, 0.9))
 	back.pressed.connect(_close_settings)
-	_settings.add_child(back)
+	brow.add_child(back)
+
+func _set_button(icon: String) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(354, 74)
+	b.focus_mode = Control.FOCUS_ALL
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.icon = _tex(icon)
+	b.expand_icon = false
+	b.add_theme_constant_override("icon_max_width", 46)
+	b.add_theme_constant_override("h_separation", 16)
+	b.add_theme_constant_override("line_spacing", -6)
+	b.add_theme_font_override("font", menu_font(900))
+	b.add_theme_font_size_override("font_size", 25)
+	b.add_theme_color_override("font_color", Color(0.95, 0.96, 1.0))
+	b.add_theme_color_override("font_focus_color", Color.WHITE)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	var n := neon_box(Color(1, 1, 1, 0.16), 0, Color(0.02, 0.02, 0.03, 0.88), -0.06, 1)
+	n.content_margin_left = 18
+	var f := neon_box(RED, 16, Color(0.36, 0.03, 0.03, 0.95), -0.06, 2)
+	f.content_margin_left = 18
+	b.add_theme_stylebox_override("normal", n)
+	b.add_theme_stylebox_override("hover", f)
+	b.add_theme_stylebox_override("focus", f)
+	b.add_theme_stylebox_override("pressed", f)
+	return b
 
 func _open_settings() -> void:
 	_menu_col.visible = false
@@ -923,7 +1198,7 @@ func _close_settings() -> void:
 
 func _on_input_mode(pad: bool) -> void:
 	if pad and get_viewport().gui_get_focus_owner() == null:
-		_first_btn.grab_focus()
+		(_play_btn if _home != null and _home.visible else _first_btn).grab_focus()
 
 func _menu_button(text: String, size_px: int, min_size: Vector2, accent: Color) -> Button:
 	var b := Button.new()
@@ -988,6 +1263,10 @@ func _refresh() -> void:
 	_xp_bar.value = GameState.level_progress()
 	_money_label.text = GameState.format_money(GameState.money) + " ₺"
 	_star_label.text = "%d / %d" % [GameState.total_stars(), GameState.CAREER.size() * 3]
+	if _home_lv:
+		_home_lv.text = "SÜRÜCÜ SEVİYESİ  %d" % GameState.driver_level()
+		_home_xp.value = GameState.level_progress()
+		_home_star.text = _star_label.text
 	var done := 0
 	for ev in GameState.CAREER:
 		if int(GameState.career_stars.get(ev["id"], 0)) > 0:
@@ -1148,11 +1427,11 @@ func _build_garage(root: Control) -> void:
 	nav.position = Vector2(24, 118)
 	nav.add_theme_constant_override("separation", 8)
 	g.add_child(nav)
-	var entries := [["HIZLI YARIŞ", "ic_race", -1], ["KARİYER", "ic_career", -2], ["GARAJ", "ic_garage", 0], ["MODİFİYE", "ic_drift", 1],
+	var entries := [["HIZLI YARIŞ", "ic_race", -1], ["KARİYER", "ic_career", -2], ["GARAJ", "ic_garage", 0], ["ARAÇ LİSTESİ", "ic_car", -3], ["MODİFİYE", "ic_drift", 1],
 		["YÜKSELTME", "ic_start", 2], ["BOYA & KAPLAMA", "ic_free", 3], ["AYARLAR", "ic_settings", 4]]
 	for e in entries:
 		var nb := Button.new()
-		nb.custom_minimum_size = Vector2(318, 66)
+		nb.custom_minimum_size = Vector2(318, 56)
 		nb.focus_mode = Control.FOCUS_ALL
 		var hb := HBoxContainer.new()
 		hb.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1169,6 +1448,8 @@ func _build_garage(root: Control) -> void:
 			nb.pressed.connect(_g_start)
 		elif k == -2:
 			nb.pressed.connect(func(): _close_garage(); _open_career())
+		elif k == -3:
+			nb.pressed.connect(_open_car_list)
 		else:
 			nb.pressed.connect(func(): _g_set_tab(k))
 		nav.add_child(nb)
@@ -1476,6 +1757,26 @@ func _g_btn(text: String, px: int, sz: Vector2, accent: Color) -> Button:
 	b.add_theme_stylebox_override("disabled", neon_box(Color(1, 1, 1, 0.15), 0, Color(0.03, 0.03, 0.04, 0.7), -0.12, 2))
 	return b
 
+var _clist: CarList
+
+func _open_car_list() -> void:
+	if _clist == null:
+		_clist = CarList.new()
+		_garage.get_parent().add_child(_clist)
+		_clist.picked.connect(func(i: int):
+			_clist.visible = false
+			if i != _view_idx:
+				var d := 1 if i > _view_idx else -1
+				_view_idx = i
+				_garage_refresh()
+				_rebuild_car()
+				_swap_anim(d)
+			_g_cards[_view_idx][0].grab_focus())
+		_clist.closed.connect(func():
+			_clist.visible = false
+			_g_cards[_view_idx][0].grab_focus())
+	_clist.open_list()
+
 func _g_set_tab(i: int) -> void:
 	if i == 4:
 		_close_garage()
@@ -1576,6 +1877,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_idle_t = 0.0
 			get_viewport().set_input_as_handled()
 			return
+	if _menu_col.visible and not _home_active and event.is_action_pressed("ui_cancel"):
+		_go_home()
+		get_viewport().set_input_as_handled()
+		return
 	if _env != null and _env.visible:
 		if event.is_action_pressed("ui_cancel"):
 			_close_env()

@@ -52,8 +52,18 @@ func setup(m: Node) -> void:
 		var y := 250.0 + t * 158.0 + sin(float(i) * 1.7) * 22.0
 		_pts.append(Vector2(x, y))
 	_head = menu._label("KARİYER HARİTASI", 52, Color.WHITE, 900, true)
-	_head.position = Vector2(60, 40)
+	_head.position = Vector2(400, 40)
 	add_child(_head)
+	# 7.2: üstte F-SPEED logosu ve başlık simgesi (sahip referansı)
+	var lg: TextureRect = menu._icon("logo", 80, 260)
+	lg.position = Vector2(40, 26)
+	lg.size = Vector2(260, 80)
+	add_child(lg)
+	var hi: TextureRect = menu._icon("ic_career", 56)
+	hi.position = Vector2(326, 44)
+	hi.size = Vector2(56, 56)
+	add_child(hi)
+	menu.screen_chips(self, Vector2(1180, 34))
 	for t in GameState.TIERS.size():
 		var tl: Label = menu._label(str(GameState.TIERS[t]["name"]).replace("KADEME ", "K").replace(" · ", "\n"), 20, TIER_COL[t], 900, true)
 		tl.position = Vector2(56, 214 + t * 158)
@@ -136,7 +146,7 @@ func open() -> void:
 	_select(first)
 
 func refresh() -> void:
-	_head.text = "KARİYER HARİTASI    ★ %d / %d" % [GameState.total_stars(), GameState.CAREER.size() * 3]
+	_head.text = "KARİYER HARİTASI"
 	for i in _nodes.size():
 		var ev: Dictionary = GameState.CAREER[i]
 		var t := int(ev["tier"])

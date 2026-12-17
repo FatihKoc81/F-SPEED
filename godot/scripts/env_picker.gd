@@ -69,8 +69,18 @@ func setup(m: Node) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_center_children.call_deferred()
 	_title = menu._label("YARIŞ ORTAMI", 52, Color.WHITE, 900, true)
-	_title.position = Vector2(60, 40)
+	_title.position = Vector2(400, 40)
 	add_child(_title)
+	# 7.2: üstte F-SPEED logosu ve başlık simgesi (sahip referansı)
+	var lg: TextureRect = menu._icon("logo", 80, 260)
+	lg.position = Vector2(40, 26)
+	lg.size = Vector2(260, 80)
+	add_child(lg)
+	var hi: TextureRect = menu._icon("ic_race", 56)
+	hi.position = Vector2(326, 44)
+	hi.size = Vector2(56, 56)
+	add_child(hi)
+	menu.screen_chips(self, Vector2(1180, 34))
 	_section("PİST", Vector2(60, 150))
 	for i in Track.LAYOUTS.size():
 		var lay: Dictionary = Track.LAYOUTS[i]

@@ -22,6 +22,13 @@ func _run() -> void:
 		menu.call("_start", "race")
 	if OS.get_environment("SHOT_VIEW") == "career":
 		menu.call("_open_career")
+	if OS.get_environment("SHOT_VIEW") == "settings":
+		menu.call("_open_settings")
+	if OS.get_environment("SHOT_VIEW") == "list":
+		menu.call("_open_garage")
+		menu.call("_open_car_list")
+		for i in 6:
+			await process_frame
 	if OS.get_environment("SHOT_VIEW") == "garage":
 		menu.call("_open_garage")
 		if OS.get_environment("SHOT_TAB") != "":

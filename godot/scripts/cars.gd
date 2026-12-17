@@ -276,6 +276,19 @@ const UPGRADES := {
 }
 const MAX_LEVEL := 3
 
+## 7.2: araç listesindeki kategori (gövde tipine göre) ve etiket rengi
+const CATEGORIES := ["HYPER", "SUPER", "GT", "LÜKS", "SUV", "OFF-ROAD"]
+const CATEGORY_COLORS := {"HYPER": Color(1.0, 0.2, 0.16), "SUPER": Color(1.0, 0.6, 0.12), "GT": Color(0.3, 0.65, 1.0),
+	"LÜKS": Color(0.8, 0.6, 1.0), "SUV": Color(0.35, 0.9, 0.55), "OFF-ROAD": Color(0.85, 0.7, 0.4)}
+const _CATEGORY := {"titanium": "HYPER", "aurelion": "HYPER", "venom": "HYPER", "velocity": "HYPER", "vortex": "HYPER",
+	"rossa": "SUPER", "zr8": "SUPER", "r10": "SUPER", "falcon": "SUPER", "hxr": "SUPER", "aero": "SUPER",
+	"roadster": "GT", "zeta": "GT", "sora": "GT", "raven": "GT", "eclipse": "GT", "gtx": "GT", "imperial": "GT", "noctis": "GT",
+	"outlaw": "GT", "auren": "LÜKS", "piccolo": "LÜKS", "quadra": "LÜKS", "sovereign": "LÜKS", "tourer": "LÜKS", "phantom": "LÜKS",
+	"summit": "SUV", "toro": "SUV", "fort": "OFF-ROAD", "terra": "OFF-ROAD", "desert": "OFF-ROAD", "rally": "OFF-ROAD"}
+
+static func category(id: String) -> String:
+	return _CATEGORY.get(id, "GT")
+
 static func by_id(id: String) -> Dictionary:
 	for c in CARS:
 		if c["id"] == id:

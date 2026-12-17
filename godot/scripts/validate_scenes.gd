@@ -71,7 +71,7 @@ func _run() -> void:
 	root.get_node("GameState").track_id = old_track
 	menu.call("_close_env")
 	await process_frame
-	if ep.visible or not menu.get("_menu_col").visible:
+	if ep.visible or not (menu.get("_menu_col").visible or menu.get("_home").visible):
 		_fail(["Yarış ortamı kapanınca menü geri gelmedi"])
 		return
 	print("MENU SCREENS OK: kariyer haritası + yarış ortamı")

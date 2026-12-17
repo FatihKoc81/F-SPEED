@@ -339,6 +339,11 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   and SUV noses and belt lines raised, sedan windscreen further forward), red glow strips (splitter, skirts, diffuser; material
   `glow`), a chrome F badge with a red F on the nose, slimmer headlight projectors, slatted hood vents. cars.gd W synced with the
   generator. Thumbnails regenerated. Checked with studio shots (xvfb); not seen on a device.
+- 7.2.0 (owner 2026-12-16 reference images: car list, home screen, settings/env/career/garage): `CarCatalog.CATEGORIES` (HYPER, SUPER,
+  GT, LÜKS, SUV, OFF-ROAD, `category(id)`), `scripts/car_list.gd` (`CarList`, garage nav ARAÇ LİSTESİ: tabs + card grid, pick = select).
+  Home screen (`_build_home`): logo, red hypercar with a sedan and SUV beside it, slanted GARAJ / KARİYER / OYNA / DRİFT / AYARLAR /
+  ÇIKIŞ, level + stars bottom-left, slogan; OYNA opens the old mode menu (GERİ / B back). AYARLAR = 2 columns of icon buttons.
+  YARIŞ ORTAMI and KARİYER HARİTASI headers get logo, icon and level/money/star chips (`screen_chips`). Not tested on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.
