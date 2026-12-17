@@ -328,7 +328,8 @@ const NEONS := [
 	{"name": "MOR", "color": Color(0.7, 0.25, 1.0)},
 	{"name": "YEŞİL", "color": Color(0.2, 1.0, 0.45)},
 	{"name": "KIRMIZI", "color": Color(1.0, 0.15, 0.15)},
-	{"name": "TURUNCU", "color": Color(1.0, 0.5, 0.1)},,]
+	{"name": "TURUNCU", "color": Color(1.0, 0.5, 0.1)}
+]
 ## Performans parçaları: seviye 0..3. Fiyat = temel × (seviye+1).
 const UPGRADES := {
 	"motor": {"name": "MOTOR", "price": 6000},
