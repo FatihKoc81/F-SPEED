@@ -57,9 +57,9 @@ func _run() -> void:
 		CarVisual.build(vis, col, false, body, {"wing": body.get("wing", 0), "interior": true})
 		var W: float = body.get("W", 1.0)
 		var L: float = body.get("L", 1.0)
-		for spec in [[0.93, 1.38], [-0.93, 1.38], [0.95, -1.33], [-0.95, -1.33]]:
+		for spec in CarCatalog.wheel_specs(body):
 			var w := Node3D.new()
-			w.position = Vector3(spec[0] * W, CarCatalog.wheel_r(body), spec[1] * L)
+			w.position = Vector3(spec[0] * W, CarCatalog.wheel_r(body), spec[1])
 			holder.add_child(w)
 			CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, Color(0.75, 0.77, 0.8), int(body.get("rim", 0)))
 		var views := {"34f": Vector3(5.2, 1.5, 6.4), "side": Vector3(9.5, 0.9, 0.0), "34r": Vector3(-5.0, 1.8, -6.6)}

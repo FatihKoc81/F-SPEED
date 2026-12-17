@@ -131,6 +131,11 @@ func _card(i: int, car: Dictionary, cat: String) -> Button:
 	stage.add_child(bg)
 	var path := "res://assets/ui/cars/%s.png" % car["id"]
 	var car_tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	# 7.8: sahibin görselinden gelen araçlarda kartta o görsel tam olarak görünür
+	var art := art_tex(str(car["id"]))
+	if art != null:
+		bg.texture = art
+		car_tex = null
 	var rf := TextureRect.new()
 	rf.texture = car_tex
 	rf.flip_v = true
@@ -164,6 +169,11 @@ func _card(i: int, car: Dictionary, cat: String) -> Button:
 		pr = "KULLANILIYOR"
 	v.add_child(_lbl(pr, 22, Color(0.45, 1.0, 0.62) if owned else Color(1.0, 0.85, 0.4)))
 	return b
+
+## 7.8: sahibin gönderdiği araç görselleri (assets/ui/cars_art/<id>.jpg); yoksa null
+static func art_tex(id: String) -> Texture2D:
+	var p := "res://assets/ui/cars_art/%s.jpg" % id
+	return load(p) if ResourceLoader.exists(p) else null
 
 static var _street: Texture2D
 static func _street_tex() -> Texture2D:

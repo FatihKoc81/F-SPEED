@@ -27,6 +27,10 @@ func _run() -> void:
 	if OS.get_environment("SHOT_VIEW") == "list":
 		menu.call("_open_garage")
 		menu.call("_open_car_list")
+		if OS.get_environment("SHOT_FILTER") != "":
+			var cl = menu.get("_clist")
+			cl.set("_filter", OS.get_environment("SHOT_FILTER"))
+			cl.call("_fill")
 		for i in 6:
 			await process_frame
 	if OS.get_environment("SHOT_VIEW") == "garage":

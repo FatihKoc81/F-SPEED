@@ -383,9 +383,9 @@ func _rebuild_car() -> void:
 	_car_paint = d["paint"]
 	var L: float = car["body"]["L"]
 	var W: float = car["body"]["W"]
-	for spec in [[0.93, 1.38], [-0.93, 1.38], [0.95, -1.33], [-0.95, -1.33]]:
+	for spec in CarCatalog.wheel_specs(car["body"]):
 		var w := Node3D.new()
-		w.position = Vector3(spec[0] * W, wr, spec[1] * L)
+		w.position = Vector3(spec[0] * W, wr, spec[1])
 		CarVisual.build_wheel(w, wr, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)))
 		vis.add_child(w)
 	vis.position.y = 0.0
@@ -405,9 +405,9 @@ func _rebuild_car() -> void:
 		mbody.position.y = wr - 0.29
 		mvis.add_child(mbody)
 		CarVisual.build(mbody, style["paint"], false, car["body"], style)
-		for spec in [[0.93, 1.38], [-0.93, 1.38], [0.95, -1.33], [-0.95, -1.33]]:
+		for spec in CarCatalog.wheel_specs(car["body"]):
 			var w2 := Node3D.new()
-			w2.position = Vector3(spec[0] * W, wr, spec[1] * L)
+			w2.position = Vector3(spec[0] * W, wr, spec[1])
 			CarVisual.build_wheel(w2, wr, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)))
 			mvis.add_child(w2)
 
@@ -967,18 +967,19 @@ func _make_car(parent: Node3D, id: String, paint := Color(0, 0, 0, 0), _main := 
 	CarVisual.build(body_node, style["paint"], false, car["body"], st2)
 	var L: float = car["body"]["L"]
 	var W: float = car["body"]["W"]
-	for spec in [[0.93, 1.38], [-0.93, 1.38], [0.95, -1.33], [-0.95, -1.33]]:
+	for spec in CarCatalog.wheel_specs(car["body"]):
 		var w := Node3D.new()
-		w.position = Vector3(spec[0] * W, wr, spec[1] * L)
+		w.position = Vector3(spec[0] * W, wr, spec[1])
 		CarVisual.build_wheel(w, wr, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)))
 		parent.add_child(w)
 
 ## 7.7 (sahip 2026-12-17 görseli: ıslak gece yolunda yan yana arabalar): açılışta oyuncunun aracının iki yanında ikişer
 ## gerçek (sürülebilir) araç modeli V biçiminde dizilir; önleri kameraya dönük, farlar yanık, ıslak zeminde yansımaları var.
-const HOME_LINEUP := [["fort", Vector3(-6.6, 0, -4.6), 0.3, Color(0.5, 0.52, 0.56)],
-	["tourer", Vector3(-3.5, 0, -2.4), 0.16, Color(0.42, 0.02, 0.03)],
-	["gtx", Vector3(3.5, 0, -2.4), -0.16, Color(0.04, 0.12, 0.45)],
-	["summit", Vector3(6.6, 0, -4.6), -0.3, Color(0.75, 0.76, 0.78)]]
+## 7.8: dizide sahibin görsellerinden eklenen araçlar (kendi renkleriyle)
+const HOME_LINEUP := [["ironclad", Vector3(-6.2, 0, -6.4), 0.62, Color(0.62, 0.52, 0.36)],
+	["heritage72", Vector3(-3.5, 0, -2.4), 0.16, Color(0.42, 0.03, 0.07)],
+	["regents", Vector3(3.5, 0, -2.4), -0.16, Color(0.04, 0.14, 0.55)],
+	["goliath", Vector3(6.3, 0, -6.4), -0.62, Color(0.09, 0.09, 0.1)]]
 
 func _build_side_cars() -> void:
 	_side_cars = Node3D.new()
@@ -1781,6 +1782,11 @@ func _build_garage(root: Control) -> void:
 		cb.add_child(sbg)
 		var th := TextureRect.new()
 		th.texture = _tex("cars/" + str(car["id"]))
+		var art := CarList.art_tex(str(car["id"]))
+		if art != null:
+			sbg.texture = art
+			sbg.modulate = Color.WHITE
+			th.visible = false
 		th.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		th.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		th.set_anchors_preset(Control.PRESET_FULL_RECT)

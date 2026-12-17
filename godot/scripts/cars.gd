@@ -240,8 +240,69 @@ const CARS := [
 	{"id": "tempest", "paint": 5, "name": "TEMPEST XR", "class": "C", "price": 54000,
 		"desc": "Ralli ayarlı kompakt spor hatchback. Kısa oranlı şanzıman ve bozuk zeminde yüksek kontrol.",
 		"stats": {"kw": 280.0, "top": 74.0, "power": 7200.0, "grip": 1.14, "steer": 1.12, "nitro": 1.0, "mass": 1320.0},
-		"body": {"model": "tempest", "L": 0.94, "W": 0.95, "H": 1.2, "ws": 1.08, "cab": 0.0, "cab_h": 1.2, "nose": 0.0, "tail": 0.0, "wing": 2, "box": 0.25, "doors": 4, "head": 2, "rear": 1, "grille": 0, "rim": 4, "ex": 0, "fins": 3, "splitter": 0.24, "eng": {"cyl": 4, "pitch": 1.4, "growl": 0.48}}}
+		"body": {"model": "tempest", "L": 0.94, "W": 0.95, "H": 1.2, "ws": 1.08, "cab": 0.0, "cab_h": 1.2, "nose": 0.0, "tail": 0.0, "wing": 2, "box": 0.25, "doors": 4, "head": 2, "rear": 1, "grille": 0, "rim": 4, "ex": 0, "fins": 3, "splitter": 0.24, "eng": {"cyl": 4, "pitch": 1.4, "growl": 0.48}}},
+	# 7.8 (sahip 2026-12-17: "Bunları ekle oyuna", 10 araç görseli): görsellerdeki kurgusal markalar, gerçek logo yok
+	{"id": "heritage72", "paint": 8, "name": "KALDOR HERITAGE 72", "class": "B", "price": 98000,
+		"desc": "Uzun kaputlu klasik coupe. Çift yuvarlak farlar, krom tampon ve ızgara, homurdanan V8.",
+		"stats": {"kw": 306.0, "top": 70.0, "power": 8000.0, "grip": 1.0, "steer": 0.96, "nitro": 1.05, "mass": 1480.0},
+		"body": {"model": "heritage72", "L": 1.0, "W": 0.98, "H": 1.0, "ws": 0.957, "cab": 0.0, "cab_h": 1.0, "nose": -0.03, "tail": 0.0, "wing": 0,
+			"box": 0.0, "doors": 2, "head": 3, "rear": 3, "grille": 1, "rim": 1, "ex": 0, "fins": 0, "splitter": 0.0,
+			"eng": {"cyl": 8, "pitch": 0.8, "growl": 0.9}}},
+	{"id": "regents", "paint": 1, "name": "TERVAN REGENT S", "class": "A", "price": 136000,
+		"desc": "Dört kapılı spor sedan. LED bıçak farlar, geniş ızgara, karbon detaylar ve çift turbo altı silindir.",
+		"stats": {"kw": 420.0, "top": 84.0, "power": 8800.0, "grip": 1.1, "steer": 1.02, "nitro": 1.1, "mass": 1760.0},
+		"body": {"model": "regents", "L": 1.06, "W": 0.98, "H": 1.15, "ws": 1.0, "cab": 0.0, "cab_h": 1.15, "nose": 0.02, "tail": 0.0, "wing": 1,
+			"box": 0.3, "doors": 4, "head": 0, "rear": 0, "grille": 0, "rim": 4, "ex": 4, "fins": 3, "splitter": 0.25, "vents": true,
+			"eng": {"cyl": 6, "pitch": 1.1, "growl": 0.65}}},
+	{"id": "zevran", "paint": 12, "name": "ZEVRAN SPORTCLASSIC", "class": "S", "price": 248000,
+		"desc": "Gümüş renkli orta motorlu süper otomobil. Kocaman arka kanat, kırmızı çizgiler, bağıran V10.",
+		"stats": {"kw": 640.0, "top": 94.0, "power": 11000.0, "grip": 1.22, "steer": 1.1, "nitro": 1.18, "mass": 1490.0},
+		"body": {"model": "zevran", "L": 1.0, "W": 1.07, "H": 0.9, "ws": 1.029, "cab": 0.0, "cab_h": 0.9, "nose": 0.05, "tail": 0.0, "wing": 2,
+			"box": 0.0, "doors": 2, "head": 2, "rear": 2, "grille": 0, "rim": 4, "ex": 4, "fins": 6, "splitter": 0.5, "vents": true,
+			"eng": {"cyl": 10, "pitch": 1.45, "growl": 0.6}}},
+	{"id": "asteron9r", "paint": 0, "name": "ASTERON 9R", "class": "X", "price": 395000,
+		"desc": "Kırmızı-karbon hiper otomobil. Kaz boynu arka kanat, hava kanallı kaput ve 1400 beygirlik V8 hibrit.",
+		"stats": {"kw": 1045.0, "top": 112.0, "power": 19500.0, "grip": 1.28, "steer": 1.06, "nitro": 2.2, "mass": 1520.0, "aero": 0.45, "tank": 1.9},
+		"body": {"model": "asteron9r", "L": 1.0, "W": 1.08, "H": 0.9, "ws": 1.029, "cab": 0.0, "cab_h": 0.9, "nose": 0.06, "tail": 0.0, "wing": 2,
+			"box": 0.0, "doors": 2, "head": 0, "rear": 0, "grille": 0, "rim": 4, "ex": 2, "fins": 7, "splitter": 0.5, "vents": true,
+			"eng": {"cyl": 8, "pitch": 1.35, "growl": 0.7}}},
+	{"id": "fr1", "paint": 0, "name": "F-SPEED FR-1", "class": "X", "price": 460000,
+		"desc": "F-SPEED'in kendi hiper otomobili. Burnunda F rozeti, LED bant farlar, köpek balığı yüzgeci, nitroyla 500 km/s.",
+		"stats": {"kw": 1280.0, "top": 123.0, "power": 23500.0, "grip": 1.3, "steer": 1.04, "nitro": 2.6, "mass": 1400.0, "aero": 0.4, "tank": 2.2},
+		"body": {"model": "fr1", "L": 1.0, "W": 1.09, "H": 0.9, "ws": 1.029, "cab": 0.0, "cab_h": 0.9, "nose": 0.06, "tail": 0.0, "wing": 2,
+			"box": 0.0, "doors": 2, "head": 5, "rear": 0, "grille": 0, "rim": 4, "ex": 2, "fins": 7, "splitter": 0.5, "vents": true, "fin": true,
+			"eng": {"cyl": 12, "pitch": 1.4, "growl": 0.7}}},
+	{"id": "trailforge", "paint": 11, "name": "VEXARA TRAILFORGE 4X4", "class": "B", "price": 122000,
+		"desc": "Zeytin yeşili arazi SUV'si. Tavan ışık barı, kalın arazi lastikleri, dört çeker V8.",
+		"stats": {"kw": 420.0, "top": 66.0, "power": 9200.0, "grip": 0.98, "steer": 0.88, "nitro": 1.05, "mass": 2380.0},
+		"body": {"model": "trailforge", "L": 1.1, "W": 1.06, "H": 1.2, "ws": 1.2, "cab": 0.0, "cab_h": 1.2, "nose": 0.0, "tail": 0.0, "wing": 0,
+			"box": 1.0, "doors": 4, "head": 5, "rear": 0, "grille": 1, "rim": 2, "ex": 1, "fins": 0, "splitter": 0.0,
+			"eng": {"cyl": 8, "pitch": 0.8, "growl": 0.85}}},
+	{"id": "ironclad", "paint": 9, "name": "DRAKON IRONCLAD 6X6", "class": "A", "price": 176000,
+		"desc": "Kum rengi altı tekerli çöl canavarı. Üç aks, dev lastikler, ön koruma demiri ve tavan ışıkları.",
+		"stats": {"kw": 560.0, "top": 63.0, "power": 10200.0, "grip": 1.0, "steer": 0.8, "nitro": 1.1, "mass": 3400.0},
+		"body": {"model": "ironclad", "L": 1.42, "W": 1.1, "H": 1.2, "ws": 1.257, "cab": 0.0, "cab_h": 1.2, "nose": 0.0, "tail": 0.0, "wing": 0,
+			"box": 1.0, "doors": 4, "head": 2, "rear": 1, "grille": 1, "rim": 1, "ex": 1, "fins": 0, "splitter": 0.0, "six": true,
+			"eng": {"cyl": 8, "pitch": 0.7, "growl": 0.95}}},
+	{"id": "goliath", "paint": 5, "name": "F-SPEED GOLIATH 6X6", "class": "A", "price": 198000,
+		"desc": "F-SPEED'in siyah 6x6 kamyoneti. Kırmızı detaylar, LED ışık barı, altı tekerden çekiş.",
+		"stats": {"kw": 620.0, "top": 65.0, "power": 10800.0, "grip": 1.02, "steer": 0.8, "nitro": 1.15, "mass": 3500.0},
+		"body": {"model": "goliath", "L": 1.42, "W": 1.12, "H": 1.2, "ws": 1.257, "cab": 0.0, "cab_h": 1.2, "nose": 0.0, "tail": 0.0, "wing": 0,
+			"box": 1.0, "doors": 4, "head": 5, "rear": 0, "grille": 1, "rim": 2, "ex": 1, "fins": 0, "splitter": 0.0, "six": true,
+			"eng": {"cyl": 8, "pitch": 0.72, "growl": 1.0}}}
 ]
+
+## 7.8: tekerlek konumları [x çarpanı (W), z (metre)]; 6x6 araçlarda (body.six) arka aksın önüne üçüncü aks eklenir
+## (tools/make_cars.py axles() ile aynı). Yarış fiziği, menü ve küçük görseller hep bunu kullanır.
+static func wheel_specs(body: Dictionary) -> Array:
+	var L: float = body.get("L", 1.0)
+	var r := wheel_r(body)
+	var a := [[0.93, 1.38 * L], [-0.93, 1.38 * L], [0.95, -1.33 * L], [-0.95, -1.33 * L]]
+	if body.get("six", false):
+		var zm := -1.33 * L + 2.3 * r + 0.08
+		a.append([0.95, zm])
+		a.append([-0.95, zm])
+	return a
 
 ## 5.0: tekerlek yarıçapı (SUV'de büyük; fizik ve görsel aynı değeri kullanır)
 static func wheel_r(body: Dictionary) -> float:
@@ -316,7 +377,8 @@ const _CATEGORY := {"titanium": "HYPER", "solstice": "HYPER", "ardent": "HYPER",
 	"rossa": "SUPER", "zr8": "SUPER", "r10": "SUPER", "falcon": "SUPER", "hxr": "SUPER", "aero": "SUPER",
 	"roadster": "GT", "celeste": "GT", "monarch": "GT", "zeta": "GT", "sora": "GT", "raven": "GT", "eclipse": "GT", "gtx": "GT", "imperial": "GT", "noctis": "GT",
 	"outlaw": "GT", "vanta": "GT", "kestrel": "GT", "auren": "LÜKS", "piccolo": "LÜKS", "quadra": "LÜKS", "sovereign": "LÜKS", "tourer": "LÜKS", "phantom": "LÜKS",
-	"summit": "SUV", "atlas": "SUV", "tempest": "OFF-ROAD", "toro": "SUV", "fort": "OFF-ROAD", "terra": "OFF-ROAD", "desert": "OFF-ROAD", "rally": "OFF-ROAD"}
+	"summit": "SUV", "atlas": "SUV", "tempest": "OFF-ROAD", "toro": "SUV", "fort": "OFF-ROAD", "terra": "OFF-ROAD", "desert": "OFF-ROAD", "rally": "OFF-ROAD",
+	"heritage72": "GT", "regents": "LÜKS", "zevran": "SUPER", "asteron9r": "HYPER", "fr1": "HYPER", "trailforge": "SUV", "ironclad": "OFF-ROAD", "goliath": "OFF-ROAD"}
 
 static func category(id: String) -> String:
 	return _CATEGORY.get(id, "GT")

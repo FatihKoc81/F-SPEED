@@ -110,6 +110,15 @@ CARS = {
     "atlas": dict(W=1.1, L=1.14, ws=1.2, kind="suv", roof=1.82, nose=0.0, head=3, rear=2, grille=1, fins=0, ex=1, wing=0, doors=4, box=True),
     "solstice": dict(W=1.07, L=1.0, ws=1.0, kind="mid", roof=1.1, nose=0.08, head=5, rear=0, grille=0, fins=6, ex=3, wing=2, vents=True, side=2),
     "tempest": dict(W=0.95, L=0.94, ws=1.08, kind="sedan", hatch=True, roof=1.44, nose=0.0, head=2, rear=1, grille=0, fins=3, ex=0, wing=2, scoop=True, doors=4),
+    # 7.8 (sahip 2026-12-17 görselleri): klasik coupe, spor sedan, iki hiper, arazi SUV'si ve iki 6x6 (six: üçüncü aks)
+    "heritage72": dict(W=0.98, L=1.0, ws=0.957, kind="gt", roof=1.27, nose=-0.03, head=3, rear=3, grille=1, fins=0, ex=0, wing=0, side=1),
+    "regents": dict(W=0.98, L=1.06, ws=1.0, kind="sedan", roof=1.36, nose=0.02, head=0, rear=0, grille=0, fins=3, ex=4, wing=1, doors=4, vents=True),
+    "asteron9r": dict(W=1.08, L=1.0, ws=1.029, kind="mid", roof=1.08, nose=0.06, head=0, rear=0, grille=0, fins=7, ex=2, wing=2, vents=True, scoop=True, side=2),
+    "zevran": dict(W=1.07, L=1.0, ws=1.029, kind="mid", roof=1.09, nose=0.05, head=2, rear=2, grille=0, fins=6, ex=4, wing=2, vents=True, side=2),
+    "fr1": dict(W=1.09, L=1.0, ws=1.029, kind="mid", roof=1.07, nose=0.06, head=5, rear=0, grille=0, fins=7, ex=2, wing=2, vents=True, fin=True, side=2),
+    "trailforge": dict(W=1.06, L=1.1, ws=1.2, kind="suv", roof=1.74, nose=0.0, head=5, rear=0, grille=1, fins=0, ex=1, wing=0, doors=4, box=True),
+    "ironclad": dict(W=1.1, L=1.42, ws=1.257, kind="suv", roof=1.8, nose=0.0, head=2, rear=1, grille=1, fins=0, ex=1, wing=0, doors=4, box=True, six=True),
+    "goliath": dict(W=1.12, L=1.42, ws=1.257, kind="suv", roof=1.82, nose=0.0, head=5, rear=0, grille=1, fins=0, ex=1, wing=0, doors=4, box=True, six=True),
 }
 
 # ------------------------------------------------------------------ gövde biçimleri (yerden yükseklik, L = 1 boyunda z)
@@ -401,11 +410,20 @@ def build_body(c, s):
     return ob, stations
 
 
+def axles(c):
+    """Aks konumları (z, iz yarı genişliği); 6x6'da arka aksın önüne üçüncü aks (Godot CarCatalog.wheel_specs ile aynı)."""
+    W, L, r = c["W"], c["L"], 0.35 * c["ws"]
+    a = [(1.38 * L, 0.93 * W), (-1.33 * L, 0.95 * W)]
+    if c.get("six"):
+        a.append((-1.33 * L + 2.3 * r + 0.08, 0.95 * W))
+    return a
+
+
 def cut_arches(body, c):
     W, L, r = c["W"], c["L"], 0.35 * c["ws"]
     ra = r + 0.045
     cutters = []
-    for zw, xw in ((1.38 * L, 0.93 * W), (-1.33 * L, 0.95 * W)):
+    for zw, xw in axles(c):
         for sd in (-1, 1):
             bpy.ops.mesh.primitive_cylinder_add(vertices=72, radius=ra, depth=0.9, location=G(sd * (xw + 0.3), YC, zw),
                                                 rotation=(0, math.pi / 2, 0))
@@ -425,7 +443,7 @@ def cut_arches(body, c):
     bpy.data.objects.remove(cutters[0])
     # çamurluk içleri (koyu yarım tüp + iç duvar)
     parts = []
-    for zw, xw in ((1.38 * L, 0.93 * W), (-1.33 * L, 0.95 * W)):
+    for zw, xw in axles(c):
         for sd in (-1, 1):
             verts, faces = [], []
             n = 28

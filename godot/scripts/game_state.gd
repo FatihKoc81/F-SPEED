@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 68
-const VERSION_NAME := "7.7.0"
+const VERSION_CODE := 69
+const VERSION_NAME := "7.8.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -55,6 +55,8 @@ const PAINTS := [
 	{"name": "Bordo", "color": Color("#6a0b16")},
 	{"name": "Şampanya", "color": Color("#c9b48a")},
 	{"name": "Okyanus Mavisi", "color": Color("#0b2a55")},
+	{"name": "Zeytin Yeşili", "color": Color("#4a5424")},
+	{"name": "Gümüş", "color": Color("#b9bfc7")},
 ]
 
 const RIVAL_NAMES := ["KARTAL", "GÖLGE", "FIRTINA", "TURBO", "ŞİMŞEK"]

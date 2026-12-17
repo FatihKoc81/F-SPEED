@@ -208,9 +208,10 @@ func _ready() -> void:
 		vstyle["lod"] = true  # 4.4: rakip/trafik/polis araçları uzakta düşük ayrıntı
 	visual = CarVisual.build(vis, paint, not is_ai, body, vstyle)
 	var rim_col: Color = car_style.get("rim", Color(0.12, 0.12, 0.13) if paint.get_luminance() > 0.5 else Color(0.78, 0.8, 0.84))
-	for spec in [[0.93, 1.38, true, false], [-0.93, 1.38, true, false], [0.95, -1.33, false, true], [-0.95, -1.33, false, true]]:
+	for spec in CarCatalog.wheel_specs(body):  # 7.8: 6x6 araçlarda üçüncü (çekişli) aks
+		var front_axle: bool = spec[1] > 0.0
 		var w := VehicleWheel3D.new()
-		w.position = Vector3(spec[0] * W, 0.35, spec[1] * L)
+		w.position = Vector3(spec[0] * W, 0.35, spec[1])
 		w.wheel_radius = CarCatalog.wheel_r(body)
 		w.wheel_rest_length = 0.16
 		w.suspension_travel = 0.18
@@ -220,8 +221,8 @@ func _ready() -> void:
 		w.damping_relaxation = 0.75
 		w.wheel_friction_slip = 4.2 * grip_mult
 		w.wheel_roll_influence = 0.08
-		w.use_as_steering = spec[2]
-		w.use_as_traction = spec[3]
+		w.use_as_steering = front_axle
+		w.use_as_traction = not front_axle
 		add_child(w)
 		CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, rim_col, int(body.get("rim", 0)))
 		wheels.append(w)

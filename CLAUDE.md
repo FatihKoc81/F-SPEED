@@ -358,6 +358,12 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   the garage strip draw each car over `assets/ui/card_street.png` (blurred city lights + wet reflections, made by
   `tools/make_card_street.py`), list cards add a faint flipped reflection. Same 3D models as in races; fictional names, no
   real logos. Not tested on a device.
+- 7.8.0 (owner 2026-12-17 "Bunları ekle oyuna" with 10 pictures): 8 new drivable cars (fleet 48): heritage72, regents,
+  zevran, asteron9r, fr1, trailforge, ironclad (6x6), goliath (6x6). `CarCatalog.wheel_specs(body)` gives wheel positions
+  (6x6 adds a driven middle axle); car.gd, main_menu.gd, car_thumbs.gd, car_studio.gd use it; make_cars.py `axles()` cuts the
+  third arch. The owner's pictures (cropped 768x432) are card art in `assets/ui/cars_art/<id>.jpg` (`CarList.art_tex`) for the
+  list and garage strip; 3D bodies only resemble them. Home lineup: ironclad, heritage72, regents, goliath. Paints 11 Zeytin
+  Yeşili, 12 Gümüş. Pictures 823/824 (name lists) not added as cars. Not tested on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

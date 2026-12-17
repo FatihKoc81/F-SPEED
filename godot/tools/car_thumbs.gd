@@ -41,7 +41,10 @@ func _run() -> void:
 	cam.position = Vector3(-6.2, 2.4, 8.4)
 	cam.look_at(Vector3(0, 0.55, 0), Vector3.UP)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/ui/cars"))
+	var only := OS.get_environment("THUMB_IDS").split(",", false)  # 7.8: yalnız bu araçlar (boşsa hepsi)
 	for car in CarCatalog.CARS:
+		if not only.is_empty() and not only.has(str(car["id"])):
+			continue
 		var holder := Node3D.new()
 		world.add_child(holder)
 		var vis := Node3D.new()
@@ -50,9 +53,9 @@ func _run() -> void:
 		var body: Dictionary = car["body"]
 		var style: Dictionary = gs.style_for(car["id"])
 		CarVisual.build(vis, style["paint"], false, body, {"wing": body.get("wing", 0)})
-		for spec in [[0.93, 1.38], [-0.93, 1.38], [0.95, -1.33], [-0.95, -1.33]]:
+		for spec in CarCatalog.wheel_specs(body):
 			var w := Node3D.new()
-			w.position = Vector3(spec[0] * float(body.get("W", 1.0)), CarCatalog.wheel_r(body), spec[1] * float(body.get("L", 1.0)))
+			w.position = Vector3(spec[0] * float(body.get("W", 1.0)), CarCatalog.wheel_r(body), spec[1])
 			holder.add_child(w)
 			CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, style["rim"], int(body.get("rim", 0)))
 		for i in 4:
