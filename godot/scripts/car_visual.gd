@@ -293,6 +293,7 @@ static func build(root: Node3D, color: Color, with_lights: bool) -> Dictionary:
 	for k in 5:
 		_box(root, Vector3(0.025, 0.12, 0.28), Vector3(-0.5 + k * 0.25, 0.17, -2.16), carbon, Vector3.ZERO, false)
 	var lights := {}
+	var is_player := root.is_in_group("player")
 	if with_lights:
 		for sx: float in [-0.6, 0.6]:
 			var sl := SpotLight3D.new()
@@ -301,8 +302,7 @@ static func build(root: Node3D, color: Color, with_lights: bool) -> Dictionary:
 			sl.spot_range = 60.0
 			sl.spot_angle = 26.0
 			sl.spot_attenuation = 0.8
-			is_player = root.is_in_group("player")
-	sl.shadow_enabled = is_player and GameState.quality == 2
+			sl.shadow_enabled = is_player and GameState.quality == 2
 			sl.position = Vector3(sx, 0.5, 2.25)
 			sl.rotation = Vector3(deg_to_rad(-4), PI, 0)
 			root.add_child(sl)

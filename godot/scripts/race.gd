@@ -19,64 +19,9 @@ var skip_intro := false
 
 func _ready() -> void:
 	GameState.apply_quality(get_viewport())
-
-var quality := GameState.quality
-
-# Ortam ayarları
-if env and env.environment:
-	var e := env.environment
-	# Tonemap ve exposure
-	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 1.0
-	# Glow
-	e.glow_enabled = quality >= 1
-	if quality >= 1:
-		e.glow_intensity = 0.9
-		e.glow_bloom = 0.15
-		e.glow_hdr_threshold = 0.9
-	else:
-		e.glow_intensity = 0.0
-		e.glow_bloom = 0.0
-		e.glow_hdr_threshold = 0.0
-	# Fog
-	if quality == 2:
-		e.fog_enabled = true
-		e.fog_density = 0.004
-		e.fog_color = Color(0.2, 0.0, 0.3)
-	else:
-		e.fog_enabled = false
-	# Sky
-	var sm := ProceduralSkyMaterial.new()
-	if quality == 2:
-		sm.sky_top_color = Color(0.0, 0.0, 0.2)
-		sm.sky_horizon_color = Color(0.3, 0.0, 0.4)
-	else:
-		sm.sky_top_color = Color(0.1, 0.1, 0.15)
-		sm.sky_horizon_color = Color(0.2, 0.1, 0.25)
-	sm.sky_curve = 0.12
-	sm.ground_bottom_color = Color(0.01, 0.012, 0.02)
-	sm.ground_horizon_color = Color(0.12, 0.07, 0.14)
-	sm.sun_angle_max = 6.0
-	sm.sun_curve = 0.05
-	sm.sky_energy_multiplier = 1.0
-	env.environment.sky.sky_material = sm
-
-# Viewport ayarları
-var vp := get_viewport()
-if quality == 2:
-	vp.msaa_3d = Viewport.MSAA_4X
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
-	vp.usage_scale_3d = 1.0
-elif quality == 1:
-	vp.msaa_3d = Viewport.MSAA_2X
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-	vp.usage_scale_3d = 0.85
-else:
-	vp.msaa_3d = Viewport.MSAA_DISABLED
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-	vp.usage_scale_3d = 0.7
-
 	_build_environment()
+	_configure_quality_visuals()
+
 	track = Track.new()
 	track.name = "Track"
 	add_child(track)
@@ -101,6 +46,50 @@ else:
 	hud.camera_pressed.connect(func(): camera.cycle_mode())
 	state = "intro"
 	_timer = 0.0 if not skip_intro else 1.2
+
+func _configure_quality_visuals() -> void:
+	var quality := GameState.quality
+	if env != null and env.environment != null:
+		var e := env.environment
+		e.tonemap_mode = Environment.TONE_MAPPER_ACES
+		e.tonemap_exposure = 1.0
+		e.glow_enabled = quality >= 1
+		e.glow_intensity = 0.9 if quality >= 1 else 0.0
+		e.glow_bloom = 0.15 if quality >= 1 else 0.0
+		e.glow_hdr_threshold = 0.9 if quality >= 1 else 1.0
+		e.fog_enabled = quality == 2
+		if quality == 2:
+			e.fog_density = 0.004
+			e.fog_light_color = Color(0.2, 0.0, 0.3)
+		var sky_material := ProceduralSkyMaterial.new()
+		if quality == 2:
+			sky_material.sky_top_color = Color(0.0, 0.0, 0.2)
+			sky_material.sky_horizon_color = Color(0.3, 0.0, 0.4)
+		else:
+			sky_material.sky_top_color = Color(0.1, 0.1, 0.15)
+			sky_material.sky_horizon_color = Color(0.2, 0.1, 0.25)
+		sky_material.sky_curve = 0.12
+		sky_material.ground_bottom_color = Color(0.01, 0.012, 0.02)
+		sky_material.ground_horizon_color = Color(0.12, 0.07, 0.14)
+		sky_material.sun_angle_max = 6.0
+		sky_material.sun_curve = 0.05
+		sky_material.sky_energy_multiplier = 1.0
+		if e.sky != null:
+			e.sky.sky_material = sky_material
+
+	var vp := get_viewport()
+	if quality == 2:
+		vp.msaa_3d = Viewport.MSAA_4X
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+		vp.scaling_3d_scale = 1.0
+	elif quality == 1:
+		vp.msaa_3d = Viewport.MSAA_2X
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		vp.scaling_3d_scale = 0.85
+	else:
+		vp.msaa_3d = Viewport.MSAA_DISABLED
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		vp.scaling_3d_scale = 0.7
 
 func _build_environment() -> void:
 	env = WorldEnvironment.new()
