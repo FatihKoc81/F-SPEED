@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 65
-const VERSION_NAME := "7.4.0"
+const VERSION_CODE := 66
+const VERSION_NAME := "7.5.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -496,6 +496,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_input()
 	load_data()
+	unlock_all_cars()
 	apply_deadzone()
 	low_gpu = (RenderingServer.get_rendering_device() == null and not OS.has_feature("editor")) or OS.get_environment("FSPEED_LOW_GPU") == "1"
 	if low_gpu:
@@ -543,6 +544,24 @@ func rumble(weak: float, strong: float, duration: float) -> void:
 		Input.start_joy_vibration(d, clampf(weak, 0.0, 1.0), clampf(strong, 0.0, 1.0), duration)
 
 ## Aracın garaj kaydı (yoksa varsayılan; başlangıç aracı hep sahipli)
+## 7.5: 40 aracın tamamı ilk açılışta ve eski kayıtlarda kullanılabilir olsun.
+## Eski kayıt dosyalarında da sahiplikleri bir defaya mahsus günceller.
+func unlock_all_cars() -> void:
+	var changed := false
+	for car_data in CarCatalog.CARS:
+		var id := str(car_data.get("id", ""))
+		if id.is_empty():
+			continue
+		var cfg := car_cfg(id)
+		if not bool(cfg.get("owned", false)):
+			cfg["owned"] = true
+			changed = true
+	if not owns(car_id):
+		car_id = CarCatalog.CARS[0]["id"]
+		changed = true
+	if changed:
+		save_data()
+
 func car_cfg(id: String = "") -> Dictionary:
 	if id == "":
 		id = car_id

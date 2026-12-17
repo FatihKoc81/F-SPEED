@@ -598,7 +598,10 @@ static func cabin_sections(body: Dictionary) -> Array:
 static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionary = {}, style: Dictionary = {}) -> Dictionary:
 	var mp := model_path(body)
 	if mp != "":
-		return build_model(root, mp, color, with_lights, body, style)
+		var packed := load(mp) as PackedScene
+		if packed != null:
+			return build_model(root, mp, color, with_lights, body, style)
+		push_warning("Araç GLB yüklenemedi, prosedürel gövde kullanılacak: %s" % mp)
 	var paint := paint_material(color)
 	var plain := paint_plain(color)
 	var cb := CarBody.new(body)
