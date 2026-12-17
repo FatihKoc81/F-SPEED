@@ -28,7 +28,62 @@ func _fail(failures: Array) -> void:
 		printerr("FAIL: ", f)
 	quit(1)
 
+func _validate_car_models(failures: Array) -> void:
+	# GLB dosyasinin yalnizca acilmasini degil, sahneye aktarildiginda gorunur
+	# ve sifirdan buyuk geometri urettigini de dogrula.
+	var seen := {}
+	for spec in CarCatalog.CARS:
+		var id := String(spec.get("id", ""))
+		var body: Dictionary = spec.get("body", {})
+		var model_id := String(body.get("model", ""))
+		if id == "" or model_id == "":
+			failures.append("Arac katalog kimligi/modeli eksik: %s" % str(spec))
+			continue
+		if seen.has(model_id):
+			failures.append("Tekrarlanan arac modeli: %s" % model_id)
+			continue
+		seen[model_id] = true
+		var path := "res://assets/cars/%s.glb" % model_id
+		if not ResourceLoader.exists(path):
+			failures.append("%s GLB dosyasi yok: %s" % [id, path])
+			continue
+		var packed := load(path) as PackedScene
+		if packed == null:
+			failures.append("%s GLB PackedScene olarak yuklenemedi" % id)
+			continue
+		var instance := packed.instantiate()
+		if not (instance is Node3D):
+			failures.append("%s GLB kok dugumu Node3D degil" % id)
+			instance.free()
+			continue
+		var mesh_count := 0
+		var valid_mesh_count := 0
+		var body_found := false
+		for node in instance.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			mesh_count += 1
+			if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+				continue
+			var bounds := mi.mesh.get_aabb()
+			if bounds.size.x <= 0.01 or bounds.size.y <= 0.01 or bounds.size.z <= 0.01:
+				continue
+			if not mi.visible:
+				continue
+			valid_mesh_count += 1
+			if mi.name == "Body":
+				body_found = true
+		if mesh_count == 0 or valid_mesh_count == 0:
+			failures.append("%s GLB gorunur, sifirdan buyuk mesh icermiyor (mesh=%d)" % [id, mesh_count])
+		if not body_found:
+			failures.append("%s GLB ana Body mesh'i yok veya gecersiz" % id)
+		print("CAR MODEL: %s mesh=%d valid=%d body=%s" % [id, mesh_count, valid_mesh_count, str(body_found)])
+		instance.free()
+	if seen.size() != CarCatalog.CARS.size():
+		failures.append("Arac model kimlikleri benzersiz degil (%d/%d)" % [seen.size(), CarCatalog.CARS.size()])
+	print("CAR MODELS: %d katalog modeli kontrol edildi" % seen.size())
+
 func _run() -> void:
+	_validate_car_models(failures)
 	var failures: Array = []
 	var menu_ps := load("res://scenes/MainMenu.tscn") as PackedScene
 	if menu_ps == null:
