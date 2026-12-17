@@ -396,8 +396,9 @@ func _rebuild_car() -> void:
 func _place_camera() -> void:
 	if _garage != null and _garage.visible:
 		# Garaj: araç sağ yarıda, daha yakın ve büyük
-		_cam.position = Vector3(0.0, 1.75, 9.6)
-		_cam.look_at(Vector3(1.15, 0.25, -0.4), Vector3.UP)
+		# 7.1: araç sol menü ile sağ sütun arasındaki boşluğun ortasında
+		_cam.position = Vector3(0.6, 1.75, 9.9)
+		_cam.look_at(Vector3(1.95, 0.3, -0.4), Vector3.UP)
 		return
 	# 4.3: alçak 3/4 ön açı; araç ekranın sağ ortasında (sol sütun ve alttaki YARIŞA BAŞLA ile çakışmaz)
 	_cam.position = Vector3(-0.9, 1.35, 7.4)
@@ -1074,6 +1075,8 @@ var _g_upg_price := {}
 var _g_tile_val := {}
 const G_ACC := Color(1.0, 0.2, 0.14)
 
+const G_RCOL_W := 430
+
 func _build_garage(root: Control) -> void:
 	_garage = VBoxContainer.new()
 	_garage.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1179,10 +1182,18 @@ func _build_garage(root: Control) -> void:
 	rsb.content_margin_top = 8
 	rsb.content_margin_bottom = 10
 	rp.add_theme_stylebox_override("panel", rsb)
-	rp.position = Vector2(1400, 116)
-	rp.custom_minimum_size = Vector2(494, 0)
-	rp.size = Vector2(494, 0)
-	g.add_child(rp)
+	# 7.1 (sahip: "o kartı kaldır, sağa al, arabaları göremiyoruz"): sağ sütun ekranın sağ kenarına yaslı ve dar;
+	# araç ortadaki boş alanda tam görünür
+	var rcol := VBoxContainer.new()
+	rcol.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	rcol.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	rcol.offset_left = -(G_RCOL_W + 18)
+	rcol.offset_right = -18
+	rcol.offset_top = 112
+	rcol.add_theme_constant_override("separation", 8)
+	g.add_child(rcol)
+	rp.custom_minimum_size = Vector2(G_RCOL_W, 0)
+	rcol.add_child(rp)
 	var lv := VBoxContainer.new()
 	lv.add_theme_constant_override("separation", 2)
 	rp.add_child(lv)
@@ -1191,7 +1202,7 @@ func _build_garage(root: Control) -> void:
 	lv.add_child(nm_row)
 	var slash := _label("//", 40, G_ACC, 900, true)
 	nm_row.add_child(slash)
-	_g_name = _label("", 38, Color.WHITE, 900, true)
+	_g_name = _label("", 34, Color.WHITE, 900, true)
 	_g_name.clip_text = true
 	_g_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm_row.add_child(_g_name)
@@ -1209,12 +1220,11 @@ func _build_garage(root: Control) -> void:
 	cls_row.add_child(badge)
 	_g_class = _label("", 28, Color.WHITE, 900, true)
 	badge.add_child(_g_class)
-	_g_desc = _label("", 20, Color(0.78, 0.82, 0.9), 700, true)
-	_g_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_g_desc.position = Vector2(380, 112)
-	_g_desc.size = Vector2(1000, 30)
-	_g_desc.clip_text = true
-	g.add_child(_g_desc)
+	_g_desc = _label("", 17, Color(0.74, 0.78, 0.86), 600, true)
+	_g_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_g_desc.max_lines_visible = 2
+	_g_desc.custom_minimum_size = Vector2(G_RCOL_W - 40, 0)
+	lv.add_child(_g_desc)
 	var stats := [["HIZ", "Hız (Maks)", Color(1.0, 0.3, 0.2)], ["İVME", "İvmelenme 0-100", Color(1.0, 0.45, 0.18)],
 		["YOL TUTUŞ", "Yol Tutuşu", Color(1.0, 0.6, 0.18)], ["FREN", "Fren 100-0", Color(1.0, 0.72, 0.2)], ["KONTROL", "Kontrol", Color(1.0, 0.82, 0.3)]]
 	for s in stats:
@@ -1223,13 +1233,13 @@ func _build_garage(root: Control) -> void:
 		lv.add_child(row)
 		var hr := HBoxContainer.new()
 		row.add_child(hr)
-		var nl := _label(s[1], 22, Color(0.85, 0.88, 0.95), 800, true)
+		var nl := _label(s[1], 20, Color(0.85, 0.88, 0.95), 800, true)
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hr.add_child(nl)
-		var vl := _label("", 22, Color.WHITE, 900, true)
+		var vl := _label("", 20, Color.WHITE, 900, true)
 		hr.add_child(vl)
 		_g_vals[s[0]] = vl
-		var pb := _bar(Vector2(440, 9), s[2])
+		var pb := _bar(Vector2(G_RCOL_W - 52, 7), s[2])
 		row.add_child(pb)
 		_g_bars[s[0]] = pb
 	var eng := PanelContainer.new()
@@ -1259,10 +1269,8 @@ func _build_garage(root: Control) -> void:
 	usb.content_margin_top = 6
 	usb.content_margin_bottom = 8
 	up.add_theme_stylebox_override("panel", usb)
-	up.position = Vector2(1400, 530)
-	up.custom_minimum_size = Vector2(494, 0)
-	up.size = Vector2(494, 0)
-	g.add_child(up)
+	up.custom_minimum_size = Vector2(G_RCOL_W, 0)
+	rcol.add_child(up)
 	var uv := VBoxContainer.new()
 	uv.add_theme_constant_override("separation", 2)
 	up.add_child(uv)
@@ -1280,7 +1288,7 @@ func _build_garage(root: Control) -> void:
 		r.add_theme_constant_override("separation", 10)
 		uv.add_child(r)
 		var pn := _label(CarCatalog.UPGRADES[part]["name"], 20, Color(0.88, 0.9, 0.96), 800, true)
-		pn.custom_minimum_size = Vector2(150, 0)
+		pn.custom_minimum_size = Vector2(128, 0)
 		r.add_child(pn)
 		var segs := HBoxContainer.new()
 		segs.add_theme_constant_override("separation", 4)
@@ -1289,7 +1297,7 @@ func _build_garage(root: Control) -> void:
 		var arr: Array = []
 		for i in CarCatalog.MAX_LEVEL:
 			var sgp := Panel.new()
-			sgp.custom_minimum_size = Vector2(38, 14)
+			sgp.custom_minimum_size = Vector2(28, 12)
 			segs.add_child(sgp)
 			arr.append(sgp)
 		_g_upg_seg[part] = [arr, ucol[part]]
@@ -1298,7 +1306,7 @@ func _build_garage(root: Control) -> void:
 		pr.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		r.add_child(pr)
 		_g_upg_price[part] = pr
-		var b2 := _g_btn("+", 28, Vector2(54, 36), ucol[part])
+		var b2 := _g_btn("+", 24, Vector2(46, 30), ucol[part])
 		b2.pressed.connect(func(): _upgrade(part))
 		r.add_child(b2)
 		_g_upg[part] = b2

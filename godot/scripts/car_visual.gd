@@ -403,6 +403,8 @@ static func _shared_mat(name: String) -> Material:
 			m = _std(Color(0.6, 0.08, 0.05), 0.0, 0.6)
 		"screen":
 			m = _glow(Color(0.12, 0.3, 0.5), 1.2)
+		"glow":
+			m = _glow(Color(1.0, 0.08, 0.04), 2.2)
 		# 7.0: yeni gövde üreticisinin parçaları
 		"trim", "tonneau":
 			m = _std(Color(0.02, 0.02, 0.022), 0.0, 0.6)

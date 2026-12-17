@@ -333,6 +333,12 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   `ws = tyre r/0.35` so physics wheels sit in the model arches. New class "D" (entry). First car (free) is now AUREN HT-S
   (`auren`); old saves keep owned cars; police = `eclipse`; traffic = `race.gd TRAFFIC_CARS`. START_MONEY 5 M (sum of all
   cars 4.56 M). Windows are opaque dark decals (`glassd`). Validation checks ≥30 cars and a GLB for each. Not tested on a device.
+- 7.1.0 (owner 2026-12-16: garage card covered the car, "arabalar iğrenç", hypercar references): garage stats + upgrade panel
+  moved into a narrow right-anchored column (`G_RCOL_W`), description inside it, camera shifted so the car is fully visible.
+  `tools/make_cars.py` is again the 6.0 subdivision-cage generator, extended to all 32 cars (kinds mid/gt/sedan(+hatch)/suv; sedan
+  and SUV noses and belt lines raised, sedan windscreen further forward), red glow strips (splitter, skirts, diffuser; material
+  `glow`), a chrome F badge with a red F on the nose, slimmer headlight projectors, slatted hood vents. cars.gd W synced with the
+  generator. Thumbnails regenerated. Checked with studio shots (xvfb); not seen on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.
