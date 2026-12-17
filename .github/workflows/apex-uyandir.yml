@@ -1,0 +1,22 @@
+# APEX takes jobs from issues labelled "apex" (APEX server/src/issuejobs.ts). Render's free plan sleeps the
+# server after 15 idle minutes, so this wakes it when such an issue is opened or labelled; it reads the issue
+# within a minute of waking. No secrets: /health is public.
+name: APEX'i uyandır
+on:
+  issues:
+    types: [opened, labeled, reopened]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.issue.labels.*.name, 'apex')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: APEX sunucusunu uyandır
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 https://apex-oknl.onrender.com/health; then echo; exit 0; fi
+            sleep 20
+          done
+          echo "APEX sunucusu yanıt vermedi" >&2; exit 1
