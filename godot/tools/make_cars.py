@@ -110,14 +110,6 @@ CARS = {
     "atlas": dict(W=1.1, L=1.14, ws=1.2, kind="suv", roof=1.82, nose=0.0, head=3, rear=2, grille=1, fins=0, ex=1, wing=0, doors=4, box=True),
     "solstice": dict(W=1.07, L=1.0, ws=1.0, kind="mid", roof=1.1, nose=0.08, head=5, rear=0, grille=0, fins=6, ex=3, wing=2, vents=True, side=2),
     "tempest": dict(W=0.95, L=0.94, ws=1.08, kind="sedan", hatch=True, roof=1.44, nose=0.0, head=2, rear=1, grille=0, fins=3, ex=0, wing=2, scoop=True, doors=4),
-    "regent": dict(W=1, L=1.08, ws=1.02, kind="sedan", roof=1.4, nose=0.0, head=4, rear=4, grille=2, fins=3, ex=1, wing=0, doors=4),
-    "montero": dict(W=1.04, L=1.1, ws=1.04, kind="gt", roof=1.2, nose=0.0, head=1, rear=2, grille=1, fins=1, ex=1, wing=0, doors=2),
-    "heritage": dict(W=0.94, L=1.02, ws=0.94, kind="sedan", roof=1.42, nose=0.0, head=3, rear=3, grille=1, fins=1, ex=0, wing=0, doors=4),
-    "grandtour": dict(W=0.97, L=1.08, ws=0.98, kind="gt", roof=1.24, nose=0.0, head=3, rear=3, grille=2, fins=1, ex=0, wing=0, doors=2),
-    "trailforge": dict(W=1.04, L=1.12, ws=1.22, kind="suv", roof=1.82, nose=0.0, head=3, rear=1, grille=1, fins=1, ex=1, wing=0, doors=4 , box=True),
-    "ironclad": dict(W=1.18, L=1.42, ws=1.32, kind="suv", roof=1.9, nose=0.0, head=1, rear=1, grille=1, fins=3, ex=1, wing=0, doors=4 , box=True),
-    "oldtimer": dict(W=0.9, L=0.98, ws=0.9, kind="sedan", roof=1.48, nose=0.0, head=3, rear=3, grille=2, fins=1, ex=0, wing=0, doors=4),
-    "sportclassic": dict(W=1, L=1.04, ws=1, kind="gt", roof=1.25, nose=0.0, head=3, rear=2, grille=1, fins=3, ex=1, wing=0, doors=2),
 }
 
 # ------------------------------------------------------------------ gövde biçimleri (yerden yükseklik, L = 1 boyunda z)
@@ -234,29 +226,6 @@ def shapes(kind, c):
             s["floor"] = [(z, y + 0.05) for (z, y) in s["floor"]]
         else:
             s["hw"] = [(z, w * (1.0 - 0.07 * ss(1.6, 2.3, z))) for (z, w) in s["hw"]]
-    # Her model için özgün silüet profili: tavan-kabin yüksekliği/genişliği,
-    # omuz hacmi ve burun-kuyruk akışı birbirinden ayrılır.
-    style = int(c.get("style", 0)) % 8
-    roof_height = [0.00, -0.055, 0.045, -0.025, 0.075, -0.04, 0.025, -0.065][style]
-    roof_width = [1.00, 0.91, 1.07, 0.96, 0.88, 1.10, 0.94, 1.04][style]
-    shoulder = [1.00, 1.035, 0.97, 1.055, 0.985, 1.02, 0.955, 1.045][style]
-    hood = [0.0, 0.035, -0.025, 0.055, -0.045, 0.02, -0.015, 0.04][style]
-    # Roof contour only: preserve glass boundaries while changing the actual mesh profile.
-    for key in ("x7", "x8"):
-        if key in s:
-            s[key] = [(z, x * roof_width) for z, x in s[key]]
-    for key in ("y7", "y8"):
-        if key in s:
-            adjusted = []
-            for z, y in s[key]:
-                cabin_weight = max(0.0, 1.0 - abs(z + 0.25) / 2.0)
-                adjusted.append((z, y + roof_height * cabin_weight))
-            s[key] = adjusted
-    for key in ("hw",):
-        s[key] = [(z, x * (shoulder if -1.65 <= z <= 1.65 else 1.0)) for z, x in s[key]]
-    for key in ("sh", "y5"):
-        if key in s:
-            s[key] = [(z, y + hood * max(0.0, min(1.0, (z - 0.7) / 1.6))) for z, y in s[key]]
     return s
 
 
@@ -748,31 +717,14 @@ def front(body, c, s, parts):
     if kind != "suv":
         parts.append(box("Splitter", (1.7 * W, 0.016, 0.22), (0, base - 0.012, 2.12 * c["L"]), "carbon", bevel=0.004))
         parts.append(box("GlowF", (1.5 * W, 0.006, 0.012), (0, base - 0.012, 2.12 * c["L"] + 0.112), "glow"))
-    # Her hayali üretici ailesi için ayrı, geometrik ve özgün burun amblemi.
-    # Amblemler gerçek marka işaretlerinden türetilmez; araç kimliğinden deterministik üretilir.
+    # F rozeti: krom kalkan + kırmızı F (burun ucunda)
     by = nose_top - (0.11 if kind != "suv" else 0.16)
-    sigil = int(c.get("sigil", 0)) % 6
-    shields = [
-        [(-0.05, by + 0.035), (0.0, by + 0.052), (0.05, by + 0.035), (0.038, by - 0.018), (0.0, by - 0.05), (-0.038, by - 0.018)],
-        [(-0.052, by + 0.025), (0.0, by + 0.045), (0.052, by + 0.025), (0.0, by - 0.045)],
-        [(-0.05, by + 0.03), (0.05, by + 0.03), (0.035, by - 0.03), (-0.035, by - 0.03)],
-        [(-0.05, by), (-0.025, by + 0.045), (0.025, by + 0.045), (0.05, by), (0.025, by - 0.045), (-0.025, by - 0.045)],
-        [(-0.05, by + 0.035), (0.0, by + 0.01), (0.05, by + 0.035), (0.035, by - 0.04), (-0.035, by - 0.04)],
-        [(-0.05, by + 0.02), (-0.02, by + 0.045), (0.02, by + 0.045), (0.05, by + 0.02), (0.0, by - 0.05)]
-    ]
-    parts.append(decal(body, "MakerEmblem", shields[sigil], "chrome", "front", 0.0035, level=1))
-    # İç işaret: her ailede farklı kesik, çizgi veya merkez noktası.
-    marks = [
-        [[(-0.006, by + 0.026), (0.006, by + 0.026), (0.006, by - 0.026), (-0.006, by - 0.026)]],
-        [[(-0.026, by + 0.004), (0.026, by + 0.004), (0.0, by - 0.026)]],
-        [[(-0.025, by + 0.012), (0.025, by + 0.012), (0.025, by - 0.002), (-0.025, by - 0.002)]],
-        [[(-0.008, by + 0.025), (0.008, by + 0.025), (0.008, by - 0.025), (-0.008, by - 0.025)],
-         [(-0.025, by + 0.006), (0.025, by + 0.006), (0.025, by - 0.006), (-0.025, by - 0.006)]],
-        [[(-0.022, by + 0.018), (0.0, by + 0.03), (0.022, by + 0.018), (0.0, by - 0.025)]],
-        [[(-0.025, by + 0.01), (0.025, by + 0.01), (0.0, by - 0.025)]]
-    ]
-    for mark in marks[sigil]:
-        parts.append(decal(body, "MakerEmblemCore", mark, "glow", "front", 0.005, level=1))
+    sh = [(-0.045, by + 0.04), (0.045, by + 0.04), (0.045, by - 0.01), (0.0, by - 0.045), (-0.045, by - 0.01)]
+    parts.append(decal(body, "Badge", sh, "chrome", "front", 0.0035, level=1))
+    for fp in ([(-0.022, by + 0.026), (-0.008, by + 0.026), (-0.008, by - 0.03), (-0.022, by - 0.03)],
+               [(-0.022, by + 0.026), (0.026, by + 0.026), (0.026, by + 0.013), (-0.022, by + 0.013)],
+               [(-0.022, by + 0.004), (0.016, by + 0.004), (0.016, by - 0.008), (-0.022, by - 0.008)]):
+        parts.append(decal(body, "BadgeF", fp, "glow", "front", 0.005, level=1))
     # Kaput havalandırmaları
     if c.get("vents"):
         for sd in (1, -1):
@@ -1090,8 +1042,6 @@ def build_car(cid):
     MATS.clear()
     mats()
     c = dict(CARS[cid])
-    c["sigil"] = sum(ord(ch) for ch in cid) % 6
-    c["style"] = sum(ord(ch) for ch in cid) % 8
     s = shapes(c["kind"], c)
     body, _ = build_body(c, s)
     parts = cut_arches(body, c)
