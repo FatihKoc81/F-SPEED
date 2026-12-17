@@ -364,8 +364,21 @@ static func ratings(s: Dictionary) -> Dictionary:
 		"KONTROL": clampf((s["steer"] * 0.5 + s["grip"] * 0.3 + float(s.get("susp", 1.0)) * 0.2 - 0.85) / 0.45, 0.05, 1.0),
 	}
 
-## Rakipler için rastgele araç (oyuncunun sınıfına yakın)
-static func rival_car(player_index: int, rng: RandomNumberGenerator) -> Dictionary:
-	var lo := maxi(0, player_index - 1)
-	var hi := mini(CARS.size() - 1, player_index + 1)
-	return CARS[rng.randi_range(lo, hi)]
+## 7.6: performans puanı (son hız ve güç/ağırlık); rakip seçiminde kullanılır
+static func perf(s: Dictionary) -> float:
+	return float(s["top"]) * pow(float(s.get("kw", 250.0)) / float(s["mass"]), 0.35)
+
+## Rakipler için rastgele araç: oyuncunun (parçalarla) performansına eşit ya da biraz üstü (7.6; eskiden fiyat sırasına
+## göre komşu araçlardı, bu yüzden bazen zayıf araçlar geliyordu)
+static func rival_car(player_stats: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var p := perf(player_stats)
+	var pool: Array = []
+	for c in CARS:
+		var q := perf(c["stats"])
+		if q >= p * 0.97 and q <= p * 1.12:
+			pool.append(c)
+	if pool.size() < 3:
+		var sorted := CARS.duplicate()
+		sorted.sort_custom(func(a, b): return absf(perf(a["stats"]) - p * 1.03) < absf(perf(b["stats"]) - p * 1.03))
+		pool = sorted.slice(0, 4)
+	return pool[rng.randi_range(0, pool.size() - 1)]

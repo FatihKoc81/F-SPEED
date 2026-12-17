@@ -309,17 +309,20 @@ func _spawn_cars() -> void:
 		var is_player := slot == total - 1 # oyuncu en arkadan başlar
 		var car := RaceCar.new()
 		var color: Color = GameState.paint_color() if is_player else rival_colors[slot % rival_colors.size()]
-		var spec: Dictionary = GameState.car() if is_player else CarCatalog.rival_car(CarCatalog.index_of(GameState.car_id), rng)
+		var spec: Dictionary = GameState.car() if is_player else CarCatalog.rival_car(GameState.car_stats(), rng)
 		var stats: Dictionary = GameState.car_stats() if is_player else spec["stats"]
 		var style: Dictionary = GameState.style_for() if is_player else {"wing": int(spec["body"]["wing"]), "livery": rng.randi_range(0, CarCatalog.LIVERIES.size() - 1), "lcolor": CarCatalog.LIVERY_COLORS[rng.randi_range(0, CarCatalog.LIVERY_COLORS.size() - 1)]["color"]}
 		car.setup(track, color, not is_player, "SEN" if is_player else names[slot % names.size()], spec, stats, style)
 		car.name = "Player" if is_player else "Rival%d" % slot
-		car.ai_skill = 1.0 if is_player else rng.randf_range(0.9, 0.99) - slot * 0.015
+		# 7.6: rakipler yolun izin verdiği hıza yakın sürer (eskiden 0,90-0,99 ve sıraya göre düşüyordu)
+		car.ai_skill = 1.0 if is_player else rng.randf_range(0.97, 1.03) - slot * 0.008
+		if not is_player:
+			car.ai_rubber = [0.55, 1.0, 1.25][clampi(GameState.ai_level, 0, 2)] if GameState.career_event < 0 else 1.0
 		if not is_player and GameState.career_event < 0:
 			car.ai_skill += GameState.ai_skill_offset()
 		if not is_player and GameState.career_event >= 0:
 			var tier: int = GameState.event()["tier"]
-			car.ai_skill = minf(car.ai_skill + float(GameState.TIERS[tier]["skill"]) + (0.03 if GameState.event()["type"] == "duel" else 0.0), 1.03)
+			car.ai_skill = minf(car.ai_skill + float(GameState.TIERS[tier]["skill"]) + (0.03 if GameState.event()["type"] == "duel" else 0.0), 1.08)
 		if is_player:
 			car.manual = GameState.gearbox == GameState.GEARBOX_MANUAL
 		var row := slot / 2
@@ -336,6 +339,8 @@ func _spawn_cars() -> void:
 			car.add_to_group("player")
 	for c in cars:
 		c.lap_completed.connect(_on_lap)
+		if c != player:
+			c.rubber_ref = player
 	if GameState.mode == GameState.MODE_FREE or GameState.mode == GameState.MODE_CHASE:
 		_spawn_traffic(rng)
 	if GameState.mode == GameState.MODE_CHASE:

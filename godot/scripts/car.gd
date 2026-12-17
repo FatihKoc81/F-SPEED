@@ -26,6 +26,11 @@ const SHIFT_TIME := 0.24
 @export var driver_name := "SEN"
 @export var paint := Color("#d4141f")
 @export var ai_skill := 0.92
+## 7.6 (sahip 2026-12-16: "rakip oyuncular çok yavaş"): rakip yarışçı oyuncuyu referans alır; geride kalınca hızlanır,
+## çok önde kaçınca hafifçe yavaşlar (lastik bant). ai_rubber = güç (zorluğa göre), ai_boost = motor gücü çarpanı.
+var rubber_ref: Node3D = null
+var ai_rubber := 1.0
+var ai_boost := 1.0
 @export var lane := 0.0
 
 var track: Track
@@ -83,6 +88,10 @@ var drifting := false
 var drift_amount := 0.0
 # 6.1.0: sürdürülen drift (DRİFT ile başlar, gaz + direksiyonla açı korunur) ve gövde ağırlık aktarımı (yalpa/baş vurma)
 var drift_hold := false
+## 7.6: virajda hafif kaymada arka lastiklerin en düşük tutuşu (oyuncu, el freni/drift dışı)
+const CORNER_SLIDE_GRIP := 0.8
+const CORNER_SLIDE_ANGLE := 0.10  # ~6° hedef kayma açısı
+var _corner_beta := -1.0
 var _drift_dir := 0.0
 var _drift_exit := 0.0
 var _beta_prev := 0.0
@@ -590,7 +599,7 @@ func _physics_process(delta: float) -> void:
 	# Motor / fren / geri vites
 	# 4.0: güç sınırlı itiş. Düşük hızda lastik tutuşu, sonra güç/hız; vitesin başında tork düşük, ortasında tam.
 	var v := maxf(forward_speed, 0.0)
-	var p_eff := power_w * (nitro_mult if nitro_active else 1.0)
+	var p_eff := power_w * (nitro_mult if nitro_active else 1.0) * (ai_boost if is_ai else 1.0)
 	var cur_g := gear_sel if is_manual() else gear
 	if cur_g != _last_gear:
 		if cur_g > _last_gear and v > 3.0:
@@ -659,10 +668,26 @@ func _physics_process(delta: float) -> void:
 	var ctl_drift := drift_hold and not in_handbrake
 	if ctl_drift:
 		power_slide = 0.0
-	var rear_slip := 1.55 if in_handbrake else (_drift_rear_slip() * grip_mult if ctl_drift else lerpf(3.9, 2.5, power_slide) * grip_mult)
+	# 7.6 (sahip 2026-12-16: "virajlarda biraz kaysın, çok aşırı kaymasın"): hızlı virajda gaz olsun olmasın arka tutuş
+	# azalır, araba birkaç derece kayar; kayma açısı ~7°'yi geçince tutuş hızla geri gelir (~12°'de tam), dönüp gitmez.
+	# Drift (el freni) ve nitro değişmedi.
+	var corner_slide := 0.0
+	var corner_slip := 99.0
+	if player_drive and not in_handbrake and not ctl_drift and forward_speed > 0.0:
+		corner_slide = smoothstep(0.12, 0.6, absf(in_steer)) * smoothstep(14.0, 28.0, speed)
+		corner_slide = clampf(corner_slide * [1.15, 1.0, 0.8][clampi(GameState.assist, 0, 2)], 0.0, 1.0)
+	if corner_slide > 0.05:
+		# arka tutuş virajda düşer; kayma açısı büyüdükçe geri gelir (~6°'de tam), böylece araba birkaç derece kayar
+		var sa_c := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
+		_corner_beta = CORNER_SLIDE_ANGLE * corner_slide
+		corner_slip = lerpf(lerpf(3.9, CORNER_SLIDE_GRIP, corner_slide), 3.9, clampf((sa_c - 0.03) / 0.07, 0.0, 1.0))
+	else:
+		_corner_beta = -1.0
+	var rear_slip := 1.55 if in_handbrake else (_drift_rear_slip() * grip_mult if ctl_drift else minf(lerpf(3.9, 2.5, power_slide), corner_slip) * grip_mult)
+	var slip_rate := 40.0 if corner_slip < 99.0 else 8.0
 	for w in wheels:
 		if w.use_as_traction:
-			w.wheel_friction_slip = lerpf(w.wheel_friction_slip, rear_slip, clampf(delta * 8.0, 0.0, 1.0))
+			w.wheel_friction_slip = lerpf(w.wheel_friction_slip, rear_slip, clampf(delta * slip_rate, 0.0, 1.0))
 	drift_amount = clampf((absf(lateral_speed) - 3.0) / 8.0, 0.0, 1.0) if speed > 9.0 else 0.0
 	drifting = drift_amount > 0.15
 	# Arcade yardımları
@@ -700,6 +725,13 @@ func _physics_process(delta: float) -> void:
 			if catch_k > 0.0:
 				apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 4.0 * catch_k)
 				apply_central_force(-b.x * lateral_speed * mass * 1.6 * catch_k)
+		# 7.6: virajdaki hafif kayma hedef açıyı (~6°) aşınca erkenden toplanır; ~12°'de tam toparlama
+		if player_drive and _corner_beta >= 0.0 and forward_speed > 3.0:
+			var sa2 := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
+			var k2 := clampf((sa2 - _corner_beta - 0.02) / 0.08, 0.0, 1.0)
+			if k2 > 0.0:
+				apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 4.0 * k2)
+				apply_central_force(-b.x * lateral_speed * mass * 2.0 * k2)
 		# Oyuncu: savrulmayı önleyen dönme sönümü (drift/el freni hariç)
 		if player_drive and not in_handbrake and not ctl_drift and GameState.assist > 0:
 			apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 0.55 * GameState.assist * clampf(speed / 20.0, 0.0, 1.0) * (1.0 - 0.7 * power_slide))
@@ -1013,6 +1045,22 @@ func _ai_drive(delta: float) -> void:
 	for k in range(0, 18, 3):
 		vmax = minf(vmax, track.target_speed[track.widx(track_idx + k * 2)])
 	vmax *= ai_skill
+	# 7.6: tutuşu yüksek araç virajı daha hızlı alır
+	if role == "racer":
+		vmax *= clampf(sqrt(grip_mult / 1.05), 0.94, 1.08)
+	# 7.6: lastik bant — oyuncunun gerisindeyse virajda daha cesur, motor daha güçlü; çok öndeyse biraz yavaşlar
+	ai_boost = 1.0
+	var behind_m := 0.0
+	if is_ai and role == "racer" and rubber_ref != null and is_instance_valid(rubber_ref) and rubber_ref.has_method("progress"):
+		behind_m = (float(rubber_ref.call("progress")) - progress()) * Track.SPACING
+		if behind_m > 10.0:
+			var t := clampf((behind_m - 10.0) / 110.0, 0.0, 1.0) * ai_rubber
+			vmax *= 1.0 + 0.09 * t
+			ai_boost = 1.0 + 0.25 * t
+		elif behind_m < -45.0:
+			var t2 := clampf((-behind_m - 45.0) / 160.0, 0.0, 1.0)
+			vmax *= 1.0 - 0.05 * t2
+			ai_boost = 1.0 - 0.12 * t2
 	# 5.0: önündeki araç şeridi kapatıyorsa ve henüz yanından geçemiyorsa çarpmadan arkasında yavaşla
 	if role != "police":
 		for other in ai_neighbors:
@@ -1040,7 +1088,9 @@ func _ai_drive(delta: float) -> void:
 		in_throttle = 0.45
 		in_brake = 0.0
 	in_handbrake = false
-	in_nitro = is_ai and nitro > 0.6 and vmax > 60.0 and absf(in_steer) < 0.15
+	# 7.6: rakip nitroyu düzlükte ve viraj çıkışında kullanır (önü açıkken, hız hedefinin altındayken)
+	var nitro_need := 0.3 if behind_m > 30.0 else 0.45
+	in_nitro = is_ai and nitro > nitro_need and speed > 14.0 and vmax > speed + 5.0 and absf(in_steer) < 0.22
 	if role == "traffic":
 		in_nitro = false
 	elif role == "police" and chase_target != null and is_instance_valid(chase_target):
