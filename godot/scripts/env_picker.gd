@@ -58,7 +58,7 @@ func _center_children() -> void:
 	var w := get_viewport_rect().size.x
 	var dx := maxf((w - 1920.0) * 0.5, 0.0)
 	for c in get_children():
-		if c is Control:
+		if c is Control and not c.has_meta("fixed_backdrop"):
 			(c as Control).position.x += dx - _dx
 	_dx = dx
 	queue_redraw()
@@ -68,6 +68,16 @@ func setup(m: Node) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_center_children.call_deferred()
+	var backdrop := TextureRect.new()
+	backdrop.texture = load("res://assets/ui/backdrops/race.svg")
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	backdrop.stretch_mode = TextureRect.STRETCH_SCALE
+	backdrop.modulate = Color(0.72, 0.78, 0.92, 0.42)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backdrop.set_meta("fixed_backdrop", true)
+	add_child(backdrop)
+	move_child(backdrop, 0)
 	_title = menu._label("YARIŞ ORTAMI", 52, Color.WHITE, 900, true)
 	_title.position = Vector2(400, 40)
 	add_child(_title)
