@@ -349,7 +349,7 @@ const _CATEGORY := {"titanium": "HYPER", "solstice": "HYPER", "ardent": "HYPER",
 	"rossa": "SUPER", "zr8": "SUPER", "r10": "SUPER", "falcon": "SUPER", "hxr": "SUPER", "aero": "SUPER",
 	"roadster": "GT", "celeste": "GT", "monarch": "GT", "zeta": "GT", "sora": "GT", "raven": "GT", "eclipse": "GT", "gtx": "GT", "imperial": "GT", "noctis": "GT",
 	"outlaw": "GT", "vanta": "GT", "kestrel": "GT", "auren": "LÜKS", "piccolo": "LÜKS", "quadra": "LÜKS", "sovereign": "LÜKS", "tourer": "LÜKS", "phantom": "LÜKS",
-	"summit": "SUV", "atlas": "SUV", "tempest": "OFF-ROAD", "toro": "SUV", "fort": "OFF-ROAD", "terra": "OFF-ROAD", "desert": "OFF-ROAD", "rally": "OFF-ROAD"}
+	"summit": "SUV", "atlas": "SUV", "tempest": "OFF-ROAD", "toro": "SUV", "fort": "OFF-ROAD", "terra": "OFF-ROAD", "desert": "OFF-ROAD", "rally": "OFF-ROAD", "regent": "LÜKS", "montero": "GT", "heritage": "LÜKS", "grandtour": "GT", "trailforge": "OFF-ROAD", "ironclad": "OFF-ROAD", "oldtimer": "LÜKS", "sportclassic": "GT"}
 
 static func category(id: String) -> String:
 	return _CATEGORY.get(id, "GT")
