@@ -191,16 +191,32 @@ func _run() -> void:
 		failures.append("Garaj: eski kayıt yeni filoya taşınmadı")
 	if CarCatalog.CARS.size() < 30:
 		failures.append("Araç filosu 30 araçtan az")
+	var loaded_car_models := 0
 	for c in CarCatalog.CARS:
-		if CarVisual.model_path(c["body"]) == "":
+		var model_file := CarVisual.model_path(c["body"])
+		if model_file == "":
 			failures.append("Araç modeli eksik: %s" % c["id"])
+			continue
+		var packed_model := load(model_file) as PackedScene
+		if packed_model == null:
+			failures.append("Araç GLB dosyası PackedScene olarak yüklenemedi: %s" % c["id"])
+			continue
+		var model_root := packed_model.instantiate()
+		var model_meshes := model_root.find_children("*", "MeshInstance3D", true, false)
+		if model_meshes.is_empty():
+			failures.append("Araç modelinde MeshInstance3D yok: %s" % c["id"])
+		else:
+			loaded_car_models += 1
+		model_root.free()
+	if loaded_car_models != CarCatalog.CARS.size():
+		failures.append("Araç GLB doğrulaması eksik: %d/%d" % [loaded_car_models, CarCatalog.CARS.size()])
 	# Prosedürel ArrayMesh gövdeleri headless dummy renderer'da yüzey sorgusu hatası üretiyor.
-	# Araç gövdesi üretimi gerçek oyun sahnesinde ayrıca yüklenir; CI burada garaj mantığını doğrular.
+	# GLB dosyaları ise artık tek tek yüklenip MeshInstance3D içerdikleri doğrulanıyor.
 	gst.garage = old_garage
 	gst.money = old_money
 	gst.car_id = old_car
 	gst.save_data()
-	print("GARAGE OK: satın alma, parça, %d araç gövdesi" % CarCatalog.CARS.size())
+	print("GARAGE OK: satın alma, parça, %d/%d yüklenmiş 3D araç modeli" % [loaded_car_models, CarCatalog.CARS.size()])
 	if absf(gst.tilt_steer(0.016)) > 0.01:
 		failures.append("Jiroskop sensörsüz ortamda sıfır vermiyor")
 	# Oyun kolu testi: gerçek joypad olayları (RT gaz, sol analog sağa), Start ile duraklat/devam
