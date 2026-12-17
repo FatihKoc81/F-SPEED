@@ -84,21 +84,28 @@ func _build_scene() -> void:
 	var e := Environment.new()
 	var sky := Sky.new()
 	sky.sky_material = FX.sky_material(GameState.TOD_DUSK)
-	sky.sky_material.set_shader_parameter("sun_dir", Vector3(0.35, 0.06, -0.94).normalized())
+	sky.sky_material.set_shader_parameter("sun_dir", Vector3(0.62, 0.035, -0.78).normalized())
+	# 7.7 (sahip 2026-12-17 görseli): koyu lacivert gece gökyüzü, sağ ufukta dar turuncu gün batımı, mavi bulutlar
+	sky.sky_material.set_shader_parameter("top_color", Color(0.012, 0.025, 0.08))
+	sky.sky_material.set_shader_parameter("mid_color", Color(0.05, 0.07, 0.17))
+	sky.sky_material.set_shader_parameter("horizon_color", Color(0.11, 0.12, 0.28))
+	sky.sky_material.set_shader_parameter("glow_energy", 0.5)
+	sky.sky_material.set_shader_parameter("cloud_color", Color(0.1, 0.12, 0.22))
+	sky.sky_material.set_shader_parameter("sun_size", 0.025)
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.35
+	e.ambient_light_energy = 0.3
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 0.9
+	e.tonemap_exposure = 0.95
 	e.glow_enabled = true
 	e.glow_intensity = 0.8
 	e.glow_hdr_threshold = 0.95
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.32, 0.18, 0.24)
+	e.fog_light_color = Color(0.1, 0.12, 0.22)
 	e.fog_density = 0.0035
 	e.fog_sky_affect = 0.0
 	we.environment = e
@@ -109,10 +116,10 @@ func _build_scene() -> void:
 	pm.size = Vector2(2000, 2000)
 	floor_mi.mesh = pm
 	var fm := StandardMaterial3D.new()
-	fm.albedo_color = Color(0.03, 0.03, 0.04, 0.0 if GameState.low_gpu else 0.8)
-	fm.albedo_color.a = 1.0 if GameState.low_gpu else 0.8
+	fm.albedo_color = Color(0.015, 0.018, 0.026)
+	fm.albedo_color.a = 1.0 if GameState.low_gpu else 0.72
 	fm.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if GameState.low_gpu else BaseMaterial3D.TRANSPARENCY_ALPHA
-	fm.roughness = 0.3
+	fm.roughness = 0.12
 	fm.metallic = 0.0
 	fm.metallic_specular = 0.2
 	floor_mi.material_override = fm
@@ -152,8 +159,15 @@ func _build_scene() -> void:
 	# Işıklar: soğuk anahtar ışık, sıcak arka kontur (gün batımı), kırmızı ve mavi neon dolgular
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-20), deg_to_rad(160), 0)
-	sun.light_color = Color(1.0, 0.55, 0.35)
-	sun.light_energy = 0.9
+	sun.light_color = Color(1.0, 0.6, 0.42)
+	sun.light_energy = 0.55
+	# 7.7: sıradaki tüm araçları aydınlatan geniş soğuk ön ışık (ay ışığı / sokak lambası)
+	var front := DirectionalLight3D.new()
+	front.rotation = Vector3(deg_to_rad(-30), deg_to_rad(-6), 0)
+	front.light_color = Color(0.62, 0.72, 1.0)
+	front.light_energy = 0.8
+	front.shadow_enabled = false
+	add_child(front)
 	sun.shadow_enabled = not GameState.low_gpu
 	add_child(sun)
 	for p in [[Vector3(-3.0, 5.0, 7.5), Color(0.85, 0.92, 1.0), 1.0], [Vector3(6.5, 1.6, 2.0), Color(1.0, 0.2, 0.15), 2.2], [Vector3(-5.5, 2.0, -2.0), Color(0.3, 0.6, 1.0), 2.4], [Vector3(2.0, 4.5, -6.5), Color(1.0, 0.6, 0.4), 2.6]]:
@@ -375,6 +389,7 @@ func _rebuild_car() -> void:
 		CarVisual.build_wheel(w, wr, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)))
 		vis.add_child(w)
 	vis.position.y = 0.0
+	_headlight_pool(vis, car["body"])
 	if not (_garage != null and _garage.visible):
 		_car_root.position = CAR_POS
 	# 3.0 parlak zemin yansıması: aracın y=0,12 düzlemine göre ayna kopyası (yarı saydam zeminin altında)
@@ -405,8 +420,8 @@ func _place_camera() -> void:
 		return
 	if _home_active:
 		# 7.2 açılış ekranı: araç ortada, iki yanında sedan ve arazi aracı
-		_cam.position = Vector3(CAR_POS.x, 1.45, 8.6)
-		_cam.look_at(Vector3(CAR_POS.x, 0.55, -1.2), Vector3.UP)
+		_cam.position = Vector3(CAR_POS.x, 1.7, 10.4)
+		_cam.look_at(Vector3(CAR_POS.x, 0.5, -1.6), Vector3.UP)
 		return
 	# 4.3: alçak 3/4 ön açı; araç ekranın sağ ortasında (sol sütun ve alttaki YARIŞA BAŞLA ile çakışmaz)
 	_cam.position = Vector3(-0.9, 1.35, 7.4)
@@ -752,7 +767,7 @@ func _build_ui() -> void:
 # ---- 7.2 açılış ekranı (sahip referansı): üstte F-SPEED logosu, ortada seçili araç ve iki yanında sedan + arazi aracı,
 # altta eğik düğmeler GARAJ · KARİYER · OYNA · DRİFT · AYARLAR · ÇIKIŞ; sol altta sürücü seviyesi ve yıldız, sağ altta slogan.
 # OYNA eski ana sayfayı (tüm modlar, günlük görevler, araç kartı) açar; GERİ / B açılışa döner.
-const HOME_YAW := -0.42
+const HOME_YAW := -0.12
 var _home: Control
 var _home_active := true
 var _play_btn: Button
@@ -774,11 +789,12 @@ func _build_home(root: Control) -> void:
 	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.modulate = Color(1.0, 1.0, 1.0, 0.16)
+	backdrop.visible = false  # 7.7: 3B sahne net görünsün (görselin hayalet çizgileri arabaların üstüne biniyordu)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_home.add_child(backdrop)
 	var shade := ColorRect.new()
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.color = Color(0.008, 0.01, 0.018, 0.22)
+	shade.color = Color(0.008, 0.01, 0.018, 0.0)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_home.add_child(shade)
 	var logo := TextureRect.new()
@@ -938,9 +954,11 @@ func _home_tick() -> void:
 		if _diag:
 			_diag.visible = false
 
-func _make_car(parent: Node3D, id: String) -> void:
+func _make_car(parent: Node3D, id: String, paint := Color(0, 0, 0, 0), _main := true) -> void:
 	var car := CarCatalog.by_id(id)
-	var style := GameState.style_for(id)
+	var style := GameState.style_for(id).duplicate()
+	if paint.a > 0.0:
+		style["paint"] = paint
 	var wr := CarCatalog.wheel_r(car["body"])
 	var body_node := Node3D.new()
 	body_node.position.y = wr - 0.29
@@ -955,15 +973,60 @@ func _make_car(parent: Node3D, id: String) -> void:
 		CarVisual.build_wheel(w, wr, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)))
 		parent.add_child(w)
 
+## 7.7 (sahip 2026-12-17 görseli: ıslak gece yolunda yan yana arabalar): açılışta oyuncunun aracının iki yanında ikişer
+## gerçek (sürülebilir) araç modeli V biçiminde dizilir; önleri kameraya dönük, farlar yanık, ıslak zeminde yansımaları var.
+const HOME_LINEUP := [["fort", Vector3(-6.6, 0, -4.6), 0.3, Color(0.5, 0.52, 0.56)],
+	["tourer", Vector3(-3.5, 0, -2.4), 0.16, Color(0.42, 0.02, 0.03)],
+	["gtx", Vector3(3.5, 0, -2.4), -0.16, Color(0.04, 0.12, 0.45)],
+	["summit", Vector3(6.6, 0, -4.6), -0.3, Color(0.75, 0.76, 0.78)]]
+
 func _build_side_cars() -> void:
 	_side_cars = Node3D.new()
 	add_child(_side_cars)
-	for spec in [["sovereign", Vector3(CAR_POS.x - 4.6, 0, -4.6), -0.32], ["summit", Vector3(CAR_POS.x + 4.7, 0, -4.8), 0.34]]:
+	for spec in HOME_LINEUP:
 		var n := Node3D.new()
-		n.position = spec[1]
+		n.position = Vector3(CAR_POS.x, 0, CAR_POS.z) + spec[1]
 		n.rotation.y = spec[2]
 		_side_cars.add_child(n)
-		_make_car(n, spec[0])
+		_make_car(n, spec[0], spec[3])
+		_headlight_pool(n, CarCatalog.by_id(spec[0])["body"])
+		if not GameState.low_gpu:
+			var mirror := Node3D.new()
+			mirror.scale = Vector3(1, -1, 1)
+			n.add_child(mirror)
+			_make_car(mirror, spec[0], spec[3], false)
+
+## Farların ıslak zemindeki parlak izi: aracın önünde yere yatık, toplamalı (additive) yumuşak ışık lekesi (ucuz, ışıksız)
+static var _pool_mat: StandardMaterial3D
+func _headlight_pool(parent: Node3D, body: Dictionary) -> void:
+	if _pool_mat == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(0.75, 0.85, 1.0, 1.0))
+		g.set_color(1, Color(0.75, 0.85, 1.0, 0.0))
+		var gt := GradientTexture2D.new()
+		gt.gradient = g
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(0.5, 0.0)
+		gt.width = 128
+		gt.height = 128
+		_pool_mat = StandardMaterial3D.new()
+		_pool_mat.albedo_texture = gt
+		_pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_pool_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_pool_mat.albedo_color = Color(0.55, 0.6, 0.75)
+		_pool_mat.no_depth_test = false
+	var L: float = body.get("L", 1.0)
+	for sx: float in [-0.62, 0.62]:
+		var q := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(1.5, 4.2)
+		q.mesh = pm
+		q.material_override = _pool_mat
+		q.position = Vector3(sx * float(body.get("W", 1.0)), 0.012, 2.3 * L + 1.8)
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(q)
 
 ## Kol odağı: sütundaki kartlar arasında ve en alttan YARIŞA BAŞLA'ya
 func _wire_focus(col: Control, race_btn: Button, free_btn: Button, chase_btn: Button, time_btn: Button, drift_btn: Button, elim_btn: Button) -> void:
@@ -1704,6 +1767,18 @@ func _build_garage(root: Control) -> void:
 		cb.custom_minimum_size = Vector2(238, 150)
 		cb.focus_mode = Control.FOCUS_ALL
 		cb.clip_contents = true
+		var sbg := TextureRect.new()
+		sbg.texture = CarList._street_tex()
+		sbg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		sbg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		sbg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		sbg.offset_left = 3
+		sbg.offset_right = -3
+		sbg.offset_top = 3
+		sbg.offset_bottom = -48
+		sbg.modulate = Color(1, 1, 1, 0.85)
+		sbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cb.add_child(sbg)
 		var th := TextureRect.new()
 		th.texture = _tex("cars/" + str(car["id"]))
 		th.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

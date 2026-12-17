@@ -351,6 +351,13 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   when >10 m behind, slight slowdown when >45 m ahead). Player: mild corner slide in normal driving (`CORNER_SLIDE_GRIP`
   0.8, rear grip returns as slip grows, full by ~6°; extra catch above `_corner_beta`); scripted laps show max ~8–10° slip,
   no spins or wall hits. Handbrake drift and nitro unchanged. Not tested on a device.
+- 7.7.0 (owner 2026-12-17 car pictures: cars lined up on a wet night street; garage cards with class badges on night streets):
+  home screen shows the player's car plus 4 drivable catalog cars (`HOME_LINEUP` in main_menu.gd: fort, tourer, gtx, summit)
+  in a V facing the camera, each with additive headlight pools on the wet floor (`_headlight_pool`) and mirror reflections
+  (skipped on `low_gpu`); bluer night sky with a narrow sunset glow on the right, cooler front fill light. Car list cards and
+  the garage strip draw each car over `assets/ui/card_street.png` (blurred city lights + wet reflections, made by
+  `tools/make_card_street.py`), list cards add a faint flipped reflection. Same 3D models as in races; fictional names, no
+  real logos. Not tested on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

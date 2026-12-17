@@ -116,15 +116,45 @@ func _card(i: int, car: Dictionary, cat: String) -> Button:
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(sp)
 	top.add_child(_tag("SINIF " + str(car["class"]), Color(0.85, 0.87, 0.92)))
-	var tr := TextureRect.new()
+	# 7.7 (sahip 2026-12-17 görseli): her kartta araç ıslak gece sokağında; arkada bulanık şehir ışıkları, altta yansıması
+	var stage := Control.new()
+	stage.custom_minimum_size = Vector2(320, 140)
+	stage.clip_contents = true
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(stage)
+	var bg := TextureRect.new()
+	bg.texture = _street_tex()
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(bg)
 	var path := "res://assets/ui/cars/%s.png" % car["id"]
-	if ResourceLoader.exists(path):
-		tr.texture = load(path)
+	var car_tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	var rf := TextureRect.new()
+	rf.texture = car_tex
+	rf.flip_v = true
+	rf.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rf.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rf.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rf.offset_top = 112
+	rf.offset_bottom = 96
+	rf.offset_left = 6
+	rf.offset_right = -6
+	rf.modulate = Color(0.6, 0.65, 0.8, 0.22)
+	rf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(rf)
+	var tr := TextureRect.new()
+	tr.texture = car_tex
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tr.custom_minimum_size = Vector2(320, 140)
+	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tr.offset_top = 8
+	tr.offset_bottom = -8
+	tr.offset_left = 6
+	tr.offset_right = -6
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(tr)
+	stage.add_child(tr)
 	var nm := _lbl(str(car["name"]), 26, Color.WHITE)
 	nm.clip_text = true
 	v.add_child(nm)
@@ -134,6 +164,12 @@ func _card(i: int, car: Dictionary, cat: String) -> Button:
 		pr = "KULLANILIYOR"
 	v.add_child(_lbl(pr, 22, Color(0.45, 1.0, 0.62) if owned else Color(1.0, 0.85, 0.4)))
 	return b
+
+static var _street: Texture2D
+static func _street_tex() -> Texture2D:
+	if _street == null and ResourceLoader.exists("res://assets/ui/card_street.png"):
+		_street = load("res://assets/ui/card_street.png")
+	return _street
 
 func _tag(t: String, c: Color) -> PanelContainer:
 	var p := PanelContainer.new()
