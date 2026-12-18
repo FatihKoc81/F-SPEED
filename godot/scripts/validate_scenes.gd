@@ -28,6 +28,15 @@ func _fail(failures: Array) -> void:
 		printerr("FAIL: ", f)
 	quit(1)
 
+func _has_visible_glb_body(node: Node) -> bool:
+	if node == null:
+		return false
+	var body := node.find_child("Body", true, false) as MeshInstance3D
+	if body == null or body.mesh == null or not body.visible:
+		return false
+	var bounds := body.mesh.get_aabb()
+	return bounds.size.x > 0.5 and bounds.size.y > 0.15 and bounds.size.z > 1.0
+
 func _run() -> void:
 	var failures: Array = []
 	var menu_ps := load("res://scenes/MainMenu.tscn") as PackedScene
@@ -38,6 +47,19 @@ func _run() -> void:
 	root.add_child(menu)
 	for i in 5:
 		await process_frame
+	var home_car_root := menu.get("_car_root") as Node3D
+	if not _has_visible_glb_body(home_car_root):
+		_fail(["Ana menüde oyuncu aracının görünür 3B Body modeli yok"])
+		return
+	var side_cars := menu.get("_side_cars") as Node3D
+	if side_cars == null or side_cars.get_child_count() < 4:
+		_fail(["Ana menü araç filosu oluşturulmadı"])
+		return
+	for side_car in side_cars.get_children():
+		if not _has_visible_glb_body(side_car):
+			_fail(["Ana menü yan araçlarından birinin 3B gövdesi görünür değil: %s" % side_car.name])
+			return
+	print("HOME VEHICLES OK: oyuncu aracı + 4 görünür GLB araç")
 	print("SCENE OK: MainMenu")
 	_pad_button(JOY_BUTTON_X)
 	await process_frame
@@ -102,6 +124,11 @@ func _run() -> void:
 		print("TRACK OK: %d örnek, %.0f m, %d bina" % [track.count(), track.length, track.building_count])
 	if race.cars.size() != 4:
 		failures.append("Araç sayısı 4 değil: %d" % race.cars.size())
+	for race_car in race.cars:
+		if not bool(race_car.visual.get("model", false)):
+			failures.append("Yarış aracı GLB modelini kullanmıyor: %s" % race_car.name)
+		elif not _has_visible_glb_body(race_car):
+			failures.append("Yarış aracı sahnesinde görünür GLB gövdesi yok: %s" % race_car.name)
 	if race.hud == null or race.hud.speedo == null or race.hud.touch == null:
 		failures.append("HUD kurulmadı")
 	if failures.size() > 0:
