@@ -168,8 +168,9 @@ func _ready() -> void:
 	var W: float = body.get("W", 1.0)
 	var H: float = maxf(body.get("H", 1.0), 0.95)
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0, -0.12, 0.05)
-	angular_damp = 1.2
+	center_of_mass = Vector3(0, -0.28, 0.0)
+	# Yüksek hızda ani direksiyon/süspansiyon değişimlerinin aracı takla attırmasını önle.
+	angular_damp = 2.6
 	# 4.0: sönüm yerine gerçek direnç (hava + yuvarlanma); hava katsayısı, güç bu hızda dirence eşit olacak şekilde
 	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	linear_damp = 0.0
@@ -213,14 +214,16 @@ func _ready() -> void:
 		var w := VehicleWheel3D.new()
 		w.position = Vector3(spec[0] * W, 0.35, spec[1])
 		w.wheel_radius = CarCatalog.wheel_r(body)
-		w.wheel_rest_length = 0.16
-		w.suspension_travel = 0.18
-		w.suspension_stiffness = 58.0 * susp_mult
-		w.suspension_max_force = 16000.0
-		w.damping_compression = 0.55
-		w.damping_relaxation = 0.75
+		w.wheel_rest_length = 0.14
+		w.suspension_travel = 0.14
+		# Yükseltme çarpanını sınırla: sert süspansiyon gövdeyi zıplatıp spin başlatmasın.
+		w.suspension_stiffness = 42.0 * clampf(susp_mult, 0.85, 1.2)
+		w.suspension_max_force = 19000.0
+		w.damping_compression = 2.2
+		w.damping_relaxation = 2.8
 		w.wheel_friction_slip = 4.2 * grip_mult
-		w.wheel_roll_influence = 0.08
+		# 0.08 gövdeye aşırı yalpa veriyordu; tekerlek yükünü daha dengeli aktar.
+		w.wheel_roll_influence = 0.72
 		w.use_as_steering = front_axle
 		w.use_as_traction = not front_axle
 		add_child(w)
