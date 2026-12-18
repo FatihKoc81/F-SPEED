@@ -89,8 +89,8 @@ var drift_amount := 0.0
 # 6.1.0: sürdürülen drift (DRİFT ile başlar, gaz + direksiyonla açı korunur) ve gövde ağırlık aktarımı (yalpa/baş vurma)
 var drift_hold := false
 ## 7.6: virajda hafif kaymada arka lastiklerin en düşük tutuşu (oyuncu, el freni/drift dışı)
-const CORNER_SLIDE_GRIP := 0.8
-const CORNER_SLIDE_ANGLE := 0.10  # ~6° hedef kayma açısı
+const CORNER_SLIDE_GRIP := 1.7
+const CORNER_SLIDE_ANGLE := 0.075  # ~4.3° kontrollü NFS tarzı kayma
 var _corner_beta := -1.0
 var _drift_dir := 0.0
 var _drift_exit := 0.0
@@ -168,9 +168,9 @@ func _ready() -> void:
 	var W: float = body.get("W", 1.0)
 	var H: float = maxf(body.get("H", 1.0), 0.95)
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0, -0.28, 0.0)
+	center_of_mass = Vector3(0, -0.34, 0.0)
 	# Yüksek hızda ani direksiyon/süspansiyon değişimlerinin aracı takla attırmasını önle.
-	angular_damp = 2.6
+	angular_damp = 3.0
 	# 4.0: sönüm yerine gerçek direnç (hava + yuvarlanma); hava katsayısı, güç bu hızda dirence eşit olacak şekilde
 	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	linear_damp = 0.0
@@ -214,16 +214,16 @@ func _ready() -> void:
 		var w := VehicleWheel3D.new()
 		w.position = Vector3(spec[0] * W, 0.35, spec[1])
 		w.wheel_radius = CarCatalog.wheel_r(body)
-		w.wheel_rest_length = 0.14
-		w.suspension_travel = 0.14
-		# Yükseltme çarpanını sınırla: sert süspansiyon gövdeyi zıplatıp spin başlatmasın.
-		w.suspension_stiffness = 42.0 * clampf(susp_mult, 0.85, 1.2)
-		w.suspension_max_force = 19000.0
-		w.damping_compression = 2.2
-		w.damping_relaxation = 2.8
+		w.wheel_rest_length = 0.17
+		w.suspension_travel = 0.20
+		# Süspansiyon yükseltmesi küçük ve kademeli etki eder; ani yay sertliği artışı spin oluşturmaz.
+		w.suspension_stiffness = 32.0 * clampf(susp_mult, 1.0, 1.08)
+		w.suspension_max_force = 18000.0
+		w.damping_compression = 2.6
+		w.damping_relaxation = 3.2
 		w.wheel_friction_slip = 4.2 * grip_mult
-		# 0.08 gövdeye aşırı yalpa veriyordu; tekerlek yükünü daha dengeli aktar.
-		w.wheel_roll_influence = 0.72
+		# Düşük roll influence gövdenin virajda yatmasını ve takla riskini azaltır.
+		w.wheel_roll_influence = 0.08
 		w.use_as_steering = front_axle
 		w.use_as_traction = not front_axle
 		add_child(w)
@@ -678,8 +678,8 @@ func _physics_process(delta: float) -> void:
 	var corner_slide := 0.0
 	var corner_slip := 99.0
 	if player_drive and not in_handbrake and not ctl_drift and forward_speed > 0.0:
-		corner_slide = smoothstep(0.12, 0.6, absf(in_steer)) * smoothstep(14.0, 28.0, speed)
-		corner_slide = clampf(corner_slide * [1.15, 1.0, 0.8][clampi(GameState.assist, 0, 2)], 0.0, 1.0)
+		corner_slide = smoothstep(0.24, 0.72, absf(in_steer)) * smoothstep(22.0, 42.0, speed)
+		corner_slide = clampf(corner_slide * [0.78, 0.9, 1.0][clampi(GameState.assist, 0, 2)], 0.0, 1.0)
 	if corner_slide > 0.05:
 		# arka tutuş virajda düşer; kayma açısı büyüdükçe geri gelir (~6°'de tam), böylece araba birkaç derece kayar
 		var sa_c := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
@@ -688,7 +688,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_corner_beta = -1.0
 	var rear_slip := 1.55 if in_handbrake else (_drift_rear_slip() * grip_mult if ctl_drift else minf(lerpf(3.9, 2.5, power_slide), corner_slip) * grip_mult)
-	var slip_rate := 40.0 if corner_slip < 99.0 else 8.0
+	var slip_rate := 18.0 if corner_slip < 99.0 else 8.0
 	for w in wheels:
 		if w.use_as_traction:
 			w.wheel_friction_slip = lerpf(w.wheel_friction_slip, rear_slip, clampf(delta * slip_rate, 0.0, 1.0))
@@ -697,6 +697,9 @@ func _physics_process(delta: float) -> void:
 	# Arcade yardımları
 	var on_ground := _grounded()
 	if on_ground:
+		# Şasi yalpasını ayrıca sönümle; direksiyon bırakılınca araç düz çizgide sakinleşir.
+		var roll_rate := angular_velocity.dot(b.z)
+		apply_torque(-b.z * roll_rate * mass * 1.4)
 		var assist := (2.6 if not player_drive else 2.6 + 0.8 * GameState.assist) if not in_handbrake else 0.55
 		if ctl_drift:
 			assist = 0.15
