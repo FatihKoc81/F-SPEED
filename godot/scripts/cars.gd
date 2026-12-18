@@ -428,9 +428,9 @@ static func final_stats(car: Dictionary, cfg: Dictionary) -> Dictionary:
 	var f := int(cfg.get("fren", 0))
 	var sp := int(cfg.get("suspansiyon", 0))
 	s["brake"] = float(s.get("brake", 1.0)) * (1.0 + 0.1 * f)
-	s["susp"] = 1.0 + 0.12 * sp
-	s["grip"] = s["grip"] * (1.0 + 0.015 * sp)
-	s["steer"] = s["steer"] * (1.0 + 0.02 * sp)
+	s["susp"] = 1.0 + 0.025 * sp
+	s["grip"] = s["grip"] * (1.0 + 0.01 * sp)
+	s["steer"] = s["steer"] * (1.0 + 0.01 * sp)
 	return s
 
 ## Garaj çubukları için 0..1 puanlar
