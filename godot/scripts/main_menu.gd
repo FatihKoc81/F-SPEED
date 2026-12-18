@@ -1248,6 +1248,11 @@ func _build_settings(root: Control) -> void:
 	var back := _g_btn("‹  GERİ", 28, Vector2(226, 70), Color(0.75, 0.8, 0.9))
 	back.pressed.connect(_close_settings)
 	brow.add_child(back)
+	# 8.2: CC-BY lisanslı hazır 3D model(ler) için yazar ve lisans bilgisi (lisans şartı)
+	var credits := _label("3D model: MERIDIAN VX8, \"realistic sports car\" (Vertex_Bro, Sketchfab), CC-BY-4.0, değiştirildi.", 16, Color(0.7, 0.74, 0.82), 700, false)
+	credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	credits.custom_minimum_size = Vector2(720, 0)
+	_settings.add_child(credits)
 
 func _set_button(icon: String) -> Button:
 	var b := Button.new()

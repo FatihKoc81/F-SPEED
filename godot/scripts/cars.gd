@@ -307,7 +307,15 @@ const CARS := [
 		"stats": {"kw": 470.0, "top": 82.0, "power": 9400.0, "grip": 1.06, "steer": 0.94, "nitro": 1.1, "mass": 2450.0},
 		"body": {"model": "grandtour", "L": 1.12, "W": 1.02, "H": 1.18, "ws": 1.0, "cab": 0.0, "cab_h": 1.18, "nose": 0.0, "tail": 0.0, "wing": 0,
 			"box": 0.3, "doors": 4, "head": 0, "rear": 0, "grille": 1, "rim": 4, "ex": 4, "fins": 0, "splitter": 0.0,
-			"eng": {"cyl": 12, "pitch": 0.85, "growl": 0.4}}}
+			"eng": {"cyl": 12, "pitch": 0.85, "growl": 0.4}}},
+	## 8.2: ilk hazır gerçekçi 3D model (sahip 2026-12-19 Sketchfab'tan gönderdi; CC-BY-4.0, yazar Vertex_Bro,
+	## "realistic sports car"). Marka rozeti ve plaka çıkarıldı, kurgusal isim. Lisans notu: assets/cars/CREDITS.md
+	{"id": "meridian", "paint": 0, "name": "MERIDIAN VX8", "class": "S", "price": 268000,
+		"desc": "Gerçekçi orta motorlu süper otomobil. Karbon aero paketi, dev arka kanat, yükseğe dönen V8.",
+		"stats": {"kw": 500.0, "top": 92.0, "power": 10600.0, "grip": 1.24, "steer": 1.08, "nitro": 1.2, "mass": 1560.0},
+		"body": {"model": "meridian", "L": 0.9686, "W": 0.87, "H": 0.9, "ws": 0.914, "cab": 0.0, "cab_h": 0.9, "nose": 0.05, "tail": 0.0, "wing": 0,
+			"box": 0.0, "doors": 2, "head": 0, "rear": 0, "grille": 0, "rim": 4, "ex": 4, "fins": 0, "splitter": 0.0,
+			"eng": {"cyl": 8, "pitch": 1.25, "growl": 0.8}}}
 ]
 
 ## 7.8: tekerlek konumları [x çarpanı (W), z (metre)]; 6x6 araçlarda (body.six) arka aksın önüne üçüncü aks eklenir
@@ -396,7 +404,7 @@ const _CATEGORY := {"titanium": "HYPER", "solstice": "HYPER", "ardent": "HYPER",
 	"roadster": "GT", "celeste": "GT", "monarch": "GT", "zeta": "GT", "sora": "GT", "raven": "GT", "eclipse": "GT", "gtx": "GT", "imperial": "GT", "noctis": "GT",
 	"outlaw": "GT", "vanta": "GT", "kestrel": "GT", "auren": "LÜKS", "piccolo": "LÜKS", "quadra": "LÜKS", "sovereign": "LÜKS", "tourer": "LÜKS", "phantom": "LÜKS",
 	"summit": "SUV", "atlas": "SUV", "tempest": "OFF-ROAD", "toro": "SUV", "fort": "OFF-ROAD", "terra": "OFF-ROAD", "desert": "OFF-ROAD", "rally": "OFF-ROAD",
-	"heritage72": "GT", "regents": "LÜKS", "zevran": "SUPER", "asteron9r": "HYPER", "fr1": "HYPER", "trailforge": "SUV", "ironclad": "OFF-ROAD", "goliath": "OFF-ROAD", "norvex": "HYPER", "riva58": "GT", "grandtour": "LÜKS"}
+	"heritage72": "GT", "regents": "LÜKS", "zevran": "SUPER", "asteron9r": "HYPER", "fr1": "HYPER", "trailforge": "SUV", "ironclad": "OFF-ROAD", "goliath": "OFF-ROAD", "norvex": "HYPER", "riva58": "GT", "grandtour": "LÜKS", "meridian": "SUPER"}
 
 static func category(id: String) -> String:
 	return _CATEGORY.get(id, "GT")

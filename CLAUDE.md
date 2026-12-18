@@ -383,6 +383,12 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
 - 8.1.0 (owner 2026-12-19 02:04 "Resimleri büyük göster"): in the garage, cars with owner art (`CarList.art_tex`) show
   that picture large in the top area (`_g_art_panel`) and the 3D car is hidden; cars without art stay 3D; races always 3D.
   menu_shot.gd takes SHOT_CAR=<id> for garage shots.
+- 8.2.0 (owner 2026-12-19 sent Sketchfab downloads): first ready-made realistic model, MERIDIAN VX8 (`meridian`),
+  from "realistic sports car" by Vertex_Bro, CC-BY-4.0 (credit in Settings and assets/cars/CREDITS.md). Converted with
+  `tools/import_sketchfab_meridian.py <scene.gltf> <out.glb> <L>`: model wheels, plate and badges removed (game draws its
+  own wheels), materials mapped to game names (paint, glass, carbon, black, chrome, led, tail, lens, seat, interior),
+  decimated to ~62k tris, axles aligned to wheel_specs. The owner's "BMW I8" download is CC-BY-NC (no commercial use) and
+  was NOT added. Only add models whose licence allows commercial use; remove real-brand badges.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.
