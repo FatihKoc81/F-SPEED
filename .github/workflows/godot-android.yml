@@ -74,7 +74,7 @@ jobs:
           import json, pathlib, re, struct
           root = pathlib.Path("godot")
           source = (root / "scripts/cars.gd").read_text(encoding="utf-8")
-          ids = re.findall(r'\\{"id":\\s*"([^\\"]+)"', source)
+          ids = re.findall(r'\{"id":\s*"([^"]+)"', source)
           assert len(ids) == 51, f"Expected 51 catalog vehicles, found {len(ids)}"
           missing = [i for i in ids if not (root / "assets/cars" / f"{i}.glb").is_file()]
           assert not missing, f"Missing GLB files: {missing}"
