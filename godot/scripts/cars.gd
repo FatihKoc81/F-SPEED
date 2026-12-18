@@ -261,7 +261,7 @@ const CARS := [
 			"box": 0.0, "doors": 2, "head": 2, "rear": 2, "grille": 0, "rim": 4, "ex": 4, "fins": 6, "splitter": 0.5, "vents": true,
 			"eng": {"cyl": 10, "pitch": 1.45, "growl": 0.6}}},
 	{"id": "asteron9r", "paint": 0, "name": "ASTERON 9R", "class": "S", "price": 395000,
-		"desc": "Kırmızı-karbon hiper otomobil. Kaz boynu arka kanat, hava kanallı kaput ve 1400 beygirlik V8 hibrit.",
+		"desc": "Kırmızı-karbon hiper otomobil. Kaz boynu arka kanat, hava kanallı kaput ve 483 beygirlik altı silindirli performans motoru.",
 		"stats": {"kw": 360.2, "top": 85.000, "power": 11200, "grip": 1.22, "steer": 1.06, "nitro": 1.65, "mass": 1520, "aero": 0.45, "tank": 1.9},
 		"body": {"model": "asteron9r", "L": 1.0, "W": 1.08, "H": 0.9, "ws": 1.029, "cab": 0.0, "cab_h": 0.9, "nose": 0.06, "tail": 0.0, "wing": 2,
 			"box": 0.0, "doors": 2, "head": 0, "rear": 0, "grille": 0, "rim": 4, "ex": 2, "fins": 7, "splitter": 0.5, "vents": true,
