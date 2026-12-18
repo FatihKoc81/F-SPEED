@@ -479,6 +479,8 @@ func _end_chase(escaped: bool) -> void:
 
 func _process(delta: float) -> void:
 	_read_input()
+	if state == "racing":
+		GameState.adaptive_tick(get_viewport(), delta)
 	match state:
 		"intro":
 			_timer += delta
@@ -587,6 +589,8 @@ func _rumble(delta: float) -> void:
 		camera.impact(amt)
 		post_fx.impact(amt * 0.6)
 		player.impact = 0.0
+		if amt > 0.3:
+			GameState.crash_buzz(amt)
 	if not GameState.pad_active:
 		return
 	if drop > 45.0 and player.speed > 3.0:

@@ -289,7 +289,25 @@ const CARS := [
 		"stats": {"kw": 620.0, "top": 65.0, "power": 10800.0, "grip": 1.02, "steer": 0.8, "nitro": 1.15, "mass": 3500.0},
 		"body": {"model": "goliath", "L": 1.42, "W": 1.12, "H": 1.2, "ws": 1.257, "cab": 0.0, "cab_h": 1.2, "nose": 0.0, "tail": 0.0, "wing": 0,
 			"box": 1.0, "doors": 4, "head": 5, "rear": 0, "grille": 1, "rim": 2, "ex": 1, "fins": 0, "splitter": 0.0, "six": true,
-			"eng": {"cyl": 8, "pitch": 0.72, "growl": 1.0}}}
+			"eng": {"cyl": 8, "pitch": 0.72, "growl": 1.0}}},
+	{"id": "norvex", "paint": 1, "name": "NORVEX MONTERO GT", "class": "X", "price": 372000,
+		"desc": "Mavi-karbon hiper otomobil. Keskin LED farlar, geniş difüzör, büyük arka kanat ve çift turbo V8.",
+		"stats": {"kw": 955.0, "top": 110.0, "power": 18500.0, "grip": 1.27, "steer": 1.07, "nitro": 2.1, "mass": 1510.0, "aero": 0.45, "tank": 1.8},
+		"body": {"model": "norvex", "L": 1.0, "W": 1.08, "H": 0.9, "ws": 1.029, "cab": 0.0, "cab_h": 0.9, "nose": 0.06, "tail": 0.0, "wing": 2,
+			"box": 0.0, "doors": 2, "head": 2, "rear": 2, "grille": 0, "rim": 4, "ex": 2, "fins": 6, "splitter": 0.5, "vents": true,
+			"eng": {"cyl": 8, "pitch": 1.3, "growl": 0.75}}},
+	{"id": "riva58", "paint": 13, "name": "RIVA OLDTIMER 58", "class": "C", "price": 74000,
+		"desc": "Turkuaz-krem 1958 klasiği. Yuvarlak farlar, kromlu ızgara, beyaz yanaklı lastikler ve sakin dört silindir.",
+		"stats": {"kw": 210.0, "top": 60.0, "power": 6200.0, "grip": 0.92, "steer": 0.92, "nitro": 1.0, "mass": 1280.0},
+		"body": {"model": "riva58", "L": 1.0, "W": 0.97, "H": 1.0, "ws": 0.957, "cab": 0.0, "cab_h": 1.0, "nose": -0.04, "tail": 0.0, "wing": 0,
+			"box": 0.0, "doors": 2, "head": 3, "rear": 3, "grille": 1, "rim": 1, "ex": 0, "fins": 0, "splitter": 0.0,
+			"eng": {"cyl": 4, "pitch": 0.95, "growl": 0.5}}},
+	{"id": "grandtour", "paint": 5, "name": "KALDOR GRAND TOUR", "class": "A", "price": 214000,
+		"desc": "Siyah uzun lüks sedan. Dik krom ızgara, ince LED farlar, sessiz ve güçlü V12.",
+		"stats": {"kw": 470.0, "top": 82.0, "power": 9400.0, "grip": 1.06, "steer": 0.94, "nitro": 1.1, "mass": 2450.0},
+		"body": {"model": "grandtour", "L": 1.12, "W": 1.02, "H": 1.18, "ws": 1.0, "cab": 0.0, "cab_h": 1.18, "nose": 0.0, "tail": 0.0, "wing": 0,
+			"box": 0.3, "doors": 4, "head": 0, "rear": 0, "grille": 1, "rim": 4, "ex": 4, "fins": 0, "splitter": 0.0,
+			"eng": {"cyl": 12, "pitch": 0.85, "growl": 0.4}}}
 ]
 
 ## 7.8: tekerlek konumları [x çarpanı (W), z (metre)]; 6x6 araçlarda (body.six) arka aksın önüne üçüncü aks eklenir
@@ -378,7 +396,7 @@ const _CATEGORY := {"titanium": "HYPER", "solstice": "HYPER", "ardent": "HYPER",
 	"roadster": "GT", "celeste": "GT", "monarch": "GT", "zeta": "GT", "sora": "GT", "raven": "GT", "eclipse": "GT", "gtx": "GT", "imperial": "GT", "noctis": "GT",
 	"outlaw": "GT", "vanta": "GT", "kestrel": "GT", "auren": "LÜKS", "piccolo": "LÜKS", "quadra": "LÜKS", "sovereign": "LÜKS", "tourer": "LÜKS", "phantom": "LÜKS",
 	"summit": "SUV", "atlas": "SUV", "tempest": "OFF-ROAD", "toro": "SUV", "fort": "OFF-ROAD", "terra": "OFF-ROAD", "desert": "OFF-ROAD", "rally": "OFF-ROAD",
-	"heritage72": "GT", "regents": "LÜKS", "zevran": "SUPER", "asteron9r": "HYPER", "fr1": "HYPER", "trailforge": "SUV", "ironclad": "OFF-ROAD", "goliath": "OFF-ROAD"}
+	"heritage72": "GT", "regents": "LÜKS", "zevran": "SUPER", "asteron9r": "HYPER", "fr1": "HYPER", "trailforge": "SUV", "ironclad": "OFF-ROAD", "goliath": "OFF-ROAD", "norvex": "HYPER", "riva58": "GT", "grandtour": "LÜKS"}
 
 static func category(id: String) -> String:
 	return _CATEGORY.get(id, "GT")

@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 69
-const VERSION_NAME := "7.8.0"
+const VERSION_CODE := 70
+const VERSION_NAME := "7.9.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -57,6 +57,7 @@ const PAINTS := [
 	{"name": "Okyanus Mavisi", "color": Color("#0b2a55")},
 	{"name": "Zeytin Yeşili", "color": Color("#4a5424")},
 	{"name": "Gümüş", "color": Color("#b9bfc7")},
+	{"name": "Turkuaz", "color": Color("#16727a")},
 ]
 
 const RIVAL_NAMES := ["KARTAL", "GÖLGE", "FIRTINA", "TURBO", "ŞİMŞEK"]
@@ -810,6 +811,64 @@ func apply_quality(vp: Viewport) -> void:
 	RenderingServer.directional_shadow_atlas_set_size(shadow, true)
 	vp.positional_shadow_atlas_size = shadow
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality >= 2 else Viewport.SCREEN_SPACE_AA_DISABLED
+	_dyn_max = vp.scaling_3d_scale
+	_dyn_msaa = vp.msaa_3d
+	_dyn_t = 0.0
+	_dyn_frames = 0
+	_dyn_good = 0
+
+## 7.9: Telefonda otomatik akıcılık (sahip 2026-12-18 "sürekli geliştir"; hedef Samsung Galaxy A52s).
+## Yarışta her 2 saniyede kare hızı ölçülür. 50'nin altına düşerse 3D çizim çözünürlüğü %10 azaltılır
+## (en az %60). %60'ta hâlâ 45'in altındaysa kenar yumuşatma (MSAA) kapanır. Üst üste 2 ölçüm 58+ ise
+## çözünürlük yavaşça kalite ayarının değerine geri çıkar. Arayüz yazıları hep tam çözünürlükte kalır.
+var _dyn_max := 1.0
+var _dyn_msaa := Viewport.MSAA_DISABLED
+var _dyn_t := 0.0
+var _dyn_frames := 0
+var _dyn_good := 0
+
+func adaptive_enabled() -> bool:
+	return (OS.has_feature("mobile") and not low_gpu) or OS.get_environment("FSPEED_DYNRES") == "1"
+
+func adaptive_tick(vp: Viewport, delta: float) -> void:
+	if vp == null or not adaptive_enabled():
+		return
+	_dyn_t += delta
+	_dyn_frames += 1
+	if _dyn_t < 2.0:
+		return
+	var fps := float(_dyn_frames) / _dyn_t
+	_dyn_t = 0.0
+	_dyn_frames = 0
+	if fps < 50.0:
+		_dyn_good = 0
+		if vp.scaling_3d_scale > 0.61:
+			vp.scaling_3d_scale = maxf(0.6, vp.scaling_3d_scale - 0.1)
+		elif fps < 45.0 and vp.msaa_3d != Viewport.MSAA_DISABLED:
+			vp.msaa_3d = Viewport.MSAA_DISABLED
+	elif fps >= 58.0:
+		_dyn_good += 1
+		if _dyn_good >= 2:
+			_dyn_good = 0
+			if vp.msaa_3d != _dyn_msaa and vp.scaling_3d_scale >= _dyn_max - 0.01:
+				vp.msaa_3d = _dyn_msaa
+			elif vp.scaling_3d_scale < _dyn_max - 0.01:
+				vp.scaling_3d_scale = minf(_dyn_max, vp.scaling_3d_scale + 0.05)
+	else:
+		_dyn_good = 0
+
+## 7.9: Kol bağlı değilken sert çarpışmada telefon kısa titrer (çarpmanın şiddetine göre 40-110 ms).
+var _buzz_cd := 0.0
+
+func crash_buzz(amount: float) -> void:
+	if pad_active or not OS.has_feature("mobile"):
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now < _buzz_cd:
+		return
+	_buzz_cd = now + 0.45
+	var a := clampf(amount, 0.0, 1.0)
+	Input.vibrate_handheld(int(40.0 + 70.0 * a), clampf(0.35 + 0.65 * a, 0.0, 1.0))
 
 func record_lap(t: float) -> bool:
 	if t <= 0.0:

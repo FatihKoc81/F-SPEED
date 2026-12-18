@@ -364,6 +364,12 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   third arch. The owner's pictures (cropped 768x432) are card art in `assets/ui/cars_art/<id>.jpg` (`CarList.art_tex`) for the
   list and garage strip; 3D bodies only resemble them. Home lineup: ironclad, heritage72, regents, goliath. Paints 11 Zeytin
   Yeşili, 12 Gümüş. Pictures 823/824 (name lists) not added as cars. Not tested on a device.
+- 7.9.0 (owner 2026-12-18 reopened F-SPEED: "geliştir sürekli"): 3 more cars from the owner's name-list picture
+  (norvex NORVEX MONTERO GT, riva58 RIVA OLDTIMER 58, grandtour KALDOR GRAND TOUR; fleet 51, paint 13 Turkuaz); card art
+  cropped from picture 824 onto a blurred backdrop, Grand Tour's hood ornament and badge painted out (no real-brand marks).
+  Phones: `GameState.adaptive_tick` lowers the 3D render scale in 0.1 steps to 0.6 when a race runs under 50 fps (then
+  MSAA off under 45) and climbs back after 4 s at 58+; test `FSPEED_DYNRES=1 ... tools/dynres_test.gd`. Hard crashes
+  buzz the phone when no gamepad is connected (`crash_buzz`, VIBRATE permission). Not tested on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.
