@@ -14,6 +14,8 @@ const NITRO_TOP := 84.0      # m/s ≈ 300 km/h
 const ENGINE_FORCE := 6800.0
 const NITRO_FORCE := 3800.0
 const BRAKE_FORCE := 32.0
+const BRAKE_ASSIST_G := 0.55
+var _brake_assist := 0.0
 const GEAR_SPEEDS := [0.0, 14.0, 25.0, 36.0, 48.0, 61.0, 999.0]
 ## 4.0 gerçekçi aktarma (sahip 2026-12-12: "gaza basar basmaz 300 yapıyor, yavaş yavaş hızlansın"):
 ## itiş = min(lastik tutuşu, motor gücü / hız) × tork eğrisi; vites geçişinde kısa güç kesintisi;
@@ -641,8 +643,10 @@ func _physics_process(delta: float) -> void:
 	# durmuşken (≤1.5 m/s) fren YA DA el freni basılı = geri vites + gaz
 	var rev_in := maxf(in_brake, 1.0 if in_handbrake else 0.0)
 	var reversing := rev_in > 0.1 and forward_speed <= 1.5 and in_throttle <= 0.05
+	_brake_assist = 0.0
 	if in_brake > 0.1 and forward_speed > 1.5:
 		br = BRAKE_FORCE * brake_mult * in_brake
+		_brake_assist = in_brake * brake_mult
 	elif reversing:
 		# ~4.5 m/s², en fazla ~50 km/s
 		ef = -mass * 4.5 / 2.0 * maxf(rev_in, 0.6) if forward_speed > -14.0 else 0.0
@@ -662,7 +666,9 @@ func _physics_process(delta: float) -> void:
 	# tutuşu kaybeder (güç kayması); gaz kesilince tutuş geri gelir.
 	var player_drive := not (is_ai or autopilot)
 	var power_slide := 0.0
-	if player_drive and not in_handbrake and forward_speed > 0.0:
+	# 8.0 (sahip 2026-12-18: "virajlarda az bir şey direksiyonu çevirince araba hemen spin atıyor"): oyuncuda gazlı
+	# güç kayması ve virajda kendiliğinden kayma kapalı. Araba çizgisinde kalır, kayma yalnız el freniyle (L2) gelir.
+	if false and player_drive and not in_handbrake and forward_speed > 0.0:
 		power_slide = clampf(in_throttle, 0.0, 1.0) * smoothstep(0.3, 0.85, absf(in_steer)) * smoothstep(13.0, 28.0, speed)
 		power_slide *= [1.15, 1.0, 0.8][clampi(GameState.assist, 0, 2)]
 		power_slide = clampf(power_slide, 0.0, 1.0)
@@ -677,7 +683,7 @@ func _physics_process(delta: float) -> void:
 	# Drift (el freni) ve nitro değişmedi.
 	var corner_slide := 0.0
 	var corner_slip := 99.0
-	if player_drive and not in_handbrake and not ctl_drift and forward_speed > 0.0:
+	if false and player_drive and not in_handbrake and not ctl_drift and forward_speed > 0.0:
 		corner_slide = smoothstep(0.24, 0.72, absf(in_steer)) * smoothstep(22.0, 42.0, speed)
 		corner_slide = clampf(corner_slide * [0.78, 0.9, 1.0][clampi(GameState.assist, 0, 2)], 0.0, 1.0)
 	if corner_slide > 0.05:
@@ -686,7 +692,8 @@ func _physics_process(delta: float) -> void:
 		_corner_beta = CORNER_SLIDE_ANGLE * corner_slide
 		corner_slip = lerpf(lerpf(3.9, CORNER_SLIDE_GRIP, corner_slide), 3.9, clampf((sa_c - 0.03) / 0.07, 0.0, 1.0))
 	else:
-		_corner_beta = -1.0
+		# 8.0: el freni/drift yokken oyuncu aracı ~3°'den büyük kaymada kendini toplar (aşağıdaki 7.6 bloğu)
+		_corner_beta = 0.03 if (player_drive and not in_handbrake and not ctl_drift) else -1.0
 	var rear_slip := 1.55 if in_handbrake else (_drift_rear_slip() * grip_mult if ctl_drift else minf(lerpf(3.9, 2.5, power_slide), corner_slip) * grip_mult)
 	var slip_rate := 18.0 if corner_slip < 99.0 else 8.0
 	for w in wheels:
@@ -709,6 +716,12 @@ func _physics_process(delta: float) -> void:
 		assist *= 1.0 - 0.6 * power_slide * (1.0 - over)
 		apply_central_force(-b.x * lateral_speed * mass * assist * clampf(speed / 12.0, 0.2, 1.0) * 0.5)
 		apply_central_force(-b.y * speed * speed * 2.2)
+		# 8.0 (sahip: "frene basıyorsun, araba çok yavaş yavaşlıyor"): ABS'li güçlü fren. Lastik kilitlemeden
+		# gidiş yönünün tersine ek ~0,55 g; tekerlek freniyle toplam ~1,1 g (100-0 ≈ 36 m). Yavaşta yumuşar.
+		if _brake_assist > 0.0 and forward_speed > 1.5:
+			var hv := Vector3(vel.x, 0.0, vel.z)
+			if hv.length() > 0.5:
+				apply_central_force(-hv.normalized() * mass * 9.81 * BRAKE_ASSIST_G * _brake_assist * clampf(forward_speed / 6.0, 0.3, 1.0))
 		# Virajda dönüşü destekleyen hafif yaw momenti
 		var yaw := -s_in * clampf(speed / 25.0, 0.0, 1.0) * mass * ((0.45 if drift_hold else 1.6) if in_handbrake else (0.9 if is_ai or autopilot else 0.3))
 		apply_torque(b.y * yaw * signf(forward_speed + 0.01))

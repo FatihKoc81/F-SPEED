@@ -68,6 +68,20 @@ func _run() -> void:
 		_fail(["Ana menüde kol için odaklı düğme yok"])
 		return
 	print("MENU PAD OK: odak '%s'" % focused.text)
+	# 8.0: garajda alttaki şeritte odak değişince üstteki büyük araba da değişir
+	menu.call("_open_garage")
+	await process_frame
+	var gcards: Array = menu.get("_g_cards")
+	var vi0: int = menu.get("_view_idx")
+	var target := (vi0 + 3) % gcards.size()
+	(gcards[target][0] as Control).grab_focus()
+	await process_frame
+	if int(menu.get("_view_idx")) != target:
+		_fail(["Garaj: alttaki karta gelince üstteki araç değişmedi (%d yerine %d)" % [int(menu.get("_view_idx")), target]])
+		return
+	menu.call("_close_garage")
+	await process_frame
+	print("GARAGE FOCUS OK: şeritte odaklanan araç üstte gösteriliyor")
 	# 5.2: kariyer haritası ve yarış ortamı ekranları gerçekten açılıp kapanıyor, seçim GameState'e yazılıyor
 	menu.call("_open_career")
 	await process_frame
@@ -270,15 +284,23 @@ func _run() -> void:
 	for c in race.cars:
 		c.frozen = false
 	race.state = "racing"
-	_pad_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	var r1 := InputEventJoypadButton.new()
+	r1.device = 3
+	r1.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	r1.pressed = true
+	Input.parse_input_event(r1)
 	_pad_axis(JOY_AXIS_LEFT_X, 0.9)
 	for i in 4:
 		await process_frame
 	if player.in_throttle < 0.9:
-		failures.append("Kol RT gaz vermiyor (%.2f)" % player.in_throttle)
+		failures.append("Kol R1 gaz vermiyor (%.2f)" % player.in_throttle)
 	if player.in_steer < 0.6:
 		failures.append("Kol sol analog direksiyon çalışmıyor (%.2f)" % player.in_steer)
-	_pad_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	var r1u := InputEventJoypadButton.new()
+	r1u.device = 3
+	r1u.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	r1u.pressed = false
+	Input.parse_input_event(r1u)
 	_pad_axis(JOY_AXIS_LEFT_X, 0.0)
 	_pad_button(JOY_BUTTON_START)
 	await process_frame
@@ -292,8 +314,8 @@ func _run() -> void:
 		failures.append("Kol Start ile oyun devam etmedi")
 	if not root.get_node("GameState").pad_active:
 		failures.append("Kol kullanımı algılanmadı")
-	# 4.4 kol düzeni: A onay (gaz değil), L2 fren, R1 turbo, L1 kamera, B el freni
-	var pad_map := {"ui_accept": JOY_BUTTON_A, "nitro": JOY_BUTTON_RIGHT_SHOULDER, "camera": JOY_BUTTON_BACK, "handbrake": JOY_BUTTON_B, "brake": JOY_BUTTON_LEFT_SHOULDER}
+	# 8.0 kol düzeni: A onay (gaz değil), R1 gaz, R2 nitro, L1 fren, L2 el freni, Select kamera, B el freni
+	var pad_map := {"ui_accept": JOY_BUTTON_A, "throttle": JOY_BUTTON_RIGHT_SHOULDER, "nitro": 16, "camera": JOY_BUTTON_BACK, "handbrake": JOY_BUTTON_B, "brake": JOY_BUTTON_LEFT_SHOULDER}
 	for act in pad_map:
 		var pe := InputEventJoypadButton.new()
 		pe.device = 3
@@ -313,13 +335,19 @@ func _run() -> void:
 	lt.axis_value = 1.0
 	if not InputMap.event_is_action(lt, "handbrake"):
 		failures.append("Kol düzeni: L2 el freni değil")
+	var rt := InputEventJoypadMotion.new()
+	rt.device = 3
+	rt.axis = JOY_AXIS_TRIGGER_RIGHT
+	rt.axis_value = 1.0
+	if not InputMap.event_is_action(rt, "nitro") or InputMap.event_is_action(rt, "throttle"):
+		failures.append("Kol düzeni: R2 nitro değil")
 	var l2b := InputEventJoypadButton.new()
 	l2b.device = 3
 	l2b.button_index = 15
 	l2b.pressed = true
 	if not InputMap.event_is_action(l2b, "handbrake"):
 		failures.append("Kol düzeni: L2 tuşu (Android 15) el freni değil")
-	print("GAMEPAD OK: R2 gaz, L1 fren, L2 el freni, R1 turbo, Select kamera, A onay, analog direksiyon, Start duraklat/devam, menü odağı")
+	print("GAMEPAD OK: R1 gaz, R2 nitro, L1 fren, L2 el freni, Select kamera, A onay, analog direksiyon, Start duraklat/devam, menü odağı")
 	# SHIFT: manuel vites D-pad yukarı/aşağı
 	player.manual = true
 	player.gear_sel = 1

@@ -370,6 +370,13 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   Phones: `GameState.adaptive_tick` lowers the 3D render scale in 0.1 steps to 0.6 when a race runs under 50 fps (then
   MSAA off under 45) and climbs back after 4 s at 58+; test `FSPEED_DYNRES=1 ... tools/dynres_test.gd`. Hard crashes
   buzz the phone when no gamepad is connected (`crash_buzz`, VIBRATE permission). Not tested on a device.
+- 8.0.0 (owner 2026-12-18 evening): pad layout R1 gas, R2 nitro (+Android button 16), L1 brake, L2 handbrake (+15, B).
+  Brakes: `BRAKE_ASSIST_G` 0.55 g extra force against travel while braking (ABS-like, no lock) → 150-0 ≈ 78 m / 3.9 s
+  (was 147 m / 7.1 s). Player power slide and auto corner slide are off; without handbrake the car self-corrects past
+  ~3° slip (`_corner_beta = 0.03`), drift only via handbrake. Garage: focusing a strip card (`_g_preview`) shows that car
+  on top; a tap within 250 ms of the focus does not buy/select. Tests: `tools/handling_test.gd` (BRAKE/STEER lines),
+  validate GARAGE FOCUS. Realistic 3D cars need licensed ready-made models; model sites are not reachable from the
+  Claude sandbox, so the procedural bodies stay for now. Not tested on a device.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

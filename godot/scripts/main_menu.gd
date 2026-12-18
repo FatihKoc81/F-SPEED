@@ -647,7 +647,7 @@ func _build_ui() -> void:
 	hints.add_theme_constant_override("separation", 30)
 	hints.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hints)
-	for h in [["A", "Seç"], ["B", "Geri"], ["LB RB", "Aracı döndür"], ["R2 L1", "Gaz / Fren-Geri"], ["L2 R1", "El freni / Turbo"]]:
+	for h in [["A", "Seç"], ["B", "Geri"], ["LB RB", "Aracı döndür"], ["R1 L1", "Gaz / Fren-Geri"], ["R2 L2", "Nitro / El freni"]]:
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 8)
 		hints.add_child(hb)
@@ -1817,6 +1817,8 @@ func _build_garage(root: Control) -> void:
 		cb.add_child(cls)
 		var k := i
 		cb.pressed.connect(func(): _g_pick(k))
+		# 8.0 (sahip 2026-12-18): alttaki şeritte kol/ok tuşlarıyla gezerken üstteki büyük araba seçili karta göre değişir
+		cb.focus_entered.connect(func(): _g_preview(k))
 		_g_strip.add_child(cb)
 		_g_cards.append([cb, info])
 
@@ -1907,8 +1909,23 @@ func _g_set_tab(i: int) -> void:
 
 func _g_pick(i: int) -> void:
 	if i == _view_idx:
+		# dokunmatikte ilk dokunuş kartı odaklar (önizleme); aynı dokunuş hemen satın alma/seçme yapmasın
+		if Time.get_ticks_msec() - _g_preview_ms < 250:
+			return
 		_garage_action()
 		return
+	var d := 1 if i > _view_idx else -1
+	_view_idx = i
+	_garage_refresh()
+	_rebuild_car()
+	_swap_anim(d)
+
+var _g_preview_ms := -10000
+
+func _g_preview(i: int) -> void:
+	if _garage == null or not _garage.visible or i == _view_idx:
+		return
+	_g_preview_ms = Time.get_ticks_msec()
 	var d := 1 if i > _view_idx else -1
 	_view_idx = i
 	_garage_refresh()
@@ -2032,6 +2049,10 @@ func _view(d: int) -> void:
 	_garage_refresh()
 	_rebuild_car()
 	_swap_anim(d)
+	# LB/RB ile değişince şeritteki odak da yeni araca kayar
+	var fo := get_viewport().gui_get_focus_owner()
+	if fo != null and _g_strip != null and fo.get_parent() == _g_strip and _g_cards.size() > _view_idx:
+		(_g_cards[_view_idx][0] as Control).grab_focus()
 
 func _garage_action() -> void:
 	var id: String = CarCatalog.CARS[_view_idx]["id"]
@@ -2171,7 +2192,7 @@ const TIPS := [
 	"Polisten kaçmak için 140 m uzaklaş ve orada kal.",
 	"Garajda motor, nitro ve lastik yükselt; sınıfın yükselsin.",
 	"Çarpmalar araçta göçük ve çizik bırakır. Temiz sür!",
-	"KAMERA ya da Select ile kamerayı değiştir. R1 turbo, L1 fren, L2 el freni; durunca ikisi de geri vites.",
+	"KAMERA ya da Select ile kamerayı değiştir. R1 gaz, R2 nitro, L1 fren, L2 el freni; durunca ikisi de geri vites.",
 	"Kariyer yıldızları yeni kademeleri açar.",
 ]
 
