@@ -25,6 +25,9 @@ func _run() -> void:
 	var gs = root.get_node("GameState")
 	var id := OS.get_environment("CAR") if OS.get_environment("CAR") != "" else "auren"
 	var steer := float(OS.get_environment("STEER")) if OS.get_environment("STEER") != "" else 0.3
+	var spd := float(OS.get_environment("SPD")) if OS.get_environment("SPD") != "" else 130.0
+	var thr := float(OS.get_environment("THR")) if OS.get_environment("THR") != "" else 1.0
+	var brk := float(OS.get_environment("BRK")) if OS.get_environment("BRK") != "" else 0.0
 	# FREN
 	var race = await _race(gs, id)
 	var p = race.player
@@ -60,15 +63,30 @@ func _run() -> void:
 	p.ai_skill = 1.3
 	for f in 60 * 40:
 		await physics_frame
-		if p.kmh() >= 130.0:
+		if p.kmh() >= spd:
 			break
 	p.autopilot = false
-	Input.action_press("throttle", 1.0)
+	# düz zemin: duvar ve binaların çarpışması kaldırılır, yol dışına çıkınca geri koyma kapatılır
+	if OS.get_environment("FLAT") != "0":
+		for sb in race.find_children("*", "StaticBody3D", true, false):
+			if sb.name != "Ground":
+				sb.queue_free()
+	p.is_finished = true
+	await physics_frame
+	if thr > 0.0:
+		Input.action_press("throttle", thr)
+	if brk > 0.0:
+		Input.action_press("brake", brk)
 	Input.action_press("steer_right", steer)
 	var max_beta := 0.0
 	var max_yaw := 0.0
+	var wall := false
 	for f in 150:
 		await physics_frame
+		if p.wall_time > 0.0:
+			wall = true
+			if OS.get_environment("FLAT") != "0":
+				break
 		var b: Basis = p.global_transform.basis
 		var v: Vector3 = p.linear_velocity
 		var fwd := v.dot(-b.z)
@@ -76,8 +94,11 @@ func _run() -> void:
 		if absf(fwd) > 3.0:
 			max_beta = maxf(max_beta, rad_to_deg(atan2(absf(lat), absf(fwd))))
 		max_yaw = maxf(max_yaw, absf(p.angular_velocity.y))
+		if OS.get_environment("LOG") == "1" and f % 10 == 0:
+			print("  f%d %.0f km/s lat %.1f fwd %.1f steer %.3f yaw %.2f gnd %s rearfs %.2f up %.2f y %.2f" % [f, p.kmh(), lat, fwd, p.steering, p.angular_velocity.y, p._grounded(), p.wheels[2].wheel_friction_slip, b.y.dot(Vector3.UP), p.global_position.y])
 	Input.action_release("throttle")
+	Input.action_release("brake")
 	Input.action_release("steer_right")
-	print("STEER %-10s %.2f at 130: max slip %.1f deg, max yaw %.2f rad/s, end %.0f km/s %s" % [id, steer, max_beta, max_yaw, p.kmh(), "SPIN" if max_beta > 25.0 else "ok"])
+	print("STEER %-10s %.2f thr %.1f brk %.1f at %.0f: max slip %.1f deg, max yaw %.2f rad/s, end %.0f km/s %s%s" % [id, steer, thr, brk, spd, max_beta, max_yaw, p.kmh(), "SPIN" if max_beta > 25.0 else "ok", " (duvara değdi)" if wall else ""])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://fspeed.cfg"))
 	quit()

@@ -377,6 +377,9 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   on top; a tap within 250 ms of the focus does not buy/select. Tests: `tools/handling_test.gd` (BRAKE/STEER lines),
   validate GARAGE FOCUS. Realistic 3D cars need licensed ready-made models; model sites are not reachable from the
   Claude sandbox, so the procedural bodies stay for now. Not tested on a device.
+- 8.0.1 (owner 2026-12-18 22:47: "arkadan biraz kaysın ama spin atmasın, Need for Speed gibi"): light rear slide back
+  for the player above ~90 km/h with more than half steering (max ~5°, `NFS_SLIDE_GRIP`/`NFS_SLIDE_ANGLE`); spin catch
+  now starts at ~9° slip (full at ~17°) instead of 22°. handling_test: FLAT=1 (default) removes walls, STEER/THR/BRK/SPD.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

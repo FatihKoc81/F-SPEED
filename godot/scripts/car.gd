@@ -93,6 +93,8 @@ var drift_hold := false
 ## 7.6: virajda hafif kaymada arka lastiklerin en düşük tutuşu (oyuncu, el freni/drift dışı)
 const CORNER_SLIDE_GRIP := 1.7
 const CORNER_SLIDE_ANGLE := 0.075  # ~4.3° kontrollü NFS tarzı kayma
+const NFS_SLIDE_GRIP := 2.6
+const NFS_SLIDE_ANGLE := 0.085  # ~5° en büyük hafif kayma
 var _corner_beta := -1.0
 var _drift_dir := 0.0
 var _drift_exit := 0.0
@@ -683,14 +685,14 @@ func _physics_process(delta: float) -> void:
 	# Drift (el freni) ve nitro değişmedi.
 	var corner_slide := 0.0
 	var corner_slip := 99.0
-	if false and player_drive and not in_handbrake and not ctl_drift and forward_speed > 0.0:
-		corner_slide = smoothstep(0.24, 0.72, absf(in_steer)) * smoothstep(22.0, 42.0, speed)
-		corner_slide = clampf(corner_slide * [0.78, 0.9, 1.0][clampi(GameState.assist, 0, 2)], 0.0, 1.0)
+	# 8.0.1 (sahip 2026-12-18 22:47: "arkadan biraz kaysın ama spin atmasın, Need for Speed gibi"): hızlı virajda
+	# direksiyon yarıdan fazla kırılınca arka en çok ~5° kayar; açı hedefi geçince tutuş ve dönme sönümü hemen geri gelir.
+	if player_drive and not in_handbrake and not ctl_drift and forward_speed > 0.0:
+		corner_slide = smoothstep(0.4, 0.95, absf(in_steer)) * smoothstep(25.0, 45.0, speed)
 	if corner_slide > 0.05:
-		# arka tutuş virajda düşer; kayma açısı büyüdükçe geri gelir (~6°'de tam), böylece araba birkaç derece kayar
 		var sa_c := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
-		_corner_beta = CORNER_SLIDE_ANGLE * corner_slide
-		corner_slip = lerpf(lerpf(3.9, CORNER_SLIDE_GRIP, corner_slide), 3.9, clampf((sa_c - 0.03) / 0.07, 0.0, 1.0))
+		_corner_beta = maxf(0.03, NFS_SLIDE_ANGLE * corner_slide)
+		corner_slip = lerpf(lerpf(3.9, NFS_SLIDE_GRIP, corner_slide), 3.9, clampf((sa_c - 0.04) / 0.06, 0.0, 1.0))
 	else:
 		# 8.0: el freni/drift yokken oyuncu aracı ~3°'den büyük kaymada kendini toplar (aşağıdaki 7.6 bloğu)
 		_corner_beta = 0.03 if (player_drive and not in_handbrake and not ctl_drift) else -1.0
@@ -741,7 +743,8 @@ func _physics_process(delta: float) -> void:
 		# ~22°'yi aşan kaymada araç kendini toplar: dönme sönümlenir, arka yanal kayma bastırılır (yardım kapalıyken de)
 		if player_drive and not in_handbrake and not ctl_drift and forward_speed > 3.0:
 			var sa := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
-			var catch_k := clampf((sa - 0.38) / 0.25, 0.0, 1.0)
+			# 8.0.1: spin koruması ~9°'de başlar, ~17°'de tam (önce 22°/36°); duvar sürtünmesinden sonra da toplar
+			var catch_k := clampf((sa - 0.16) / 0.14, 0.0, 1.0)
 			if catch_k > 0.0:
 				apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 4.0 * catch_k)
 				apply_central_force(-b.x * lateral_speed * mass * 1.6 * catch_k)
