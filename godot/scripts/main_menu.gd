@@ -1448,6 +1448,9 @@ const G_ACC := Color(1.0, 0.2, 0.14)
 
 const G_RCOL_W := 430
 
+var _g_art_panel: Panel
+var _g_art: TextureRect
+
 func _build_garage(root: Control) -> void:
 	_garage = VBoxContainer.new()
 	_garage.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1464,6 +1467,35 @@ func _build_garage(root: Control) -> void:
 	_garage_bg.modulate = Color(0.72, 0.72, 0.82, 0.20)
 	_garage_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	g.add_child(_garage_bg)
+	# 8.1 (sahip 2026-12-19 "Resimleri büyük göster"): sahibin resmi olan araçlar garajın üst alanında büyük resimle
+	# görünür (3D araç gizlenir); resmi olmayanlar 3D kalır. Yarışta hep 3D araç sürülür.
+	_g_art_panel = Panel.new()
+	var asb := StyleBoxFlat.new()
+	asb.bg_color = Color(0.0, 0.0, 0.0, 0.85)
+	asb.border_color = Color(G_ACC.r, G_ACC.g, G_ACC.b, 0.85)
+	asb.set_border_width_all(3)
+	asb.set_corner_radius_all(14)
+	asb.shadow_color = Color(G_ACC.r, G_ACC.g, G_ACC.b, 0.35)
+	asb.shadow_size = 18
+	_g_art_panel.add_theme_stylebox_override("panel", asb)
+	_g_art_panel.anchor_left = 0.19
+	_g_art_panel.anchor_right = 0.755
+	_g_art_panel.anchor_top = 0.105
+	_g_art_panel.anchor_bottom = 0.535
+	_g_art_panel.clip_contents = true
+	_g_art_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_g_art_panel.visible = false
+	_g_art = TextureRect.new()
+	_g_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_g_art.offset_left = 3
+	_g_art.offset_top = 3
+	_g_art.offset_right = -3
+	_g_art.offset_bottom = -3
+	_g_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_g_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_g_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_g_art_panel.add_child(_g_art)
+	g.add_child(_g_art_panel)
 	g.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_garage.add_child(g)
@@ -1959,6 +1991,9 @@ func _open_garage() -> void:
 
 func _close_garage() -> void:
 	_garage.visible = false
+	_car_root.visible = true
+	if _g_art_panel != null:
+		_g_art_panel.visible = false
 	_set_showroom(false)
 	_car_root.position = CAR_POS
 	_car_root.scale = Vector3.ONE
@@ -2084,6 +2119,12 @@ func _upgrade(part: String) -> void:
 func _garage_refresh() -> void:
 	var car: Dictionary = CarCatalog.CARS[_view_idx]
 	var id: String = car["id"]
+	if _g_art_panel != null:
+		var art := CarList.art_tex(id)
+		_g_art_panel.visible = art != null
+		if art != null:
+			_g_art.texture = art
+		_car_root.visible = art == null
 	var owned := GameState.owns(id)
 	var cfg := GameState.car_cfg(id)
 	_g_money.text = GameState.format_money(GameState.money) + " ₺"

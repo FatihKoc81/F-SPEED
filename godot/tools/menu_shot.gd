@@ -37,6 +37,9 @@ func _run() -> void:
 		menu.call("_open_garage")
 		if OS.get_environment("SHOT_TAB") != "":
 			menu.call("_g_set_tab", int(OS.get_environment("SHOT_TAB")))
+		if OS.get_environment("SHOT_CAR") != "":
+			var gc: Array = menu.get("_g_cards")
+			(gc[CarCatalog.index_of(OS.get_environment("SHOT_CAR"))][0] as Control).grab_focus()
 		for i in 6:
 			await process_frame
 	await RenderingServer.frame_post_draw

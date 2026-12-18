@@ -380,6 +380,9 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
 - 8.0.1 (owner 2026-12-18 22:47: "arkadan biraz kaysın ama spin atmasın, Need for Speed gibi"): light rear slide back
   for the player above ~90 km/h with more than half steering (max ~5°, `NFS_SLIDE_GRIP`/`NFS_SLIDE_ANGLE`); spin catch
   now starts at ~9° slip (full at ~17°) instead of 22°. handling_test: FLAT=1 (default) removes walls, STEER/THR/BRK/SPD.
+- 8.1.0 (owner 2026-12-19 02:04 "Resimleri büyük göster"): in the garage, cars with owner art (`CarList.art_tex`) show
+  that picture large in the top area (`_g_art_panel`) and the 3D car is hidden; cars without art stay 3D; races always 3D.
+  menu_shot.gd takes SHOT_CAR=<id> for garage shots.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

@@ -79,8 +79,23 @@ func _run() -> void:
 	if int(menu.get("_view_idx")) != target:
 		_fail(["Garaj: alttaki karta gelince üstteki araç değişmedi (%d yerine %d)" % [int(menu.get("_view_idx")), target]])
 		return
+	# 8.1: resmi olan araç garajda büyük resimle, olmayan 3D ile görünür
+	var art_idx := CarCatalog.index_of("goliath")
+	(gcards[art_idx][0] as Control).grab_focus()
+	await process_frame
+	if not (menu.get("_g_art_panel") as Control).visible or (menu.get("_car_root") as Node3D).visible:
+		_fail(["Garaj: resimli araç (goliath) büyük resimle gösterilmiyor"])
+		return
+	(gcards[0][0] as Control).grab_focus()
+	await process_frame
+	if (menu.get("_g_art_panel") as Control).visible or not (menu.get("_car_root") as Node3D).visible:
+		_fail(["Garaj: resimsiz araçta 3D araç geri gelmedi"])
+		return
 	menu.call("_close_garage")
 	await process_frame
+	if not (menu.get("_car_root") as Node3D).visible:
+		_fail(["Garaj kapanınca ana ekran aracı gizli kaldı"])
+		return
 	print("GARAGE FOCUS OK: şeritte odaklanan araç üstte gösteriliyor")
 	# 5.2: kariyer haritası ve yarış ortamı ekranları gerçekten açılıp kapanıyor, seçim GameState'e yazılıyor
 	menu.call("_open_career")
