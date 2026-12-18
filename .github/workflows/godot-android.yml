@@ -48,24 +48,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install Blender for new vehicle assets
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y blender python3-numpy
-          blender --version
-
-      - name: Generate eight new 3D vehicle models
-        run: |
-          blender --background --python godot/tools/make_cars.py -- vanta celeste ardent kestrel monarch atlas solstice tempest
-          test -s godot/assets/cars/vanta.glb
-          test -s godot/assets/cars/celeste.glb
-          test -s godot/assets/cars/ardent.glb
-          test -s godot/assets/cars/kestrel.glb
-          test -s godot/assets/cars/monarch.glb
-          test -s godot/assets/cars/atlas.glb
-          test -s godot/assets/cars/solstice.glb
-          test -s godot/assets/cars/tempest.glb
-
+      # All 51 GLB models are committed under godot/assets/cars and validated below.
       - name: Import and validate all 51 vehicle models in Godot
         shell: bash
         run: |
