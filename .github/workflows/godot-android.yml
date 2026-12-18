@@ -66,6 +66,32 @@ jobs:
           test -s godot/assets/cars/solstice.glb
           test -s godot/assets/cars/tempest.glb
 
+      - name: Import and validate all 51 vehicle models in Godot
+        shell: bash
+        run: |
+          godot --headless --editor --path godot --import --quit
+          python3 - <<'PY'
+          import json, pathlib, re, struct
+          root = pathlib.Path("godot")
+          source = (root / "scripts/cars.gd").read_text(encoding="utf-8")
+          ids = re.findall(r'\\{"id":\\s*"([^\\"]+)"', source)
+          assert len(ids) == 51, f"Expected 51 catalog vehicles, found {len(ids)}"
+          missing = [i for i in ids if not (root / "assets/cars" / f"{i}.glb").is_file()]
+          assert not missing, f"Missing GLB files: {missing}"
+          invalid = []
+          for car_id in ids:
+              data = (root / "assets/cars" / f"{car_id}.glb").read_bytes()
+              if data[:4] != b"glTF":
+                  invalid.append(car_id); continue
+              length = struct.unpack_from("<I", data, 12)[0]
+              doc = json.loads(data[20:20+length])
+              names = {node.get("name", "") for node in doc.get("nodes", [])}
+              if "Body" not in names:
+                  invalid.append(car_id)
+          assert not invalid, f"GLB files missing Body mesh node: {invalid}"
+          print(f"Validated {len(ids)} catalog vehicles and all matching GLB Body meshes.")
+          PY
+
       - name: Install Android SDK 34
         uses: android-actions/setup-android@v3
         with:
