@@ -450,6 +450,21 @@ static func build_model(root: Node3D, path: String, color: Color, with_lights: b
 	var eye := Vector3.ZERO
 	var sw_pos := Vector3.ZERO
 	var sw_mesh: MeshInstance3D = null
+	# Gövde adını GLB içindeki mesh boyutuna göre çöz; adlandırma farklıysa
+	# en büyük geçerli araç ağını Body kabul et.
+	var body_mesh: MeshInstance3D = null
+	var body_volume := 0.0
+	for candidate in scene.find_children("*", "MeshInstance3D", true, false):
+		var cm := candidate as MeshInstance3D
+		if cm.mesh == null:
+			continue
+		var cb := cm.mesh.get_aabb()
+		var volume := cb.size.x * cb.size.y * cb.size.z
+		if cb.size.x > 0.5 and cb.size.y > 0.15 and cb.size.z > 1.0 and volume > body_volume:
+			body_volume = volume
+			body_mesh = cm
+	if body_mesh != null:
+		body_mesh.name = "Body"
 	for n in scene.find_children("*", "", true, false):
 		if n is MeshInstance3D:
 			var mi := n as MeshInstance3D
@@ -602,9 +617,12 @@ static func cabin_sections(body: Dictionary) -> Array:
 static func _has_valid_model_body(scene: Node) -> bool:
 	if scene == null:
 		return false
+	# GLB üreticileri gövde ağını bazen "Body" yerine "CarBody", "body_mesh"
+	# veya otomatik isimle dışa aktarır. İsim uyuşmazlığı yüzünden gerçek modeli
+	# sessizce prosedürel araca düşürmeyelim.
 	for node in scene.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
-		if mi.name != "Body" or mi.mesh == null or mi.mesh.get_surface_count() == 0:
+		if mi.mesh == null or mi.mesh.get_surface_count() == 0:
 			continue
 		var bounds := mi.mesh.get_aabb()
 		if bounds.size.x > 0.5 and bounds.size.y > 0.15 and bounds.size.z > 1.0:
