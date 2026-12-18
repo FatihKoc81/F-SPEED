@@ -1922,7 +1922,13 @@ func _g_start() -> void:
 	_start(GameState.MODE_RACE)
 
 func _open_garage() -> void:
-	_view_idx = CarCatalog.index_of(GameState.car_id)
+	# Garaj her açıldığında filo sahipliğini ve seçili aracı doğrula.
+	# Eski kayıt dosyaları veya eksik sahiplik verisi araçların görünmesini engellemesin.
+	GameState.unlock_all_cars()
+	if CarCatalog.CARS.is_empty():
+		push_error("Garaj açılamadı: CarCatalog.CARS boş.")
+		return
+	_view_idx = clampi(CarCatalog.index_of(GameState.car_id), 0, CarCatalog.CARS.size() - 1)
 	_g_tab = 0
 	_menu_col.visible = false
 	_garage.visible = true
@@ -1930,7 +1936,9 @@ func _open_garage() -> void:
 	_garage_refresh()
 	_rebuild_car()
 	_place_camera()
-	_g_cards[_view_idx][0].grab_focus()
+	if _g_cards.size() > _view_idx and _g_cards[_view_idx].size() > 0:
+		(_g_cards[_view_idx][0] as Control).grab_focus()
+
 
 func _close_garage() -> void:
 	_garage.visible = false
