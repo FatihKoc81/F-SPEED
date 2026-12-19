@@ -293,35 +293,36 @@ func _build_fx() -> void:
 		s.gravity = Vector3(0, 0.6, 0)
 		s.damping_min = 0.5
 		s.damping_max = 1.0
-		s.scale_amount_min = 1.2
-		s.scale_amount_max = 2.4
+		# 8.4.2: duman küçüldü ve kenarı yumuşadı (sahip: "arka tekerler büyük görünüyor, arabadan bile büyük")
+		s.scale_amount_min = 0.8
+		s.scale_amount_max = 1.4
 		var curve := Curve.new()
-		curve.add_point(Vector2(0, 0.4))
-		curve.add_point(Vector2(1, 1.6))
+		curve.add_point(Vector2(0, 0.45))
+		curve.add_point(Vector2(1, 1.35))
 		s.scale_amount_curve = curve
 		var qm := QuadMesh.new()
-		qm.size = Vector2(1.6, 1.6)
+		qm.size = Vector2(1.1, 1.1)
 		var sm := StandardMaterial3D.new()
 		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		sm.vertex_color_use_as_albedo = true
-		sm.albedo_texture = FX.soft_texture()
+		sm.albedo_texture = FX.mist_texture()
 		qm.material = sm
 		s.mesh = qm
 		if GameState.quality >= 2:
 			s.amount = 70
 		var g := Gradient.new()
-		g.set_color(0, Color(0.82, 0.84, 0.9, 0.5))
+		g.set_color(0, Color(0.8, 0.82, 0.88, 0.0))
 		g.set_color(1, Color(0.55, 0.57, 0.65, 0.0))
-		g.add_point(0.3, Color(0.75, 0.77, 0.83, 0.38))
+		g.add_point(0.15, Color(0.8, 0.82, 0.88, 0.32))
+		g.add_point(0.5, Color(0.72, 0.74, 0.8, 0.18))
 		s.color_ramp = g
-		s.position = Vector3(sx, 0.1, -1.33)
+		s.position = Vector3(sx * _rear_x(), 0.15, _rear_z())
 		add_child(s)
 		smoke.append(s)
 	# Yağmurda arka tekerleklerden su sisi (yarışçılar)
 	if GameState.race_weather() == GameState.WEATHER_RAIN and GameState.quality >= 1 and role != "traffic" and not GameState.low_gpu:
-		var W: float = car_spec.get("body", {}).get("W", 1.0)
 		for sx: float in [0.9, -0.9]:
 			var sp := CPUParticles3D.new()
 			sp.emitting = false
@@ -333,27 +334,30 @@ func _build_fx() -> void:
 			sp.initial_velocity_min = 2.0
 			sp.initial_velocity_max = 5.5
 			sp.gravity = Vector3(0, -2.0, 0)
-			sp.scale_amount_min = 1.0
-			sp.scale_amount_max = 2.0
+			# 8.4.2: su sisi ince ve alçak: küçük, yumuşak kenarlı, az görünür lekeler (önce 1,2 m kareler 4,5 m'ye
+			# büyüyüp arka tekerin yanında dev gri daire gibi duruyordu)
+			sp.scale_amount_min = 0.6
+			sp.scale_amount_max = 1.1
 			var sc := Curve.new()
 			sc.add_point(Vector2(0, 0.5))
-			sc.add_point(Vector2(1, 1.9))
+			sc.add_point(Vector2(1, 1.5))
 			sp.scale_amount_curve = sc
 			var sq := QuadMesh.new()
-			sq.size = Vector2(1.2, 1.2)
+			sq.size = Vector2(0.6, 0.6)
 			var spm := StandardMaterial3D.new()
 			spm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			spm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 			spm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			spm.vertex_color_use_as_albedo = true
-			spm.albedo_texture = FX.soft_texture()
+			spm.albedo_texture = FX.mist_texture()
 			sq.material = spm
 			sp.mesh = sq
 			var sg2 := Gradient.new()
-			sg2.set_color(0, Color(0.78, 0.82, 0.9, 0.24))
+			sg2.set_color(0, Color(0.78, 0.82, 0.9, 0.0))
 			sg2.set_color(1, Color(0.7, 0.74, 0.82, 0.0))
+			sg2.add_point(0.15, Color(0.78, 0.82, 0.9, 0.16))
 			sp.color_ramp = sg2
-			sp.position = Vector3(sx * W, 0.22, -1.7)
+			sp.position = Vector3(signf(sx) * _rear_x(), 0.12, _rear_z() - 0.45)
 			add_child(sp)
 			spray.append(sp)
 	if GameState.quality > 0:
@@ -806,6 +810,19 @@ func _update_drift_state(delta: float) -> void:
 	_drift_exit = _drift_exit + delta if ending else 0.0
 	if _drift_exit > 0.3:
 		drift_hold = false
+
+## 8.4.2: arka tekerleğin yan (x) ve boy (z) konumu; duman ve su sisi tam tekerlek arkasından çıksın
+func _rear_x() -> float:
+	var x := 0.0
+	for w in wheels:
+		x = maxf(x, absf(w.position.x))
+	return x if x > 0.1 else 0.95
+
+func _rear_z() -> float:
+	var z := 0.0
+	for w in wheels:
+		z = minf(z, w.position.z)
+	return z if z < -0.1 else -1.33
 
 var _wb := 0.0
 ## Aks mesafesi (en öndeki ve en arkadaki tekerlek arası), 8.4 dönme hızı sınırı için

@@ -7,6 +7,7 @@ const TOD_NIGHT := 0
 const TOD_DUSK := 1
 
 static var _soft: Texture2D
+static var _mist: Texture2D
 static var _clouds: Texture2D
 static var _beam_mesh: CylinderMesh
 static var _beam_mat: ShaderMaterial
@@ -28,6 +29,21 @@ static func soft_texture() -> Texture2D:
 		t.height = 64
 		_soft = t
 	return _soft
+
+## 8.4.2 (sahip 2026-12-19: "arka tekerler büyük görünüyor bazen, arabadan bile büyük"): yağmur su sisi ve lastik
+## dumanı için kenarı tam saydam, merkezden yumuşakça sönen sis lekesi (telefonda kare ya da disk gibi görünmez).
+static func mist_texture() -> Texture2D:
+	if _mist == null:
+		var n := 64
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var d := Vector2(x + 0.5 - n * 0.5, y + 0.5 - n * 0.5).length() / (n * 0.5)
+				var a := clampf(1.0 - d, 0.0, 1.0)
+				img.set_pixel(x, y, Color(1, 1, 1, a * a * a))
+		img.generate_mipmaps()
+		_mist = ImageTexture.create_from_image(img)
+	return _mist
 
 static func _cloud_texture() -> Texture2D:
 	if _clouds == null:
