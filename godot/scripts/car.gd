@@ -745,10 +745,13 @@ func _physics_process(delta: float) -> void:
 			var sa := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
 			# 8.4 (sahip 2026-12-19: "virajda az bir şey basıyorsun spin atıyor"): spin koruması ~6°'de başlar, ~11°'de tam
 			# (8.0.1'de 9°/17°) ve daha güçlü; duvar/kaldırım sürtünmesinden sonra da toplar
-			var catch_k := clampf((sa - 0.10) / 0.10, 0.0, 1.0)
+			# 8.4.1 (sahip: "ıslak zeminde spin atıyor yine"): rakip arabalar çarpınca da araba yan kaymaz; ~5°'de başlar,
+			# ~9°'de tam; araç temasında yan kayma ayrıca bastırılır
+			var catch_k := clampf((sa - 0.08) / 0.08, 0.0, 1.0)
 			if catch_k > 0.0:
-				apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 6.0 * catch_k)
-				apply_central_force(-b.x * lateral_speed * mass * 2.4 * catch_k)
+				var touch_k := 1.6 if car_touch_time > 0.0 else 1.0
+				apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 8.0 * catch_k)
+				apply_central_force(-b.x * lateral_speed * mass * 3.5 * catch_k * touch_k)
 			# 8.4: dönme hızı, direksiyonun o hızda verebileceği dönüşü (tekerlek açısı ve aks mesafesi) aşamaz; gazla ya da
 			# tümsek/kaldırımla gelen fazla dönme hemen kesilir. Islak ya da kuru fark etmez. El freni/drift bunun dışında.
 			var yr_now := angular_velocity.dot(b.y)
@@ -766,6 +769,9 @@ func _physics_process(delta: float) -> void:
 		# Oyuncu: savrulmayı önleyen dönme sönümü (drift/el freni hariç)
 		if player_drive and not in_handbrake and not ctl_drift and GameState.assist > 0:
 			apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 0.55 * GameState.assist * clampf(speed / 20.0, 0.0, 1.0) * (1.0 - 0.7 * power_slide))
+	elif player_drive and not in_handbrake and not ctl_drift and speed > 3.0:
+		# 8.4.1: havadayken (tümsek, kaldırım, araç çarpması) dönme sönümlenir; araç yere yan inip spin atmaz
+		apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 3.0)
 	# Hava direnci (draft'ta %30 az) + yuvarlanma direnci
 	var resist := drag_k * speed * speed * (1.0 - 0.3 * draft)
 	if on_ground and speed > 0.3:

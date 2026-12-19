@@ -759,10 +759,9 @@ func _build_ui() -> void:
 	if GameState.pad_active:
 		_play_btn.call_deferred("grab_focus")
 	GameState.input_mode_changed.connect(_on_input_mode)
-	if not TitleScreen.shown:
-		var intro := TitleScreen.new()
-		add_child(intro)
-		intro.dismissed.connect(func(): (_play_btn if _home.visible else _first_btn).grab_focus())
+	# 8.4.1 (sahip 2026-12-19: "bi tane F SPEED yazsın, 3 tane yazıyor"): "BAŞLAMAK İÇİN DOKUN" giriş katmanı
+	# (ikinci logo, büyük F-SPEED yazısı, alt satır, karartma) kaldırıldı; oyun doğrudan sahibin resmiyle açılır.
+	TitleScreen.shown = true
 
 # ---- 7.2 açılış ekranı (sahip referansı): üstte F-SPEED logosu, ortada seçili araç ve iki yanında sedan + arazi aracı,
 # altta eğik düğmeler GARAJ · KARİYER · OYNA · DRİFT · AYARLAR · ÇIKIŞ; sol altta sürücü seviyesi ve yıldız, sağ altta slogan.
@@ -1286,6 +1285,10 @@ func _close_settings() -> void:
 	_settings_btn.grab_focus()
 
 func _on_input_mode(pad: bool) -> void:
+	if _garage != null and _garage.visible:
+		_garage_refresh()
+		if pad:
+			_g_focus_card()
 	if pad and get_viewport().gui_get_focus_owner() == null:
 		(_play_btn if _home != null and _home.visible else _first_btn).grab_focus()
 
@@ -1919,10 +1922,10 @@ func _open_car_list() -> void:
 				_garage_refresh()
 				_rebuild_car()
 				_swap_anim(d)
-			_g_cards[_view_idx][0].grab_focus())
+			_g_focus_card())
 		_clist.closed.connect(func():
 			_clist.visible = false
-			_g_cards[_view_idx][0].grab_focus())
+			_g_focus_card())
 	_clist.open_list()
 
 func _g_set_tab(i: int) -> void:
@@ -1952,7 +1955,7 @@ func _g_pick(i: int) -> void:
 var _g_preview_ms := -10000
 
 func _g_preview(i: int) -> void:
-	if _garage == null or not _garage.visible or i == _view_idx:
+	if _garage == null or not _garage.visible or i == _view_idx or not GameState.pad_active:
 		return
 	_g_preview_ms = Time.get_ticks_msec()
 	var d := 1 if i > _view_idx else -1
@@ -1982,9 +1985,16 @@ func _open_garage() -> void:
 	_garage_refresh()
 	_rebuild_car()
 	_place_camera()
-	if _g_cards.size() > _view_idx and _g_cards[_view_idx].size() > 0:
-		(_g_cards[_view_idx][0] as Control).grab_focus()
+	_g_focus_card()
 
+## Seçili kartı odakla (yalnız kart odak alabiliyorsa: kol takılıyken)
+func _g_focus_card() -> void:
+	if _g_cards.size() > _view_idx and _g_cards[_view_idx].size() > 0:
+		var c := _g_cards[_view_idx][0] as Control
+		if c.focus_mode != Control.FOCUS_NONE:
+			c.grab_focus()
+		elif _g_scroll != null:
+			_g_scroll.call_deferred("ensure_control_visible", c)
 
 func _close_garage() -> void:
 	_garage.visible = false
@@ -2084,7 +2094,9 @@ func _view(d: int) -> void:
 	# LB/RB ile değişince şeritteki odak da yeni araca kayar
 	var fo := get_viewport().gui_get_focus_owner()
 	if fo != null and _g_strip != null and fo.get_parent() == _g_strip and _g_cards.size() > _view_idx:
-		(_g_cards[_view_idx][0] as Control).grab_focus()
+		_g_focus_card()
+	elif not GameState.pad_active and _g_scroll != null and _g_cards.size() > _view_idx:
+		_g_scroll.call_deferred("ensure_control_visible", _g_cards[_view_idx][0])
 
 func _garage_action() -> void:
 	var id: String = CarCatalog.CARS[_view_idx]["id"]
@@ -2198,7 +2210,11 @@ func _garage_refresh() -> void:
 		var cb: Button = _g_cards[i][0]
 		cb.add_theme_stylebox_override("normal", neon_box(acc, 14 if sel else 0, bg, 0.0, 3 if sel else 2))
 		var f2 := neon_box(Color(1.0, 0.85, 0.5), 18, Color(0.3, 0.15, 0.03, 0.95), 0.0, 3)
-		cb.add_theme_stylebox_override("hover", f2)
+		# 8.4.1 (sahip 2026-12-19: "garajda araba seçerken aşağıdaki kaynıyor"): dokunmatikte kartlar odak almaz ve
+		# parmağın altındaki kart ayrıca parlamaz; şerit kaymaz, yalnız seçili kart altın çerçevelidir. Kol takılıyken odak
+		# parlaması ve önizleme eskisi gibi.
+		cb.focus_mode = Control.FOCUS_ALL if GameState.pad_active else Control.FOCUS_NONE
+		cb.add_theme_stylebox_override("hover", f2 if GameState.pad_active else cb.get_theme_stylebox("normal"))
 		cb.add_theme_stylebox_override("focus", f2)
 		var info: Label = _g_cards[i][1]
 		if cur:

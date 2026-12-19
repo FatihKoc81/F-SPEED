@@ -98,6 +98,20 @@ func _run() -> void:
 	if (menu.get("_g_art_panel") as Control).visible or not (menu.get("_car_root") as Node3D).visible:
 		_fail(["Garaj: resimsiz araçta 3D araç geri gelmedi"])
 		return
+	# 8.4.1: dokunmatikte şerit kartları odak almaz (şerit kaymaz/kaynamaz), dokunuş seçer
+	var gs_t = root.get_node("GameState")
+	gs_t.pad_active = false
+	menu.call("_garage_refresh")
+	if (gcards[2][0] as Control).focus_mode != Control.FOCUS_NONE:
+		_fail(["Garaj: dokunmatikte şerit kartı hâlâ odak alıyor"])
+		return
+	menu.call("_g_pick", 2)
+	await process_frame
+	if int(menu.get("_view_idx")) != 2:
+		_fail(["Garaj: dokunmatikte karta dokununca araç seçilmedi"])
+		return
+	gs_t.pad_active = true
+	menu.call("_garage_refresh")
 	menu.call("_close_garage")
 	await process_frame
 	if not (menu.get("_car_root") as Node3D).visible:

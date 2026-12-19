@@ -401,6 +401,10 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   (meridian = starter), then 11 picture cars; 40 old procedural cars removed (git history), saves remapped via LEGACY.
   Traffic uses picture cars, police uses vanguard. Anti-spin: catch from ~6°, yaw rate capped to what steering angle and
   wheelbase allow (no handbrake/drift); rain has no grip change.
+- 8.4.1 (owner tested 8.4.0 on phone): removed the TitleScreen overlay ("BAŞLAMAK İÇİN DOKUN", second logo, big F-SPEED
+  text) so the home picture shows alone. Garage strip: in touch mode cards take no focus (no follow_focus jumps, no
+  hover glow), tap selects; pad mode unchanged. Anti-spin: catch from ~5° (full ~9°), extra lateral damping during car
+  contact, yaw damping while airborne. tools/lap_test.gd drives real tracks with player inputs (RIVALS, WET, BRAKE=0).
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

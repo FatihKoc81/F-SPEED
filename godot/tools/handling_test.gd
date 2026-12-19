@@ -11,7 +11,11 @@ func _race(gs, id: String):
 	gs.mode = "race"
 	gs.rivals = 0
 	gs.laps = 3
-	gs.track_id = Track.LAYOUTS.size() - 1
+	gs.track_id = Track.LAYOUTS.size() - 1 if OS.get_environment("TRACK") == "" else int(OS.get_environment("TRACK"))
+	if OS.get_environment("WET") == "1":
+		gs.weather = gs.WEATHER_RAIN
+	if OS.get_environment("ASSIST") != "":
+		gs.assist = int(OS.get_environment("ASSIST"))
 	var race = (load("res://scenes/Race.tscn") as PackedScene).instantiate()
 	race.skip_intro = true
 	root.add_child(race)
@@ -78,11 +82,20 @@ func _run() -> void:
 	if brk > 0.0:
 		Input.action_press("brake", brk)
 	Input.action_press("steer_right", steer)
+	if OS.get_environment("NITRO") == "1":
+		Input.action_press("nitro", 1.0)
+	var lift := int(OS.get_environment("LIFT")) if OS.get_environment("LIFT") != "" else -1
+	var flip := int(OS.get_environment("FLIP")) if OS.get_environment("FLIP") != "" else -1
 	var max_beta := 0.0
 	var max_yaw := 0.0
 	var wall := false
 	for f in 150:
 		await physics_frame
+		if f == lift:
+			Input.action_release("throttle")
+		if f == flip:
+			Input.action_release("steer_right")
+			Input.action_press("steer_left", steer)
 		if p.wall_time > 0.0:
 			wall = true
 			if OS.get_environment("FLAT") != "0":
@@ -99,6 +112,8 @@ func _run() -> void:
 	Input.action_release("throttle")
 	Input.action_release("brake")
 	Input.action_release("steer_right")
+	Input.action_release("steer_left")
+	Input.action_release("nitro")
 	print("STEER %-10s %.2f thr %.1f brk %.1f at %.0f: max slip %.1f deg, max yaw %.2f rad/s, end %.0f km/s %s%s" % [id, steer, thr, brk, spd, max_beta, max_yaw, p.kmh(), "SPIN" if max_beta > 25.0 else "ok", " (duvara değdi)" if wall else ""])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://fspeed.cfg"))
 	quit()
