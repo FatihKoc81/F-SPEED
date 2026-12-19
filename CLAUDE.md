@@ -389,6 +389,11 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   own wheels), materials mapped to game names (paint, glass, carbon, black, chrome, led, tail, lens, seat, interior),
   decimated to ~62k tris, axles aligned to wheel_specs. The owner's "BMW I8" download is CC-BY-NC (no commercial use) and
   was NOT added. Only add models whose licence allows commercial use; remove real-brand badges.
+- 8.3.0 (owner 2026-12-19 sent 5 more Sketchfab zips): added VANGUARD Z6 (Corvette C6 Z06, CC-BY), STORMLINE GT3
+  (McLaren 650S GT3, CC-BY), AERION NX (Honda NSX NC1, Sketchfab Standard); fleet 55. Generic converter
+  `tools/import_sketchfab.py -- <config.json>` (configs in tools/sketchfab_configs_*.json; colors from
+  `tools/sketchfab_colors.py`): drops wheels/badges (drop + erase boxes), maps materials to flat game materials (removes
+  textured logos and liveries), decimates to ~60k tris, aligns axles. Urus (CC-BY-NC) and F430 (CC-BY-NC-SA) not added.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

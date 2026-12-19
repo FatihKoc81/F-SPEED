@@ -1249,7 +1249,7 @@ func _build_settings(root: Control) -> void:
 	back.pressed.connect(_close_settings)
 	brow.add_child(back)
 	# 8.2: CC-BY lisanslı hazır 3D model(ler) için yazar ve lisans bilgisi (lisans şartı)
-	var credits := _label("3D model: MERIDIAN VX8, \"realistic sports car\" (Vertex_Bro, Sketchfab), CC-BY-4.0, değiştirildi.", 16, Color(0.7, 0.74, 0.82), 700, false)
+	var credits := _label("3D modeller (Sketchfab, değiştirildi): MERIDIAN VX8 \"realistic sports car\" Vertex_Bro CC-BY-4.0 · VANGUARD Z6 Randomness CC-BY-4.0 · STORMLINE GT3 Dave Love SketchFab CC-BY-4.0 · AERION NX KOElkast1007 Sketchfab Standard", 16, Color(0.7, 0.74, 0.82), 700, false)
 	credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	credits.custom_minimum_size = Vector2(720, 0)
 	_settings.add_child(credits)

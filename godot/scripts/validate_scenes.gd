@@ -245,8 +245,8 @@ func _run() -> void:
 	gst._migrate_fleet()
 	if gst.car_id != "eclipse" or not gst.owns("eclipse") or int(gst.car_cfg("eclipse")["motor"]) != 2 or gst.garage.has("boga"):
 		failures.append("Garaj: eski kayıt yeni filoya taşınmadı")
-	if CarCatalog.CARS.size() != 52:
-		failures.append("Araç filosu tam 52 değil: %d" % CarCatalog.CARS.size())
+	if CarCatalog.CARS.size() != 55:
+		failures.append("Araç filosu tam 55 değil: %d" % CarCatalog.CARS.size())
 	var loaded_car_models := 0
 	var catalog_ids := {}
 	for c in CarCatalog.CARS:
@@ -291,7 +291,7 @@ func _run() -> void:
 	gst.money = old_money
 	gst.car_id = old_car
 	gst.save_data()
-	print("GARAGE OK: satın alma, parça, %d/%d 3D model + 52/52 garaj görseli" % [loaded_car_models, CarCatalog.CARS.size()])
+	print("GARAGE OK: satın alma, parça, %d/%d 3D model + 55/55 garaj görseli" % [loaded_car_models, CarCatalog.CARS.size()])
 	if absf(gst.tilt_steer(0.016)) > 0.01:
 		failures.append("Jiroskop sensörsüz ortamda sıfır vermiyor")
 	# Oyun kolu testi: gerçek joypad olayları (RT gaz, sol analog sağa), Start ile duraklat/devam
