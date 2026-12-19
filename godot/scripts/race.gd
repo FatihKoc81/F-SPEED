@@ -3,7 +3,7 @@ extends Node3D
 
 const COUNTDOWN := 3.0
 ## 7.0: trafikte dolaşan sıradan araçlar (hatchback, sedan, SUV, kamyonet, station wagon)
-const TRAFFIC_CARS := ["auren", "piccolo", "sovereign", "terra", "tourer", "summit", "aero", "desert", "quadra"]
+const TRAFFIC_CARS := ["riva58", "heritage72", "grandtour", "regents", "trailforge", "zevran"]  # 8.4: kalan filodan hafif modeller
 
 var track: Track
 var player: RaceCar
@@ -374,7 +374,7 @@ func _spawn_traffic(rng: RandomNumberGenerator) -> void:
 ## Polis aracı: oyuncunun arkasında, görüş dışında belirir
 func _spawn_police(k: int) -> void:
 	var car := RaceCar.new()
-	var spec: Dictionary = CarCatalog.by_id("eclipse")
+	var spec: Dictionary = CarCatalog.by_id("vanguard")
 	car.role = "police"
 	car.chase_target = player
 	var st: Dictionary = spec["stats"].duplicate()

@@ -394,6 +394,13 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   `tools/import_sketchfab.py -- <config.json>` (configs in tools/sketchfab_configs_*.json; colors from
   `tools/sketchfab_colors.py`): drops wheels/badges (drop + erase boxes), maps materials to flat game materials (removes
   textured logos and liveries), decimates to ~60k tris, aligns axles. Urus (CC-BY-NC) and F430 (CC-BY-NC-SA) not added.
+- 8.4.0 (owner 2026-12-19 voice call): home screen IS the owner's picture (assets/ui/home/home_bg.jpg, brand badges
+  blurred out, blurred side extension for wide phones); invisible hit buttons sit on the picture's GARAJ/KARİYER/OYNA/
+  DRAFT(drift)/AYARLAR/ÇIKIŞ with focus glow (HOME_HITS in main_menu.gd, picture pixel coords), live level/stars on the
+  baked driver box. 3D side-car lineup no longer built. Fleet cut to 15 on owner's yes: 4 realistic Sketchfab cars first
+  (meridian = starter), then 11 picture cars; 40 old procedural cars removed (git history), saves remapped via LEGACY.
+  Traffic uses picture cars, police uses vanguard. Anti-spin: catch from ~6°, yaw rate capped to what steering angle and
+  wheelbase allow (no handbrake/drift); rain has no grip change.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.

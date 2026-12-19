@@ -23,7 +23,7 @@ func _race(gs, id: String):
 
 func _run() -> void:
 	var gs = root.get_node("GameState")
-	var id := OS.get_environment("CAR") if OS.get_environment("CAR") != "" else "auren"
+	var id := OS.get_environment("CAR") if OS.get_environment("CAR") != "" else "meridian"
 	var steer := float(OS.get_environment("STEER")) if OS.get_environment("STEER") != "" else 0.3
 	var spd := float(OS.get_environment("SPD")) if OS.get_environment("SPD") != "" else 130.0
 	var thr := float(OS.get_environment("THR")) if OS.get_environment("THR") != "" else 1.0

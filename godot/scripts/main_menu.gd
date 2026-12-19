@@ -155,7 +155,7 @@ func _build_scene() -> void:
 	_car_root = Node3D.new()
 	add_child(_car_root)
 	_rebuild_car()
-	_build_side_cars()
+	# 8.4: açılış ekranı sahibin resmi olduğundan 3B yan araç dizisi kurulmaz (_build_side_cars)
 	# Işıklar: soğuk anahtar ışık, sıcak arka kontur (gün batımı), kırmızı ve mavi neon dolgular
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-20), deg_to_rad(160), 0)
@@ -777,125 +777,102 @@ var _home_xp: ProgressBar
 var _home_star: Label
 var _side_cars: Node3D
 
+## 8.4 (sahip 2026-12-19 sesli arama: "açılış ekranı şimdi sana vereceğim resim olacak"): açılış ekranı sahibin
+## gönderdiği resmin kendisidir (marka rozetleri silindi, yanlara geniş ekran için bulanık uzatma eklendi).
+## Resimdeki GARAJ / KARİYER / OYNA / DRAFT / AYARLAR / ÇIKIŞ düğmelerinin tam üstünde görünmez dokunma alanları vardır;
+## kolla gezilince seçili düğmenin çevresi parlar. Sol alttaki sürücü seviyesi ve yıldız canlı değerlerle yazılır.
+const HOME_PIC_W := 2119.0
+const HOME_PIC_H := 941.0
+const HOME_PIC_PAD := 224.0
+## Resimdeki düğme dikdörtgenleri (asıl resmin piksel koordinatları; x'e HOME_PIC_PAD eklenir)
+const HOME_HITS := [["GARAJ", Rect2(150, 695, 262, 97)], ["KARİYER", Rect2(418, 695, 226, 97)],
+	["OYNA", Rect2(650, 678, 330, 122)], ["DRİFT", Rect2(986, 695, 205, 97)],
+	["AYARLAR", Rect2(1196, 695, 190, 97)], ["ÇIKIŞ", Rect2(1392, 695, 158, 97)]]
+var _home_pic: Control
+var _home_hits: Array = []
+
 func _build_home(root: Control) -> void:
 	_home = Control.new()
 	_home.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_home.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_home)
-	# Açılış ekranında depodaki showroom görselini düşük opaklıkla 3B sahnenin arkasına uygula.
-	var backdrop := TextureRect.new()
-	backdrop.texture = load("res://assets/ui/backdrops/garage.svg")
-	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	backdrop.modulate = Color(1.0, 1.0, 1.0, 0.16)
-	backdrop.visible = false  # 7.7: 3B sahne net görünsün (görselin hayalet çizgileri arabaların üstüne biniyordu)
-	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_home.add_child(backdrop)
-	var shade := ColorRect.new()
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.color = Color(0.008, 0.01, 0.018, 0.0)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_home.add_child(shade)
-	var logo := TextureRect.new()
-	logo.texture = _tex("logo")
-	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	logo.offset_left = -400
-	logo.offset_right = 400
-	logo.offset_top = 22
-	logo.offset_bottom = 210
-	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_home.add_child(logo)
-	# Alt düğme sırası (ortalı)
-	var row := HBoxContainer.new()
-	row.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	row.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	row.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	row.offset_left = -820
-	row.offset_right = 820
-	row.offset_top = -250
-	row.offset_bottom = -120
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 14)
-	_home.add_child(row)
-	var items := [["GARAJ", "ic_garage", func(): _home_open(_open_garage)], ["KARİYER", "ic_career", func(): _home_open(_open_career)],
-		["OYNA", "ic_start", _go_play], ["DRİFT", "ic_drift", func(): _home_open(func(): _start(GameState.MODE_DRIFT))],
-		["AYARLAR", "ic_settings", func(): _home_open(_open_settings)], ["ÇIKIŞ", "", func(): get_tree().quit()]]
-	var btns: Array = []
-	for it in items:
-		var big: bool = it[0] == "OYNA"
+	var black := ColorRect.new()
+	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	black.color = Color(0.01, 0.01, 0.015)
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_home.add_child(black)
+	# Resim, resmin piksel boyutunda bir kapta durur; kap ekrana göre ölçeklenip ortalanır (dokunma alanları da birlikte)
+	_home_pic = Control.new()
+	_home_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_home_pic.size = Vector2(HOME_PIC_W, HOME_PIC_H)
+	_home.add_child(_home_pic)
+	var pic := TextureRect.new()
+	pic.texture = load("res://assets/ui/home/home_bg.jpg")
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_SCALE
+	pic.position = Vector2.ZERO
+	pic.size = Vector2(HOME_PIC_W, HOME_PIC_H)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_home_pic.add_child(pic)
+	var calls := [func(): _home_open(_open_garage), func(): _home_open(_open_career), _go_play,
+		func(): _home_open(func(): _start(GameState.MODE_DRIFT)), func(): _home_open(_open_settings), func(): get_tree().quit()]
+	var clear := StyleBoxEmpty.new()
+	_home_hits.clear()
+	for i in HOME_HITS.size():
+		var r: Rect2 = HOME_HITS[i][1]
+		var big := i == 2
 		var b := Button.new()
+		b.name = "Hit_" + str(HOME_HITS[i][0])
 		b.focus_mode = Control.FOCUS_ALL
-		b.custom_minimum_size = Vector2(400 if big else 228, 118 if big else 92)
-		b.size_flags_vertical = Control.SIZE_SHRINK_END
-		var acc := RED if big else Color(1, 1, 1, 0.35)
-		b.add_theme_stylebox_override("normal", neon_box(acc, 20 if big else 0, Color(0.55, 0.04, 0.03, 0.95) if big else Color(0.02, 0.02, 0.03, 0.86), -0.32, 3 if big else 2))
-		var f := neon_box(Color(1.0, 0.75, 0.6), 24, Color(0.7, 0.08, 0.05, 0.98) if big else Color(0.32, 0.03, 0.03, 0.95), -0.32, 3)
-		b.add_theme_stylebox_override("hover", f)
-		b.add_theme_stylebox_override("focus", f)
-		b.add_theme_stylebox_override("pressed", f)
-		var hb := HBoxContainer.new()
-		hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		hb.alignment = BoxContainer.ALIGNMENT_CENTER
-		hb.add_theme_constant_override("separation", 12)
-		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(hb)
-		if it[1] != "":
-			hb.add_child(_icon(it[1], 58 if big else 40))
-		var l := _label(it[0], 60 if big else 34, Color.WHITE, 900, true)
-		l.add_theme_constant_override("outline_size", 5)
-		l.add_theme_color_override("font_outline_color", Color(0.15, 0.0, 0.0, 0.7))
-		hb.add_child(l)
-		b.pressed.connect(it[2])
-		row.add_child(b)
-		btns.append(b)
+		b.tooltip_text = HOME_HITS[i][0]
+		b.position = Vector2(r.position.x + HOME_PIC_PAD, r.position.y)
+		b.size = r.size
+		b.add_theme_stylebox_override("normal", clear)
+		b.add_theme_stylebox_override("disabled", clear)
+		var glow := StyleBoxFlat.new()
+		glow.draw_center = true
+		glow.bg_color = Color(1.0, 0.35, 0.2, 0.10)
+		glow.border_color = Color(1.0, 0.82, 0.62, 0.95) if big else Color(1.0, 0.45, 0.32, 0.95)
+		glow.set_border_width_all(4)
+		glow.set_corner_radius_all(14)
+		glow.shadow_color = Color(1.0, 0.25, 0.12, 0.6)
+		glow.shadow_size = 18
+		glow.anti_aliasing = true
+		b.add_theme_stylebox_override("hover", glow)
+		b.add_theme_stylebox_override("focus", glow)
+		var pr := glow.duplicate() as StyleBoxFlat
+		pr.bg_color = Color(1.0, 0.5, 0.3, 0.22)
+		b.add_theme_stylebox_override("pressed", pr)
+		b.pressed.connect(calls[i])
+		_home_pic.add_child(b)
+		_home_hits.append(b)
 		if big:
 			_play_btn = b
-	for i in btns.size():
-		var b: Button = btns[i]
-		b.focus_neighbor_left = btns[posmod(i - 1, btns.size())].get_path()
-		b.focus_neighbor_right = btns[(i + 1) % btns.size()].get_path()
+	for i in _home_hits.size():
+		var b: Button = _home_hits[i]
+		b.focus_neighbor_left = _home_hits[posmod(i - 1, _home_hits.size())].get_path()
+		b.focus_neighbor_right = _home_hits[(i + 1) % _home_hits.size()].get_path()
 		b.focus_neighbor_top = b.get_path()
 		b.focus_neighbor_bottom = b.get_path()
-	# Sol alt: sürücü seviyesi + yıldız
-	var bl := HBoxContainer.new()
-	bl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	bl.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bl.offset_left = 36
-	bl.offset_top = -96
-	bl.offset_bottom = -24
-	bl.add_theme_constant_override("separation", 16)
-	_home.add_child(bl)
-	var lc := _chip(bl, Color(1.0, 0.75, 0.2))
-	var lv := VBoxContainer.new()
-	lv.add_theme_constant_override("separation", 4)
-	lc.add_child(lv)
-	_home_lv = _label("", 28, Color.WHITE, 900, true)
-	lv.add_child(_home_lv)
-	_home_xp = _bar(Vector2(280, 9), Color(1.0, 0.72, 0.12))
-	lv.add_child(_home_xp)
-	var sc := _chip(bl, Color(1.0, 0.72, 0.15))
-	var sr := HBoxContainer.new()
-	sr.add_theme_constant_override("separation", 10)
-	sc.add_child(sr)
-	sr.add_child(_icon("ic_star", 40))
-	_home_star = _label("", 32, Color(1.0, 0.92, 0.75), 900, true)
-	sr.add_child(_home_star)
-	# Sağ alt: slogan
-	var sl := _label("DAHA HIZLI  |  DAHA GÜÇLÜ  |  DAHA İLERİ", 30, Color(0.92, 0.94, 1.0), 900, true)
-	sl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	sl.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	sl.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	sl.offset_left = -700
-	sl.offset_right = -40
-	sl.offset_top = -78
-	sl.offset_bottom = -34
-	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	sl.add_theme_constant_override("outline_size", 4)
-	sl.add_theme_color_override("font_outline_color", Color(0.6, 0.02, 0.02, 0.6))
-	_home.add_child(sl)
+	# Sol alt: resimdeki sürücü kutusunun içine canlı seviye, ilerleme çubuğu ve yıldız sayısı
+	_home_lv = _label("", 25, Color.WHITE, 900, true)
+	_home_lv.position = Vector2(HOME_PIC_PAD + 118, 846)
+	_home_lv.size = Vector2(250, 30)
+	_home_lv.add_theme_constant_override("outline_size", 4)
+	_home_lv.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_home_pic.add_child(_home_lv)
+	_home_xp = _bar(Vector2(232, 7), Color(1.0, 0.72, 0.12))
+	_home_xp.position = Vector2(HOME_PIC_PAD + 120, 880)
+	_home_xp.size = Vector2(232, 7)
+	_home_pic.add_child(_home_xp)
+	_home_star = _label("", 27, Color.WHITE, 900, true)
+	_home_star.position = Vector2(HOME_PIC_PAD + 421, 851)
+	_home_star.size = Vector2(120, 34)
+	_home_star.add_theme_constant_override("outline_size", 4)
+	_home_star.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_home_pic.add_child(_home_star)
+	_home.resized.connect(_fit_home_pic)
+	_fit_home_pic()
 	# Oyna görünümünde açılışa dönüş düğmesi
 	_play_back = _g_btn("‹  GERİ", 30, Vector2(220, 66), Color(0.75, 0.8, 0.9))
 	_play_back.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -908,6 +885,21 @@ func _build_home(root: Control) -> void:
 	root.add_child(_play_back)
 	_hints.offset_left = 290
 	_menu_col.visible = false
+
+## Resim ekranı yükseklikçe doldurur; geniş ekranlarda yanlarda bulanık uzatma görünür, dar ekranda resim genişliğe sığar.
+func _fit_home_pic() -> void:
+	if _home_pic == null:
+		return
+	var vs := _home.size
+	if vs.x < 2.0 or vs.y < 2.0:
+		vs = get_viewport().get_visible_rect().size
+	var s := maxf(vs.y / HOME_PIC_H, vs.x / HOME_PIC_W)
+	# 4:3 gibi dar ekranda resmin asıl kısmı (düğmeler dahil) tam sığsın; üstte/altta koyu boşluk kalır
+	var core_w := HOME_PIC_W - 2.0 * HOME_PIC_PAD
+	if core_w * s > vs.x:
+		s = vs.x / core_w
+	_home_pic.scale = Vector2(s, s)
+	_home_pic.position = (vs - Vector2(HOME_PIC_W, HOME_PIC_H) * s) * 0.5
 
 func _home_open(open: Callable) -> void:
 	_home.visible = false
@@ -945,7 +937,7 @@ func _home_tick() -> void:
 			_play_btn.grab_focus()
 	var home_on := _home.visible
 	if _side_cars:
-		_side_cars.visible = home_on
+		_side_cars.visible = false  # 8.4: açılış artık sahibin resmi; 3B dizi gerekmez
 	if _barrier:
 		_barrier.visible = not home_on and not gar
 	_play_back.visible = _menu_col.visible and not _home_active
@@ -1361,9 +1353,9 @@ func _refresh() -> void:
 	_money_label.text = GameState.format_money(GameState.money) + " ₺"
 	_star_label.text = "%d / %d" % [GameState.total_stars(), GameState.CAREER.size() * 3]
 	if _home_lv:
-		_home_lv.text = "SÜRÜCÜ SEVİYESİ  %d" % GameState.driver_level()
+		_home_lv.text = "SÜRÜCÜ  SV %d" % GameState.driver_level()
 		_home_xp.value = GameState.level_progress()
-		_home_star.text = _star_label.text
+		_home_star.text = str(GameState.total_stars())
 	var done := 0
 	for ev in GameState.CAREER:
 		if int(GameState.career_stars.get(ev["id"], 0)) > 0:

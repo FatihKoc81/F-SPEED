@@ -51,15 +51,22 @@ func _run() -> void:
 	if not _has_visible_glb_body(home_car_root):
 		_fail(["Ana menüde oyuncu aracının görünür 3B Body modeli yok"])
 		return
-	var side_cars := menu.get("_side_cars") as Node3D
-	if side_cars == null or side_cars.get_child_count() < 4:
-		_fail(["Ana menü araç filosu oluşturulmadı"])
+	# 8.4: açılış ekranı sahibin resmi; 6 dokunma alanı resmin içinde ve ekranın içinde olmalı
+	var home_pic := menu.get("_home_pic") as Control
+	var hits: Array = menu.get("_home_hits")
+	if home_pic == null or hits.size() != 6:
+		_fail(["Açılış resmi veya 6 düğme alanı kurulmadı"])
 		return
-	for side_car in side_cars.get_children():
-		if not _has_visible_glb_body(side_car):
-			_fail(["Ana menü yan araçlarından birinin 3B gövdesi görünür değil: %s" % side_car.name])
+	var vrect := Rect2(Vector2.ZERO, root.get_visible_rect().size)
+	for h in hits:
+		var gr: Rect2 = (h as Control).get_global_rect()
+		if not vrect.encloses(gr) or gr.size.x < 60:
+			_fail(["Açılış düğme alanı ekran dışında: %s %s" % [h.name, gr]])
 			return
-	print("HOME VEHICLES OK: oyuncu aracı + 4 görünür GLB araç")
+	if menu.get("_play_btn") != hits[2]:
+		_fail(["OYNA alanı _play_btn değil"])
+		return
+	print("HOME PICTURE OK: 6 düğme alanı ekranda, oyuncu aracı yüklü")
 	print("SCENE OK: MainMenu")
 	_pad_button(JOY_BUTTON_X)
 	await process_frame
@@ -243,10 +250,10 @@ func _run() -> void:
 	gst.garage = {"boga": {"owned": true, "motor": 2}, "kivilcim": {"owned": true}}
 	gst.car_id = "boga"
 	gst._migrate_fleet()
-	if gst.car_id != "eclipse" or not gst.owns("eclipse") or int(gst.car_cfg("eclipse")["motor"]) != 2 or gst.garage.has("boga"):
+	if gst.car_id != "vanguard" or not gst.owns("vanguard") or int(gst.car_cfg("vanguard")["motor"]) != 2 or gst.garage.has("boga"):
 		failures.append("Garaj: eski kayıt yeni filoya taşınmadı")
-	if CarCatalog.CARS.size() != 55:
-		failures.append("Araç filosu tam 55 değil: %d" % CarCatalog.CARS.size())
+	if CarCatalog.CARS.size() != 15:
+		failures.append("Araç filosu tam 15 değil: %d" % CarCatalog.CARS.size())
 	var loaded_car_models := 0
 	var catalog_ids := {}
 	for c in CarCatalog.CARS:
@@ -291,7 +298,7 @@ func _run() -> void:
 	gst.money = old_money
 	gst.car_id = old_car
 	gst.save_data()
-	print("GARAGE OK: satın alma, parça, %d/%d 3D model + 55/55 garaj görseli" % [loaded_car_models, CarCatalog.CARS.size()])
+	print("GARAGE OK: satın alma, parça, %d/%d 3D model + 15/15 garaj görseli" % [loaded_car_models, CarCatalog.CARS.size()])
 	if absf(gst.tilt_steer(0.016)) > 0.01:
 		failures.append("Jiroskop sensörsüz ortamda sıfır vermiyor")
 	# Oyun kolu testi: gerçek joypad olayları (RT gaz, sol analog sağa), Start ile duraklat/devam

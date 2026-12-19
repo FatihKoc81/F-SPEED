@@ -743,11 +743,19 @@ func _physics_process(delta: float) -> void:
 		# ~22°'yi aşan kaymada araç kendini toplar: dönme sönümlenir, arka yanal kayma bastırılır (yardım kapalıyken de)
 		if player_drive and not in_handbrake and not ctl_drift and forward_speed > 3.0:
 			var sa := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
-			# 8.0.1: spin koruması ~9°'de başlar, ~17°'de tam (önce 22°/36°); duvar sürtünmesinden sonra da toplar
-			var catch_k := clampf((sa - 0.16) / 0.14, 0.0, 1.0)
+			# 8.4 (sahip 2026-12-19: "virajda az bir şey basıyorsun spin atıyor"): spin koruması ~6°'de başlar, ~11°'de tam
+			# (8.0.1'de 9°/17°) ve daha güçlü; duvar/kaldırım sürtünmesinden sonra da toplar
+			var catch_k := clampf((sa - 0.10) / 0.10, 0.0, 1.0)
 			if catch_k > 0.0:
-				apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 4.0 * catch_k)
-				apply_central_force(-b.x * lateral_speed * mass * 1.6 * catch_k)
+				apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 6.0 * catch_k)
+				apply_central_force(-b.x * lateral_speed * mass * 2.4 * catch_k)
+			# 8.4: dönme hızı, direksiyonun o hızda verebileceği dönüşü (tekerlek açısı ve aks mesafesi) aşamaz; gazla ya da
+			# tümsek/kaldırımla gelen fazla dönme hemen kesilir. Islak ya da kuru fark etmez. El freni/drift bunun dışında.
+			var yr_now := angular_velocity.dot(b.y)
+			var yr_max := absf(forward_speed) * tan(absf(steering)) / _wheelbase() * 1.15 + 0.25
+			var yr_ex := absf(yr_now) - yr_max
+			if yr_ex > 0.0:
+				apply_torque(-b.y * signf(yr_now) * mass * 9.0 * minf(yr_ex, 2.0))
 		# 7.6: virajdaki hafif kayma hedef açıyı (~6°) aşınca erkenden toplanır; ~12°'de tam toparlama
 		if player_drive and _corner_beta >= 0.0 and forward_speed > 3.0:
 			var sa2 := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
@@ -792,6 +800,18 @@ func _update_drift_state(delta: float) -> void:
 	_drift_exit = _drift_exit + delta if ending else 0.0
 	if _drift_exit > 0.3:
 		drift_hold = false
+
+var _wb := 0.0
+## Aks mesafesi (en öndeki ve en arkadaki tekerlek arası), 8.4 dönme hızı sınırı için
+func _wheelbase() -> float:
+	if _wb <= 0.0:
+		var zmin := 1e9
+		var zmax := -1e9
+		for w in wheels:
+			zmin = minf(zmin, w.position.z)
+			zmax = maxf(zmax, w.position.z)
+		_wb = maxf(zmax - zmin, 1.5)
+	return _wb
 
 func _drift_rear_slip() -> float:
 	var beta := absf(atan2(lateral_speed, maxf(absf(forward_speed), 1.0)))

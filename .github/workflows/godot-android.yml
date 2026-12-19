@@ -48,8 +48,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      # All 55 GLB models are committed under godot/assets/cars and validated below.
-      - name: Import and validate all 55 vehicle models in Godot
+      # All 15 GLB models are committed under godot/assets/cars and validated below.
+      - name: Import and validate all 15 vehicle models in Godot
         shell: bash
         run: |
           godot --headless --editor --path godot --import --quit
@@ -58,7 +58,7 @@ jobs:
           root = pathlib.Path("godot")
           source = (root / "scripts/cars.gd").read_text(encoding="utf-8")
           ids = re.findall(r'\{"id":\s*"([^"]+)"', source)
-          assert len(ids) == 55, f"Expected 55 catalog vehicles, found {len(ids)}"
+          assert len(ids) == 15, f"Expected 15 catalog vehicles, found {len(ids)}"
           missing = [i for i in ids if not (root / "assets/cars" / f"{i}.glb").is_file()]
           assert not missing, f"Missing GLB files: {missing}"
           invalid = []
