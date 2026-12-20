@@ -58,14 +58,23 @@ export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="fspeed-ci-debug"
 "$GODOT_BIN" --headless --path "$GODOT_PROJECT" --export-debug "Android" "$OUTPUT_APK" --verbose
 test -s "$OUTPUT_APK"
 
-# Yalnız Android telefon APK'sı üretilir; TV manifest/launcher yaması uygulanmaz.
 APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
 [[ -n "$APKSIGNER" ]] || { echo "apksigner missing" >&2; exit 2; }
+ZIPALIGN="$(find "$ANDROID_HOME/build-tools" -type f -name zipalign | sort -V | tail -n 1)"
+[[ -n "$ZIPALIGN" ]] || { echo "zipalign missing" >&2; exit 2; }
+
+# Google TV (Vulkan'sız TCL dahil): Vulkan uses-feature zorunlu değil + TV ana ekranında LEANBACK_LAUNCHER.
+python3 "$GODOT_PROJECT/tools/tv_manifest_patch.py" "$OUTPUT_APK" "$RUNNER_TEMP/fspeed-tv-unaligned.apk"
+"$ZIPALIGN" -f -p 4 "$RUNNER_TEMP/fspeed-tv-unaligned.apk" "$RUNNER_TEMP/fspeed-tv-aligned.apk"
+"$APKSIGNER" sign --ks "$KEYSTORE" --ks-type PKCS12 --ks-pass pass:fspeed-ci-debug --ks-key-alias fspeeddebug \
+  --out "$OUTPUT_APK" "$RUNNER_TEMP/fspeed-tv-aligned.apk"
+rm -f "$RUNNER_TEMP/fspeed-tv-unaligned.apk" "$RUNNER_TEMP/fspeed-tv-aligned.apk"
 "$APKSIGNER" verify --verbose "$OUTPUT_APK"
 "$APKSIGNER" verify --print-certs "$OUTPUT_APK"
 AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
 if [[ -n "$AAPT" ]]; then
-  "$AAPT" dump badging "$OUTPUT_APK" | grep -E "package:|launchable-activity|sdkVersion" || true
+  "$AAPT" dump badging "$OUTPUT_APK" | grep -E "package:|launchable-activity|leanback|sdkVersion" || true
+  "$AAPT" dump xmltree "$OUTPUT_APK" AndroidManifest.xml | grep -i -A2 "vulkan" || true
   "$AAPT" dump xmltree "$OUTPUT_APK" AndroidManifest.xml | grep -i -A1 "screenOrientation" || true
 fi
 echo "APK_PATH=$OUTPUT_APK"
