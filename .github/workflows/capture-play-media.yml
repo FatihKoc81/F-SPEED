@@ -30,8 +30,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/f-speed-store/all" "$RUNNER_TEMP/f-speed-store/ready"
           export SHOT_DIR="$RUNNER_TEMP/f-speed-store/all" FSPEED_TOUCH=1 LIBGL_ALWAYS_SOFTWARE=1
           godot --headless --editor --path godot --import
-          timeout 420 xvfb-run -a --server-args="-screen 0 1920x1080x24" godot --audio-driver Dummy --rendering-method gl_compatibility --resolution 1920x1080 --fullscreen --path godot --script res://scripts/screenshot.gd
-          timeout 180 env SHOT_MENU_ONLY=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" godot --audio-driver Dummy --rendering-method gl_compatibility --resolution 1920x1080 --fullscreen --path godot --script res://scripts/screenshot.gd
+          timeout 150 env SHOT_MENU_ONLY=1 xvfb-run -a --server-args="-screen 0 1280x720x24" godot --audio-driver Dummy --rendering-method gl_compatibility --resolution 1280x720 --fullscreen --path godot --script res://scripts/screenshot.gd
         env:
           SHOT_FRAMES: '301'
       - name: Copy verified actual frames and convert original icon to listing size
@@ -43,10 +42,10 @@ jobs:
           from PIL import Image, ImageStat
           import os, shutil
           root = Path(os.environ['RUNNER_TEMP']) / 'f-speed-store'
-          for name in ['title', 'menu', 'career', 'grid', 'race1', 'garage']:
+          for name in ['title', 'menu', 'garage', 'career5']:
               src = root/'all'/f'{name}.png'
               with Image.open(src) as im:
-                  assert im.width == 1920 and im.height == 1080, (name, im.size)
+                  assert im.width == 1280 and im.height == 720, (name, im.size)
                   assert max(ImageStat.Stat(im.convert('RGB')).stddev) > 12, name
               shutil.copy2(src, root/'ready'/f'F-SPEED-{name}.png')
           with Image.open('godot/assets/fspeed_icon.png') as icon:
