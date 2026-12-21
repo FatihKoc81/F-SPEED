@@ -7,6 +7,7 @@ extends CanvasLayer
 
 const RELEASES_URL := "https://api.github.com/repos/FatihKoc81/F-SPEED/releases?per_page=20"
 const APK_PATH := "user://fspeed-update.apk"
+const PLAY_URL := "https://play.google.com/store/apps/details?id=com.fatihkoc.fspeed"
 
 var _http: HTTPRequest
 var _dl: HTTPRequest
@@ -33,11 +34,13 @@ func _ready() -> void:
 	add_child(_dl)
 	_dl.request_completed.connect(_on_downloaded)
 	_build_card()
-	if not checked_once and OS.has_feature("android"):
+	if not OS.has_feature("google_play") and not checked_once and OS.has_feature("android"):
 		checked_once = true
 		check()
 
 func check() -> void:
+	if OS.has_feature("google_play"):
+		return
 	_manual = false
 	_http.cancel_request()
 	_http.request(RELEASES_URL, ["Accept: application/vnd.github+json", "User-Agent: F-SPEED"])
@@ -45,6 +48,9 @@ func check() -> void:
 ## Menüdeki GÜNCELLEME düğmesi: sonuç ne olursa olsun kartta gösterilir
 var _manual := false
 func check_manual() -> void:
+	if OS.has_feature("google_play"):
+		OS.shell_open(PLAY_URL)
+		return
 	if _state == "downloading":
 		return
 	check()
@@ -213,6 +219,8 @@ func _on_downloaded(result: int, code: int, _h: PackedStringArray, _b: PackedByt
 	_install()
 
 func _install() -> void:
+	if OS.has_feature("google_play"):
+		return
 	# Bilinmeyen kaynak izni yoksa Android önce izin ekranını gösterir; izin verilince KUR'a tekrar basılır.
 	if OS.shell_open(ProjectSettings.globalize_path(APK_PATH)) != OK:
 		_msg.text = "Kurulum ekranı açılamadı. Ayarlar → Uygulamalar → " + GameState.GAME_NAME + " → Bilinmeyen uygulamaları yükle iznini verip KUR'a basın."
