@@ -29,8 +29,11 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/f-speed-store/all" "$RUNNER_TEMP/f-speed-store/ready"
           export SHOT_DIR="$RUNNER_TEMP/f-speed-store/all" FSPEED_TOUCH=1 LIBGL_ALWAYS_SOFTWARE=1
+          # The old developer tool referred to a retired career-tier property.
+          # Patch the capture helper only, never gameplay or the Play branch.
+          sed -i '/menu._c_tier = 4/d; /menu._career_refresh()/d' godot/scripts/screenshot.gd
           godot --headless --editor --path godot --import
-          timeout 150 env SHOT_MENU_ONLY=1 xvfb-run -a --server-args="-screen 0 1280x720x24" godot --audio-driver Dummy --rendering-method gl_compatibility --resolution 1280x720 --fullscreen --path godot --script res://scripts/screenshot.gd
+          timeout 180 env SHOT_MENU_ONLY=1 xvfb-run -a --server-args="-screen 0 1280x720x24" godot --audio-driver Dummy --rendering-method gl_compatibility --resolution 1280x720 --fullscreen --path godot --script res://scripts/screenshot.gd
         env:
           SHOT_FRAMES: '301'
       - name: Copy verified actual frames and convert original icon to listing size
@@ -39,15 +42,18 @@ jobs:
           python3 -m pip install --user pillow
           python3 - <<'PY'
           from pathlib import Path
-          from PIL import Image, ImageStat
+          from PIL import Image, ImageStat, ImageOps
           import os, shutil
           root = Path(os.environ['RUNNER_TEMP']) / 'f-speed-store'
-          for name in ['title', 'menu', 'garage', 'career5']:
+          for name in ['title', 'menu', 'garage', 'achievements']:
               src = root/'all'/f'{name}.png'
               with Image.open(src) as im:
                   assert im.width == 1280 and im.height == 720, (name, im.size)
                   assert max(ImageStat.Stat(im.convert('RGB')).stddev) > 12, name
               shutil.copy2(src, root/'ready'/f'F-SPEED-{name}.png')
+          # Feature art is based on the actual title-screen frame, not a fabricated gameplay screenshot.
+          with Image.open(root/'all'/'title.png') as title:
+              ImageOps.fit(title.convert('RGB'), (1024, 500), Image.Resampling.LANCZOS).save(root/'ready'/'F-SPEED-feature-1024x500.png')
           with Image.open('godot/assets/fspeed_icon.png') as icon:
               assert icon.width == icon.height, icon.size
               print('Original icon dimensions:', icon.size)
