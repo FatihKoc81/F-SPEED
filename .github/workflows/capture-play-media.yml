@@ -1,0 +1,59 @@
+name: Capture actual F-SPEED storefront game frames
+on:
+  push:
+    branches: [prepare/play-store-media]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    if: github.ref == 'refs/heads/prepare/play-store-media'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install virtual display and Godot
+        run: |
+          command -v xvfb-run >/dev/null || { sudo apt-get update && sudo apt-get install -y xvfb xauth; }
+          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.7-stable/Godot_v4.7-stable_linux.x86_64.zip -o "$RUNNER_TEMP/godot.zip"
+          printf '%s  %s\n' 0b1a6c54c2c619c12e169fe9241edda4b81080b519451cec2984bf0d2c6cb73c "$RUNNER_TEMP/godot.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot-bin"
+          ln -s "$RUNNER_TEMP/godot-bin/Godot_v4.7-stable_linux.x86_64" "$RUNNER_TEMP/godot-bin/godot"
+          echo "$RUNNER_TEMP/godot-bin" >> "$GITHUB_PATH"
+      - name: Capture native game frames (desktop render, touch controls enabled)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/f-speed-store/all" "$RUNNER_TEMP/f-speed-store/ready"
+          export SHOT_DIR="$RUNNER_TEMP/f-speed-store/all" FSPEED_TOUCH=1 LIBGL_ALWAYS_SOFTWARE=1
+          godot --headless --editor --path godot --import
+          timeout 420 xvfb-run -a --server-args="-screen 0 1920x1080x24" godot --audio-driver Dummy --rendering-method gl_compatibility --resolution 1920x1080 --fullscreen --path godot --script res://scripts/screenshot.gd
+          timeout 180 env SHOT_MENU_ONLY=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" godot --audio-driver Dummy --rendering-method gl_compatibility --resolution 1920x1080 --fullscreen --path godot --script res://scripts/screenshot.gd
+        env:
+          SHOT_FRAMES: '301'
+      - name: Copy verified actual frames and convert original icon to listing size
+        shell: bash
+        run: |
+          python3 -m pip install --user pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageStat
+          import os, shutil
+          root = Path(os.environ['RUNNER_TEMP']) / 'f-speed-store'
+          for name in ['title', 'menu', 'career', 'grid', 'race1', 'garage']:
+              src = root/'all'/f'{name}.png'
+              with Image.open(src) as im:
+                  assert im.width == 1920 and im.height == 1080, (name, im.size)
+                  assert max(ImageStat.Stat(im.convert('RGB')).stddev) > 12, name
+              shutil.copy2(src, root/'ready'/f'F-SPEED-{name}.png')
+          with Image.open('godot/assets/fspeed_icon.png') as icon:
+              assert icon.width == icon.height, icon.size
+              print('Original icon dimensions:', icon.size)
+              icon.convert('RGBA').resize((512,512), Image.Resampling.LANCZOS).save(root/'ready'/'F-SPEED-icon-512.png')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: F-SPEED-Native-Game-Frames-and-Icon
+          path: ${{ runner.temp }}/f-speed-store/ready/
+          if-no-files-found: error
+          retention-days: 7
