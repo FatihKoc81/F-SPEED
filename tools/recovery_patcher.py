@@ -65,8 +65,8 @@ def patch_scripts():
     assert not any("ui/backdrops/garage.svg" in q.read_text(errors="replace") for q in ROOT.rglob("*") if q.is_file() and q.suffix in {".gd",".tscn",".tres"}), "Garage drawing reference remains"
     print("8.5.3 garage: no drawing backdrop referenced; preserve the 3D garage unchanged.")
     p=source("game_state.gd"); s=p.read_text()
-    s=once(s,r'(const\s+VERSION_CODE\s*(?::?=|:\s*int\s*=)\s*)84\b',lambda m:m[1]+"85")
-    s=once(s,r'(const\s+VERSION_NAME\s*(?::?=|:\s*String\s*=)\s*)"8\.5\.3"',lambda m:m[1]+'"8.5.4"')
+    s=once(s,r'^const\s+VERSION_CODE\s*:\s*=\s*84\s*$','const VERSION_CODE := 85')
+    s=once(s,r'^const\s+VERSION_NAME\s*:\s*=\s*"8\.5\.3"\s*$','const VERSION_NAME := "8.5.4"')
     p.write_text(s)
     print("All requested 8.5.4 source hunks applied exactly once.")
 
