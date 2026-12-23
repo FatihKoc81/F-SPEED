@@ -1,0 +1,353 @@
+class_name CarBody
+extends RefCounted
+
+
+
+
+
+
+
+const Z_F: = 2.3
+const Z_R: = -2.28
+const WHEEL_ZF: = 1.38
+const WHEEL_ZR: = -1.33
+
+var L: = 1.0
+var W: = 1.0
+var hs: = 1.0
+var cab: = 0.0
+var cab_h: = 1.0
+var cab_len: = 1.0
+var nose: = 0.0
+var tail: = 0.0
+var ws: = 1.0
+var box: = 0.0
+var zb: = 0.98
+var ze: = -1.9
+var yc: = 0.335
+var _hw_t: Array
+var _sh_t: Array
+var _dc_t: Array
+var _fl_t: Array
+var _rf_t: Array
+
+func _init(body: Dictionary) -> void :
+	L = body.get("L", 1.0)
+	W = body.get("W", 1.0)
+	hs = maxf(float(body.get("H", 1.0)), 0.95)
+	cab = body.get("cab", 0.0)
+	cab_h = body.get("cab_h", 1.0)
+	cab_len = body.get("cab_len", 1.0)
+	nose = body.get("nose", 0.0)
+	tail = body.get("tail", 0.0)
+	ws = body.get("ws", 1.0)
+	box = body.get("box", 0.0)
+	yc = 0.335 / hs
+	var mid: = -0.45 + cab
+	zb = clampf(mid + 1.3 * cab_len, 0.5, 1.12)
+	ze = clampf(mid - 1.32 * cab_len, -1.95 - box * 0.15, -1.25)
+	var hwf: = 0.93 + 0.135 / W
+	var hwr: = 0.95 + 0.15 / W
+	_hw_t = [[2.3, 0.82], [2.05, 0.94], [1.38, hwf], [0.75, hwf - 0.07], [0.1, hwf - 0.105], [-0.55, hwr - 0.085], 
+		[-1.33, hwr], [-1.9, hwr - 0.03], [-2.28, hwr - 0.08]]
+	_sh_t = [[2.3, 0.4], [1.95, 0.52], [1.38, 0.585], [0.4, 0.6], [-0.6, 0.635], [-1.33, 0.67], [-2.28, 0.69 + tail * 0.4]]
+	var y_n: = 0.39 - nose * 0.35 + box * 0.26
+	var y_zb: = 0.765 + box * 0.03
+	_dc_t = [[2.3, y_n], [2.1, y_n + 0.13 - box * 0.02], [1.7, y_n + 0.27 - box * 0.15], [zb + 0.25, 0.735 + box * 0.05], [zb, y_zb], [ze, 0.82], 
+		[-2.05, 0.81 + tail * 0.5], [-2.28, 0.79 + tail * 0.6]]
+	_dc_t = _sorted(_dc_t)
+	_fl_t = [[2.3, 0.24], [2.12, 0.15], [1.9, 0.135], [-1.85, 0.135], [-2.1, 0.2], [-2.28, 0.27]]
+
+	var ch: = 0.92 * cab_h / hs * 1.05
+	var rise: = func(v: float) -> float: return y_zb + v * ch * 0.38
+	var dome: = [0.0, 0.33, 0.66, 0.86, 0.97, 1.0, 0.96, 0.85, 0.68, 0.45]
+	var flat: = [0.0, 0.5, 0.86, 0.97, 1.0, 1.0, 0.99, 0.97, 0.94, 0.86]
+	var us: = [0.0, 0.08, 0.18, 0.28, 0.38, 0.5, 0.6, 0.7, 0.8, 0.9]
+	_rf_t = []
+	for k in us.size():
+		_rf_t.append([us[k], y_zb if k == 0 else rise.call(lerpf(dome[k], flat[k], box))])
+	_rf_t.append([1.0, lerpf(0.82, rise.call(0.62), box)])
+
+static func _sorted(t: Array) -> Array:
+
+	t.sort_custom( func(a, b): return a[0] > b[0])
+	for i in range(1, t.size()):
+		if t[i][0] > t[i - 1][0] - 0.05:
+			t[i][0] = t[i - 1][0] - 0.05
+	return t
+
+
+static func _cr(t: Array, z: float) -> float:
+	var n: = t.size()
+	if z >= t[0][0]:
+		return t[0][1]
+	if z <= t[n - 1][0]:
+		return t[n - 1][1]
+	var i: = 0
+	while i < n - 2 and z < t[i + 1][0]:
+		i += 1
+	var p0: float = t[maxi(i - 1, 0)][1]
+	var p1: float = t[i][1]
+	var p2: float = t[i + 1][1]
+	var p3: float = t[mini(i + 2, n - 1)][1]
+	var s: float = (t[i][0] - z) / maxf(t[i][0] - t[i + 1][0], 0.0001)
+	var s2: = s * s
+	var s3: = s2 * s
+	return 0.5 * ((2.0 * p1) + ( - p0 + p2) * s + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * s2 + ( - p0 + 3.0 * p1 - 3.0 * p2 + p3) * s3)
+
+static func _smax(a: float, b: float, k: float) -> float:
+	var h: = clampf(0.5 + 0.5 * (a - b) / k, 0.0, 1.0)
+	return lerpf(b, a, h) + k * h * (1.0 - h)
+
+func half_width(z: float) -> float:
+	return _cr(_hw_t, z)
+
+func shoulder_y(z: float) -> float:
+	return _cr(_sh_t, z)
+
+func deck_center(z: float) -> float:
+	return _cr(_dc_t, z)
+
+
+func arch_top(z: float) -> float:
+	var best: = -1.0
+	for zw: float in [WHEEL_ZF, WHEEL_ZR]:
+		var dz: = (z - zw) * L
+		var ra: = 0.395 * ws
+		if absf(dz) < ra:
+			best = maxf(best, (0.335 + sqrt(ra * ra - dz * dz)) / hs)
+	return best
+
+func bottom_y(z: float) -> float:
+	return maxf(_cr(_fl_t, z), arch_top(z))
+
+
+func fender_y(z: float) -> float:
+	var base: = deck_center(z) + 0.03
+	var hump: = -1.0
+	for spec in [[WHEEL_ZF, 0.07, 0.7], [WHEEL_ZR, 0.11, 0.74]]:
+		var dz: float = (z - spec[0]) * L
+		var r: float = spec[2] * (0.8 if dz > 0.0 and spec[0] > 0.0 else 1.0)
+		if absf(dz) < r:
+			var q: = 1.0 - (dz / r) * (dz / r)
+			hump = maxf(hump, (0.335 + (0.35 * ws + spec[1]) * pow(q, 0.42)) / hs)
+	return _smax(base, hump, 0.05)
+
+func roof_y(z: float) -> float:
+	if z > zb or z < ze:
+		return -1.0
+	return _cr_u((zb - z) / (zb - ze))
+
+
+
+func roof_ext(z: float) -> float:
+	if z > zb:
+		return _cr_u(0.0) - (z - zb) * 3.0
+	if z < ze:
+		return _cr_u(1.0) - (ze - z) * 3.0
+	return _cr_u((zb - z) / (zb - ze))
+
+func _cr_u(u: float) -> float:
+
+	var t: = []
+	for p in _rf_t:
+		t.append([ - p[0], p[1]])
+	return _cr(t, - u)
+
+func roof_half(z: float) -> float:
+	var u: = clampf((zb - z) / (zb - ze), 0.0, 1.0)
+	return lerpf(0.62, 0.56, smoothstep(0.0, 0.25, u)) * lerpf(1.0, lerpf(0.72, 0.95, box), smoothstep(0.6, 1.0, u)) * (1.0 + box * 0.1)
+
+
+func top_at(z: float, x: float) -> Vector2:
+	var v: = top_full(z, x)
+	return Vector2(v.x, v.y)
+
+
+func top_full(z: float, x: float) -> Vector3:
+	var hw: = half_width(z) * 0.985
+	var ysh: = shoulder_y(z)
+	var ydc: = deck_center(z)
+	var yfp: = maxf(fender_y(z), ydc + 0.02)
+	var xf: = 0.7 * hw
+	var deck: float
+	if x <= xf:
+		deck = ydc + (yfp - ydc) * smoothstep(0.35, 0.92, x / xf)
+	else:
+		var s: = clampf((x - xf) / maxf(hw - xf, 0.01), 0.0, 1.0)
+		deck = ysh + (yfp - ysh) * pow(1.0 - pow(s, 2.3), 1.0 / 2.3)
+	var yr: = roof_ext(z)
+	var wr: = roof_half(z)
+	var gb: = hw * 0.9
+	var c: float
+	if x <= wr:
+		c = yr - 0.045 * (x / wr) * (x / wr)
+	else:
+		c = yr - 0.045 - (x - wr) * (roof_ext(clampf(z, ze, zb)) - 0.045 - ydc) / maxf(gb - wr, 0.05)
+	var d: = c - deck
+	if d > 0.0 and z <= zb and z >= ze:
+		return Vector3(c, 1.0, d)
+	return Vector3(deck, 0.0, minf(d, -0.0005))
+
+
+func _end(z: float) -> Vector3:
+
+	var lf: = 0.2
+	var lr: = 0.2
+	if z > Z_F - lf:
+		var t: = clampf((z - (Z_F - lf)) / lf, 0.0, 1.0)
+		var ep: = 4.4 + box * 3.0
+		return Vector3(pow(1.0 - pow(t, ep), 1.0 / ep), pow(1.0 - pow(t, 4.0 + box * 3.0), 1.0 / (4.0 + box * 3.0)), 0.36)
+	if z < Z_R + lr:
+		var t: = clampf(((Z_R + lr) - z) / lr, 0.0, 1.0)
+		return Vector3(pow(1.0 - pow(t, 4.5), 1.0 / 4.5), pow(1.0 - pow(t, 6.0), 1.0 / 6.0), 0.42)
+	return Vector3(1, 1, 0)
+
+
+func section(z: float, deck_n: int) -> Array:
+	var hw: = half_width(z)
+	var yb: = bottom_y(z)
+	var ysh: = maxf(shoulder_y(z), yb + 0.02)
+	var pts: Array[Vector2] = []
+	var flags: Array[float] = []
+	var dist: Array[float] = []
+
+	var side: = [[0.0, yb], [hw * 0.86, yb], [hw * 0.935, yb + 0.025], [hw * 0.965, lerpf(yb, ysh, 0.3)], 
+		[hw * 0.992, lerpf(yb, ysh, 0.6)], [hw, lerpf(yb, ysh, 0.72)], [hw * 0.975, lerpf(yb, ysh, 0.9)], [hw * 0.955, ysh]]
+
+	var sc: = smoothstep(0.95, 0.35, z * L) * smoothstep(-1.02, -0.62, z * L) * (1.0 - box * 0.6)
+	var wy: = [0.0, 0.0, 0.3, 1.0, 0.75, 0.25, 0.0, 0.0]
+	for k in side.size():
+		var p: Array = side[k]
+		pts.append(Vector2(p[0] * (1.0 - 0.045 * sc * wy[k]), maxf(p[1], yb)))
+		flags.append(0.0)
+		dist.append(-0.3)
+	for i in range(1, deck_n + 1):
+		var x: = hw * 0.955 * (1.0 - float(i) / deck_n)
+		var tv: = top_full(z, x)
+		pts.append(Vector2(x, maxf(tv.x, yb + 0.02)))
+		flags.append(tv.y)
+		dist.append(clampf(tv.z, -0.3, 0.3))
+	var e: = _end(z)
+	if e.z > 0.0:
+
+		for i in pts.size():
+			var py: float = pts[i].y
+			var lo: = clampf((e.z + 0.06 - py) / 0.18, 0.0, 1.0)
+			var px: float = pts[i].x * lerpf(e.x, lerpf(1.0, e.x, 0.55), lo)
+			if py > e.z:
+				py = e.z + (py - e.z) * e.y
+			pts[i] = Vector2(px, py)
+	return [pts, flags, dist]
+
+
+
+
+
+const CREASES: = [5, 7]
+
+func build_mesh(rings: int, deck_n: int, part: = 0) -> ArrayMesh:
+	var zs: Array[float] = []
+	for i in rings + 1:
+		var s: = float(i) / rings
+
+		var c: = 0.5 - 0.5 * cos(PI * s)
+		zs.append(lerpf(Z_F, Z_R, lerpf(s, c, 0.55)))
+
+	var dup_row: = -1
+	for i in range(1, zs.size()):
+		if zs[i] < zb:
+			zs.insert(i, zb)
+			zs.insert(i, zb)
+			dup_row = i + 1
+			break
+	var st: = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cols: = 0
+	var cab_rows: Array = []
+	var row_i: = 0
+	for z in zs:
+		var sec: = section(z, deck_n)
+		var pts: Array = sec[0]
+		var fl: Array = sec[1]
+		var ds: Array = sec[2]
+
+		var ring: Array[Vector3] = []
+		var rf: Array[float] = []
+		var rd: Array[float] = []
+		var idx: Array[int] = []
+		var sec_copy: Array[int] = []
+		for i in pts.size():
+			idx.append(i)
+			sec_copy.append(0)
+			if i in CREASES:
+				idx.append(i)
+				sec_copy.append(1)
+		for i in range(pts.size() - 2, 0, -1):
+			if i in CREASES:
+				idx.append( - i)
+				sec_copy.append(0)
+			idx.append( - i)
+			sec_copy.append(1 if i in CREASES else 0)
+		var grp: Array[int] = []
+		for j in idx:
+			var i: = absi(j)
+			var sx: = -1.0 if (j > 0 or (j == 0)) else 1.0
+			ring.append(Vector3(sx * pts[i].x, pts[i].y, z))
+			rf.append(fl[i])
+			rd.append(ds[i])
+			grp.append(sec_copy[grp.size()] + (2 if row_i == dup_row else 0))
+		row_i += 1
+		cols = ring.size()
+		cab_rows.append(rf)
+		for i in cols:
+			st.set_color(Color(rf[i], 0, 0))
+			st.set_uv(Vector2(float(i) / cols, z))
+			st.set_uv2(Vector2(rd[i], 0.0))
+			st.set_smooth_group(grp[i])
+			st.add_vertex(ring[i])
+	var rows: = zs.size()
+	for r in rows - 1:
+		if r + 1 == dup_row:
+			continue
+		for k in cols:
+			var k2: = (k + 1) % cols
+			if part != 0:
+				var all_cab: bool = cab_rows[r][k] > 0.5 and cab_rows[r][k2] > 0.5 and cab_rows[r + 1][k] > 0.5 and cab_rows[r + 1][k2] > 0.5
+				if all_cab != (part == 2):
+					continue
+			var a: = r * cols + k
+			var b: = r * cols + k2
+			var c: = a + cols
+			var d: = b + cols
+			st.add_index(a);st.add_index(c);st.add_index(b)
+			st.add_index(b);st.add_index(c);st.add_index(d)
+	st.generate_normals()
+	return st.commit()
+
+
+func outline_x(z: float, y: float) -> float:
+	var pts: Array = section(z, 10)[0]
+	var best: = -1.0
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		if (a.y - y) * (b.y - y) <= 0.0 and absf(b.y - a.y) > 1e-05:
+			best = maxf(best, lerpf(a.x, b.x, (y - a.y) / (b.y - a.y)))
+	return best
+
+
+func end_point(x: float, y: float, front: bool) -> Vector3:
+	var tip: = Z_F if front else Z_R
+	var inner: = tip - 0.7 if front else tip + 0.7
+	if outline_x(inner, y) < x:
+		return Vector3(x, y, inner)
+	var lo: = tip
+	var hi: = inner
+	for k in 18:
+		var m: = (lo + hi) * 0.5
+		if outline_x(m, y) >= x:
+			hi = m
+		else:
+			lo = m
+	return Vector3(x, y, hi)
