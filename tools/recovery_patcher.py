@@ -53,13 +53,17 @@ def patch_scripts():
     s=once(s,r'(^func _draw\([^\n]*\n[ \t]+draw_rect\([^\n]*\n)[ \t]+draw_set_transform\([^\n]*\n[ \t]+for gx in[^\n]*\n[ \t]+draw_line\([^\n]*\n[ \t]+draw_rect\([^\n]*\n[ \t]+draw_set_transform\([^\n]*',lambda m:m[1].rstrip())
     p.write_text(s)
     p=source("main_menu.gd"); s=p.read_text()
-    for name,old,alpha in [("_settings_bg","environment.svg","0.30"),("_garage_bg","garage.svg","0.20")]:
+    for name,old,alpha in [("_settings_bg","environment.svg","0.30")]:
         s=once(s,r'^([ \t]*var\s+'+name+r')(?:\s*:\s*TextureRect)?\s*$',lambda m:m[1]+': ColorRect')
         s=once(s,r'^([ \t]*)'+name+r'\s*=\s*TextureRect\.new\(\s*\)\s*$',lambda m:m[1]+name+' = ColorRect.new()')
         s=once(s,r'^([ \t]*)'+name+r'\.texture\s*=\s*load\(\s*"res://assets/ui/backdrops/'+re.escape(old)+r'"\s*\)\s*$',lambda m:m[1]+name+'.color = Color(0.02, 0.03, 0.06, '+alpha+')')
         for prop in ("expand_mode","stretch_mode","modulate"):
             s=remove_line(s,name+"."+prop)
     p.write_text(s)
+    # Exact 8.5.3 already renders the new 3D garage without the old drawing.
+    # Fail rather than silently changing a different garage if references are found.
+    assert not any("ui/backdrops/garage.svg" in q.read_text(errors="replace") for q in ROOT.rglob("*") if q.is_file() and q.suffix in {".gd",".tscn",".tres"}), "Garage drawing reference remains"
+    print("8.5.3 garage: no drawing backdrop referenced; preserve the 3D garage unchanged.")
     p=source("game_state.gd"); s=p.read_text()
     s=once(s,r'(const\s+VERSION_CODE\s*(?::?=|:\s*int\s*=)\s*)84\b',lambda m:m[1]+"85")
     s=once(s,r'(const\s+VERSION_NAME\s*(?::?=|:\s*String\s*=)\s*)"8\.5\.3"',lambda m:m[1]+'"8.5.4"')
