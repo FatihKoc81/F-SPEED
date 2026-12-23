@@ -1,0 +1,71 @@
+name: Publish F-SPEED Test 8.5.4
+on:
+  push:
+    branches: [test-source-8.5.4]
+    paths: ['.github/workflows/publish-test-854.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Retrieve verified test APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api repos/FatihKoc81/F-SPEED/actions/artifacts/17698810844/zip > aligned.zip
+          echo '85f1de52fd0315983bf075c474043aa570007c29b9d7529bac045f0b3742f51a  aligned.zip' | sha256sum -c -
+          unzip -q aligned.zip
+          apk="$(find . -name 'F-SPEED-Test-8.5.4-aligned-unsigned.apk' -print -quit)"
+          test -n "$apk"
+          echo "61040c0ac4a0712f50e6290f02e39bc3a1b14c19353aebb1d7fe9219e8753ee3  $apk" | sha256sum -c -
+          mv "$apk" input.apk
+      - name: Sign and verify APK with separate Test certificate
+        run: |
+          set -eu
+          umask 077
+          mkdir -p "$RUNNER_TEMP/signing" transport
+          pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$pass"
+          printf '%s' "$pass" > "$RUNNER_TEMP/signing/password"
+          keytool -genkeypair -keyalg RSA -keysize 2048 -validity 10000 -storetype PKCS12 -keystore "$RUNNER_TEMP/signing/test.p12" -alias fspeed-test -storepass "$pass" -keypass "$pass" -dname 'CN=F-SPEED Test, O=FK Game, C=TR'
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          "$signer" sign --ks "$RUNNER_TEMP/signing/test.p12" --ks-pass "pass:$pass" --ks-key-alias fspeed-test --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out F-SPEED-Test-8.5.4.apk input.apk
+          "$signer" verify --verbose --print-certs F-SPEED-Test-8.5.4.apk
+          aapt="$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)"
+          "$aapt" dump badging F-SPEED-Test-8.5.4.apk | head -1 | tee apk-package.txt
+          grep -F "name='com.fatihkoc.fspeed.test' versionCode='85' versionName='8.5.4'" apk-package.txt
+          sha256sum F-SPEED-Test-8.5.4.apk
+          cat > transport-public.pem <<'PUB'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEArD/pmokriMEe0AR2LdGn
+          x6DamNY6EYG8LtrFCkmN7cchjy/ipOf8pCZSe+RVZrTOhInivmZnSjsteG6jfnPo
+          Vbt0y0yu/YjNhy7HWSf7gUC6YQsValC4/E/yIORqGtU6jLGhXCjD/UR1d0gOomDU
+          OTtSZ7nOiR9MI9O4BORFui9clISpdqEYhihYIyi1Y/3cEeVstiVyKK7EXT1UjiEL
+          3yVo2uMx/R14yo5CwIDxp02PrM/QBhQwie8cKwQrK0mSYsLNwmSZj0w4kge67p7y
+          lwRxnhJExvZb2SFAm7anjxtVC87FIEAGUYO1lB7esAutSqGvfn9l/MZVVd6N79fd
+          reLvFiqCX9dqO3IP+H5Qkh31+VaamImGNvjJPtLjziCPv1juB2zN0dQg/B0VOZ7/
+          TQRGhVBoPvAWYdd4Lfvf9u5onuSxUt0FyLIuS+dkmSczibKEWVyp30hp1psRB63S
+          H8muze7CStilLyWz8pQ8HiRHLMlgH69FuuutUfjkkOtzAgMBAAE=
+          -----END PUBLIC KEY-----
+          PUB
+          tar -C "$RUNNER_TEMP/signing" -czf "$RUNNER_TEMP/signer.tar.gz" test.p12 password
+          openssl rand -hex 32 > "$RUNNER_TEMP/transport-pass"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass file:"$RUNNER_TEMP/transport-pass" -in "$RUNNER_TEMP/signer.tar.gz" -out transport/signer.enc
+          openssl pkeyutl -encrypt -pubin -inkey transport-public.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in "$RUNNER_TEMP/transport-pass" -out transport/transport-pass.enc
+          rm -rf "$RUNNER_TEMP/signing" "$RUNNER_TEMP/signer.tar.gz" "$RUNNER_TEMP/transport-pass"
+      - name: Preserve encrypted Test signer for future updates
+        uses: actions/upload-artifact@v4
+        with:
+          name: fspeed-test-signer-encrypted
+          path: transport/
+          retention-days: 1
+      - name: Publish direct download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh release create test-8.5.4 F-SPEED-Test-8.5.4.apk --repo FatihKoc81/F-SPEED --target 4efc66d89892370dfb413c8dcd082a3966be1406 --title "F-SPEED Test 8.5.4" --notes "Test APK. 8.5.3 araçları korunur; yarış/kariyer arka planları güncellenmiştir. Farklı Test imzası nedeniyle eski Test sürümü kaldırılmalıdır. Google Play sürümü değiştirilmedi." --prerelease --latest=false
+          gh release view test-8.5.4 --repo FatihKoc81/F-SPEED --json assets,url,isPrerelease
