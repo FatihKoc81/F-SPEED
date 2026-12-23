@@ -36,8 +36,8 @@ var _pad_btn: Button
 var _update_btn: Button
 var _updater: Updater
 var _settings: VBoxContainer
-var _settings_bg: TextureRect
-var _garage_bg: TextureRect
+var _settings_bg: ColorRect
+var _garage_bg: ColorRect
 var _settings_btn: Button
 var _career_desc: RichTextLabel
 var _race_desc: RichTextLabel
@@ -1179,12 +1179,9 @@ func _card(parent: Control, title: String, desc: String, accent: Color, sz: Vect
 
 ## AYARLAR paneli: yarış ve kontrol ayarları (kol ve dokunmatik)
 func _build_settings(root: Control) -> void:
-	_settings_bg = TextureRect.new()
-	_settings_bg.texture = load("res://assets/ui/backdrops/environment.svg")
+	_settings_bg = ColorRect.new()   # 8.4.3: çizim araba kalktı, yalnız hafif karartma (3D araç görünür)
+	_settings_bg.color = Color(0.02, 0.03, 0.06, 0.30)
 	_settings_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_settings_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_settings_bg.stretch_mode = TextureRect.STRETCH_SCALE
-	_settings_bg.modulate = Color(0.45, 0.55, 0.72, 0.30)
 	_settings_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_settings_bg.visible = false
 	_settings_bg.z_index = -1
@@ -1459,12 +1456,9 @@ func _build_garage(root: Control) -> void:
 	root.add_child(_garage)
 	var g := Control.new()
 	g.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_garage_bg = TextureRect.new()
-	_garage_bg.texture = load("res://assets/ui/backdrops/garage.svg")
+	_garage_bg = ColorRect.new()   # 8.4.3: çizim araba kalktı, yalnız hafif karartma (3D araç görünür)
+	_garage_bg.color = Color(0.02, 0.03, 0.06, 0.20)
 	_garage_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_garage_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_garage_bg.stretch_mode = TextureRect.STRETCH_SCALE
-	_garage_bg.modulate = Color(0.72, 0.72, 0.82, 0.20)
 	_garage_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	g.add_child(_garage_bg)
 	# 8.1 (sahip 2026-12-19 "Resimleri büyük göster"): sahibin resmi olan araçlar garajın üst alanında büyük resimle
