@@ -11,6 +11,11 @@ Diğer depolar: `APEX/docs/DEPO-HARITASI.md`.
   `godot-android-latest` sürümüne koyar. Bağlantı yalnız derleme + yükleme başarılıysa verilir; hata olursa log okunur, ayrı commit.
 - `VERSION_CODE/VERSION_NAME` (`scripts/game_state.gd`) = `export_presets.cfg` (yoksa `build_android.sh` durur); güncelleme
   kartı (`updater.gd`) sürüm gövdesindeki `versionCode=N`'e bakar. Debug imza anahtarı CI önbelleğinde.
+- **Test APK'sı ile Play uygulaması ayrı (sahip 2026-12-23: "Google Play'den indirdiğime değil, test APK'nın üstüne kur").**
+  Telefondaki test uygulaması `com.fatihkoc.fspeed.test`, imza `CN=FSPEED-Test` (sertifika SHA-256 `70df5f97…393c481d`), son sürüm
+  8.5.3 (kod 84), sürüm etiketi `test-8.5.3`. Onu Codex çıkardı: anahtar ve 8.5.x kaynağı (5 yeni araç dahil) bu depoda YOK.
+  `godot-android-latest` APK'sı ise Play kimliğindedir (`com.fatihkoc.fspeed`, `CN=F-SPEED Debug`); sahibe test diye VERİLMEZ.
+  Test APK'sı verilmeden önce kimlik, sertifika ve sürüm kodu son test APK'sıyla karşılaştırılır. Simgeye TEST yazısı eklenmez.
 
 ## Harita (`godot/`)
 - `scripts/`: `game_state.gd` (autoload: ayarlar, kayıt `user://fspeed.cfg`, girişler, sürüm), `main_menu.gd` (ana ekran = sahibin
