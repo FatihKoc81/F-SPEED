@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { path: yeni }
       - uses: actions/checkout@v4
-        with: { path: eski, ref: a8b4c30, fetch-depth: 0 }
+        with: { path: eski, ref: main }
       - name: Godot
         run: |
           (curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip
