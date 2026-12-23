@@ -409,6 +409,10 @@ You are the primary developer and implementation owner of F-SPEED. The repositor
   (tools/wheel_probe.gd measures wheel size while racing); the giant round shapes were rain spray / tyre smoke particles
   at the rear wheels (1.2-1.6 m quads growing to 4.5-6 m with a hard-edged radial texture). Now small, low-alpha, using
   FX.mist_texture() (edge fully transparent), emitted from the actual rear wheel position. tools/rain_shot.gd renders it.
+- 8.4.3 (sahip 2026-12-23, YARIŞ ORTAMI ekran görüntüsüyle: "Şu görseli değiştir oyunda. Çok çirkin."): `assets/ui/backdrops/*.svg`
+  (çizgi film araba + kum saati biçimleri) silindi. YARIŞ ORTAMI ve KARİYER HARİTASI arkasında artık sahibin ana ekran resminden
+  logosuz/düğmesiz sahne var (`backdrops/race.jpg`, `tools/make_race_bg.py` üretir). AYARLAR ve GARAJ arkasındaki aynı çizim kalktı,
+  yalnız hafif karartma kaldı (3D araç görünür). Bölüm başlıklarına koyu kontur. Cihazda denenmedi.
 - Local build while GitHub is flagged (2026-11-29): Godot 4.3 in the Claude sandbox, signing key kept outside the repo
   (owner gets it in the backup ZIP). Its signature differs from the CI cache key, so installing over the CI build needs one
   uninstall.
