@@ -1,0 +1,32 @@
+name: gecici ekran goruntusu
+on:
+  push:
+    branches: [ claude/project-thread-688lmw ]
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot
+        run: |
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -oq /tmp/g.zip -d /tmp/g && sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1-mesa-dri libglx-mesa0 mesa-utils libxcursor1 libxinerama1 libxi6 libxrandr2
+          godot --headless --editor --path godot --import --quit || true
+      - name: Shots
+        run: |
+          mkdir -p /tmp/shots
+          export SHOT_DIR=/tmp/shots
+          for v in env career settings garage; do
+            for s in "2400 1080" "1920 1080"; do set -- $s
+              SHOT_VIEW=$v SHOT_W=$1 SHOT_H=$2 timeout 240 xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-method gl_compatibility --audio-driver Dummy --resolution $1x$2 --path godot --script res://tools/menu_shot.gd 2>&1 | tail -5 || true
+            done
+          done
+          ls -la /tmp/shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: /tmp/shots
