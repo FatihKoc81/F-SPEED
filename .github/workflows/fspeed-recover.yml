@@ -1,0 +1,83 @@
+name: F-SPEED Test 8.5.3 recovery feasibility
+on:
+  push:
+    branches: ["verify/fspeed-854-recovery"]
+    paths: [".github/workflows/fspeed-recover.yml"]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the exact 8.5.3 APK and inspect Godot resource layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/fspeed-recovery/evidence
+          test -f F-SPEED-Test-8.5.3.apk
+          sha256sum F-SPEED-Test-8.5.3.apk | tee /tmp/fspeed-recovery/evidence/apk-sha256.txt
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --print-certs F-SPEED-Test-8.5.3.apk | tee /tmp/fspeed-recovery/evidence/cert.txt
+          grep -Eiq 'SHA-256 digest: 70df5f97[[:xdigit:]]+393c481d' /tmp/fspeed-recovery/evidence/cert.txt
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
+          "$AAPT" dump badging F-SPEED-Test-8.5.3.apk > /tmp/fspeed-recovery/evidence/badging.txt
+          grep "package: name='com.fatihkoc.fspeed.test' versionCode='84' versionName='8.5.3'" /tmp/fspeed-recovery/evidence/badging.txt
+          python - <<'PY'
+          import zipfile, pathlib, hashlib
+          with zipfile.ZipFile('F-SPEED-Test-8.5.3.apk') as z:
+              rows=[f'{i.filename}\t{i.file_size}\t{i.CRC:08x}' for i in z.infolist()]
+          pathlib.Path('/tmp/fspeed-recovery/evidence/apk-inventory.tsv').write_text('\n'.join(rows))
+          print('ZIP entries',len(rows))
+          print('\n'.join(r for r in rows if any(k in r.lower() for k in ('project.binary','game_state.gdc','env_picker.gdc','career_map.gdc','main_menu.gdc','backdrops/','assets\.pck'))))
+          PY
+      - name: Fetch pinned official GDRE recovery tool
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /tmp/fspeed-recovery
+          curl -fL --retry 3 --retry-all-errors 'https://github.com/GDRETools/gdsdecomp/releases/download/v2.7.4/GDRE_tools-v2.7.4-linux.zip' -o gdre.zip
+          echo '3dc4f1244dda62e41e0c952ac00a69e60e07f3b0d5a211164806bf9d41a54758  gdre.zip' | sha256sum -c -
+          unzip -q gdre.zip -d gdre
+          BIN="$(find gdre -type f \( -iname '*x86_64*' -o -iname 'gdre_tools' \) ! -iname '*.pck' | head -1)"
+          test -n "$BIN"
+          chmod +x "$BIN"
+          printf '%s\n' "$PWD/$BIN" > tool-path.txt
+          file "$BIN"
+      - name: Recover user-owned APK to ephemeral workspace without exposing source
+        shell: bash
+        run: |
+          set -euo pipefail
+          DIR=/tmp/fspeed-recovery
+          BIN="$(cat "$DIR/tool-path.txt")"
+          set +e
+          timeout 600 "$BIN" --headless --recover="$GITHUB_WORKSPACE/F-SPEED-Test-8.5.3.apk" --output="$DIR/recovered" >"$DIR/recover-private.log" 2>&1
+          rc=$?
+          set -e
+          echo "Recovery exit status: $rc"
+          python - <<'PY'
+          import pathlib, json, hashlib
+          root=pathlib.Path('/tmp/fspeed-recovery/recovered')
+          files=sorted(p for p in root.rglob('*') if p.is_file())
+          rows=[f'{p.relative_to(root)}\t{p.stat().st_size}\t{hashlib.sha256(p.read_bytes()).hexdigest()}' for p in files]
+          evidence=pathlib.Path('/tmp/fspeed-recovery/evidence')
+          (evidence/'recovered-inventory.tsv').write_text('\n'.join(rows))
+          names=['project.godot','game_state.gd','env_picker.gd','career_map.gd','main_menu.gd','cars.gd']
+          summary={n:[str(p.relative_to(root)) for p in files if p.name==n] for n in names}
+          print(json.dumps(summary,ensure_ascii=False))
+          print('Recovered files:',len(files),'GDScript source:',sum(p.suffix=='.gd' for p in files))
+          (evidence/'recovery-summary.json').write_text(json.dumps({'files':len(files),'scripts':sum(p.suffix=='.gd' for p in files),'target_files':summary},indent=2))
+          assert all(summary[n] for n in names), 'Required recovered source files missing; review feasibility'
+          PY
+          test "$rc" = 0
+      - name: Upload only nonsecret recovery inventory evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fspeed-recovery-inventory
+          path: /tmp/fspeed-recovery/evidence
+          retention-days: 1
