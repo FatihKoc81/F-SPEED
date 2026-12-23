@@ -1,0 +1,23 @@
+name: Publish Android test 8.5.3
+on:
+  push:
+    branches: [publish-apk-853]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          file=F-SPEED-Test-8.5.3.apk
+          echo "9bf6ffc9d7512e48745b47cbbba23c87c63c7ce994d7cdf68870b7c229171c78  $file" | sha256sum -c -
+          id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name=test-8.5.3 -f target_commitish=test-apk-8.5.3 -f name='F-SPEED 8.5.3 Android Test' -F draft=true -F prerelease=true -f make_latest=false --jq .id)
+          gh api -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets?name=$file" -H 'Content-Type: application/vnd.android.package-archive' --input "$file" --jq .name
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -F prerelease=true -f make_latest=false --jq .html_url
