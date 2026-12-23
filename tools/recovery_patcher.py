@@ -9,7 +9,6 @@ import hashlib, pathlib, re, struct, sys, zipfile, json
 from pathlib import Path
 
 ROOT = Path(sys.argv[1])
-APEX = None
 PATCHED = {"env_picker.gd", "career_map.gd", "main_menu.gd", "game_state.gd"}
 
 def once(s, pattern, replacement):
@@ -55,8 +54,8 @@ def patch_scripts():
     p.write_text(s)
     p=source("main_menu.gd"); s=p.read_text()
     for name,old,alpha in [("_settings_bg","environment.svg","0.30"),("_garage_bg","garage.svg","0.20")]:
-        s=once(s,r'^([ \t]*var\s+'+name+r'\s*:\s*)TextureRect\s*$',lambda m:m[1]+"ColorRect")
-        s=line(s,name,"ColorRect.new()") if False else once(s,r'^([ \t]*)'+name+r'\s*=\s*TextureRect\.new\(\s*\)\s*$',lambda m:m[1]+name+' = ColorRect.new()')
+        s=once(s,r'^([ \t]*var\s+'+name+r')(?:\s*:\s*TextureRect)?\s*$',lambda m:m[1]+': ColorRect')
+        s=once(s,r'^([ \t]*)'+name+r'\s*=\s*TextureRect\.new\(\s*\)\s*$',lambda m:m[1]+name+' = ColorRect.new()')
         s=once(s,r'^([ \t]*)'+name+r'\.texture\s*=\s*load\(\s*"res://assets/ui/backdrops/'+re.escape(old)+r'"\s*\)\s*$',lambda m:m[1]+name+'.color = Color(0.02, 0.03, 0.06, '+alpha+')')
         for prop in ("expand_mode","stretch_mode","modulate"):
             s=remove_line(s,name+"."+prop)
