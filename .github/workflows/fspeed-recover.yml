@@ -2,7 +2,7 @@ name: F-SPEED Test 8.5.3 recovery feasibility
 on:
   push:
     branches: ["verify/fspeed-854-recovery"]
-    paths: [".github/workflows/fspeed-recover.yml"]
+    paths: [".github/workflows/fspeed-recover.yml", "tools/recovery_patcher.py"]
 permissions:
   contents: read
 jobs:
@@ -88,6 +88,7 @@ jobs:
           for f in env_picker career_map main_menu game_state; do
             cp "$DIR/recovered/scripts/$f.gd" "$DIR/original-scripts/"
           done
+          grep -E "^var (_garage_bg|_settings_bg)" "$DIR/recovered/scripts/main_menu.gd"
           python tools/recovery_patcher.py "$DIR/recovered"
           curl -fsSL --retry 3 'https://raw.githubusercontent.com/FatihKoc81/F-SPEED/d96f4684118ade403e010e61fd2a7bd3e9f5b015/godot/assets/ui/backdrops/race.jpg' -o "$DIR/race.jpg"
           for f in env_picker career_map main_menu game_state; do
