@@ -11,23 +11,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { path: yeni }
-      - uses: actions/checkout@v4
-        with: { path: eski, ref: main }
       - name: Godot
         run: |
           (curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip
           unzip -oq /tmp/g.zip -d /tmp/g && sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot) &
           (sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1-mesa-dri libglx-mesa0 libxcursor1 libxinerama1 libxi6 libxrandr2) >/dev/null &
           wait
-          for d in yeni eski; do (godot --headless --editor --path $d/godot --import --quit >/dev/null 2>&1 || true) & done; wait
+          for d in yeni; do (godot --headless --editor --path $d/godot --import --quit >/dev/null 2>&1 || true) & done; wait
       - name: Shots
         run: |
           mkdir -p yeni/tmp-shots
           shot() { mkdir -p /tmp/s/$1; SHOT_DIR=/tmp/s/$1 SHOT_VIEW=$2 SHOT_W=$3 SHOT_H=$4 timeout 200 xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-method gl_compatibility --audio-driver Dummy --resolution $3x$4 --path $1/godot --script res://tools/menu_shot.gd > /tmp/s/$1/$2_$3.log 2>&1 || true; }
-          for v in env career settings garage; do shot eski $v 2400 1080 & shot yeni $v 2400 1080 & wait; done
+          for v in "env career" "settings garage"; do for x in $v; do shot yeni $x 2400 1080 & done; wait; done
           shot yeni env 1920 1080 & shot yeni career 1920 1080 & wait
           grep -h "ERROR" /tmp/s/yeni/*.log | sort | uniq -c | head || true
           sudo apt-get install -yq imagemagick >/dev/null || true
-          for d in eski yeni; do for f in /tmp/s/$d/*.png; do convert $f -quality 90 yeni/tmp-shots/${d}_$(basename $f .png).jpg; done; done
+          for d in yeni; do for f in /tmp/s/$d/*.png; do convert $f -quality 90 yeni/tmp-shots/${d}_$(basename $f .png).jpg; done; done
           cd yeni; git config user.name shots; git config user.email shots@users.noreply.github.com
           git add tmp-shots; git commit -qm "gecici goruntu" && git push -q
+  dogrula:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -oq /tmp/g.zip -d /tmp/g && sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          godot --headless --editor --path godot --import --quit >/dev/null 2>&1 || true
+          godot --headless --editor --path godot --quit 2>&1 | grep -i "SCRIPT ERROR\|Parse Error" && exit 1
+          timeout 1200 godot --headless --fixed-fps 120 --path godot --script res://scripts/validate_scenes.gd 2>&1 | tee validate.log | tail -40
+          grep -q "VALIDATION OK" validate.log

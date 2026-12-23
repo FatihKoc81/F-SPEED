@@ -78,6 +78,13 @@ func setup(m: Node) -> void:
 	backdrop.set_meta("fixed_backdrop", true)
 	add_child(backdrop)
 	move_child(backdrop, 0)
+	# Başlık çizgisi: arka plan resmi artık opak, _draw'daki çizgi altında kalıyor
+	var rule := ColorRect.new()
+	rule.color = Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.5)
+	rule.position = Vector2(60, 140)
+	rule.size = Vector2(1800, 2)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(rule)
 	_title = menu._label("YARIŞ ORTAMI", 52, Color.WHITE, 900, true)
 	_title.position = Vector2(400, 40)
 	add_child(_title)
@@ -122,6 +129,7 @@ func setup(m: Node) -> void:
 		_weathers.append(b)
 	_sum = menu._label("", 28, Color(0.82, 0.86, 0.94), 800, true)
 	_sum.position = Vector2(60, 800)
+	_outline(_sum)
 	add_child(_sum)
 	var back: Button = menu._g_btn("‹  GERİ", 32, Vector2(300, 86), Color(0.8, 0.84, 0.92))
 	back.position = Vector2(60, 930)
@@ -135,7 +143,13 @@ func setup(m: Node) -> void:
 func _section(t: String, p: Vector2) -> void:
 	var l: Label = menu._label(t, 26, ACCENT, 900, true)
 	l.position = p
+	_outline(l)
 	add_child(l)
+
+## Yazı resmin üstünde dururken okunur kalsın
+func _outline(l: Label) -> void:
+	l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.02, 0.9))
+	l.add_theme_constant_override("outline_size", 10)
 
 func _tile(p: Vector2, sz: Vector2, bg: Color) -> Button:
 	var b := Button.new()
@@ -185,8 +199,3 @@ func _paint(arr: Array, sel: int) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.012, 0.016, 0.03, 1.0))
-	draw_set_transform(Vector2(_dx, 0.0), 0.0, Vector2.ONE)
-	for gx in range(-int(_dx) / 60 * 60, int(size.x - _dx), 60):
-		draw_line(Vector2(gx, 0), Vector2(gx, 1080), Color(0.3, 0.5, 0.8, 0.04), 1.0)
-	draw_rect(Rect2(60, 140, 1800, 2), Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.5))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
