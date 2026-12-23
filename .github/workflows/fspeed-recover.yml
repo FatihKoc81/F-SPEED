@@ -91,11 +91,13 @@ jobs:
           grep -nE "garage_bg|ui/backdrops/garage[.]svg|ui/backdrops/environment[.]svg|settings_bg" "$DIR/recovered/scripts/main_menu.gd" | head -40
           grep -R -nE --include="*.gd" --include="*.tscn" --include="*.tres" "ui/backdrops/garage[.]svg|ui/backdrops/" "$DIR/recovered" | head -60 || true
           grep -nE "^func .*garage|garage[ _].*(bg|backdrop|background)|bg.*garage" "$DIR/recovered/scripts/main_menu.gd" | head -40 || true
+          grep -nE "VERSION_CODE|VERSION_NAME|8[.]5[.]3|version_code|version_name" "$DIR/recovered/scripts/game_state.gd" | head -40 || true
           python tools/recovery_patcher.py "$DIR/recovered"
           curl -fsSL --retry 3 'https://raw.githubusercontent.com/FatihKoc81/F-SPEED/d96f4684118ade403e010e61fd2a7bd3e9f5b015/godot/assets/ui/backdrops/race.jpg' -o "$DIR/race.jpg"
           for f in env_picker career_map main_menu game_state; do
             if ! "$BIN" --headless --compile="$DIR/recovered/scripts/$f.gd" --bytecode=4.3.0 --output="$DIR/compiled" > "$DIR/compile-$f.log" 2>&1; then
               echo "Compile failed: $f"
+              grep -Ei "error|invalid|unknown|bytecode|usage" "$DIR/compile-$f.log" | head -15 || true
               exit 1
             fi
             test -s "$DIR/compiled/$f.gdc"
