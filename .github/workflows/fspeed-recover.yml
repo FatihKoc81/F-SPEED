@@ -20,20 +20,23 @@ jobs:
           mkdir -p /tmp/fspeed-recovery/evidence
           test -f F-SPEED-Test-8.5.3.apk
           sha256sum F-SPEED-Test-8.5.3.apk | tee /tmp/fspeed-recovery/evidence/apk-sha256.txt
+          echo '9bf6ffc9d7512e48745b47cbbba23c87c63c7ce994d7cdf68870b7c229171c78  F-SPEED-Test-8.5.3.apk' | sha256sum -c -
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
           test -x "$APKSIGNER"
           "$APKSIGNER" verify --print-certs F-SPEED-Test-8.5.3.apk | tee /tmp/fspeed-recovery/evidence/cert.txt
           grep -Eiq 'SHA-256 digest: 70df5f97[[:xdigit:]]+393c481d' /tmp/fspeed-recovery/evidence/cert.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
-          "$AAPT" dump badging F-SPEED-Test-8.5.3.apk > /tmp/fspeed-recovery/evidence/badging.txt
-          grep "package: name='com.fatihkoc.fspeed.test' versionCode='84' versionName='8.5.3'" /tmp/fspeed-recovery/evidence/badging.txt
+          "$AAPT" dump xmltree F-SPEED-Test-8.5.3.apk AndroidManifest.xml > /tmp/fspeed-recovery/evidence/manifest-tree.txt
+          grep -m1 -F 'package="com.fatihkoc.fspeed.test"' /tmp/fspeed-recovery/evidence/manifest-tree.txt
+          grep -m1 -F 'android:versionCode' /tmp/fspeed-recovery/evidence/manifest-tree.txt | grep -Ei '0x54([^0-9a-f]|$)'
+          grep -m1 -F 'android:versionName' /tmp/fspeed-recovery/evidence/manifest-tree.txt | grep -F '8.5.3'
           python - <<'PY'
           import zipfile, pathlib, hashlib
           with zipfile.ZipFile('F-SPEED-Test-8.5.3.apk') as z:
               rows=[f'{i.filename}\t{i.file_size}\t{i.CRC:08x}' for i in z.infolist()]
           pathlib.Path('/tmp/fspeed-recovery/evidence/apk-inventory.tsv').write_text('\n'.join(rows))
           print('ZIP entries',len(rows))
-          print('\n'.join(r for r in rows if any(k in r.lower() for k in ('project.binary','game_state.gdc','env_picker.gdc','career_map.gdc','main_menu.gdc','backdrops/','assets\.pck'))))
+          print('\n'.join(r for r in rows if any(k in r.lower() for k in ('project.binary','game_state.gdc','env_picker.gdc','career_map.gdc','main_menu.gdc','backdrops/','assets.pck'))))
           PY
       - name: Fetch pinned official GDRE recovery tool
         shell: bash
