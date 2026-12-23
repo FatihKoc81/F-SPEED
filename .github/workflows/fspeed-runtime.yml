@@ -1,0 +1,121 @@
+name: F-SPEED exact compiled-resource runtime verification
+on:
+  push:
+    branches: ["verify/fspeed-854-recovery"]
+    paths: [".github/workflows/fspeed-runtime.yml"]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b599cf160d3406c192128fa2d3e7f935f622b608
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: FatihKoc81/F-SPEED
+          run-id: 51415742127
+          name: fspeed-854-unsigned
+          path: candidate
+      - name: Validate the compiled game pack directly with official Godot 4.3
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '9bf6ffc9d7512e48745b47cbbba23c87c63c7ce994d7cdf68870b7c229171c78  F-SPEED-Test-8.5.3.apk' | sha256sum -c -
+          echo '26b5bdbfea1d7381d395c2ea7df3d0f8620d98be8ccc04b2031a30a837d35a82  candidate/F-SPEED-Test-8.5.4-unsigned.apk' | sha256sum -c -
+          D="$RUNNER_TEMP/fspeed-runtime"
+          mkdir -p "$D"
+          cd "$D"
+          base='https://github.com/godotengine/godot/releases/download/4.3-stable'
+          curl -fsSL --retry 3 "$base/Godot_v4.3-stable_linux.x86_64.zip" -o Godot_v4.3-stable_linux.x86_64.zip
+          curl -fsSL --retry 3 "$base/SHA512-SUMS.txt" -o SHA512-SUMS.txt
+          grep 'Godot_v4.3-stable_linux.x86_64.zip$' SHA512-SUMS.txt | sha512sum -c -
+          unzip -q Godot_v4.3-stable_linux.x86_64.zip
+          BIN="$D/Godot_v4.3-stable_linux.x86_64"
+          chmod +x "$BIN"
+          "$BIN" --version
+          cat > probe.gd <<'GDSCRIPT'
+          extends SceneTree
+          
+          func fail(message: String) -> void:
+              printerr("FSPEED_GATE_FAIL: " + message)
+              quit(1)
+          
+          func _initialize() -> void:
+              call_deferred("probe")
+          
+          func probe() -> void:
+              var is_new := OS.get_cmdline_user_args().has("new")
+              for name in ["env_picker", "career_map", "main_menu", "game_state", "cars"]:
+                  var script = load("res://scripts/" + name + ".gd")
+                  if script == null or not script.can_instantiate():
+                      fail("compiled script cannot instantiate: " + name)
+                      return
+              var gs = load("res://scripts/game_state.gd").get_script_constant_map()
+              if gs.get("VERSION_CODE", -1) != (85 if is_new else 84) or gs.get("VERSION_NAME", "") != ("8.5.4" if is_new else "8.5.3"):
+                  fail("script version constants incorrect")
+                  return
+              var packed = load("res://scenes/MainMenu.tscn")
+              if packed == null:
+                  fail("main scene missing")
+                  return
+              var main = packed.instantiate()
+              root.add_child(main)
+              await process_frame
+              await process_frame
+              if is_new:
+                  var settings = main.get("_settings_bg")
+                  if not settings is ColorRect:
+                      fail("settings drawing has not become ColorRect")
+                      return
+                  var photo := Image.new()
+                  if photo.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://assets/ui/backdrops/race.jpg")) != OK or photo.is_empty():
+                      fail("exact raw photo cannot be loaded from compiled pack")
+                      return
+                  for script_name in ["env_picker", "career_map"]:
+                      var ui = load("res://scripts/" + script_name + ".gd").new()
+                      main.add_child(ui)
+                      ui.setup(main)
+                      var found := false
+                      for child in ui.get_children():
+                          if child is TextureRect and child.has_meta("fixed_backdrop"):
+                              var tex = child.texture
+                              found = tex is ImageTexture and tex.get_width() == photo.get_width() and tex.get_height() == photo.get_height()
+                      if not found:
+                          fail("photo missing in " + script_name)
+                          return
+                      ui.queue_free()
+              print("FSPEED_GATE_PASS " + ("8.5.4 exact backdrop and main" if is_new else "8.5.3 baseline compiled main"))
+              quit(0)
+          GDSCRIPT
+          python - <<'PY'
+          import zipfile, pathlib, os
+          root=pathlib.Path(os.environ["GITHUB_WORKSPACE"])
+          probe=pathlib.Path("probe.gd").read_bytes()
+          for apk, out in [(root/"F-SPEED-Test-8.5.3.apk","baseline.zip"),(root/"candidate/F-SPEED-Test-8.5.4-unsigned.apk","candidate.zip")]:
+              with zipfile.ZipFile(apk) as a,zipfile.ZipFile(out,'w') as z:
+                  for name in a.namelist():
+                      if name.startswith("assets/") and not name.endswith("/"):
+                          z.writestr(name[7:],a.read(name),compress_type=zipfile.ZIP_STORED)
+                  z.writestr("probe.gd",probe)
+                  assert "project.binary" in z.namelist()
+              print(out,'created')
+          PY
+          for variant in baseline candidate; do
+            mkdir -p "$D/home-$variant"
+            args=()
+            if [ "$variant" = candidate ]; then args=(-- new); fi
+            set +e
+            HOME="$D/home-$variant" timeout 90 "$BIN" --headless --rendering-method gl_compatibility --main-pack "$D/$variant.zip" --script res://probe.gd "${args[@]}" > "$variant.log" 2>&1
+            rc=$?
+            set -e
+            echo "Runtime $variant exit $rc"
+            grep -E "FSPEED_GATE|SCRIPT ERROR|Parse Error|Failed loading resource|Error loading resource|Cannot load|Unable to load" "$variant.log" | head -40 || true
+            test "$rc" = 0
+            grep -F "FSPEED_GATE_PASS" "$variant.log"
+          done
