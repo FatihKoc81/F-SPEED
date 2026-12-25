@@ -1,0 +1,34 @@
+name: Verify permanent F-SPEED Test release
+on:
+  push:
+    tags: [ "rivals-test-v*" ]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Immutable Test release tag"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "build-tools;36.1.0"
+      - name: Fetch and verify only the Test release
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^rivals-test-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          root="https://github.com/FatihKoc81/F-SPEED/releases/download/$RELEASE_TAG"
+          mkdir -p verification
+          for attempt in {1..15}; do
+            if curl --fail --silent --show-error --location "$root/F-SPEED-Test.apk" -o verification/app.apk && curl --fail --silent --show-error --location "$root/update.json" -o verification/update.json; then break; fi
+            sleep 10
+          done
+          test -s verification/app.apk && test -s verification/update.json
+          bash test-rivals/verify-release.sh verification/app.apk verification/update.json
