@@ -1,0 +1,73 @@
+name: Update verified permanent F-SPEED Test feed to 9.2.0 only
+on:
+  push:
+    branches: [publish/rivals-test-latest-92]
+    paths: ['.github/workflows/update-rivals-test-latest-92.yml']
+permissions:
+  contents: write
+concurrency:
+  group: permanent-rivals-test-stable-feed
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;36.1.0'
+      - name: Verify immutable new APK and metadata and previous stable identity before any mutation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          root=https://github.com/FatihKoc81/F-SPEED/releases/download
+          mkdir -p new prior stable
+          for f in F-SPEED-Test.apk update.json; do
+            curl -fsSL --retry 3 "$root/rivals-test-v9.2.0/$f" -o "new/$f"
+            curl -fsSL --retry 3 "$root/rivals-test-v9.1.0/$f" -o "prior/$f"
+            curl -fsSL --retry 3 "$root/rivals-test-latest/$f" -o "stable/$f"
+          done
+          echo '4bda22de6de3ceab214d34142f3ce1de4d0d57378bd4bb91fe739d3037a4540a  new/F-SPEED-Test.apk' | sha256sum -c -
+          echo '162b7b15140e29b6c45944d11c01794528eb56f16c020527aa1f613e183fcea4  new/update.json' | sha256sum -c -
+          echo '02d1a8e2cc34bbaf8fa45af4a6bf6785a5a12d3b53d438360f009a82007036d7  prior/F-SPEED-Test.apk' | sha256sum -c -
+          echo 'd82fb6611c47d15c298c09b84f744c703fbcbe1e0199fcf3620fc7a11137e7ea  prior/update.json' | sha256sum -c -
+          cmp prior/F-SPEED-Test.apk stable/F-SPEED-Test.apk
+          cmp prior/update.json stable/update.json
+          bash test-rivals/verify-release.sh new/F-SPEED-Test.apk new/update.json prior/update.json
+          bash test-rivals/verify-release.sh prior/F-SPEED-Test.apk prior/update.json
+          jq -e '.versionCode==92 and .versionName=="9.2.0" and .bytes==193163892' new/update.json
+          jq -e '.versionCode==91 and .versionName=="9.1.0" and .bytes==193159796' prior/update.json
+          gh release view rivals-test-latest --repo FatihKoc81/F-SPEED --json tagName,isPrerelease,assets | jq -e '.tagName=="rivals-test-latest" and .isPrerelease==true and ([.assets[].name]|sort)==["F-SPEED-Test.apk","update.json"]'
+      - name: Replace only existing stable Test feed assets (APK first, metadata last)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=FatihKoc81/F-SPEED
+          tag=rivals-test-latest
+          rollback() {
+            result=$?
+            if [ "$result" -ne 0 ]; then
+              trap - EXIT
+              echo "Stable update failed; restore previously verified Test feed"
+              gh release upload "$tag" prior/F-SPEED-Test.apk --repo "$repo" --clobber
+              gh release upload "$tag" prior/update.json --repo "$repo" --clobber
+              exit "$result"
+            fi
+          }
+          trap rollback EXIT
+          gh release upload "$tag" new/F-SPEED-Test.apk --repo "$repo" --clobber
+          gh release upload "$tag" new/update.json --repo "$repo" --clobber
+          mkdir -p observed
+          for f in F-SPEED-Test.apk update.json; do
+            gh release download "$tag" --repo "$repo" --pattern "$f" --output "observed/$f"
+            cmp "new/$f" "observed/$f"
+          done
+          bash test-rivals/verify-release.sh observed/F-SPEED-Test.apk observed/update.json
+          trap - EXIT
+          echo "Verified exact stable Test 9.2.0 feed; Play and immutable tags unchanged."
+          gh release edit "$tag" --repo "$repo" --title 'F-SPEED Test — current signed APK' --notes 'Dedicated permanent Test channel, version 9.2.0 (92). Exact APK and update.json from verified immutable rivals-test-v9.2.0. Prior Test immutable releases and Play channels unchanged.' --prerelease
