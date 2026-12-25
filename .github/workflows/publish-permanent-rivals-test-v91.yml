@@ -1,0 +1,35 @@
+name: Publish verified F-SPEED Test 9.1.0 stable feed
+on:
+  push:
+    branches: [ publish/rivals-test-latest-91 ]
+    paths: [ '.github/workflows/publish-permanent-rivals-test-v91.yml' ]
+permissions:
+  contents: write
+concurrency:
+  group: permanent-rivals-test-feed-91
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Verify immutable public APK and metadata byte-for-byte
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          root='https://github.com/FatihKoc81/F-SPEED/releases/download/rivals-test-v9.1.0'
+          curl --fail --silent --show-error --location --retry 3 "$root/F-SPEED-Test.apk" -o output/F-SPEED-Test.apk
+          curl --fail --silent --show-error --location --retry 3 "$root/update.json" -o output/update.json
+          echo '02d1a8e2cc34bbaf8fa45af4a6bf6785a5a12d3b53d438360f009a82007036d7  output/F-SPEED-Test.apk' | sha256sum -c -
+          echo 'd82fb6611c47d15c298c09b84f744c703fbcbe1e0199fcf3620fc7a11137e7ea  output/update.json' | sha256sum -c -
+          test "$(stat -c %s output/F-SPEED-Test.apk)" = 193159796
+          jq -e '.packageName=="com.fatihkoc.fspeed.rivals.test" and .versionCode==91 and .versionName=="9.1.0" and .asset=="F-SPEED-Test.apk" and .bytes==193159796 and .sha256=="02d1a8e2cc34bbaf8fa45af4a6bf6785a5a12d3b53d438360f009a82007036d7"' output/update.json
+          # Only create this dedicated Test prerelease; never modify an existing release.
+          if gh release view rivals-test-latest --repo FatihKoc81/F-SPEED >/dev/null 2>&1; then
+            echo 'Stable Test release already exists; stop without modifying it.' >&2
+            exit 1
+          fi
+          gh release create rivals-test-latest output/F-SPEED-Test.apk output/update.json --repo FatihKoc81/F-SPEED --target b60fd2300cee5314ff83f89662011a16cc88f9af --title 'F-SPEED Test — current signed APK' --notes 'Dedicated permanent Test channel, version 9.1.0 (91). Exact bytes copied from verified immutable rivals-test-v9.1.0. Previous and Play channels unchanged.' --prerelease --latest=false
+          gh release view rivals-test-latest --repo FatihKoc81/F-SPEED --json tagName,isPrerelease,assets
