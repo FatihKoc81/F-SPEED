@@ -1,0 +1,2 @@
+# Test güncelleme kanalı
+Sabit etiket fspeed-test-latest, dosya F-SPEED-Test.apk; bu etiket ancak gerçek com.fatihkoc.fspeed.test APK'sı, 8.5.4 kod85'ten büyük sürüm, SHA256 verisi ve orijinal aa874a54…8a097a sertifikası doğrulandıktan sonra yayınlanır. 8.5.4'taki geçici test imzasının mevcut kişisel anahtarı eksikse yeni anahtar üretme; kaynak/kayıtlar korunmalı. Google Play ve normal APK ayrı kalır.
