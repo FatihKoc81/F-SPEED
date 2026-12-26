@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 90
-const VERSION_NAME := "8.6.4-Test"
+const VERSION_CODE := 100
+const VERSION_NAME := "8.7.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -101,6 +101,8 @@ const PAD_DEADS := [0.08, 0.15, 0.25]
 var ai_level: int = 1
 ## Sürüş yardımı: 0 kapalı, 1 orta, 2 yüksek (varsayılan yüksek; sahip: "yolda tutamıyorum")
 var assist: int = 2
+## 8.7: virajda arkadan kayış 0 AZ, 1 ORTA (örnek videolar), 2 ÇOK
+var kayma: int = 1
 const STEER_SENS := [0.55, 0.7, 0.85]
 var _tilt_zero := 0.0
 ## Jiroskop yönü ters mi (telefona göre değişebilir; menüden seçilir)
@@ -722,6 +724,13 @@ func apply_deadzone() -> void:
 func assist_name() -> String:
 	return ["KAPALI", "ORTA", "YÜKSEK"][clampi(assist, 0, 2)]
 
+func kayma_name() -> String:
+	return ["AZ", "ORTA", "ÇOK"][clampi(kayma, 0, 2)]
+
+func cycle_kayma() -> void:
+	kayma = (kayma + 1) % 3
+	save_data()
+
 func cycle_assist() -> void:
 	assist = (assist + 2) % 3
 	save_data()
@@ -916,6 +925,7 @@ func load_data() -> void:
 		# 2.1.0: kol zorunluluğu kalktı; eski kayıtlar ekran direksiyonuna döner
 		control = CONTROL_WHEEL
 	assist = int(cfg.get_value("settings", "assist", 2))
+	kayma = clampi(int(cfg.get_value("settings", "kayma", 1)), 0, 2)
 	tilt_invert = bool(cfg.get_value("settings", "tilt_invert", false))
 	weather = int(cfg.get_value("settings", "weather", WEATHER_CLEAR))
 	tod = int(cfg.get_value("settings", "tod", TOD_NIGHT))
@@ -974,6 +984,7 @@ func save_data() -> void:
 	cfg.set_value("settings", "touch_back", true)
 	cfg.set_value("settings", "cam_chase", true)
 	cfg.set_value("settings", "assist", assist)
+	cfg.set_value("settings", "kayma", kayma)
 	cfg.set_value("settings", "tilt_invert", tilt_invert)
 	cfg.set_value("settings", "weather", weather)
 	cfg.set_value("settings", "tod", tod)

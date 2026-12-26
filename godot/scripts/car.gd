@@ -90,15 +90,25 @@ var drifting := false
 var drift_amount := 0.0
 # 6.1.0: sürdürülen drift (DRİFT ile başlar, gaz + direksiyonla açı korunur) ve gövde ağırlık aktarımı (yalpa/baş vurma)
 var drift_hold := false
-## 7.6: virajda hafif kaymada arka lastiklerin en düşük tutuşu (oyuncu, el freni/drift dışı)
-const CORNER_SLIDE_GRIP := 1.7
-const CORNER_SLIDE_ANGLE := 0.075  # ~4.3° kontrollü NFS tarzı kayma
-const NFS_SLIDE_GRIP := 2.6
-const NFS_SLIDE_ANGLE := 0.085  # ~5° en büyük hafif kayma
-var _corner_beta := -1.0
-var _drift_dir := 0.0
-var _drift_exit := 0.0
-var _beta_prev := 0.0
+## 8.7: arkadan kayış örnek videolardan ölçüldü. Pist videosunda gazlı virajda arka 3-6° açılır; otoyol videosunda 345 km/s'te
+## virajda frene dokununca ~1,5 sn'de ~24°'ye açılır, direksiyon içerideyken tutulur, bırakınca toplanır, hiç dönüp gitmez.
+## Açı doğrudan hedeflenir: ön tekerler gereken kontrayı kendisi verir, araba gidiş çizgisini korur. Sıra: AZ, ORTA, ÇOK.
+const KAY_TABAN := [0.055, 0.11, 0.15]
+const KAY_FREN := [0.24, 0.42, 0.52]
+const KAY_EL := [0.46, 0.56, 0.62]  # DRİFT tuşu
+var kay_mod := 0        # 0 yok, 1 virajda frenle, 2 DRİFT tuşuyla
+var kay_yon := 1.0      # +1 sağ viraj, -1 sol viraj
+var kay_hedef := 0.0    # istenen kayma açısı (rad)
+var kay_w := 0.0        # kayma denetiminin ağırlığı 0..1
+var kay_aci := 0.0      # ölçülen kayma açısı, viraj yönünde (rad)
+var _kay_bit := 0.0
+var _kay_om := 0.0      # istenen çizgi dönüşü (rad/s)
+var _kay_r := 0.0       # istenen gövde dönüşü (rad/s)
+var _hiz_yonu := Vector3.ZERO
+var _hiz_om := 0.0      # gidiş yönünün ölçülen dönüşü (rad/s, + = sağa)
+## Geliştirici denemesi: otomatik sürücü oyuncu fiziğiyle sürer / hazır girdiler uygulanır
+var sanal_oyuncu := false
+var sinav := false
 var _vis: Node3D
 var _prev_vel := Vector3.ZERO
 var _acc_s := Vector3.ZERO
@@ -572,7 +582,7 @@ func _physics_process(delta: float) -> void:
 		_dent_cool = 0.3
 	if role == "police":
 		_update_siren(delta)
-	if is_ai or autopilot:
+	if (is_ai or autopilot) and not sinav:
 		_ai_drive(delta)
 	if frozen:
 		engine_force = 0.0
@@ -582,34 +592,31 @@ func _physics_process(delta: float) -> void:
 		return
 	# Direksiyon: hızla azalan açı, yumuşak geçiş
 	var max_steer := lerpf(0.50, 0.075, clampf(speed / 55.0, 0.0, 1.0)) * steer_mult
-	_update_drift_state(delta)
+	_kayma_durumu(delta)
 	# 5.0.1: oyuncuda direksiyon açısı lastiğin taşıyabileceği yanal ivmeyle sınırlı (~2,4 g, arcade); tam kırınca araç
 	# tutuşunun ötesine dönüp spin atmaz, hafif kayarak döner
-	if not (is_ai or autopilot):
+	var oyuncu := _oyuncu()
+	if oyuncu:
 		max_steer = minf(max_steer, atan(26.0 * grip_mult * 2.7 / maxf(speed * speed, 1.0)) + 0.035)
+	var cizgi_steer := max_steer
 	if in_handbrake:
 		# 6.1.0: yüksek hızda el freninde tam açı aracı anında döndürüyordu; açı hızla azalır
-		max_steer = maxf(max_steer, lerpf(0.42, 0.13, clampf((speed - 12.0) / 26.0, 0.0, 1.0)) if not (is_ai or autopilot) else 0.42)
-	elif drift_hold:
-		max_steer = maxf(max_steer, 0.3)  # driftte kontra için geniş açı
+		max_steer = maxf(max_steer, lerpf(0.42, 0.13, clampf((speed - 12.0) / 26.0, 0.0, 1.0)) if oyuncu else 0.42)
 	# Oyuncu: hafif eğri (küçük çevirmede az) ve hassasiyet ayarı; sürüş yardımı (sahip 2026-11-29: "yolda tutamıyorum")
 	var s_in := signf(in_steer) * pow(absf(in_steer), 1.6) * GameState.steer_scale()
-	if is_ai or autopilot:
+	if not oyuncu:
 		s_in = in_steer
-	else:
+	elif not sinav and not sanal_oyuncu:
 		s_in = _driving_assist(s_in)
 	var target := -s_in * max_steer
-	if drift_hold and not in_handbrake:
-		# Driftte ön tekerler kendiliğinden kaymaya karşı döner (kontra); oyuncunun direksiyonu açıyı ayarlar
-		var beta_s := absf(atan2(lateral_speed, maxf(absf(forward_speed), 1.0)))
-		var into_s := clampf(in_steer * _drift_dir, -1.0, 1.0)
-		target = clampf(_drift_dir * (0.85 * beta_s - 0.14 * into_s - 0.03), -0.55, 0.55)
+	if kay_w > 0.0:
+		target = lerpf(target, _kayma_direksiyon(s_in, cizgi_steer), kay_w)
 	# 3.9.2 (sahip: "çok hızlı yön değiştiriyor"): oyuncuda direksiyon daha yavaş döner
-	var rate_in := 3.0 if (is_ai or autopilot) else 1.7
-	var rate_out := 5.0 if (is_ai or autopilot) else 3.2
-	if drift_hold and not in_handbrake:
-		rate_in = 6.0
-		rate_out = 6.0
+	var rate_in := 1.7 if oyuncu else 3.0
+	var rate_out := 3.2 if oyuncu else 5.0
+	if kay_w > 0.2:
+		rate_in = 7.0
+		rate_out = 7.0
 	steer_angle = move_toward(steer_angle, target, delta * (rate_in if absf(target) > absf(steer_angle) else rate_out))
 	steering = steer_angle
 	var sw = visual.get("steering_wheel")
@@ -681,49 +688,25 @@ func _physics_process(delta: float) -> void:
 	if in_handbrake and not reversing:
 		# yavaşken el freni aracı tam durdurur (sonra basılı tutunca geri gider)
 		br = maxf(br, (3.0 if drift_hold else 8.0) if forward_speed > 8.0 else 22.0)
+	if kay_w > 0.0 and speed > 3.0:
+		# Kayan arka teker gücü yere veremiyor; itiş gidiş yönünde sürer, fren tekeri kilitlemez
+		if ef > 0.0 and _grounded():
+			apply_central_force(vel / speed * ef * n_trac * 0.92 * kay_w)
+			ef *= 1.0 - kay_w
+		br *= 1.0 - 0.8 * kay_w
 	engine_force = ef
 	brake = br
-	# Drift: el freninde arka tutuş düşer.
-	# 4.1 (sahip 2026-12-13: "arkadan itişli, virajda gaz kesmezsek kaysın"): oyuncu virajda tam gazdayken arka lastikler
-	# tutuşu kaybeder (güç kayması); gaz kesilince tutuş geri gelir.
-	var player_drive := not (is_ai or autopilot)
-	var power_slide := 0.0
-	# 8.0 (sahip 2026-12-18: "virajlarda az bir şey direksiyonu çevirince araba hemen spin atıyor"): oyuncuda gazlı
-	# güç kayması ve virajda kendiliğinden kayma kapalı. Araba çizgisinde kalır, kayma yalnız el freniyle (L2) gelir.
-	if false and player_drive and not in_handbrake and forward_speed > 0.0:
-		power_slide = clampf(in_throttle, 0.0, 1.0) * smoothstep(0.3, 0.85, absf(in_steer)) * smoothstep(13.0, 28.0, speed)
-		power_slide *= [1.15, 1.0, 0.8][clampi(GameState.assist, 0, 2)]
-		power_slide = clampf(power_slide, 0.0, 1.0)
-		# kayma açısı ~25°'yi geçerse tutuş geri gelir: araba kayar ama dönüp gitmez
-		var slip_now := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
-		power_slide *= 1.0 - clampf((slip_now - 0.26) / 0.14, 0.0, 1.0)
-	var ctl_drift := drift_hold and not in_handbrake
-	if ctl_drift:
-		power_slide = 0.0
-	# 7.6 (sahip 2026-12-16: "virajlarda biraz kaysın, çok aşırı kaymasın"): hızlı virajda gaz olsun olmasın arka tutuş
-	# azalır, araba birkaç derece kayar; kayma açısı ~7°'yi geçince tutuş hızla geri gelir (~12°'de tam), dönüp gitmez.
-	# Drift (el freni) ve nitro değişmedi.
-	var corner_slide := 0.0
-	var corner_slip := 99.0
-	# 8.0.1 (sahip 2026-12-18 22:47: "arkadan biraz kaysın ama spin atmasın, Need for Speed gibi"): hızlı virajda
-	# direksiyon yarıdan fazla kırılınca arka en çok ~5° kayar; açı hedefi geçince tutuş ve dönme sönümü hemen geri gelir.
-	if player_drive and not in_handbrake and not ctl_drift and forward_speed > 0.0:
-		corner_slide = smoothstep(0.4, 0.95, absf(in_steer)) * smoothstep(25.0, 45.0, speed)
-	if corner_slide > 0.05:
-		var sa_c := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
-		_corner_beta = maxf(0.03, NFS_SLIDE_ANGLE * corner_slide)
-		corner_slip = lerpf(lerpf(3.9, NFS_SLIDE_GRIP, corner_slide), 3.9, clampf((sa_c - 0.04) / 0.06, 0.0, 1.0))
-	else:
-		# 8.0: el freni/drift yokken oyuncu aracı ~3°'den büyük kaymada kendini toplar (aşağıdaki 7.6 bloğu)
-		_corner_beta = 0.03 if (player_drive and not in_handbrake and not ctl_drift) else -1.0
-	var rear_slip := 1.55 if in_handbrake else (_drift_rear_slip() * grip_mult if ctl_drift else minf(lerpf(3.9, 2.5, power_slide), corner_slip) * grip_mult)
-	var slip_rate := 18.0 if corner_slip < 99.0 else 8.0
+	# Arka tutuş: DRİFT tuşunda (yavaşken) düşer; kayma denetimi sürerken lastik kayar, çizgiyi ve açıyı _kayma_kuvvet tutar
+	var player_drive := oyuncu
+	var rear_slip := (1.55 if in_handbrake and kay_mod == 0 else lerpf(3.9, 0.9, kay_w)) * grip_mult
 	for w in wheels:
 		if w.use_as_traction:
-			w.wheel_friction_slip = lerpf(w.wheel_friction_slip, rear_slip, clampf(delta * slip_rate, 0.0, 1.0))
+			w.wheel_friction_slip = lerpf(w.wheel_friction_slip, rear_slip, clampf(delta * 14.0, 0.0, 1.0))
+		elif oyuncu:
+			w.wheel_friction_slip = lerpf(4.2, 1.6, kay_w) * grip_mult
 	_yuzey(delta)
 	drift_amount = clampf((absf(lateral_speed) - 3.0) / 8.0, 0.0, 1.0) if speed > 9.0 else 0.0
-	drifting = drift_amount > 0.15
+	drifting = drift_amount > 0.15 and (not oyuncu or absf(kay_aci) > 0.13)
 	_takla_koruma(delta)
 	# Arcade yardımları
 	var on_ground := _grounded()
@@ -732,12 +715,7 @@ func _physics_process(delta: float) -> void:
 		var roll_rate := angular_velocity.dot(b.z)
 		apply_torque(-b.z * roll_rate * mass * 1.4)
 		var assist := (2.6 if not player_drive else 2.6 + 0.8 * GameState.assist) if not in_handbrake else 0.55
-		if ctl_drift:
-			assist = 0.15
-		# kayma açısı ~25°'yi geçerse yardım geri gelir: araba kayar ama dönüp gitmez
-		var slip_ang := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
-		var over := clampf((slip_ang - 0.28) / 0.17, 0.0, 1.0) if power_slide > 0.0 else 0.0
-		assist *= 1.0 - 0.6 * power_slide * (1.0 - over)
+		assist *= 1.0 - kay_w
 		apply_central_force(-b.x * lateral_speed * mass * assist * clampf(speed / 12.0, 0.2, 1.0) * 0.5)
 		apply_central_force(-b.y * speed * speed * 2.2)
 		# 8.0 (sahip: "frene basıyorsun, araba çok yavaş yavaşlıyor"): ABS'li güçlü fren. Lastik kilitlemeden
@@ -747,23 +725,19 @@ func _physics_process(delta: float) -> void:
 			if hv.length() > 0.5:
 				apply_central_force(-hv.normalized() * mass * 9.81 * BRAKE_ASSIST_G * _brake_assist * clampf(forward_speed / 6.0, 0.3, 1.0))
 		# Virajda dönüşü destekleyen hafif yaw momenti
-		var yaw := -s_in * clampf(speed / 25.0, 0.0, 1.0) * mass * ((0.45 if drift_hold else 1.6) if in_handbrake else (0.9 if is_ai or autopilot else 0.3))
+		var yaw := -s_in * clampf(speed / 25.0, 0.0, 1.0) * mass * (1.6 if in_handbrake else (0.3 if oyuncu else 0.9)) * (1.0 - kay_w)
 		apply_torque(b.y * yaw * signf(forward_speed + 0.01))
-		# güç kayması: arka dışarı atar
-		if power_slide > 0.0:
-			apply_torque(b.y * -signf(in_steer) * power_slide * mass * 0.55 * clampf(speed / 30.0, 0.0, 1.0) * (1.0 - over))
-			# dönüp gitmesin: açı büyüdükçe dönme sönümü
-			apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 2.2 * over)
+		if kay_w > 0.0:
+			_kayma_kuvvet(b, vel)
 		# gazlı virajda dönme hızı ~2 rad/s ile sınırlı (kontra yapmadan da toparlanır)
-		if drift_hold:
-			_drift_control(delta, b, vel)
-		if player_drive and not in_handbrake and not ctl_drift and in_throttle > 0.3:
+		if player_drive and not in_handbrake and kay_w < 0.2 and in_throttle > 0.3:
 			var yr := absf(angular_velocity.dot(b.y))
 			if yr > 1.7:
 				apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 3.0 * clampf((yr - 1.7) / 0.8, 0.0, 1.0))
 		# 5.0.1 (sahip: "virajda spin atıyor, arkadan biraz kaysın ama aşırı değil"): oyuncu el freni çekmeden
 		# ~22°'yi aşan kaymada araç kendini toplar: dönme sönümlenir, arka yanal kayma bastırılır (yardım kapalıyken de)
-		if player_drive and not in_handbrake and not ctl_drift and forward_speed > 3.0:
+		var tut := 1.0 - kay_w
+		if player_drive and not in_handbrake and tut > 0.0 and forward_speed > 3.0:
 			var sa := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
 			# 8.4 (sahip 2026-12-19: "virajda az bir şey basıyorsun spin atıyor"): spin koruması ~6°'de başlar, ~11°'de tam
 			# (8.0.1'de 9°/17°) ve daha güçlü; duvar/kaldırım sürtünmesinden sonra da toplar
@@ -772,26 +746,19 @@ func _physics_process(delta: float) -> void:
 			var catch_k := clampf((sa - 0.08) / 0.08, 0.0, 1.0)
 			if catch_k > 0.0:
 				var touch_k := 1.6 if car_touch_time > 0.0 else 1.0
-				apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 8.0 * catch_k)
-				apply_central_force(-b.x * lateral_speed * mass * 3.5 * catch_k * touch_k)
+				apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 8.0 * catch_k * tut)
+				apply_central_force(-b.x * lateral_speed * mass * 3.5 * catch_k * touch_k * tut)
 			# 8.4: dönme hızı, direksiyonun o hızda verebileceği dönüşü (tekerlek açısı ve aks mesafesi) aşamaz; gazla ya da
 			# tümsek/kaldırımla gelen fazla dönme hemen kesilir. Islak ya da kuru fark etmez. El freni/drift bunun dışında.
 			var yr_now := angular_velocity.dot(b.y)
 			var yr_max := absf(forward_speed) * tan(absf(steering)) / _wheelbase() * 1.15 + 0.25
 			var yr_ex := absf(yr_now) - yr_max
 			if yr_ex > 0.0:
-				apply_torque(-b.y * signf(yr_now) * mass * 9.0 * minf(yr_ex, 2.0))
-		# 7.6: virajdaki hafif kayma hedef açıyı (~6°) aşınca erkenden toplanır; ~12°'de tam toparlama
-		if player_drive and _corner_beta >= 0.0 and forward_speed > 3.0:
-			var sa2 := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
-			var k2 := clampf((sa2 - _corner_beta - 0.02) / 0.08, 0.0, 1.0)
-			if k2 > 0.0:
-				apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 4.0 * k2)
-				apply_central_force(-b.x * lateral_speed * mass * 2.0 * k2)
+				apply_torque(-b.y * signf(yr_now) * mass * 9.0 * minf(yr_ex, 2.0) * tut)
 		# Oyuncu: savrulmayı önleyen dönme sönümü (drift/el freni hariç)
-		if player_drive and not in_handbrake and not ctl_drift and GameState.assist > 0:
-			apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 0.55 * GameState.assist * clampf(speed / 20.0, 0.0, 1.0) * (1.0 - 0.7 * power_slide))
-	elif player_drive and not in_handbrake and not ctl_drift and speed > 3.0:
+		if player_drive and not in_handbrake and GameState.assist > 0:
+			apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 0.55 * GameState.assist * clampf(speed / 20.0, 0.0, 1.0) * tut)
+	elif player_drive and not in_handbrake and speed > 3.0:
 		# 8.4.1: havadayken (tümsek, kaldırım, araç çarpması) dönme sönümlenir; araç yere yan inip spin atmaz
 		apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 3.0)
 	# Hava direnci (draft'ta %30 az) + yuvarlanma direnci
@@ -804,30 +771,84 @@ func _physics_process(delta: float) -> void:
 	_update_audio_state(delta)
 	_recover(delta)
 
-## Drift durumu: DRİFT (el freni) + direksiyonla 40 km/s üstünde başlar. Bırakınca gaz basılı kaldıkça sürer;
-## gaz kesilince, açı kapanınca ya da yavaşlayınca biter.
-func _update_drift_state(delta: float) -> void:
-	var player_drive := not (is_ai or autopilot)
-	if not player_drive or forward_speed < 6.0 or frozen:
+## Fizikte oyuncu sayılan araç (deneme sürücüsü de oyuncu fiziğiyle sürebilir)
+func _oyuncu() -> bool:
+	return sanal_oyuncu or sinav or not (is_ai or autopilot)
+
+## 8.7: istenen kayma açısı. Gazlı hızlı virajda küçük; virajda frene (L1) dokununca büyür ve direksiyon içeride kaldıkça
+## sürer; DRİFT tuşu (L2) en geniş açıyı verir. Direksiyon düzelince ya da ters kırılınca kapanır, duvarda/çimde hemen toplanır.
+func _kayma_durumu(delta: float) -> void:
+	var hy := Vector3(linear_velocity.x, 0.0, linear_velocity.z).normalized() if speed > 3.0 else Vector3.ZERO
+	if hy != Vector3.ZERO and _hiz_yonu != Vector3.ZERO:
+		_hiz_om = lerpf(_hiz_om, clampf(hy.cross(_hiz_yonu).y / maxf(delta, 0.001), -4.0, 4.0), 0.35)
+	else:
+		_hiz_om = 0.0
+	_hiz_yonu = hy
+	if not _oyuncu() or frozen or forward_speed < 5.0:
+		kay_mod = 0
+		kay_hedef = 0.0
+		kay_w = 0.0
+		kay_aci = 0.0
 		drift_hold = false
 		return
-	var beta := absf(atan2(lateral_speed, maxf(absf(forward_speed), 1.0)))
-	if not drift_hold:
-		if in_handbrake and absf(in_steer) > 0.25 and speed > 11.0:
-			drift_hold = true
-			_drift_dir = signf(in_steer)
-			_drift_exit = 0.0
-			_beta_prev = beta
+	var t := clampi(GameState.kayma, 0, 2)
+	var yer := _grounded()
+	var carpti := wall_time > 0.0 or car_touch_time > 0.0
+	if kay_mod < 2 and in_handbrake and absf(in_steer) > 0.25 and speed > 11.0 and yer:
+		if kay_mod == 0:
+			kay_yon = signf(in_steer)
+		kay_mod = 2
+		_kay_bit = 0.0
+	elif kay_mod == 0 and in_brake > 0.2 and absf(in_steer) > 0.4 and speed > 18.0 and yer and not carpti and cimde < 0.4:
+		if kay_hedef < 0.03 or signf(in_steer) == kay_yon:
+			kay_yon = signf(in_steer)
+			kay_mod = 1
+			_kay_bit = 0.0
+	if kay_mod == 0 and kay_hedef < 0.012 and kay_w < 0.1 and absf(in_steer) > 0.2:
+		kay_yon = signf(in_steer)
+	kay_aci = atan2(lateral_speed * kay_yon, maxf(absf(forward_speed), 1.0))
+	var ic := clampf(in_steer * kay_yon, -1.0, 1.0)
+	var h := 0.0
+	if kay_mod > 0:
+		var tut := 1.0 if maxf(in_throttle, in_brake) > 0.2 or in_handbrake or in_nitro else 0.6
+		h = float((KAY_FREN if kay_mod == 1 else KAY_EL)[t]) * smoothstep(0.05, 0.85, ic) * tut * clampf((speed - 8.0) / 8.0, 0.0, 1.0)
+		var bitiyor := (ic < 0.12 and not in_handbrake) or speed < 9.0 or cimde > 0.6 or carpti
+		_kay_bit = _kay_bit + delta if bitiyor else 0.0
+		if _kay_bit > 0.12:
+			kay_mod = 0
+	else:
+		h = float(KAY_TABAN[t]) * smoothstep(0.3, 0.95, ic) * smoothstep(14.0, 32.0, speed) * lerpf(1.35, 1.0, in_throttle)
+	if carpti or not yer or cimde > 0.4:
+		h = 0.0
+	var artis := 0.75 if kay_mod == 2 else (0.36 if kay_mod == 1 else 0.24)
+	kay_hedef = move_toward(kay_hedef, h, delta * (artis if h > kay_hedef else (1.2 if ic < 0.0 or carpti else 0.62)))
+	var wt := smoothstep(0.012, 0.05, maxf(kay_hedef, kay_aci if kay_w > 0.3 else 0.0))
+	kay_w = move_toward(kay_w, wt, delta * 7.0)
+	drift_hold = kay_mod > 0
+
+## Kaymada ön teker açısı: istenen çizgi dönüşü ve kayma açısı için gereken kontra (ön aks kayması ~0)
+func _kayma_direksiyon(s_in: float, cizgi_steer: float) -> float:
+	var v := maxf(speed, 6.0)
+	var yanal := minf(v * v * tan(absf(s_in) * cizgi_steer) / _wheelbase(), KAY_YANAL * grip_mult * (1.0 + 0.2 * clampf(kay_hedef / 0.4, 0.0, 1.0)))
+	_kay_om = yanal * signf(s_in * kay_yon) / v
+	_kay_r = _kay_om + clampf((kay_hedef - kay_aci) * 5.0, -1.4, 0.9)
+	return -kay_yon * clampf(_kay_r * _on_z() / v - kay_aci, -0.6, 0.6)
+
+const KAY_YANAL := 24.0  # m/s² kaymada çizgiyi döndüren en büyük yanal ivme
+
+## Kaymada gövde dönüşü (açıyı hedefte tutar) ve çizgi kuvveti (araba virajı kayarak döner, dışa savrulmaz)
+func _kayma_kuvvet(b: Basis, vel: Vector3) -> void:
+	var r := -angular_velocity.dot(b.y) * kay_yon
+	apply_torque(b.y * -kay_yon * mass * 1.9 * clampf(9.0 * (_kay_r - r), -10.0, 10.0) * kay_w)
+	if speed < 3.0:
 		return
-	if in_handbrake:
-		_drift_exit = 0.0
-		if absf(in_steer) > 0.5:
-			_drift_dir = signf(in_steer)
-		return
-	var ending := in_throttle < 0.25 or in_brake > 0.3 or speed < 8.0 or beta < 0.07
-	_drift_exit = _drift_exit + delta if ending else 0.0
-	if _drift_exit > 0.3:
-		drift_hold = false
+	var vn := vel / speed
+	var icine := vn.cross(b.y).normalized() * kay_yon
+	var om := _hiz_om * kay_yon
+	apply_central_force(icine * mass * clampf(_kay_om * speed * 0.35 + (_kay_om - om) * speed * 5.0, -30.0, 34.0) * kay_w)
+	# Yan giden lastik hızı yer; gaz bunun bir bölümünü geri verir
+	var k := clampf(kay_aci / 0.42, 0.0, 1.5)
+	apply_central_force(-vn * mass * 4.5 * k * k * (1.0 - 0.5 * clampf(in_throttle, 0.0, 1.0)) * kay_w)
 
 ## 8.4.2: arka tekerleğin yan (x) ve boy (z) konumu; duman ve su sisi tam tekerlek arkasından çıksın
 func _rear_x() -> float:
@@ -854,39 +875,11 @@ func _wheelbase() -> float:
 		_wb = maxf(zmax - zmin, 1.5)
 	return _wb
 
-func _drift_rear_slip() -> float:
-	var beta := absf(atan2(lateral_speed, maxf(absf(forward_speed), 1.0)))
-	var into := clampf(in_steer * _drift_dir, -1.0, 1.0)
-	var target := clampf(0.38 + 0.22 * into, 0.1, 0.62)
-	return lerpf(2.1, 3.6, clampf((beta - target) / 0.2, 0.0, 1.0))
-
-## Sürdürülen drift: kayma açısı direksiyonla ayarlanır (içe çevir = açı büyür ~35°, düz = ~22°, kontra = kapanır),
-## gaz hızı korur. Dönüp gitmez: açı sınırı yumuşak bir yay-sönüm ile tutulur.
-func _drift_control(delta: float, b: Basis, vel: Vector3) -> void:
-	var beta := absf(atan2(lateral_speed, maxf(absf(forward_speed), 1.0)))
-	var into := clampf(in_steer * _drift_dir, -1.0, 1.0)
-	var target := clampf(0.38 + 0.22 * into, 0.1, 0.62)
-	if in_handbrake:
-		target = clampf(0.5 + 0.12 * into, 0.3, 0.62)
-	var beta_dot := (beta - _beta_prev) / maxf(delta, 0.001)
-	_beta_prev = beta
-	var tq := clampf(14.0 * (target - beta) - 2.6 * beta_dot, -9.0, 9.0)
-	apply_torque(b.y * -_drift_dir * mass * tq)
-	# dönme hızı sınırı (hızla azalır: 120 km/s'te ~0,9 rad/s): araç kayar ama fırıldak olmaz
-	var yr := angular_velocity.dot(b.y)
-	var cap := clampf(13.0 / maxf(speed, 1.0) + 0.5, 0.9, 2.2)
-	if absf(yr) > cap:
-		apply_torque(-b.y * yr * mass * 9.0 * clampf((absf(yr) - cap) / 0.4, 0.0, 1.0))
-	# yay çizme: burun hızın önündeyse hız vektörü buruna doğru döner (araç virajı kayarak döner, duvara savrulmaz)
-	if speed > 3.0:
-		var vn := vel / speed
-		var d := b.z - vn * b.z.dot(vn)
-		if d.length() > 0.01:
-			apply_central_force(d.normalized() * mass * speed * 1.7 * minf(beta, 0.7))
-	# gaz: kayarken hız korunur (yanal sürtünmenin yediği hızın bir kısmı geri verilir)
-	if speed > 1.0 and speed < top_speed * 0.92:
-		var keep := clampf(beta / 0.3, 0.0, 1.0) * clampf(in_throttle, 0.0, 1.0)
-		apply_central_force(vel / speed * mass * 3.2 * keep)
+func _on_z() -> float:
+	var z := 0.5
+	for w in wheels:
+		z = maxf(z, w.position.z)
+	return z
 
 ## 8.6: çarpma ya da bordürde iki teker üstüne kalkan araç yola geri oturur (yol eğimine göre), arkadan
 ## çarpılan araç havaya fırlamaz. Polis araçları kovalamacada eskisi gibi savrulabilir.
@@ -963,7 +956,7 @@ func _takla_koruma(delta: float) -> void:
 var sarsinti := 0.0
 var cimde := 0.0
 func _yuzey(delta: float) -> void:
-	if track == null or not track.is_world() or track_idx < 0:
+	if track == null or not track.is_world() or track_idx < 0 or sinav:
 		return
 	var cim := 0.0
 	var bor := 0.0
@@ -975,7 +968,7 @@ func _yuzey(delta: float) -> void:
 		else:
 			if y == 1:
 				bor += 1.0
-			if not w.use_as_traction:
+			if not w.use_as_traction and kay_w <= 0.0:
 				w.wheel_friction_slip = 4.2 * grip_mult
 	cim /= maxf(wheels.size(), 1)
 	bor /= maxf(wheels.size(), 1)
@@ -1005,6 +998,9 @@ func _update_body_motion(delta: float) -> void:
 	var roll := clampf(a_lat * 0.0085, -0.075, 0.075) * on
 	_vis.rotation.x = lerpf(_vis.rotation.x, pitch, clampf(delta * 8.0, 0.0, 1.0))
 	_vis.rotation.z = lerpf(_vis.rotation.z, roll + randf_range(-0.012, 0.012) * sarsinti, clampf(delta * 8.0, 0.0, 1.0))
+	if not _oyuncu():
+		# 8.7: rakiplerin arkası da hızlı virajda hafifçe açılır (yalnız görüntü)
+		_vis.rotation.y = lerpf(_vis.rotation.y, clampf(a_lat * 0.0042, -0.11, 0.11) * on * smoothstep(16.0, 34.0, speed), clampf(delta * 3.0, 0.0, 1.0))
 	_vis.position.y = -CarVisual.VISUAL_DROP + randf_range(-0.018, 0.018) * sarsinti + randf_range(-0.0025, 0.0025) * clampf(speed / 60.0, 0.0, 1.0) * on
 
 func _grounded() -> bool:
@@ -1053,14 +1049,15 @@ func _update_audio_state(delta: float) -> void:
 		var marking := drifting or (in_handbrake and speed > 5.0) or (in_brake > 0.6 and forward_speed > 14.0)
 		if marking:
 			_skid_dist += speed * delta
-			if _skid_dist > 0.35:
+			if _skid_dist > 0.7:
+				var iz_boy := _skid_dist
 				_skid_dist = 0.0
 				var up := global_transform.basis.y
 				for w in wheels:
 					if w.use_as_traction and w.is_in_contact():
-						skid.add_mark(w.global_position - up * (WHEEL_RADIUS + 0.0), linear_velocity, up)
+						skid.add_mark(w.get_contact_point() if w.has_method("get_contact_point") else w.global_position - up * w.wheel_radius, linear_velocity, up, iz_boy)
 		else:
-			_skid_dist = 0.35
+			_skid_dist = 0.6
 	var tail = visual.get("tail")
 	if tail is StandardMaterial3D:
 		tail.emission_energy_multiplier = 7.0 if (in_brake > 0.1 or frozen) else 2.4
@@ -1122,6 +1119,8 @@ func reset_to_track() -> void:
 	_lost_time = 0.0
 
 func _recover(delta: float) -> void:
+	if sinav:
+		return
 	if global_transform.basis.y.dot(Vector3.UP) < 0.35:
 		_upside_time += delta
 	else:

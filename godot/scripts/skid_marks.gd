@@ -27,15 +27,16 @@ func _ready() -> void:
 	visible = n > 0
 
 ## pos: yol yüzeyindeki nokta, dir: aracın hız yönü
-func add_mark(pos: Vector3, dir: Vector3, up: Vector3) -> void:
+func add_mark(pos: Vector3, dir: Vector3, up: Vector3, boy := 0.5) -> void:
 	if not visible or multimesh.instance_count == 0:
 		return
 	var z := dir.normalized()
 	if z.length() < 0.5:
 		return
 	var x := up.cross(z).normalized()
-	var b := Basis(x, up, z)
-	multimesh.set_instance_transform(_next, Transform3D(b, pos + up * 0.025))
+	# 8.7: iz, son noktadan beri gidilen yol kadar uzun; 300 km/s'te de kesintisiz çizgi
+	var b := Basis(x, up, z * (boy * 1.12 / 0.5))
+	multimesh.set_instance_transform(_next, Transform3D(b, pos + up * 0.025 - z * boy * 0.5))
 	_next = (_next + 1) % multimesh.instance_count
 	_count = mini(_count + 1, multimesh.instance_count)
 	multimesh.visible_instance_count = _count

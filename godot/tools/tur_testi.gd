@@ -26,6 +26,9 @@ func _run() -> void:
 			await process_frame
 			var p = race.get("player")
 			p.autopilot = true
+			p.sanal_oyuncu = _env("SANAL", "0") == "1"  # 8.7: otomatik sürücü oyuncu fiziğiyle (arkadan kayış) sürer
+			var enkay := 0.0
+			var kaysn := 0.0
 			var cim := {}
 			var hiz := {}
 			var tak := {}
@@ -62,6 +65,9 @@ func _run() -> void:
 						for t in c.get_colliding_bodies():
 							kim2 += str(t.name) + " "
 						print("  YAVAŞ %s t=%d idx=%d %.0f km/s gaz=%.1f fren=%.1f dir=%.2f yan=%.1f yuk=%.2f yatma=%.2f dik=%.2f hedef=%.0f degen=[%s]" % [c.name, i / 60, c.track_idx, c.speed * 3.6, c.in_throttle, c.in_brake, c.steer_angle, p.track.lateral_offset(c.global_position, maxi(c.track_idx, 0)), (c.global_position - p.track.points[maxi(c.track_idx, 0)]).y, c.global_transform.basis.x.y, c.global_transform.basis.y.y, p.track.target_speed[maxi(c.track_idx, 0)] * 3.6, kim2])
+				enkay = maxf(enkay, rad_to_deg(absf(p.kay_aci)))
+				if absf(p.kay_aci) > 0.13:
+					kaysn += 1.0 / 60.0
 				if i % 6:
 					continue
 				for c in arac:
@@ -77,6 +83,7 @@ func _run() -> void:
 			for c in arac:
 				var ad := str(c.name)
 				print("TUR pist=%s %s %s ilerleme=%.0f m tur=%.2f çimde=%.1f sn takıldı=%.1f sn en yüksek=%.0f km/s yatma=%.0f°" % [p.track.layout["id"], ar if c == p else "", ad, float(c.progress()) * 2.0, float(gs.track_bests.get(p.track.layout["id"], [0.0, 0.0])[0]), cim.get(ad, 0.0), tak.get(ad, 0.0), hiz.get(ad, 0.0), yat.get(ad, 0.0)])
+			print("KAYMA pist=%s %s en büyük=%.0f° kayarak=%.1f sn" % [p.track.layout["id"], ar, enkay, kaysn])
 			race.queue_free()
 			await process_frame
 			await process_frame
