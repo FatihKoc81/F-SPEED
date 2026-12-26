@@ -1,0 +1,42 @@
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+CEKIM yaris_5
+DURUM t=5 hiz=69 idx=2919 fov=54.3 y=20.0 cizim=1580 ucgen=810581 nesne=1580 doku=124MB
+SURE 2031.3506 ms/kare
+CEKIM yaris_13
+DURUM t=13 hiz=170 idx=116 fov=58.5 y=21.3 cizim=1481 ucgen=708315 nesne=1481 doku=124MB
+SURE 1698.1731 ms/kare
+CEKIM yaris_22
+DURUM t=22 hiz=238 idx=375 fov=61.3 y=32.7 cizim=1457 ucgen=647893 nesne=1457 doku=124MB
+SURE 1754.1126 ms/kare
+KIRILIM toplam (1468, 653381)
+KIRILIM Gunes 1 -> (167, 379014)
+KIRILIM dunya_pano 8 -> (3, 6)
+KIRILIM dunya_renk 81 -> (28, 17502)
+KIRILIM dunya_levha 26 -> (6, 30)
+KIRILIM dunya_beton 2 -> (1, 188)
+KIRILIM dunya_celik 39 -> (10, 19220)
+KIRILIM dunya_arazi 260 -> (82, 33070)
+KIRILIM dunya_iz 28 -> (2, 552)
+KIRILIM dunya_uzak 377 -> (66, 4880)
+KIRILIM dunya_kenar 37 -> (11, 7482)
+KIRILIM dunya_yol 37 -> (11, 3384)
+KIRILIM Track 1187 -> (58, 54850)
+KIRILIM @MultiMeshInstance3D@1266 1 -> (1, 152)
+KIRILIM Rival0 44 -> (82, 206289)
+KIRILIM Rival1 42 -> (78, 113340)
+KIRILIM Rival2 44 -> (0, 0)
+KIRILIM Player 43 -> (75, 172572)
+KIRILIM Radar1 5 -> (0, 0)
+KIRILIM Radar2 5 -> (0, 0)
+KIRILIM 2B 3 -> (954, 19864)
+CEKIM yaris_32
+DURUM t=32 hiz=186 idx=556 fov=59.0 y=50.8 cizim=1371 ucgen=364095 nesne=1371 doku=124MB
+SURE 2122.0911 ms/kare
+CEKIM yaris_45
+DURUM t=45 hiz=0 idx=817 fov=52.0 y=68.0 cizim=1410 ucgen=371778 nesne=1410 doku=124MB
+SURE 1216.3148 ms/kare
+CEKIM yaris_60
+DURUM t=60 hiz=248 idx=1134 fov=61.6 y=63.4 cizim=1298 ucgen=372380 nesne=1298 doku=124MB
+SURE 1533.9725 ms/kare
