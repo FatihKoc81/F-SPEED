@@ -383,12 +383,12 @@ static var AYAR := {
 	"daglar": {"gok_ad": "daglar", "otoyol": true, "kuruluk": 0.62, "kuru_ton": Vector3(0.86, 0.70, 0.42), "kaya_ton": Vector3(1.35, 1.25, 1.15), "tas_ton": Vector3(1.75, 1.15, 0.68),
 		"az": 215.86, "gok": 0.42, "doygun": 1.30, "ufuk": Vector3(0.62, 0.68, 0.70), "yer": Vector3(0.20, 0.16, 0.10), "gunes_renk": Vector3(1.0, 0.90, 0.72),
 		"gunes_renk_isik": Color(1.0, 0.89, 0.72), "gunes": 2.9, "ortam": 1.25, "poz": 0.90, "pus_renk": Color(0.66, 0.71, 0.76), "pus": 0.0007},
-	"merkez": _birles({"az": 300.0, "zemin": "kaldirim", "zemin_ton": Vector3(0.62, 0.66, 0.72), "gunes_renk_isik": Color(1.0, 0.96, 0.89), "yer": Vector3(0.20, 0.20, 0.20)}),
-	"kiyi": _birles({"az": 150.0, "kuruluk": 0.22, "kuru_ton": Vector3(0.80, 0.68, 0.46), "kaya_ton": Vector3(1.25, 1.20, 1.10), "kaya_gri": 0.72, "tas_ton": Vector3(1.15, 1.08, 0.95),
+	"merkez": _birles({"zemin": "kaldirim", "zemin_ton": Vector3(0.62, 0.66, 0.72), "gunes_renk_isik": Color(1.0, 0.96, 0.89), "yer": Vector3(0.20, 0.20, 0.20)}),
+	"kiyi": _birles({"kuruluk": 0.22, "kuru_ton": Vector3(0.80, 0.68, 0.46), "kaya_ton": Vector3(1.25, 1.20, 1.10), "kaya_gri": 0.72, "tas_ton": Vector3(1.15, 1.08, 0.95),
 		"gunes": 2.7, "gunes_renk_isik": Color(1.0, 0.94, 0.82)}),
-	"liman": _birles({"az": 250.0, "zemin": "asfalt", "zemin_ton": Vector3(5.6, 5.8, 6.1), "yer": Vector3(0.18, 0.18, 0.18)}),
+	"liman": _birles({"zemin": "asfalt", "zemin_ton": Vector3(5.6, 5.8, 6.1), "yer": Vector3(0.18, 0.18, 0.18)}),
 	"havalimani": _birles({"gok_ad": "acik", "az": 216.04, "gok": 0.85, "doygun": 1.15, "kuruluk": 0.18}),
-	"otoban": _birles({"otoyol": true, "az": 120.0, "kaya_gri": 0.7, "kuruluk": 0.12, "kaya_ton": Vector3(1.1, 1.15, 1.2), "tas_ton": Vector3(0.9, 0.92, 0.95)}),
+	"otoban": _birles({"otoyol": true, "kaya_gri": 0.7, "kuruluk": 0.12, "kaya_ton": Vector3(1.1, 1.15, 1.2), "tas_ton": Vector3(0.9, 0.92, 0.95)}),
 }
 
 static func _birles(d: Dictionary) -> Dictionary:
