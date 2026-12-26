@@ -14,13 +14,14 @@ jobs:
       ETIKET: fspeed8-v8.6.0
       KAYNAK: bf3d472dd51dbcf2af103a9daa8f74c771c90c7d
       APK_DAL: dbc7bd5e6bcc3e53b095dfe8cdf7fd48058dcb2c
-      OZET: 5415d14f8928ee38d69de8ae6140f75c1a4a7be76565fc2bc88350373a4f8579
+      OZET: 9c492b0fee53ac4a74b707922a0fde4e4ec4bd6955154e84c1d3faf049063e26
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with: { ref: "${{ env.APK_DAL }}", path: apk }
       - name: Birleştir ve doğrula
         run: |
+          set -euo pipefail
           read -r ON SON < olcu.txt; cat apk/apk.parca-* > ham.apk
           { head -c "$ON" ham.apk; cat orta.bin; tail -c "$SON" ham.apk; } > F-SPEED-8.6.0.apk
           echo "$OZET  F-SPEED-8.6.0.apk" | sha256sum -c -
