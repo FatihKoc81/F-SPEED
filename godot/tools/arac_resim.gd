@@ -4,19 +4,6 @@ extends SceneTree
 func _initialize() -> void:
 	call_deferred("_run")
 
-func _studyo() -> Sky:
-	var im := Image.create(1024, 512, false, Image.FORMAT_RGBF)
-	im.fill(Color(0.035, 0.038, 0.045))
-	im.fill_rect(Rect2i(0, 300, 1024, 212), Color(0.012, 0.012, 0.014))
-	for k: Array in [[40, 70, 330, 46, 5.0], [560, 60, 300, 40, 4.2], [420, 150, 60, 130, 3.4], [900, 130, 70, 150, 4.0], [180, 190, 160, 22, 2.6], [660, 200, 180, 18, 2.2], [330, 20, 400, 24, 3.0]]:
-		im.fill_rect(Rect2i(k[0], k[1], k[2], k[3]), Color(k[4], k[4] * 1.01, k[4] * 1.05))
-	var pm := PanoramaSkyMaterial.new()
-	pm.panorama = ImageTexture.create_from_image(im)
-	var sky := Sky.new()
-	sky.sky_material = pm
-	sky.radiance_size = Sky.RADIANCE_SIZE_512
-	return sky
-
 func _arac(ana: Node3D, car: Dictionary, renk: Color, jant: Color) -> void:
 	var body: Dictionary = car["body"]
 	var r := CarCatalog.wheel_r(body)
@@ -42,7 +29,7 @@ func _run() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.018, 0.02, 0.025)
-	env.sky = _studyo()
+	env.sky = FX.studyo_gok()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 1.3
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY

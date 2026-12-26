@@ -53,7 +53,7 @@ jobs:
             gor*) export PIST=$(echo ${{ matrix.tur }} | tr -d gor); eval "timeout 1500 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             eski) export PIST=${ESKI_PIST:-0} KIRILIM=; eval "timeout 1200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             tur) PIST=$TUR_PIST SURE=$TUR_SURE AYRINTI=1 timeout 1200 godot --headless --fixed-fps 60 --path godot --script res://tools/tur_testi.gd > out/cekim.txt 2>&1 || true;;
-            menu) eval "KALITE=1 BOLUM=menu,ortam,garaj ARABA=stormline,goliath,trailforge timeout 1200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
+            menu) eval "KALITE=1 BOLUM=menu,ortam,garaj ARABA=stormline,goliath,hunkar,norvexe,grandtour,zevran,kaya,riva58 timeout 1200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             arac) eval "ARABA=$ARACLAR timeout 1500 $V --script res://tools/arac_resim.gd" > out/cekim.txt 2>&1 || true;;
             film*) export PIST=$(echo ${{ matrix.tur }} | tr -d film); for p in ${FILM_AN//,/ }; do if [ "${p%%:*}" = "$PIST" ]; then export ANLAR=${p##*:}; fi; done
               export FILM=$FILM_KARE BOY=1280x576 KIRILIM= TEMIZ=; eval "timeout 2300 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true

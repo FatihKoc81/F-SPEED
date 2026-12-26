@@ -109,6 +109,7 @@ func _build_scene() -> void:
 	e.fog_density = 0.0035
 	e.fog_sky_affect = 0.0
 	we.environment = e
+	_ortam = e
 	add_child(we)
 	# Islak zemin: yarı saydam koyu asfalt; altında aracın ayna kopyası yansıma gibi görünür
 	var floor_mi := MeshInstance3D.new()
@@ -161,6 +162,7 @@ func _build_scene() -> void:
 	sun.rotation = Vector3(deg_to_rad(-20), deg_to_rad(160), 0)
 	sun.light_color = Color(1.0, 0.6, 0.42)
 	sun.light_energy = 0.55
+	_gun = sun
 	# 7.7: sıradaki tüm araçları aydınlatan geniş soğuk ön ışık (ay ışığı / sokak lambası)
 	var front := DirectionalLight3D.new()
 	front.rotation = Vector3(deg_to_rad(-30), deg_to_rad(-6), 0)
@@ -187,6 +189,9 @@ func _build_scene() -> void:
 	_place_camera()
 
 var _barrier: Node3D
+var _gun: DirectionalLight3D
+var _ortam: Environment
+var _gok_acik: Sky
 var _showroom: Node3D
 const CAR_POS := Vector3(1.6, 0, -0.4)
 
@@ -301,6 +306,12 @@ func _build_showroom() -> void:
 func _set_showroom(on: bool) -> void:
 	_showroom.visible = on
 	_barrier.visible = not on
+	# 8.6: garajda stüdyo yansıması; arkadan gelen turuncu gün batımı ışığı zeminde leke yapıyordu
+	_gun.visible = not on
+	if _gok_acik == null:
+		_gok_acik = _ortam.sky
+	_ortam.sky = FX.studyo_gok() if on else _gok_acik
+	_ortam.ambient_light_energy = 1.1 if on else 0.3
 
 ## Garajda araç değişince: yeni araç yandan kayarak gelir
 func _swap_anim(d: int) -> void:
@@ -415,8 +426,12 @@ func _place_camera() -> void:
 	if _garage != null and _garage.visible:
 		# Garaj: araç sağ yarıda, daha yakın ve büyük
 		# 7.1: araç sol menü ile sağ sütun arasındaki boşluğun ortasında
-		_cam.position = Vector3(0.6, 1.75, 9.9)
-		_cam.look_at(Vector3(1.95, 0.3, -0.4), Vector3.UP)
+		# 8.6: uzun ve yüksek araçta kamera biraz geri çekilir
+		var gov: Dictionary = CarCatalog.by_id(_shown_car_id())["body"]
+		var k := maxf(float(gov["L"]), 0.98) + maxf(float(gov["H"]) - 1.1, 0.0) * 0.35
+		var hedef := Vector3(1.95, 0.02 + 0.12 * (k - 1.0), -0.4)
+		_cam.position = hedef + Vector3(-1.35, 1.55, 9.2) * k
+		_cam.look_at(hedef, Vector3.UP)
 		return
 	if _home_active:
 		# 7.2 açılış ekranı: araç ortada, iki yanında sedan ve arazi aracı
@@ -1237,7 +1252,7 @@ func _build_settings(root: Control) -> void:
 	back.pressed.connect(_close_settings)
 	brow.add_child(back)
 	# 8.2: CC-BY lisanslı hazır 3D model(ler) için yazar ve lisans bilgisi (lisans şartı)
-	var credits := _label("3D modeller (Sketchfab, değiştirildi): MERIDIAN VX8 \"realistic sports car\" Vertex_Bro CC-BY-4.0 · VANGUARD Z6 Randomness CC-BY-4.0 · STORMLINE GT3 Dave Love SketchFab CC-BY-4.0 · AERION NX KOElkast1007 Sketchfab Standard", 16, Color(0.7, 0.74, 0.82), 700, false)
+	var credits := _label("3D modeller (Sketchfab, değiştirildi): MERIDIAN VX8 \"realistic sports car\" Vertex_Bro CC-BY-4.0 · VANGUARD Z6 Randomness CC-BY-4.0 · STORMLINE GT3 Dave Love SketchFab CC-BY-4.0 · AERION NX KOElkast1007 Sketchfab Standard · NORVEX YILDIRIM E \"Hypercar\" drcollect CC-BY-4.0 (GitHub)", 16, Color(0.7, 0.74, 0.82), 700, false)
 	credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	credits.custom_minimum_size = Vector2(720, 0)
 	_settings.add_child(credits)
@@ -1445,6 +1460,7 @@ const G_ACC := Color(1.0, 0.2, 0.14)
 
 const G_RCOL_W := 430
 
+const GARAJDA_RESIM := false
 var _g_art_panel: Panel
 var _g_art: TextureRect
 
@@ -1944,6 +1960,7 @@ func _g_pick(i: int) -> void:
 	_view_idx = i
 	_garage_refresh()
 	_rebuild_car()
+	_place_camera()
 	_swap_anim(d)
 
 var _g_preview_ms := -10000
@@ -2124,6 +2141,9 @@ func _garage_refresh() -> void:
 	var id: String = car["id"]
 	if _g_art_panel != null:
 		var art := CarList.art_tex(id)
+		# 8.6: garajda gerçek (yarıştaki) gövde görünür, boya/jant/spoiler hemen fark edilir; sahibin resimleri kartlarda
+		if not GARAJDA_RESIM:
+			art = null
 		_g_art_panel.visible = art != null
 		if art != null:
 			_g_art.texture = art

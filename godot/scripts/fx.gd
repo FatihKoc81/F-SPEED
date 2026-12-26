@@ -148,3 +148,21 @@ static func add_car_lights(car: Node3D, root: Node3D, wet: float, beams: bool) -
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		s.position = p[0]
 		root.add_child(s)
+
+
+## 8.6: garaj ve araç resimleri için stüdyo yansıması (karanlık oda, tavanda ve yanlarda ışık kutuları)
+static var _studyo: Sky
+static func studyo_gok() -> Sky:
+	if _studyo != null:
+		return _studyo
+	var im := Image.create(512, 256, false, Image.FORMAT_RGBF)
+	im.fill(Color(0.035, 0.038, 0.045))
+	im.fill_rect(Rect2i(0, 150, 512, 106), Color(0.012, 0.012, 0.014))
+	for k: Array in [[20, 35, 165, 23, 5.0], [280, 30, 150, 20, 4.2], [210, 75, 30, 65, 3.4], [450, 65, 35, 75, 4.0], [90, 95, 80, 11, 2.6], [330, 100, 90, 9, 2.2], [165, 10, 200, 12, 3.0]]:
+		im.fill_rect(Rect2i(k[0], k[1], k[2], k[3]), Color(k[4], k[4] * 1.01, k[4] * 1.05))
+	var pm := PanoramaSkyMaterial.new()
+	pm.panorama = ImageTexture.create_from_image(im)
+	_studyo = Sky.new()
+	_studyo.sky_material = pm
+	_studyo.radiance_size = Sky.RADIANCE_SIZE_256
+	return _studyo
