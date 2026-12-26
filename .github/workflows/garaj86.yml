@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ matrix.tur == 'eski' && 0 || 1 }}
       - name: Hazırlık
         run: |
           mkdir -p out; . araclar/dunya/cekim.env

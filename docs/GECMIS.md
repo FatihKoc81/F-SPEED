@@ -464,3 +464,9 @@ Kullanıcı özellikle istemediği sürece başka açıklama yapma.
 - Çarpılan araç havaya fırlamaz (`_takla_koruma`), rakip takip mesafesi bırakır, kameranın içine giren rakip o an çizilmez.
 - Yarış Ortamı ekranında pist, saat ve hava kutuları oyunun kendi görüntüsüyle.
 - Bu uygulama güncellemesini Sürümler metnindeki `fspeed8-kod=N` satırından bulur.
+- Araçlar (sahip: "Ultra Lux arazi araçları da ekle oyuna"): 22 araç. Yeni: KALDOR KAYA V8, ASTERON HÜNKÂR, TERVAN PAŞA, VEXARA ATMACA, DRAKON BOZKIR, NORVEX KALE E
+  (elektrikli SUV) ve NORVEX YILDIRIM E (elektrikli süper spor). Ad ve amblem uydurma. Aynı gövdeyi kullanan 11 araca ayrı gövde verildi (`araclar/arac/uret.py`).
+- Garajda sahibin resimleri kartlarda kaldı; büyük alanda artık yarışta sürülen gerçek gövde görünür (boya, jant, spoiler hemen fark edilir). Turuncu zemin lekesi ve
+  yarım kalan duvar logosu kalktı. NORVEX MONTERO GT adı gerçek bir modele benzediği için NORVEX MONTARA GT oldu.
+- Ses: tek kanallı sentetik vızıltı yerine katmanlı motor sesi (V8, V10, V12, altı, dört silindir, elektrik; devire göre beş kayıt, gaz açık/kapalı ayrı), vites, geri
+  patlama, turbo, lastik, rüzgâr, yol, çim, bordür, nitro ve çarpma sesleri; yandan geçen rakibin motoru konumlu duyulur. Hepsi bizim sentezimiz (`araclar/ses/ses.py`).

@@ -20,6 +20,12 @@ class Arac:
             t=I.reshape(-1,3); k=(P[t][...,0]>-h*.5).all(1); t=t[k]; P=P.copy(); m=P[:,0]<h*.75; ke=m&(P[:,0]>-h*.5); P[ke,0]=0; N=N.copy(); N[ke,0]=0; N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-9; I=t.reshape(-1)
         if hedef: I=glt.simplify(P,I,hedef//(2 if ayna else 1),maxe=.004)
         I,P,N=glt.compact(I,P,N); s.ek(mat,P,N,I,ayna,grup); return len(I)//3
+    def cam_duzelt(s,f):
+        """cam: yalnız dış yüzey kalır, normaller kabin yüzeyinden (düz, titremesiz yansıma)"""
+        ab=lambda p: f(np.concatenate([np.abs(p[:,:1]),p[:,1:]],1)); e=.02; L=s.p.pop(('Body','glass'),[]); o=[]
+        for P,N,I in L:
+            G=np.stack([ab(P+np.eye(3)[i]*e)-ab(P-np.eye(3)[i]*e) for i in range(3)],-1); G/=np.linalg.norm(G,axis=1,keepdims=True)+1e-9; t=np.asarray(I).reshape(-1,3); fn=np.cross(P[t[:,1]]-P[t[:,0]],P[t[:,2]]-P[t[:,0]]); fn/=np.linalg.norm(fn,axis=1,keepdims=True)+1e-12; g=G[t].mean(1); k=(fn*g).sum(1)>.35; o.append((P,G,t[k].reshape(-1)))
+        s.p[('Body','glass')]=o
     def kut(s,mat,c,b,r=.006,M=None,ayna=True,grup='Body'):
         """pahlı kutu; M 3x3 dönüş"""
         b=np.asarray(b,float); r=min(r,b.min()*.9); P=[];N=[];I=[]

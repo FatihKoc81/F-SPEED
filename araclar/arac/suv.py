@@ -33,8 +33,8 @@ def suv(T):
         d=dolu(p); d=smax(d,-kemer(p),.012); d=np.maximum(d,-ickabuk(p)); d=smax(d,-camb(p),.008); return smax(d,-oy(p),.01)
     lo=(0,ya-.05,zr-.1); hi=(w+.2,yt+.08,zf+.12); A.govde=govde; A.dolu=dolu; A.alt=alt; A.kabin=kabin
     A.sdf('paint',govde,lo,hi,h=T.get('h',.0145)*float(os.environ.get('KABA','1')),hedef=T.get('ucgen',30000))
-    A.sdf('glass',lambda p: np.maximum(np.maximum(kabin(p)+.014,camb(p)-.004),-(kabin(p)+.05)),(0,yb-.1,zr),(w,yt,zf),h=.02,hedef=3500)
-    A.sdf('liner',lambda p: np.maximum(np.maximum(kemer(p,-.004),-kemer(p,-.03)),np.maximum(dolu(p)+.03,.12-p[:,1])),(0,0,zr),(w,yh,zf),h=.028,hedef=2500)
+    A.sdf('glass',lambda p: np.maximum(np.maximum(kabin(p)+.014,camb(p)-.004),-(kabin(p)+.05)),(0,yb-.1,zr),(w,yt,zf),h=.016,hedef=5000); A.cam_duzelt(kabin)
+    A.sdf('liner',lambda p: np.maximum(np.maximum(kemer(p,-.004),-kemer(p,-.03)),np.maximum(dolu(p)+.03,max(.12,ya-.06)-p[:,1])),(0,0,zr),(w,yh,zf),h=.028,hedef=2500)
     A.sdf('under',lambda p: kutu(p,(0,ya+.02,(zf+zr)/2),(w-.40,.05,(zf-zr)/2-.25),.02),(0,ya-.1,zr),(w,ya+.15,zf),h=.04,hedef=300)
     A.sdf('interior',lambda p: np.maximum(np.maximum(kabin(p)+.085,-(kabin(p)+.12)),yb-.12-p[:,1]) if False else kutu(p,(0,yb-.14,(T['ic'][0]+T['ic'][1])/2),(T['kw']-.12,.05,(T['ic'][0]-T['ic'][1])/2),.02),(0,yb-.3,zr),(w,yb,zf),h=.04,hedef=200,grup='Interior')
     zg=T['ic'][0]; A.kut('interior',(0,yb-.03,zg-.12),(T['kw']-.14,.10,.16),.04,ayna=False,grup='Interior'); A.kut('screen',(0,yb+.10,zg-.26),(.34,.07,.008),ayna=False,grup='Interior')

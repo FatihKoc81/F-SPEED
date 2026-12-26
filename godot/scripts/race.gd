@@ -84,6 +84,7 @@ func _ready() -> void:
 			env.environment.volumetric_fog_density *= 3.0
 	audio = EngineAudio.new()
 	audio.car = player
+	audio.rakipler = cars
 	add_child(audio)
 	hud = RaceHUD.new()
 	add_child(hud)

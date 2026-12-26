@@ -253,7 +253,7 @@ func _build_showroom() -> void:
 	ring.call(3.66, 0.02, 0.05, red)
 	ring.call(14.9, 0.25, 0.06, red)
 	ring.call(14.9, 3.2, 0.03, red)
-	# 5.2: tavanda altıgen ışık çerçevesi (iki kat) ve arka duvarda logo
+	# 5.2: tavanda altıgen ışık çerçevesi (iki kat). 8.6: duvardaki logo üst şeridin altında yarım kaldığı için kalktı
 	for hx in [[3.4, 6.2, 0.12], [4.6, 6.6, 0.05]]:
 		var h := MeshInstance3D.new()
 		var htm := TorusMesh.new()
@@ -267,12 +267,6 @@ func _build_showroom() -> void:
 		h.rotation.y = PI / 6.0
 		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_showroom.add_child(h)
-	var lg := Sprite3D.new()
-	lg.texture = _tex("logo")
-	lg.pixel_size = 0.0075
-	lg.position = Vector3(0, 4.3, -14.6)
-	lg.modulate = Color(0.85, 0.87, 0.92, 0.9)
-	_showroom.add_child(lg)
 	ring.call(4.8, 6.4, 0.06, red)
 	# Duvarda dikey ışık panelleri (arka yarıda)
 	for k in 14:
@@ -296,6 +290,16 @@ func _build_showroom() -> void:
 	top.light_color = Color(1.0, 0.96, 0.9)
 	top.shadow_enabled = not GameState.low_gpu
 	_showroom.add_child(top)
+	# 8.6: önden beyaz stüdyo ışığı; boya kendi renginde görünür
+	for an: Array in [[Vector3(-5.0, 4.2, 6.5), 9.0], [Vector3(5.5, 2.6, 6.0), 4.0]]:
+		var key := SpotLight3D.new()
+		key.position = an[0]
+		key.light_energy = an[1]
+		key.light_color = Color(1.0, 0.985, 0.96)
+		key.spot_range = 18.0
+		key.spot_angle = 30.0
+		_showroom.add_child(key)
+		key.basis = Basis.looking_at(Vector3(0, 0.6, 0) - an[0], Vector3.UP)
 	var rim := OmniLight3D.new()
 	rim.position = Vector3(0, 1.2, -6.0)
 	rim.light_color = Color(1.0, 0.15, 0.1)

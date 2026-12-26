@@ -33,7 +33,7 @@ def hiper(T):
         d=dolu(p); d=smax(d,-kemer(p),.012); d=smax(d,-giris(p),.018); d=np.maximum(d,-np.maximum(ick(p),-.62-p[:,2])); d=smax(d,-camb(p),.007); return smax(d,-oy(p),.012)
     A.govde=govde;A.dolu=dolu;A.alt=alt;A.kabin=kabin; k_=float(os.environ.get('KABA','1'))
     A.sdf('paint',govde,(0,.06,zr-.06),(w+.10,yt+.05,zf+.08),h=.0128*k_,hedef=T.get('ucgen',36000))
-    A.sdf('glass',lambda p: np.maximum(np.maximum(kabin(p)+.012,camb(p)-.004),-(kabin(p)+.045)),(0,.6,-1.0),(.9,yt+.02,1.4),h=.0125,hedef=3600)
+    A.sdf('glass',lambda p: np.maximum(np.maximum(kabin(p)+.012,camb(p)-.004),-(kabin(p)+.045)),(0,.6,-1.0),(.9,yt+.02,1.4),h=.0125,hedef=5000); A.cam_duzelt(kabin)
     A.sdf('mesh',lambda p: np.maximum(np.maximum(giris(p,-.002),dolu(p)+.05),-(giris(p,-.02))),(.55,.25,-1.05),(1,.75,-.05),h=.02,hedef=1200,ayna=False); q=A.p[('Body','mesh')].pop(); A.ek('mesh',*q)
     A.sdf('liner',lambda p: np.maximum(np.maximum(kemer(p,-.004),-kemer(p,-.03)),np.maximum(dolu(p)+.03,.10-p[:,1])),(0,0,zr),(w,1,zf),h=.028,hedef=2200)
     A.kut('under',(0,.115,-.02),(.62,.02,1.9),.01,ayna=False); A.kut('interior',(0,.60,.05),(.62,.04,.75),.02,ayna=False,grup='Interior'); A.kut('interior',(0,.70,.68),(.56,.07,.12),.04,ayna=False,grup='Interior'); A.kut('screen',(0,.80,.56),(.20,.05,.008),ayna=False,grup='Interior')

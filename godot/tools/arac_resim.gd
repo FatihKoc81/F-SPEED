@@ -28,7 +28,10 @@ func _run() -> void:
 	root.add_child(d)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.018, 0.02, 0.025)
+	env.background_color = Color(0.05, 0.053, 0.062)
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.05, 0.053, 0.062)
+	env.fog_density = 0.045
 	env.sky = FX.studyo_gok()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 1.3
@@ -73,9 +76,9 @@ func _run() -> void:
 		var boy := maxf(float(car["body"].get("H", 1.0)), 0.95)
 		for aci: Array in [["", 34.0], ["_arka", 214.0]]:
 			var a := deg_to_rad(aci[1])
-			var uz := 10.4 * maxf(L, 0.98) + (1.1 if boy > 1.2 else 0.0)
+			var uz := 8.7 * maxf(L, 0.98) + (0.9 if boy > 1.2 else 0.0)
 			cam.position = Vector3(-sin(a) * uz, 1.15 + boy * 0.45, cos(a) * uz)
-			cam.look_at(Vector3(0, 0.52 * boy + 0.02, 0), Vector3.UP)
+			cam.look_at(Vector3(0, 0.40 * boy + 0.02, 0), Vector3.UP)
 			root.transparent_bg = false
 			zemin.visible = true
 			ayna.visible = true
