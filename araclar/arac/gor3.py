@@ -3,7 +3,7 @@ import sys,numpy as np
 sys.path.insert(0,'/home/user/w/mod')
 import sahne,glt
 from PIL import Image
-R=dict(paint=(.35,.06,.05,.0,.35),black=(.02,.02,.022,0,.5),trim=(.035,.035,.038,0,.7),mesh=(.012,.012,.012,0,.7),chrome=(.75,.76,.78,1,.15),housing=(.015,.015,.017,0,.2),led=(1,1,.95,0,.3),drl=(1,1,1,0,.3),lens=(.35,.02,.02,0,.1),tail=(1,.06,.03,0,.3),glass=(.02,.025,.03,0,.06),glassd=(.02,.025,.03,0,.06),amber=(1,.45,.05,0,.3),plate=(.85,.86,.85,0,.4),plateb=(.03,.12,.6,0,.4),carbon=(.02,.02,.022,0,.3))
+from gor3r import R
 ims=[]
 for path in sys.argv[3:]:
     S=sahne.Scene(); S.sky=((.55,.6,.7),(.85,.87,.9),(.3,.3,.32)); S.sun((.35,-.8,.5),(2.4,2.3,2.2),.15); g=glt.G(path); mn=[m['name'] for m in g.mats()]; M={}; lo=np.full(3,9.);hi=-lo
