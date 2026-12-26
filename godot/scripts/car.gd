@@ -460,6 +460,7 @@ func _update_siren(delta: float) -> void:
 var _on_hiz := Vector3.ZERO  # temastan önceki hız
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	_bariyer_kay(state)
+	_temas_spin(state)
 	_on_hiz = state.linear_velocity
 	for i in state.get_contact_count():
 		var n := state.get_contact_local_normal(i)
@@ -482,6 +483,22 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 				_pending_dent_w = 0.22
 				_scrape_acc = 0.0
 			return
+
+## 8.7: kayarken arkadan çarpan rakip aracı döndürüp spine sokmaz: burnu gidiş yönünden uzaklaştıran dönme kesilir
+func _temas_spin(state: PhysicsDirectBodyState3D) -> void:
+	if car_touch_time <= 0.0 or not _oyuncu():
+		return
+	var v := Vector3(state.linear_velocity.x, 0.0, state.linear_velocity.z)
+	var b := state.transform.basis
+	var z := Vector3(b.z.x, 0.0, b.z.z)
+	if v.length() < 6.0 or z.length() < 0.5 or z.dot(v) < 0.0:
+		return
+	var kac := z.normalized().signed_angle_to(v.normalized(), Vector3.UP)  # burnu gidiş yönüne getirecek dönüş
+	var w := state.angular_velocity.dot(b.y)
+	var y := clampf(w, -1.8, 1.8)
+	if absf(kac) > 0.12 and signf(y) != signf(kac):
+		y = signf(y) * minf(absf(y), 0.7 * (1.0 - clampf((absf(kac) - 0.12) / 0.38, 0.0, 1.0)))
+	state.angular_velocity += b.y * (y - w)
 
 ## 8.7: bariyere yandan değen araç durmaz, bariyer boyunca kayıp gider (rakip oyunlardaki gibi); dik vuruşta normal çarpışma.
 func _bariyer_kay(state: PhysicsDirectBodyState3D) -> void:
