@@ -87,6 +87,14 @@ func _run() -> void:
 			RenderingServer.render_loop_enabled = true
 			await _shot("yaris_" + sn, 6)
 			t += 6
+			if sn in _env("TEMIZ", "").split(","):
+				var gizli := race.find_children("*", "CanvasLayer", true, false).filter(func(k): return k.visible and not k is PostFX)
+				for k in gizli:
+					k.visible = false
+				await _shot("temiz_" + sn, 2)
+				t += 2
+				for k in gizli:
+					k.visible = true
 			var c = race.get("camera")
 			print("DURUM t=%s hiz=%.0f idx=%d fov=%.1f y=%.1f cizim=%d ucgen=%d nesne=%d doku=%.0fMB" % [sn, player.speed * 3.6, player.track_idx, c.fov, player.global_position.y,
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),

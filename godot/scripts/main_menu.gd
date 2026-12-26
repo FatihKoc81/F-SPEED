@@ -597,7 +597,7 @@ func _build_ui() -> void:
 	logo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(logo)
-	_title_glow = _label("GECE PİST YARIŞI   •   SÜRÜCÜ PROFİLİ", 28, Color(0.92, 0.94, 1.0), 800, true)
+	_title_glow = _label("PİST YARIŞI   •   SÜRÜCÜ PROFİLİ", 28, Color(0.92, 0.94, 1.0), 800, true)
 	_title_glow.custom_minimum_size = Vector2(620, 0)
 	_title_glow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_title_glow)

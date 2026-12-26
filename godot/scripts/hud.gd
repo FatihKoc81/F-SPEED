@@ -177,9 +177,9 @@ func _ready() -> void:
 	_agg_bar.size = Vector2(0, 12)
 	_agg_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar_bg.add_child(_agg_bar)
-	_draft_label = _label("DRAFT", 34, Color(0.8, 0.92, 0.86), 900, true)
+	_draft_label = _label("DRAFT", 28, Color(0.8, 0.92, 0.86), 900, true)
 	_draft_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_draft_label.position = Vector2(-150, -400)
+	_draft_label.position = Vector2(176, -196)
 	_draft_label.size = Vector2(300, 56)
 	_draft_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_draft_label.visible = false

@@ -80,7 +80,8 @@ func _on_releases(result: int, code: int, _h: PackedStringArray, body: PackedByt
 	for rel in list:
 		if not rel is Dictionary or rel.get("draft", false):
 			continue
-		var m := RegEx.create_from_string("versionCode=(\\d+)").search(str(rel.get("body", "")))
+		# Ayrı kurulan F-SPEED 8 yalnız kendi sürümlerine bakar (Play ve başka denemelerin APK'sını önermez)
+		var m := RegEx.create_from_string("fspeed8-kod=(\\d+)" if OS.has_feature("sekiz") else "versionCode=(\\d+)").search(str(rel.get("body", "")))
 		if m == null:
 			continue
 		var vc := int(m.get_string(1))

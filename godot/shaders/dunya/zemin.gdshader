@@ -17,6 +17,7 @@ uniform sampler2D kaya : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D kaya_n : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform bool kayalik = false; // dik yamaçta kaya katmanları (dağ pisti)
 uniform vec3 kaya_ton = vec3(1.0);
+uniform float kaya_gri = 0.0;
 varying vec2 dun;
 varying vec3 dn;
 varying vec3 wn;
@@ -61,6 +62,7 @@ void fragment() {
 			vec2 ku = (abs(wn.x) > abs(wn.z) ? dn.zy : dn.xy) * vec2(1.0, -1.0) / 9.0 + (g1.rg - 0.5) * 0.12;
 			vec3 ky = texture(kaya, ku).rgb * kaya_ton;
 			ky = mix(ky, texture(kaya, ku * 0.37).rgb * kaya_ton, 0.4) * (0.75 + 0.5 * g1.r);
+			ky = mix(ky, vec3(dot(ky, vec3(0.4, 0.45, 0.15))) * kaya_ton, kaya_gri);
 			c = mix(c, ky, dik);
 			NORMAL_MAP = mix(NORMAL_MAP, texture(kaya_n, ku).rgb, dik);
 			NORMAL_MAP_DEPTH = mix(NORMAL_MAP_DEPTH, 1.6 * (1.0 - smoothstep(60.0, 200.0, uz)), dik);

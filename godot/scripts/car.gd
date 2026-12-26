@@ -1051,7 +1051,8 @@ func _recover(delta: float) -> void:
 		_upside_time += delta
 	else:
 		_upside_time = 0.0
-	if not frozen and in_throttle > 0.5 and speed < 1.2:
+	# 8.6: birbirine yol veren yapay zekâ araçları kilitlenmesin; gaz basmasa da durup kalan yeniden yola konur
+	if not frozen and speed < 1.2 and (in_throttle > 0.5 or ((is_ai or autopilot) and not is_finished and role != "police")):
 		_stuck_time += delta
 	else:
 		_stuck_time = 0.0

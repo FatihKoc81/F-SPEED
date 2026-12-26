@@ -81,7 +81,7 @@ func _ready() -> void:
 	_title.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.02, 0.88))
 	_root.add_child(_title)
 
-	var subtitle := _make_label("GECE PİST YARIŞI   •   KARİYER   •   DRAFT   •   MANUEL VİTES", 27, Color(0.52, 0.88, 1.0))
+	var subtitle := _make_label("PİST YARIŞI   •   KARİYER   •   DRAFT   •   MANUEL VİTES", 27, Color(0.52, 0.88, 1.0))
 	subtitle.anchor_left = 0.0
 	subtitle.anchor_right = 1.0
 	subtitle.anchor_top = 0.53

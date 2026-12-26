@@ -3,8 +3,9 @@ render_mode diffuse_lambert;
 // Pist asfaltı: taranmış doku + lastik birikimi (COLOR.r) + kenar tozu (COLOR.g) + çizgiler. UV = (yanal m, boyuna m; parça 80 m)
 #include "res://shaders/dunya/ortak.gdshaderinc"
 uniform sampler2D doku : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D doku_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D gur : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D doku_n : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D gur : filter_linear_mipmap, repeat_enable;
+uniform bool ucuz = false; // düşük kalite: normal haritası ve boyuna çizgilenme yok
 uniform float yari = 6.5;
 uniform vec3 ton = vec3(4.0, 4.4, 5.0);
 uniform float puruz = 0.78;
@@ -16,7 +17,7 @@ float cz(float x, float c, float w) { float a = fwidth(x) + 0.004; return 1.0 - 
 void fragment() {
 	vec2 u = UV;
 	vec4 g1 = texture(gur, u / vec2(40.0));
-	vec4 g2 = texture(gur, u / vec2(5.0, 80.0) + vec2(0.13, 0.0)); // boyuna çizgilenme
+	vec4 g2 = ucuz ? vec4(0.5) : texture(gur, u / vec2(5.0, 80.0) + vec2(0.13, 0.0)); // boyuna çizgilenme
 	vec3 a = texture(doku, u / 4.0).rgb * ton;
 	float ince = texture(gur, u / 8.0).g;
 	a *= 0.84 + 0.22 * (g1.r - 0.5) + 0.26 * ince;
@@ -32,7 +33,7 @@ void fragment() {
 	float t = COLOR.g * smoothstep(0.35, 0.8, ince * 0.6 + g1.g * 0.6);
 	a = mix(a, vec3(0.20, 0.185, 0.15), t * 0.34);
 	// çizgiler
-	float as = smoothstep(0.18, 0.42, texture(gur, u / 3.0).b); // aşınma
+	float as = smoothstep(0.16, 0.40, ince * 0.7 + g1.b * 0.3); // aşınma
 	float b = 0.0; float s = 0.0;
 	if (cizgi == 0) { b = cz(abs(u.x), yari - 0.22, 0.085); }
 	else {
@@ -45,6 +46,8 @@ void fragment() {
 	float r = puruz + (0.5 - ince) * 0.16 - l * 0.16;
 	ROUGHNESS = mix(clamp(r, 0.3, 1.0), 0.12, islak * smoothstep(0.35, 0.6, g1.r + 0.15));
 	SPECULAR = 0.5;
-	NORMAL_MAP = texture(doku_n, u / 4.0).rgb;
-	NORMAL_MAP_DEPTH = mix(0.9, 0.25, islak);
+	if (!ucuz && uz < 60.0) {
+		NORMAL_MAP = texture(doku_n, u / 4.0).rgb;
+		NORMAL_MAP_DEPTH = mix(0.9, 0.25, islak) * (1.0 - smoothstep(35.0, 60.0, uz));
+	}
 }

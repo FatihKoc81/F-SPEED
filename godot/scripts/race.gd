@@ -877,7 +877,11 @@ func _radar_visual(idx: int) -> void:
 	root.global_transform = track.transform_at(idx, 0.0, 0.0)
 	var dark := Track.pbr(Color(0.08, 0.09, 0.11), 0.4, 0.8)
 	var glow := Track.glow(Color(1.0, 0.25, 0.15), 3.0)
-	var half := maxf(track.wall_at(idx, 1.0), track.wall_at(idx, -1.0)) - 0.2
+	var gunduz := track.is_world()
+	var half := maxf(track.wall_at(idx, 1.0), track.wall_at(idx, -1.0)) + (0.9 if gunduz else -0.2)
+	if gunduz:
+		dark = Track.pbr(Color(0.30, 0.31, 0.33), 0.5, 0.6)
+		glow = Track.pbr(Color(0.75, 0.10, 0.06), 0.5, 0.0)
 	for side in [-1.0, 1.0]:
 		var pole := MeshInstance3D.new()
 		var pm := BoxMesh.new()
@@ -888,24 +892,24 @@ func _radar_visual(idx: int) -> void:
 		root.add_child(pole)
 	var bar := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(half * 2.0 + 0.4, 0.7, 0.5)
+	bm.size = Vector3(half * 2.0 + 0.4, 1.3 if gunduz else 0.7, 0.5)
 	bar.mesh = bm
 	bar.material_override = dark
 	bar.position = Vector3(0, 7.2, 0)
 	root.add_child(bar)
 	var strip := MeshInstance3D.new()
 	var sm := BoxMesh.new()
-	sm.size = Vector3(half * 2.0, 0.12, 0.55)
+	sm.size = Vector3(half * 2.0, 0.16 if gunduz else 0.12, 0.55)
 	strip.mesh = sm
 	strip.material_override = glow
-	strip.position = Vector3(0, 6.82, 0)
+	strip.position = Vector3(0, 6.55 if gunduz else 6.82, 0)
 	root.add_child(strip)
 	var sign := Label3D.new()
 	sign.text = "HIZ RADARI"
 	sign.font = GameState.ui_font(900, true)
-	sign.font_size = 140
+	sign.font_size = 90 if gunduz else 140
 	sign.pixel_size = 0.01
-	sign.modulate = Color(1.0, 0.5, 0.35)
+	sign.modulate = Color(0.92, 0.93, 0.95) if gunduz else Color(1.0, 0.5, 0.35)
 	sign.outline_size = 0
 	sign.position = Vector3(0, 7.2, -0.27)
 	sign.rotation_degrees = Vector3(0, 180, 0)

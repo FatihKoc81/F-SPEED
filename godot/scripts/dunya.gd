@@ -67,7 +67,7 @@ static func malzemeler(id: String) -> Dictionary:
 	var ay: Dictionary = AYAR.get(id, AYAR["koru"])
 	var otoyol := bool(ay.get("otoyol", false))
 	var m := {}
-	m["yol"] = _sm("yol", {"doku": _tx("asfalt.jpg"), "doku_n": _tx("asfalt_n.jpg"), "gur": gr, "yari": float(veri(id)["en"]) * 0.5, "cizgi": 1 if otoyol else 0, "golge_uzak": gu})
+	m["yol"] = _sm("yol", {"doku": _tx("asfalt.jpg"), "doku_n": _tx("asfalt_n.jpg"), "gur": gr, "yari": float(veri(id)["en"]) * 0.5, "cizgi": 1 if otoyol else 0, "golge_uzak": gu, "ucuz": GameState.quality < 1})
 	var z := {"cim": _tx("cim.jpg"), "cim_n": _tx("cim_n.jpg"), "cakil": _tx("cakil.jpg"), "kuru": _tx("kuru.jpg"), "gur": gr, "golge_uzak": gu}
 	m["kenar"] = _sm("zemin", z)
 	m["arazi"] = _sm("zemin", z)
@@ -86,6 +86,7 @@ static func malzemeler(id: String) -> Dictionary:
 		m["arazi"].set_shader_parameter("kaya", _tx("kaya.jpg"))
 		m["arazi"].set_shader_parameter("kaya_n", _tx("kaya_n.jpg"))
 		m["arazi"].set_shader_parameter("kaya_ton", ay["kaya_ton"])
+		m["arazi"].set_shader_parameter("kaya_gri", float(ay.get("kaya_gri", 0.0)))
 	if id in ["daglar", "otoban", "kiyi"]:
 		m["levha"] = _sm("dokulu", {"doku": _tx("levha.jpg"), "golge_uzak": gu, "puruz": 0.35, "ton": Vector3(1.1, 1.1, 1.1)})
 	if id == "merkez":
@@ -382,12 +383,12 @@ static var AYAR := {
 	"daglar": {"gok_ad": "daglar", "otoyol": true, "kuruluk": 0.62, "kuru_ton": Vector3(0.86, 0.70, 0.42), "kaya_ton": Vector3(1.35, 1.25, 1.15), "tas_ton": Vector3(1.75, 1.15, 0.68),
 		"az": 215.86, "gok": 0.42, "doygun": 1.30, "ufuk": Vector3(0.62, 0.68, 0.70), "yer": Vector3(0.20, 0.16, 0.10), "gunes_renk": Vector3(1.0, 0.90, 0.72),
 		"gunes_renk_isik": Color(1.0, 0.89, 0.72), "gunes": 2.9, "ortam": 1.25, "poz": 0.90, "pus_renk": Color(0.66, 0.71, 0.76), "pus": 0.0007},
-	"merkez": _birles({"zemin": "kaldirim", "zemin_ton": Vector3(0.62, 0.66, 0.72), "gunes_renk_isik": Color(1.0, 0.96, 0.89), "yer": Vector3(0.20, 0.20, 0.20)}),
-	"kiyi": _birles({"gok_ad": "kiyi", "az": 229.75, "gok": 1.55, "doygun": 1.15, "kuruluk": 0.24, "kuru_ton": Vector3(0.80, 0.68, 0.46), "kaya_ton": Vector3(1.55, 1.50, 1.45), "tas_ton": Vector3(1.15, 1.08, 0.95),
-		"ufuk": Vector3(0.66, 0.78, 0.88), "ortam": 1.0, "gunes": 2.6}),
-	"liman": _birles({"zemin": "asfalt", "zemin_ton": Vector3(5.6, 5.8, 6.1), "yer": Vector3(0.18, 0.18, 0.18)}),
+	"merkez": _birles({"az": 300.0, "zemin": "kaldirim", "zemin_ton": Vector3(0.62, 0.66, 0.72), "gunes_renk_isik": Color(1.0, 0.96, 0.89), "yer": Vector3(0.20, 0.20, 0.20)}),
+	"kiyi": _birles({"az": 150.0, "kuruluk": 0.22, "kuru_ton": Vector3(0.80, 0.68, 0.46), "kaya_ton": Vector3(1.25, 1.20, 1.10), "kaya_gri": 0.72, "tas_ton": Vector3(1.15, 1.08, 0.95),
+		"gunes": 2.7, "gunes_renk_isik": Color(1.0, 0.94, 0.82)}),
+	"liman": _birles({"az": 250.0, "zemin": "asfalt", "zemin_ton": Vector3(5.6, 5.8, 6.1), "yer": Vector3(0.18, 0.18, 0.18)}),
 	"havalimani": _birles({"gok_ad": "acik", "az": 216.04, "gok": 0.85, "doygun": 1.15, "kuruluk": 0.18}),
-	"otoban": _birles({"otoyol": true, "kuruluk": 0.12, "kaya_ton": Vector3(1.1, 1.15, 1.2), "tas_ton": Vector3(0.9, 0.92, 0.95)}),
+	"otoban": _birles({"otoyol": true, "az": 120.0, "kaya_gri": 0.7, "kuruluk": 0.12, "kaya_ton": Vector3(1.1, 1.15, 1.2), "tas_ton": Vector3(0.9, 0.92, 0.95)}),
 }
 
 static func _birles(d: Dictionary) -> Dictionary:

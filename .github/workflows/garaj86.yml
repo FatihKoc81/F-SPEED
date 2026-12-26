@@ -62,3 +62,53 @@ jobs:
           cd out; git init -q -b x; git config user.name ci; git config user.email ci@users.noreply.github.com
           echo "${{ github.sha }}" > KAYNAK; git add -A; git commit -qm "cikti ${{ matrix.tur }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" x:refs/heads/claude/cikti-86-${{ matrix.tur }}
+
+  # Ayrı kurulan uygulama (com.fatihkoc.fspeed.sekiz): imza depoda yok; APK parçalar halinde dala konur, imza dışarıda atılır
+  apk:
+    if: contains(github.event.head_commit.message, '[apk]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot
+        run: |
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip; unzip -oq /tmp/g.zip -d /tmp/g; sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 11076708
+          accept-android-sdk-licenses: true
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+      - name: Derle
+        run: |
+          mkdir -p ~/.android out
+          keytool -genkeypair -storetype PKCS12 -keystore ~/.android/fspeed-debug.keystore -storepass fspeed-ci-debug -alias fspeeddebug -keypass fspeed-ci-debug -dname "CN=gecici" -keyalg RSA -keysize 2048 -validity 100
+          sed -i 's/^package\/unique_name=.*/package\/unique_name="com.fatihkoc.fspeed.sekiz"/; s/^package\/name=.*/package\/name="F-SPEED 8"/; s/^custom_features=.*/custom_features="sekiz"/' godot/export_presets.cfg
+          chmod +x godot/build_android.sh; GODOT_BIN=godot RUNNER_TEMP=$RUNNER_TEMP godot/build_android.sh > out/derleme.txt 2>&1 || { tail -40 out/derleme.txt; exit 1; }
+          A=$(find $ANDROID_HOME/build-tools -name aapt | tail -1); $A dump badging F-SPEED-GODOT.apk > out/kimlik.txt; sha256sum F-SPEED-GODOT.apk | tee out/ozet.txt; ls -la F-SPEED-GODOT.apk
+          split -b 45M F-SPEED-GODOT.apk out/apk.parca-; tail -c 3000 out/derleme.txt > out/derleme-son.txt; grep -E "ERROR|error" out/derleme.txt | sort | uniq -c | head -30 > out/hatalar.txt || true; rm out/derleme.txt
+      - name: Çıktıyı dala koy
+        if: always()
+        run: |
+          cd out; git init -q -b x; git config user.name ci; git config user.email ci@users.noreply.github.com
+          echo "${{ github.sha }}" > KAYNAK; git add -A; git commit -qm "cikti apk"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" x:refs/heads/claude/cikti-86-apk
+  denet:
+    if: contains(github.event.head_commit.message, '[denet]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Denetim
+        run: |
+          mkdir -p out; curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip; unzip -oq /tmp/g.zip -d /tmp/g; sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          godot --headless --editor --path godot --import > out/iceaktar.txt 2>&1 || true
+          timeout 2000 godot --headless --fixed-fps 120 --path godot --script res://scripts/validate_scenes.gd > out/denet.txt 2>&1 || true
+          grep -vE "Parameter .m. is null|mesh_get_surface_count" out/denet.txt | tail -60; grep -q "VALIDATION OK" out/denet.txt
+      - name: Çıktıyı dala koy
+        if: always()
+        run: |
+          cd out; git init -q -b x; git config user.name ci; git config user.email ci@users.noreply.github.com
+          echo "${{ github.sha }}" > KAYNAK; git add -A; git commit -qm "cikti denet"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" x:refs/heads/claude/cikti-86-denet

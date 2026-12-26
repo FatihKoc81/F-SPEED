@@ -54,7 +54,7 @@ def merkez():
 def kiyi():
     """KIYI: deniz kenarı yol, beyaz evler, çamlık yamaç"""
     T=dict(cp=[(0,0,7),(0,-400,8),(30,-520,10),(120,-600,15),(240,-610,22),(330,-560,28),(350,-470,31),(300,-390,31),(310,-300,29),(390,-250,27),(420,-150,24),(390,-50,20),(310,0,16),(230,-10,14),(160,40,12),(140,130,10),(80,190,8),(10,170,7),(-5,90,6.6)],
-      en=13.,duvar=9.6,kacis=7.,bordur=True,cakil=.7,set=3.,dag=13.,vadi=6.,yan=.55,pay=5.5,tepe=42.,sirt=95.,gunes=(-.58,.66,-.48),orman=.95,seyrek=.8,agac_pay=7.,cam_esik=.50,deniz=lambda x,z: np.maximum(-34-x+16*np.sin(z/90.)+7*np.sin(z/31.),(z-265+14*np.sin(x/70.))),kiyi=30.,yamac_ozel=[(-160,300,-1,-1.),(-60,60,1,.1)])
+      en=13.,duvar=9.6,kacis=7.,bordur=True,cakil=.7,set=3.,dag=13.,vadi=6.,yan=.55,pay=5.5,tepe=42.,sirt=95.,gunes=(-.58,.66,-.48),orman=.95,seyrek=.8,agac_pay=7.,cam_esik=.50,deniz=lambda x,z: np.maximum(-23-x+7*np.sin(z/90.)+3*np.sin(z/31.),(z-265+14*np.sin(x/70.))),kiyi=11.,yamac_ozel=[(-160,300,-1,-1.),(-60,60,1,.1)])
     d=kur(T); d.P_yum=d.P[:,1]; G=Ag(150.); r=np.random.default_rng(31); arazi(d,G,adim=6.); 
     T['ufuk_kes']=True; seritler(d,G); n=d.n; yas=[]; S.deniz(d,G,T['deniz'],y=.2)
     E.bariyer(d,G); E.izler(d,G,yogun=.6); E.kemer(d,G,4,0); E.tribun(d,G,14,52,1,yasak=yas); E.tribun(d,G,60,90,1,yasak=yas,renk=(.42,.03,.03,1))
@@ -103,11 +103,13 @@ def havalimani():
     def yama(x0,x1,z0,z1,mat,C=(1,1,1,1),h=.10,ad=14.):
         nx,nz=max(2,int((x1-x0)/ad)),max(2,int((z1-z0)/ad)); X,Z=np.meshgrid(np.linspace(x0,x1,nx),np.linspace(z0,z1,nz)); Y=arz_h(d,X,Z)+h; izgara(G,mat,'ap%d_%d'%(x0,z0),np.stack([X,Y,Z],-1),X-x0,Z-z0,np.broadcast_to(np.array(C,float),X.shape+(4,)),True)
     for z0 in range(-1100,420,152): yama(-172,-127,z0,z0+152,'apron',h=.22); [yama(x,x+.9,z0,z0+152,'renk',(.62,.62,.6,1),h=.27) for x in (-170.5,-129.5)]; [yama(-150.4,-149.5,z0+a,z0+a+30,'renk',(.62,.62,.6,1),h=.27) for a in (10,60,110)]
-    yama(-104,-86,-1100,420,'apron',h=.2); [yama(-128,-86,z,z+18,'apron',h=.21) for z in (-900,-560,-200,160)]; yama(395,610,-560,240,'apron',h=.2)
-    S.terminal(G,np.array([640.,3.5,-160.]),(-1,0,0),w=330,dp=36,h=16); S.kule(G,np.array([612.,3.5,60.])); D.koy((640,0,-160),(-1,0,0),340,60)
-    for j,z in enumerate((-300,-215,-130,-45)): S.ucak(G,np.array([560.,arz_h(d,560,z)+.2,z+0.]),(1,0,.0),ol=1.25,kuyruk=[(.05,.13,.32,1),(.45,.04,.04,1),(.04,.25,.16,1),(.5,.3,.03,1)][j])
-    S.ucak(G,np.array([-150.,arz_h(d,-150,-420)+.3,-420.]),(0,0,-1),ol=1.25,kuyruk=(.45,.04,.04,1)); S.ucak(G,np.array([-95.,arz_h(d,-95,-120)+.3,-120.]),(0,0,1),ol=1.1); S.ucak(G,np.array([110.,arz_h(d,110,-330)+.1,-330.]),(.5,0,-.8),ol=1.,kuyruk=(.5,.3,.03,1)); yas.append((110,-330,1,0,26,26))
-    for x,z,on in ((112,-150,(0,0,1)),(420,330,(-.3,0,-1)),(500,330,(-.1,0,-1)),(585,330,(0,0,-1)),(430,-660,(-1,0,.2))): S.hangar(G,np.array([x+0.,arz_h(d,x,z)-.1,z+0.]),on,renk=[(.55,.57,.60,1),(.22,.32,.42,1),(.60,.58,.52,1)][abs(x)%3]); yas.append((x,z,1,0,34,34))
+    yama(-104,-86,-1100,420,'apron',h=.2); [yama(-128,-86,z,z+18,'apron',h=.21) for z in (-900,-560,-200,160)]; 0
+    yama(28,104,-520,-228,'apron',h=.2)
+    S.terminal(G,np.array([122.,3.5,-376.]),(-1,0,0),w=262,dp=32,h=15); S.kule(G,np.array([112.,3.5,-222.]),h=30.); yas.append((122,-376,1,0,26,140)); yas.append((112,-222,1,0,12,12))
+    for j,z in enumerate((-272,-336,-404,-470)): S.ucak(G,np.array([64.,arz_h(d,64,z)+.2,z+0.]),(1,0,.0),ol=1.12,kuyruk=[(.05,.13,.32,1),(.45,.04,.04,1),(.04,.25,.16,1),(.5,.3,.03,1)][j])
+    S.ucak(G,np.array([-150.,arz_h(d,-150,-420)+.3,-420.]),(0,0,-1),ol=1.3,kuyruk=(.45,.04,.04,1)); S.ucak(G,np.array([-95.,arz_h(d,-95,-560)+.3,-560.]),(0,0,1),ol=1.2); S.ucak(G,np.array([-62.,arz_h(d,-62,-300)+.3,-300.]),(1,0,-.35),ol=1.12,kuyruk=(.5,.3,.03,1))
+    for x,z,on in ((-72,-150,(1,0,0)),(-72,-212,(1,0,0)),(-72,-88,(1,0,0)),(450,-250,(-1,0,0)),(455,-190,(-1,0,0)),(452,-310,(-1,0,0)),(400,60,(-1,0,.1)),(400,125,(-1,0,.1)),(330,-660,(-1,0,.2))): S.hangar(G,np.array([x+0.,arz_h(d,x,z)-.1,z+0.]),on,renk=[(.55,.57,.60,1),(.22,.32,.42,1),(.60,.58,.52,1)][abs(x+z)%3]); yas.append((x,z,1,0,34,34))
+    yama(-104,-40,-250,-50,'apron',h=.19); yama(360,430,-345,-150,'apron',h=.19)
     for a,b,s in ((100,300,-1),(110,190,1),(560,640,1),(760,840,-1)): E.pano_dizi(d,G,s,a,b,ras=a//30)
     for i,s,kk in ((340,1,0),(470,1,2),(620,1,5),(850,-1,7),(980,1,3)): E.buyuk_pano(d,G,i%n,s,k=kk,e=8)
     for a,s in ((330,-1),(700,1),(1010,-1)): E.bayraklar(d,G,s,a%n,a%n+36)
