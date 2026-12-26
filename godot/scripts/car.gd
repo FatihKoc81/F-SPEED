@@ -1124,6 +1124,10 @@ func _ai_drive(delta: float) -> void:
 	# Virajın iç tarafına doğru hafif çizgi
 	var curve_dir := track.tangents[track_idx].cross(track.tangents[track.widx(track_idx + 20)]).y
 	lat = clampf(lat + clampf(curve_dir * 18.0, -2.5, 2.5), -5.8, 5.8)
+	if track.is_world():
+		# 8.6: gündüz pistlerinde ideal çizgi izlenir (şerit payı kadar yanında), çime taşılmaz
+		var kenar := track.road_w * 0.5 - 1.7
+		lat = clampf(track.ideal[ti] * 0.85 + _ai_lane_target * 0.28 + _ai_avoid, -kenar, kenar)
 	if role == "traffic":
 		lat = _ai_lane_target + _ai_avoid * 0.6
 	var target := track.points[ti] + track.rights[ti] * lat

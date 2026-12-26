@@ -6,11 +6,12 @@ uniform vec3 ton = vec3(1.0);
 uniform float isik_gecir = 0.45;
 uniform float ruzgar = 0.05;
 uniform float boy = 1024.0;
+uniform bool tek = false; // birleşik uzak ağ: örnek tonu COLOR.g içinde
 varying float t2;
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	VERTEX.x += sin(TIME * 1.7 + w.x * 0.4 + w.z * 0.3) * ruzgar * COLOR.b;
-	t2 = INSTANCE_CUSTOM.r;
+	t2 = tek ? COLOR.g : INSTANCE_CUSTOM.r;
 }
 void fragment() {
 	vec4 c = texture(doku, UV);

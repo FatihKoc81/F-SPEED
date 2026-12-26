@@ -45,7 +45,6 @@ func _process(_d: float) -> void:
 func _draw() -> void:
 	if track == null or _poly.size() < 2:
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.06, 0.55), true)
 	draw_polyline(_poly, Color(1, 1, 1, 0.16), 14.0, true)
 	draw_polyline(_poly, Color(0.85, 0.9, 1.0, 0.85), 4.0, true)
 	var s := _map(track.points[0])

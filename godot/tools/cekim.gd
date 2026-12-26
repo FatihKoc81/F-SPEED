@@ -96,9 +96,48 @@ func _run() -> void:
 				await process_frame
 			t += 10
 			print("SURE ", (Time.get_ticks_usec() - t0) / 10000.0, " ms/kare")
+			if OS.get_environment("KIRILIM") == sn:
+				t += await _kirilim(race)
 		for i in film:
 			await process_frame
 			await process_frame
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_jpg(out + "/f_%05d.jpg" % i, 0.9)
 	quit()
+
+## Hangi parça kaç çizim çağrısı ve üçgen: parçayı gizleyip farkı ölçer
+func _kirilim(race: Node) -> int:
+	var g := {}
+	for n in race.find_children("*", "VisualInstance3D", true, false):
+		var ad := ""
+		var p: Node = n
+		while p != null and p != race:
+			if p.name == "Dunya":
+				ad = "dunya_" + str(n.name).get_slice("_", 0)
+				break
+			ad = str(p.name)
+			p = p.get_parent()
+		if not g.has(ad):
+			g[ad] = []
+		if n.visible:
+			g[ad].append(n)
+	g["2B"] = race.find_children("*", "CanvasLayer", true, false).filter(func(c): return c.visible)
+	var say := func() -> Vector2i:
+		return Vector2i(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	paused = true
+	await process_frame
+	await process_frame
+	var tam: Vector2i = say.call()
+	print("KIRILIM toplam ", tam)
+	for ad: String in g:
+		if g[ad].is_empty():
+			continue
+		for n in g[ad]:
+			n.visible = false
+		await process_frame
+		await process_frame
+		print("KIRILIM ", ad, " ", g[ad].size(), " -> ", tam - say.call())
+		for n in g[ad]:
+			n.visible = true
+	paused = false
+	return 0

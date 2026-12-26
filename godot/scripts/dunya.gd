@@ -80,7 +80,7 @@ static func agac_malzemeleri() -> Dictionary:
 	return {
 		"yaprak": _sm("yaprak", {"doku": _tx("yaprak.png"), "boy": 2048.0, "ton": Vector3(1.45, 1.5, 1.35)}),
 		"cam": _sm("yaprak", {"doku": _tx("cam.png"), "boy": 2048.0, "ton": Vector3(1.1, 1.15, 1.05), "ruzgar": 0.03, "isik_gecir": 0.25}),
-		"uzak": _sm("yaprak", {"doku": _tx("uzak.png"), "boy": 2048.0, "ton": Vector3(1.5, 1.55, 1.4), "ruzgar": 0.0}),
+		"uzak": _sm("yaprak", {"doku": _tx("uzak.png"), "boy": 2048.0, "ton": Vector3(1.5, 1.55, 1.4), "ruzgar": 0.0, "tek": true}),
 		"kabuk": _sm("dokulu", {"doku": _tx("kabuk.jpg"), "golge_uzak": 1e6, "puruz": 0.95, "ton": Vector3(0.9, 0.95, 1.05)})}
 
 static func kur(t: Track, q: int) -> void:
@@ -95,13 +95,17 @@ static func kur(t: Track, q: int) -> void:
 	zemin.physics_material_override = PhysicsMaterial.new()
 	zemin.physics_material_override.friction = 0.9
 	t.add_child(zemin)
+	var agac_m := agac_malzemeleri()
 	for mi: MeshInstance3D in sahne.find_children("*", "MeshInstance3D", true, false):
 		var tur := mi.name.get_slice("_", 0)
+		if tur == "uzak":
+			_uzak_ag(mi, agac_m["uzak"], q)
+			continue
 		if str(mi.name).begins_with("cam_bina"):
 			tur = "cam_bina"
 		if m.has(tur):
 			mi.material_override = m[tur]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if tur in ["yol", "kenar", "arazi", "bordur", "iz", "tel", "seyirci"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if tur in ["yol", "kenar", "arazi", "bordur", "iz", "tel", "seyirci", "bayrak"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		match tur:
 			"iz":
 				mi.visibility_range_end = 160.0
@@ -118,7 +122,7 @@ static func kur(t: Track, q: int) -> void:
 			zemin.add_child(cs)
 	_duvar(t, _v3(veri(id)["duvar_sag"]), "WallR")
 	_duvar(t, _v3(veri(id)["duvar_sol"]), "WallL")
-	_agaclar(t, id, q)
+	_agaclar(t, id, q, sahne)
 
 static func _duvar(t: Track, p: PackedVector3Array, ad: String) -> void:
 	var f := PackedVector3Array()
@@ -143,7 +147,25 @@ static func _duvar(t: Track, p: PackedVector3Array, ad: String) -> void:
 	b.physics_material_override.bounce = 0.15
 	t.add_child(b)
 
-static func _agaclar(t: Track, id: String, q: int) -> void:
+const HUCRE := 110.0
+
+static func _yakin(q: int) -> float:
+	return [60.0, 95.0, 140.0, 190.0, 230.0][clampi(q, 0, 4)]
+
+## Yakın ağaçlarla uzak kartlar aynı kutuyu kullanır ki geçiş aynı uzaklıkta olsun
+static func _kutu(x: int, z: int, y: float) -> AABB:
+	return AABB(Vector3(x * HUCRE, y - 10.0, z * HUCRE), Vector3(HUCRE, 40.0, HUCRE))
+
+static func _uzak_ag(mi: MeshInstance3D, m: Material, q: int) -> void:
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var p := str(mi.name).split("_")
+	mi.visibility_range_end = [520.0, 760.0, 1200.0, 1700.0, 2000.0][clampi(q, 0, 4)]
+	if p[1] == "u0":
+		mi.custom_aabb = _kutu(int(p[2]), int(p[3]), mi.mesh.get_aabb().position.y + 10.0)
+		mi.visibility_range_begin = _yakin(q)
+
+static func _agaclar(t: Track, id: String, q: int, sahne: Node3D) -> void:
 	var a: PackedFloat32Array = veri(id)["agac"]
 	var turler: Array = veri(id)["turler"]
 	var lib: Node = (load(K + "agac.glb") as PackedScene).instantiate()
@@ -156,12 +178,9 @@ static func _agaclar(t: Track, id: String, q: int) -> void:
 			me.surface_set_material(s, mat.get(mn, mat["yaprak"]))
 		ag[str(mi.name)] = me
 	lib.free()
-	var yakin: float = [60.0, 95.0, 140.0, 190.0, 230.0][clampi(q, 0, 4)]
-	var uzak: float = [480.0, 700.0, 1100.0, 1500.0, 1800.0][clampi(q, 0, 4)]
-	var h := 110.0
 	var hucre := {}
 	for i in range(0, a.size(), 6):
-		var k := Vector3i(floori(a[i] / h), floori(a[i + 2] / h), int(a[i + 5]))
+		var k := Vector3i(floori(a[i] / HUCRE), floori(a[i + 2] / HUCRE), int(a[i + 5]))
 		if not hucre.has(k):
 			hucre[k] = PackedInt32Array()
 		hucre[k].append(i)
@@ -169,35 +188,30 @@ static func _agaclar(t: Track, id: String, q: int) -> void:
 	kok.name = "Agaclar"
 	t.add_child(kok)
 	for k: Vector3i in hucre:
+		var uz: MeshInstance3D = sahne.find_child("uzak_u0_%d_%d" % [k.x, k.y], true, false)
+		if uz == null:
+			continue  # pistten hiç yakından görülmez
 		var liste: PackedInt32Array = hucre[k]
-		var mer := Vector3((k.x + 0.5) * h, a[liste[0] + 1], (k.y + 0.5) * h)
-		var ad: String = turler[k.z]
-		for ek in ["", "_uzak"]:
-			if ek == "" and t.kaba_uzaklik(mer) > yakin + h:
-				continue  # pistten hiç yakından görülmez
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_custom_data = true
-			mm.mesh = ag[ad + ek]
-			mm.instance_count = liste.size()
-			for s in liste.size():
-				var i := liste[s]
-				var b := Basis(Vector3.UP, a[i + 3]).scaled(Vector3.ONE * a[i + 4])
-				mm.set_instance_transform(s, Transform3D(b, Vector3(a[i], a[i + 1], a[i + 2]) - mer))
-				mm.set_instance_custom_data(s, Color(fposmod(a[i] * 0.731 + a[i + 2] * 0.317, 1.0), 0, 0, 0))
-			var mi := MultiMeshInstance3D.new()
-			mi.multimesh = mm
-			mi.position = mer
-			if ek == "":
-				mi.visibility_range_end = yakin
-				mi.visibility_range_end_margin = 6.0
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q > 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			else:
-				mi.visibility_range_begin = yakin if t.kaba_uzaklik(mer) <= yakin + h else 0.0
-				mi.visibility_range_begin_margin = 6.0
-				mi.visibility_range_end = uzak
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			kok.add_child(mi)
+		var mer := Vector3((k.x + 0.5) * HUCRE, uz.custom_aabb.position.y, (k.y + 0.5) * HUCRE)
+		if t.kaba_uzaklik(mer) > _yakin(q) + HUCRE:
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = ag[turler[k.z]]
+		mm.instance_count = liste.size()
+		for s in liste.size():
+			var i := liste[s]
+			var b := Basis(Vector3.UP, a[i + 3]).scaled(Vector3.ONE * a[i + 4])
+			mm.set_instance_transform(s, Transform3D(b, Vector3(a[i], a[i + 1], a[i + 2]) - mer))
+			mm.set_instance_custom_data(s, Color(fposmod(a[i] * 0.731 + a[i + 2] * 0.317, 1.0), 0, 0, 0))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.position = mer
+		mi.custom_aabb = AABB(uz.custom_aabb.position - mer, uz.custom_aabb.size)
+		mi.visibility_range_end = _yakin(q)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q > 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		kok.add_child(mi)
 
 ## Gök, güneş, sis, ton
 static func ortam(ana: Node) -> WorldEnvironment:
@@ -235,8 +249,8 @@ static func ortam(ana: Node) -> WorldEnvironment:
 	e.fog_sky_affect = 0.0
 	e.fog_sun_scatter = 0.12
 	e.adjustment_enabled = true
-	e.adjustment_contrast = 1.07
-	e.adjustment_saturation = 1.10
+	e.adjustment_contrast = 1.10
+	e.adjustment_saturation = 1.03
 	var w := WorldEnvironment.new()
 	w.environment = e
 	ana.add_child(w)

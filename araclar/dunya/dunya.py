@@ -25,9 +25,9 @@ def kur(T):
 def uv_v(i,ds): return i*ds
 def seritler(d,G):
     """yol, kenar ve bordür; döngü 40 örneklik parçalara bölünür"""
-    n=d.n; hw=d.hw; P,R=d.P,d.R; yol_u=np.linspace(-hw,hw,11); par=40
+    n=d.n; hw=d.hw; P,R=d.P,d.R; yol_u=np.linspace(-hw,hw,11); par=80
     for c in range(0,n,par):
-        q=np.arange(c,c+par+1); i=q%n; v=(q-c)*2.0; mm=(c+20)%n; ad=('y%03d'%(c//par))
+        q=np.arange(c,min(c+par,n)+1); i=q%n; v=(q-c)*2.0; ad=('y%03d'%(c//par))
         # yol
         X=P[i][:,None]+R[i][:,None]*yol_u[None,:,None]; ru=np.exp(-((yol_u[None]-d.y[i][:,None])/1.5)**2); ru=ru*(.35+.65*np.clip(np.abs(d.k_s[i])*90+d.fren[i]*1.3,0,1))[:,None]; to=ss(hw-1.3,hw,np.abs(yol_u))[None]*np.ones((len(i),1))
         izgara(G,'yol',ad,X,np.broadcast_to(yol_u,(len(i),11)),np.repeat(v[:,None],11,1),np.stack([ru,to,np.broadcast_to(d.fren[i][:,None],ru.shape),np.ones_like(ru)],-1),True)
@@ -70,7 +70,7 @@ def yukseklik(d,x,z):
     h=np.where(e<-1.2,ke-1.1,h); return h,o,e,s
 def arazi(d,G,adim=7.,pay=470.):
     lo=d.P.min(0)-pay; hi=d.P.max(0)+pay; nx=int((hi[0]-lo[0])/adim)+1; nz=int((hi[2]-lo[2])/adim)+1; xs=lo[0]+np.arange(nx)*adim; zs=lo[2]+np.arange(nz)*adim; X,Z=np.meshgrid(xs,zs); h,o,e,s=yukseklik(d,X,Z); H=h.reshape(nz,nx); e=e.reshape(nz,nx); d.arz=(lo,adim,nx,nz,H,e); P=np.stack([X,H,Z],-1); N=np.stack([-np.gradient(H,adim,axis=1),np.ones_like(H),-np.gradient(H,adim,axis=0)],-1); N/=np.linalg.norm(N,axis=-1,keepdims=True)
-    or_=orman(d,X.ravel(),Z.ravel(),e.ravel()).reshape(nz,nx); kuru=np.clip(ss(.40,.66,fbm(X/140.,Z/140.,4,31)),0,1); C=np.stack([np.zeros_like(H),kuru,or_,np.ones_like(H)],-1); b=16
+    or_=orman(d,X.ravel(),Z.ravel(),e.ravel()).reshape(nz,nx); kuru=np.clip(ss(.40,.66,fbm(X/140.,Z/140.,4,31)),0,1); C=np.stack([np.zeros_like(H),kuru,or_,np.ones_like(H)],-1); b=28
     for i in range(0,nz-1,b):
         for j in range(0,nx-1,b):
             i1=min(i+b,nz-1);j1=min(j+b,nx-1); g=lambda A: A[i:i1+1,j:j1+1]
@@ -107,7 +107,7 @@ def isik(d,P,N,yari=1.1,orn=14):
 def glb(d,G,yol,isikli=True):
     W=glt.W(); mats=sorted({m for (_,m),*_ in G.al()}); W.j['materials']=[dict(name=m) for m in mats]; top=0
     for (gr,m),P,N,U,I,C in sorted(G.al(),key=lambda x:(str(x[0][0]),x[0][1])):
-        if isikli and m not in ('iz',): C=C.copy(); C[:,3]=isik(d,P,N)
+        if isikli and m not in ('iz','uzak'): C=C.copy(); C[:,3]=isik(d,P,N)
         W.j['meshes'].append(dict(name=f'{m}_{gr}',primitives=[W.prim(P,N,U,I,mats.index(m),C=C)])); W.j['nodes'].append(dict(name=f'{m}_{gr}'.replace(', ','_').replace('(','').replace(')',''),mesh=len(W.j['meshes'])-1)); W.j['scenes'][0]['nodes'].append(len(W.j['nodes'])-1); top+=len(I)//3
     W.save(yol); return top
 def carpisma(d):

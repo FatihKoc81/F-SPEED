@@ -8,7 +8,7 @@ uniform sampler2D cakil : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D kuru : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D gur : filter_linear_mipmap, repeat_enable;
 uniform bool arazi = false;
-uniform vec3 cim_ton = vec3(0.92, 0.98, 0.80);
+uniform vec3 cim_ton = vec3(0.80, 0.80, 0.70);
 uniform vec3 kuru_ton = vec3(0.62, 0.62, 0.48);
 uniform float kuruluk = 0.0;
 varying float uz;
@@ -22,7 +22,7 @@ void fragment() {
 	vec3 c2 = texture(cim, u.yx / 8.0).rgb; // uzakta tekrar belli olmasın
 	c = mix(c, c2, 0.35 + 0.3 * smoothstep(15.0, 60.0, uz)) * cim_ton;
 	c *= 0.72 + 0.56 * g1.r;
-	c = mix(c, c * vec3(1.32, 1.12, 0.62), smoothstep(0.45, 0.72, g1.g)); // sararmış leke
+	c = mix(c, c * vec3(1.30, 1.06, 0.72), smoothstep(0.45, 0.72, g1.g)); // sararmış leke
 	vec3 k = texture(kuru, u / 4.0).rgb * kuru_ton;
 	float kr;
 	if (arazi) {

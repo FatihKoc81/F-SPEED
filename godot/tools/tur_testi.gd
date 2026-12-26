@@ -1,0 +1,52 @@
+extends SceneTree
+## Geliştirici aracı: yarışı görüntüsüz sürer; tur süresi, yoldan çıkma ve takılmayı yazar.
+## PIST=5,6 SURE=180 ARABA=stormline godot --headless --fixed-fps 60 --path godot --script res://tools/tur_testi.gd
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _env(n: String, d: String) -> String:
+	var v := OS.get_environment(n)
+	return v if v != "" else d
+
+func _run() -> void:
+	load("res://scripts/title_screen.gd").shown = true
+	var gs := root.get_node("GameState")
+	gs.set_process(false)
+	gs.quality = 0
+	for ps in _env("PIST", "5").split(","):
+		for ar in _env("ARABA", "stormline").split(","):
+			gs.track_id = int(ps)
+			gs.career_event = -1
+			gs.car_id = ar
+			var race: Node = (load("res://scenes/Race.tscn") as PackedScene).instantiate()
+			race.set("skip_intro", true)
+			root.add_child(race)
+			current_scene = race
+			await process_frame
+			var p = race.get("player")
+			p.autopilot = true
+			var cim := {}
+			var hiz := {}
+			var tak := {}
+			var arac: Array = race.find_children("*", "VehicleBody3D", true, false)
+			for i in int(float(_env("SURE", "150")) * 60.0):
+				await process_frame
+				if i % 6:
+					continue
+				for c in arac:
+					var ad := str(c.name)
+					if absf(p.track.lateral_offset(c.global_position, maxi(c.track_idx, 0))) > p.track.road_w * 0.5 - 0.6:
+						cim[ad] = float(cim.get(ad, 0.0)) + 0.1
+					if c.speed < 2.0 and i > 600 and not c.is_finished:
+						tak[ad] = float(tak.get(ad, 0.0)) + 0.1
+					hiz[ad] = maxf(float(hiz.get(ad, 0.0)), c.speed * 3.6)
+				if i % 600 == 0 and OS.get_environment("AYRINTI") != "":
+					print("  t=%d idx=%d hiz=%.0f y=%.1f yan=%.1f" % [i / 60, p.track_idx, p.speed * 3.6, p.global_position.y, p.track.lateral_offset(p.global_position, p.track_idx)])
+			for c in arac:
+				var ad := str(c.name)
+				print("TUR pist=%s %s %s ilerleme=%.0f m tur=%.2f çimde=%.1f sn takıldı=%.1f sn en yüksek=%.0f km/s" % [p.track.layout["id"], ar if c == p else "", ad, float(c.progress()) * Track.SPACING, float(gs.track_bests.get(p.track.layout["id"], [0.0, 0.0])[0]), cim.get(ad, 0.0), tak.get(ad, 0.0), hiz.get(ad, 0.0)])
+			race.queue_free()
+			await process_frame
+			await process_frame
+	quit()

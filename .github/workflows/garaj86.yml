@@ -1,5 +1,5 @@
 name: F-SPEED 8.6 deneme (yayın yapmaz)
-# Yalnız claude/garaj-86. Commit iletisindeki etiketler: [gor] yarış görüntüsü, [eski] 8.4.3 karşılaştırması, [film], [denet], [apk]
+# Yalnız claude/garaj-86. Commit iletisindeki etiketler: [gor] yarış görüntüsü, [eski] 8.4.3 aynı araçla, [tur] görüntüsüz tur denemesi, [film]
 on:
   push:
     branches: [ "claude/garaj-86" ]
@@ -8,30 +8,50 @@ permissions:
 concurrency:
   group: garaj86-${{ github.sha }}
 jobs:
-  gor:
-    if: contains(github.event.head_commit.message, '[gor]')
+  hazir:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    outputs:
+      tur: ${{ steps.s.outputs.tur }}
+    steps:
+      - id: s
+        env:
+          ILETI: ${{ github.event.head_commit.message }}
+        run: |
+          l=""; for t in gor eski tur film; do case "$ILETI" in *"[$t]"*) l="$l,\"$t\"";; esac; done
+          echo "tur=[${l#,}]" >> "$GITHUB_OUTPUT"
+  cek:
+    needs: hazir
+    if: needs.hazir.outputs.tur != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        tur: [ vk, gl ]
+        tur: ${{ fromJSON(needs.hazir.outputs.tur) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Hazırlık
         run: |
+          mkdir -p out; . araclar/dunya/cekim.env
+          if [ "${{ matrix.tur }}" = eski ]; then cp godot/tools/cekim.gd /tmp/; cp araclar/dunya/cekim.env /tmp/; git checkout -q 1252e7f; mkdir -p godot/tools araclar/dunya; cp /tmp/cekim.gd godot/tools/; cp /tmp/cekim.env araclar/dunya/; fi
           (curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip; unzip -oq /tmp/g.zip -d /tmp/g; sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot) &
-          (sudo apt-get update -qq; sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri libglx-mesa0) > /dev/null 2>&1 &
-          wait; mkdir -p out
-          godot --headless --editor --path godot --import > out/iceaktar.txt 2>&1 || true
-      - name: Görüntü
+          (sudo apt-get update -qq; sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri libglx-mesa0 ffmpeg) > /dev/null 2>&1 &
+          wait
+          timeout 900 godot --headless --editor --path godot --import > out/iceaktar.txt 2>&1 || true
+          grep -E "ERROR|error" out/iceaktar.txt | sort | uniq -c | head -20 || true
+      - name: Çalıştır
         run: |
-          export CEKIM=$PWD/out BOLUM=yaris; . araclar/dunya/cekim.env
+          . araclar/dunya/cekim.env; export CEKIM=$PWD/out BOLUM=yaris KALITE=${KALITE:-2} MSAA=0 BOY=${BOY:-1600x720}
+          V="xvfb-run -a -s '-screen 0 2400x1080x24' godot --audio-driver Dummy --rendering-driver vulkan --rendering-method mobile --path godot"
           case ${{ matrix.tur }} in
-            vk) export KALITE=2 MSAA=0 BOY=1600x720; R="--rendering-driver vulkan --rendering-method mobile";;
-            gl) export KALITE=2 BOY=1600x720; R="--rendering-method gl_compatibility";;
+            gor) eval "timeout 1500 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
+            eski) export PIST=${ESKI_PIST:-0} KIRILIM=; eval "timeout 1200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
+            tur) PIST=$TUR_PIST SURE=$TUR_SURE AYRINTI=1 timeout 1200 godot --headless --fixed-fps 60 --path godot --script res://tools/tur_testi.gd > out/cekim.txt 2>&1 || true;;
+            film) export ANLAR=$FILM_AN FILM=$FILM_KARE BOY=1280x576 KIRILIM=; eval "timeout 2300 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true
+              ffmpeg -loglevel error -framerate 30 -i out/f_%05d.jpg -c:v libx264 -crf 20 -pix_fmt yuv420p out/film.mp4 || true; rm -f out/f_*.jpg;;
           esac
-          timeout 1000 xvfb-run -a -s "-screen 0 2400x1080x24" godot --audio-driver Dummy $R --path godot --script res://tools/cekim.gd > out/cekim.txt 2>&1 || true
           tail -40 out/cekim.txt; ls -la out
       - name: Çıktıyı dala koy
         if: always()

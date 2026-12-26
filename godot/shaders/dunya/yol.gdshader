@@ -6,7 +6,7 @@ uniform sampler2D doku : source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform sampler2D doku_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D gur : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float yari = 6.5;
-uniform vec3 ton = vec3(5.6, 5.9, 6.3);
+uniform vec3 ton = vec3(4.6, 4.95, 5.5);
 uniform float puruz = 0.78;
 uniform float islak = 0.0;
 uniform int cizgi = 0; // 0 pist (beyaz kenar), 1 otoyol (sarı orta çift çizgi + beyaz kenar + kesik şerit)
@@ -19,8 +19,8 @@ void fragment() {
 	vec4 g2 = texture(gur, u / vec2(5.0, 80.0) + vec2(0.13, 0.0)); // boyuna çizgilenme
 	vec3 a = texture(doku, u / 4.0).rgb * ton;
 	float ince = texture(gur, u / 8.0).g;
-	a *= 0.80 + 0.42 * (g1.r - 0.5) * 2.0 * 0.55 + 0.28 * ince;
-	a = mix(a, vec3(dot(a, vec3(0.333))) * vec3(1.02, 1.0, 0.96), 0.55);
+	a *= 0.84 + 0.22 * (g1.r - 0.5) + 0.26 * ince;
+	a = mix(a, vec3(dot(a, vec3(0.333))) * vec3(0.97, 1.0, 1.05), 0.7);
 	// serim ekleri: ortada ve şeritlerde ince koyu derz, iki tonlu şeritler
 	float serit = smoothstep(-0.02, 0.02, u.x - 0.15);
 	a *= mix(0.94, 1.04, serit);
@@ -30,7 +30,7 @@ void fragment() {
 	a *= mix(1.0, 0.34, l);
 	// kenar tozu
 	float t = COLOR.g * smoothstep(0.35, 0.8, ince * 0.6 + g1.g * 0.6);
-	a = mix(a, vec3(0.20, 0.185, 0.15), t * 0.55);
+	a = mix(a, vec3(0.20, 0.185, 0.15), t * 0.34);
 	// çizgiler
 	float as = smoothstep(0.18, 0.42, texture(gur, u / 3.0).b); // aşınma
 	float b = 0.0; float s = 0.0;

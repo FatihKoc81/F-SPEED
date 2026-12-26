@@ -16,18 +16,18 @@ def bariyer(d,G,atla=()):
         for a,b,t in atla:
             if t==s: var[np.arange(a,b)%n]=False
         B0=d.P+d.R*(s*(d.B[s]+.05))[:,None]; B0[:,1]=y
-        for c in range(0,n,40):
-            q=np.arange(c,c+41); i=q%n
+        for c in range(0,n,80):
+            q=np.arange(c,min(c+80,n)+1); i=q%n
             if not var[i].any(): continue
             for kat in (0,.36):
                 X=B0[i][:,None]-d.R[i][:,None]*(s*pr[:,0])[None,:,None]+np.array([0,1.,0])*pr[:,1][None,:,None]; X[...,1]+=kat; X=np.where(var[i][:,None,None],X,B0[i][:,None]-[0,1.5,0]); from dunya import izgara
                 h,w=X.shape[:2]; a=np.arange(h*w).reshape(h,w); I=np.stack([a[:-1,:-1],a[1:,1:],a[1:,:-1],a[:-1,:-1],a[:-1,1:],a[1:,1:]],-1).reshape(-1,3); P=X.reshape(-1,3); f=np.cross(P[I[:,1]]-P[I[:,0]],P[I[:,2]]-P[I[:,0]]); N=np.zeros_like(P); 
                 for k in range(3): np.add.at(N,I[:,k],f)
                 if (N*np.repeat(-d.R[i]*s,w,0)).sum()<0: N=-N; I=I[:,::-1]
-                N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-9; U=np.stack([np.tile(pr[:,1],h)*2,np.repeat((q-c)*d.ds/2,w)],1); G.ek('celik',P,N,U,I,grup=('b%03d_%d'%(c//40,s)))
-            for j in range(0,40,2):
+                N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-9; U=np.stack([np.tile(pr[:,1],h)*2,np.repeat((q-c)*d.ds/2,w)],1); G.ek('celik',P,N,U,I,grup='b%03d'%(c//80))
+            for j in range(0,len(q)-1,2):
                 k=i[j]
-                if var[k]: M=yer(B0[k]+d.R[k]*s*.10+[0,.45,0],d.T[k]); G.ek('renk',*kutu(M,(.05,.62,.07),yuz='xXzZY'),C=GRI,grup='b%03d_%d'%(c//40,s))
+                if var[k]: M=yer(B0[k]+d.R[k]*s*.10+[0,.45,0],d.T[k]); G.ek('renk',*kutu(M,(.05,.62,.07),yuz='xXzZY'),C=GRI,grup='b%03d'%(c//80))
 def beton(d,G,a,b,s,h=1.05):
     y=kenar_y(d,s); 
     for c in range(a,b,40):
@@ -36,7 +36,7 @@ def beton(d,G,a,b,s,h=1.05):
             P,N,U,I=serit(A,Bb,u0,u1,v); 
             hed=(-D if A is T else D*.01+[0,1,0]); hed=np.concatenate([hed,hed]) if A is not T+D else hed
             if (N*hed).sum()<0: P,N,U,I=serit(A,Bb,u0,u1,v,True)
-            G.ek('beton',P,N,U,I,grup='w%d_%d'%(c,s))
+            G.ek('beton',P,N,U,I)
 def lastik_duvar(d,G,s,maske):
     y=kenar_y(d,s); m=genislet(maske.astype(float),2)>.5; n=d.n; i=0; bas=np.where(m&~np.roll(m,1))[0]
     for a in bas:
@@ -50,7 +50,7 @@ def lastik_duvar(d,G,s,maske):
                 for A,Bb,u in ((T,T+[0,h,0],(0,1)),(T+[0,h,0],T+[0,h,0]+D*.9,(0,.62))):
                     P,N,U,I=serit(A[sl],Bb[sl],u[0],u[1],v[sl]); 
                     if ((N*np.concatenate([-D[sl]+[0,.5,0]]*2)).sum())<0: P,N,U,I=serit(A[sl],Bb[sl],u[0],u[1],v[sl],True)
-                    U=np.stack([U[:,1],1-U[:,0]],1); G.ek('lastik',P,N,U,I,C=C,grup='l%d_%d'%(c,s))
+                    U=np.stack([U[:,1],1-U[:,0]],1); G.ek('lastik',P,N,U,I,C=C)
 def pano_dizi(d,G,s,a,b,adim=4,e=.75,h0=1.15,h=1.15,ras=0):
     y=kenar_y(d,s)
     for j,c in enumerate(range(a,b-adim+1,adim)):
@@ -109,7 +109,7 @@ def direkler(d,G,s,a,b,adim=22,e=4.,h=16):
 def tel_orgu(d,G,s,a,b,h=3.2,e=.35):
     y=kenar_y(d,s)
     for c in range(a,b,20):
-        i=np.arange(c,min(c+21,b+1))%d.n; T=d.P[i]+d.R[i]*(s*(d.B[s][i]+e))[:,None]; T[:,1]=y[i]+.9; P,N,U,I=serit(T,T+[0,h,0],h/1.0,0,np.arange(len(i))*d.ds); U=U[:,::-1]; G.ek('tel',P,N,U,I,grup='t%d_%d'%(c,s))
+        i=np.arange(c,min(c+21,b+1))%d.n; T=d.P[i]+d.R[i]*(s*(d.B[s][i]+e))[:,None]; T[:,1]=y[i]+.9; P,N,U,I=serit(T,T+[0,h,0],h/1.0,0,np.arange(len(i))*d.ds); U=U[:,::-1]; G.ek('tel',P,N,U,I)
         for j in range(0,len(i),2): G.ek('renk',*silindir(T[j]-[0,1,0],T[j]+[0,h,0],.045,.045,5),C=GRI)
 def tabela(d,G,s,i,metin_renk,e=-1.3): 
     p=nk(d,i,s,d.B[s][i%d.n]+e); p[1]=kenar_y(d,s)[i%d.n]; f=-d.T[i%d.n]; x=np.cross((0,1,0),f); G.ek('renk',*kutu(yer(p+[0,1.0,0],x),(.55,.45,.03)),C=BEYAZ)

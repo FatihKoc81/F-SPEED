@@ -102,7 +102,7 @@ class W:
     def prim(s,P,N,U,I,mat,U2=None,C=None,J=None,Wt=None):
         a=dict(POSITION=s.acc(P.astype(np.float32),'VEC3',34962,True),NORMAL=s.acc(N.astype(np.float32),'VEC3',34962),TEXCOORD_0=s.acc(U.astype(np.float32),'VEC2',34962))
         if U2 is not None: a['TEXCOORD_1']=s.acc(U2.astype(np.float32),'VEC2',34962)
-        if C is not None: a['COLOR_0']=s.acc(C.astype(np.float32),'VEC4',34962)
+        if C is not None: a['COLOR_0']=s.acc((np.clip(C,0,1)*255+.5).astype(np.uint8),'VEC4',34962); s.j['accessors'][a['COLOR_0']]['normalized']=True
         if J is not None: a['JOINTS_0']=s.acc(J.astype(np.uint8 if J.max()<256 else np.uint16),'VEC4',34962); a['WEIGHTS_0']=s.acc(Wt.astype(np.float32),'VEC4',34962)
         i=I.astype(np.uint16) if len(P)<65535 else I.astype(np.uint32)
         return dict(attributes=a,indices=s.acc(i.reshape(-1),'SCALAR',34963),material=mat)
