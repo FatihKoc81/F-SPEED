@@ -6,6 +6,12 @@ adb install -g /tmp/testapk/F-SPEED-Gamepad-Test-8.6.3.apk | tee evidence/instal
 grep -q Success evidence/install.txt
 adb shell dumpsys package "$PKG" > evidence/package.txt
 grep -q 'versionCode=89' evidence/package.txt
+# Let the stock Android launcher finish boot-time locale/theme broadcasts before creating a Vulkan surface.
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+adb shell wm user-rotation lock 1 || true
+sleep 45
+adb shell dumpsys display | grep -Ei 'rotation|mDisplayInfo' | head -30 > evidence/display-before.txt || true
 adb logcat -c
 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$PKG" | tee evidence/start.txt
 for i in 1 2 3 4 5 6; do
