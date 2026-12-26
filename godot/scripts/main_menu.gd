@@ -330,7 +330,7 @@ func _rebuild_car() -> void:
 	for spec in CarCatalog.wheel_specs(car["body"]):
 		var w := Node3D.new()
 		w.position = Vector3(spec[0] * W, wr, spec[1])
-		CarVisual.build_wheel(w, wr, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)))
+		CarVisual.build_wheel(w, wr, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)), car["body"])
 		vis.add_child(w)
 	vis.position.y = 0.0
 	_headlight_pool(vis, car["body"])
@@ -352,7 +352,7 @@ func _rebuild_car() -> void:
 		for spec in CarCatalog.wheel_specs(car["body"]):
 			var w2 := Node3D.new()
 			w2.position = Vector3(spec[0] * W, wr, spec[1])
-			CarVisual.build_wheel(w2, wr, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)))
+			CarVisual.build_wheel(w2, wr, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)), car["body"])
 			mvis.add_child(w2)
 
 func _place_camera() -> void:
@@ -907,7 +907,7 @@ func _make_car(parent: Node3D, id: String, paint := Color(0, 0, 0, 0), _main := 
 	for spec in CarCatalog.wheel_specs(car["body"]):
 		var w := Node3D.new()
 		w.position = Vector3(spec[0] * W, wr, spec[1])
-		CarVisual.build_wheel(w, wr, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)))
+		CarVisual.build_wheel(w, wr, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)), car["body"])
 		parent.add_child(w)
 
 ## 7.7 (sahip 2026-12-17 görseli: ıslak gece yolunda yan yana arabalar): açılışta oyuncunun aracının iki yanında ikişer
@@ -1189,7 +1189,7 @@ func _build_settings(root: Control) -> void:
 	back.pressed.connect(_close_settings)
 	brow.add_child(back)
 	# 8.2: CC-BY lisanslı hazır 3D model(ler) için yazar ve lisans bilgisi (lisans şartı)
-	var credits := _label("3D modeller (Sketchfab, değiştirildi): MERIDIAN VX8 \"realistic sports car\" Vertex_Bro CC-BY-4.0 · VANGUARD Z6 Randomness CC-BY-4.0 · STORMLINE GT3 Dave Love SketchFab CC-BY-4.0 · AERION NX KOElkast1007 Sketchfab Standard · NORVEX YILDIRIM E \"Hypercar\" drcollect CC-BY-4.0 (GitHub)", 16, Color(0.7, 0.74, 0.82), 700, false)
+	var credits := _label("3D modeller (değiştirildi; ayrıntı assets/cars/CREDITS.md). CC-BY-4.0: MERIDIAN VX8 Vertex_Bro · VANGUARD Z6 Randomness · STORMLINE GT3 Dave Love SketchFab · HERITAGE 72 Nick Broad · MONTARA GT Martin Trafas · SPORTCLASSIC ve FR-1 SINNIK · GRAND TOUR ve HÜNKÂR Jagguz_wrld · ASTERON 9R Karol Miklas · RIVA 58 Kristian LaGrange · YILDIRIM E Eric Chadwick / Darmstadt Graphics Group (Khronos). CC-BY-SA-4.0: ATMACA Ken Davie, BadKarma. CC0: REGENT S Mike Pan. Sketchfab Standard: AERION NX KOElkast1007", 16, Color(0.7, 0.74, 0.82), 700, false)
 	credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	credits.custom_minimum_size = Vector2(720, 0)
 	_settings.add_child(credits)
@@ -1730,11 +1730,6 @@ func _build_garage(root: Control) -> void:
 		cb.add_child(sbg)
 		var th := TextureRect.new()
 		th.texture = _tex("cars/" + str(car["id"]))
-		var art := CarList.art_tex(str(car["id"]))
-		if art != null:
-			sbg.texture = art
-			sbg.modulate = Color.WHITE
-			th.visible = false
 		th.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		th.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		th.set_anchors_preset(Control.PRESET_FULL_RECT)

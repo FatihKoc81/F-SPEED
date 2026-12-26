@@ -415,6 +415,15 @@ static func _shared_mat(name: String) -> Material:
 			m = _std(Color(0.85, 0.86, 0.85), 0.0, 0.4)
 		"plateb":
 			m = _std(Color(0.03, 0.12, 0.6), 0.0, 0.4)
+		# 8.7: içe aktarılan gövdelerin parçaları (araclar/arac/ithal.py)
+		"clear":
+			var cl := _std(Color(0.75, 0.8, 0.86, 0.16), 0.0, 0.03, 1.0)
+			cl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m = cl
+		"satin":
+			m = _std(Color(0.55, 0.56, 0.58), 1.0, 0.32)
+		"krem":
+			m = _std(Color(0.52, 0.40, 0.27), 0.0, 0.55)
 		_:
 			m = _std(Color(0.1, 0.1, 0.1), 0.0, 0.6)
 	_mat_cache[name] = m
@@ -1134,7 +1143,7 @@ static func build_interior(root: Node3D, body_secs: Array, cab_secs: Array, body
 ## Tekerlek görseli; VehicleWheel3D'nin çocuğu olarak döner. 3.6: alçak profilli yuvarlak omuzlu lastik (döndürülmüş kesit),
 ## büyük çok kollu jant (çukur yüz, dış dudak), fren diski ve renkli kaliper (kaliper dönmez: tekerleğin dönen düğümüne
 ## değil, ayrı "Caliper" düğümüne konur; RaceCar bulamazsa birlikte döner, görsel fark küçük).
-static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Color, design := 0) -> void:
+static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Color, design := 0, body := {}) -> void:
 	var rubber := StandardMaterial3D.new()
 	rubber.albedo_color = Color(0.028, 0.028, 0.032)
 	rubber.roughness = 0.85
@@ -1148,15 +1157,31 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	barrel.roughness = 0.4
 	var side := 1.0 if left else -1.0
 	var w := 0.26
-	var rr := radius * 0.79  # 4.0: büyük jant, ince yanak (alçak profil lastik)
+	# 8.7: gerçek jant modeli (body.jant); jr = jant / lastik yarıçapı. Yoksa eski çizilmiş kollar
+	var jant := _jant_mesh(String(body.get("jant", "")))
+	var rr := radius * (float(body.get("jr", 0.8)) if jant else 0.79)
 	var segs := 40 if _q() >= 2 else 28
 	# Lastik: kesit (eksen x, yarıçap r) etrafında döndürülür
-	var prof := [Vector2(w * 0.5, rr), Vector2(w * 0.5, radius - 0.045), Vector2(w * 0.47, radius - 0.016),
-		Vector2(w * 0.4, radius - 0.002), Vector2(-w * 0.4, radius - 0.002), Vector2(-w * 0.47, radius - 0.016),
-		Vector2(-w * 0.5, radius - 0.045), Vector2(-w * 0.5, rr)]
+	var ym := (rr + radius) * 0.5  # yanağın en şişkin yeri
+	var prof := [Vector2(w * 0.46, rr), Vector2(w * 0.505, lerpf(rr, ym, 0.6)), Vector2(w * 0.5, lerpf(ym, radius, 0.45)), Vector2(w * 0.47, radius - 0.014),
+		Vector2(w * 0.41, radius - 0.002)]
+	if _q() >= 1:  # sırttaki su kanalları
+		for gx: float in [0.26, 0.09, -0.09, -0.26]:
+			prof.append_array([Vector2(w * (gx + 0.028), radius), Vector2(w * (gx + 0.02), radius - 0.009), Vector2(w * (gx - 0.02), radius - 0.009), Vector2(w * (gx - 0.028), radius)])
+	prof.append_array([Vector2(-w * 0.41, radius - 0.002), Vector2(-w * 0.47, radius - 0.014), Vector2(-w * 0.5, lerpf(ym, radius, 0.45)), Vector2(-w * 0.505, lerpf(rr, ym, 0.6)), Vector2(-w * 0.46, rr)])
 	wheel.add_child(_lathe(prof, segs, rubber))
 	# Jant namlusu (içi koyu) ve dış dudak
 	wheel.add_child(_lathe([Vector2(w * 0.46, rr), Vector2(-w * 0.46, rr)], segs, barrel, true))
+	if jant:
+		var jm := MeshInstance3D.new()
+		jm.name = "Jant"
+		jm.mesh = jant
+		jm.material_override = rim
+		# model dışa +x bakar; sağ tekerde yarım tur döner
+		jm.transform = Transform3D(Basis(Vector3.UP, 0.0 if left else PI) * Basis.from_scale(Vector3(w * 0.5 / 0.37, radius, radius)), Vector3.ZERO)
+		wheel.add_child(jm)
+		_fren(wheel, rr, side)
+		return
 	var lip := MeshInstance3D.new()
 	var lm := TorusMesh.new()
 	lm.inner_radius = rr - 0.018
@@ -1168,31 +1193,7 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	lip.rotation = Vector3(0, 0, PI * 0.5)
 	lip.position = Vector3(side * w * 0.45, 0, 0)
 	wheel.add_child(lip)
-	# Fren diski + kaliper (jant kollarının arkasında görünür)
-	var disc_m := StandardMaterial3D.new()
-	disc_m.albedo_color = Color(0.42, 0.43, 0.45)
-	disc_m.metallic = 0.85
-	disc_m.roughness = 0.32
-	var brake := MeshInstance3D.new()
-	var bdm := CylinderMesh.new()
-	bdm.top_radius = rr * 0.86
-	bdm.bottom_radius = rr * 0.86
-	bdm.height = 0.028
-	bdm.radial_segments = 24
-	brake.mesh = bdm
-	brake.material_override = disc_m
-	brake.rotation = Vector3(0, 0, PI * 0.5)
-	brake.position = Vector3(side * 0.02, 0, 0)
-	wheel.add_child(brake)
-	var cal := MeshInstance3D.new()
-	var cbm := BoxMesh.new()
-	cbm.size = Vector3(0.07, rr * 0.5, 0.11)
-	cal.mesh = cbm
-	cal.material_override = _glow(Color(0.85, 0.08, 0.05), 0.25)
-	cal.position = Vector3(side * 0.05, rr * 0.62, -rr * 0.2)
-	cal.rotation = Vector3(-0.3, 0, 0)
-	cal.name = "Caliper"
-	wheel.add_child(cal)
+	_fren(wheel, rr, side)
 	# Jant yüzü (4.4: araca özgü tasarım). Kollar tek ağda birleştirilir (tek çizim çağrısı).
 	var face_x := side * (w * 0.5 - 0.035)
 	var spokes := MeshInstance3D.new()
@@ -1234,6 +1235,50 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	cap.rotation = Vector3(0, 0, PI * 0.5)
 	cap.position = Vector3(face_x + side * 0.006, 0, 0)
 	wheel.add_child(cap)
+
+## Fren diski ve kaliper (jant kollarının arkasında görünür)
+static func _fren(wheel: Node3D, rr: float, side: float) -> void:
+	var disc_m := StandardMaterial3D.new()
+	disc_m.albedo_color = Color(0.42, 0.43, 0.45)
+	disc_m.metallic = 0.85
+	disc_m.roughness = 0.32
+	var brake := MeshInstance3D.new()
+	var bdm := CylinderMesh.new()
+	bdm.top_radius = rr * 0.86
+	bdm.bottom_radius = rr * 0.86
+	bdm.height = 0.028
+	bdm.radial_segments = 24
+	brake.mesh = bdm
+	brake.material_override = disc_m
+	brake.rotation = Vector3(0, 0, PI * 0.5)
+	brake.position = Vector3(side * 0.02, 0, 0)
+	wheel.add_child(brake)
+	var cal := MeshInstance3D.new()
+	var cbm := BoxMesh.new()
+	cbm.size = Vector3(0.07, rr * 0.5, 0.11)
+	cal.mesh = cbm
+	cal.material_override = _glow(Color(0.85, 0.08, 0.05), 0.25)
+	cal.position = Vector3(side * 0.05, rr * 0.62, -rr * 0.2)
+	cal.rotation = Vector3(-0.3, 0, 0)
+	cal.name = "Caliper"
+	wheel.add_child(cal)
+
+static var _jant_cache := {}
+
+## 8.7: assets/cars/jant/jant_<ad>.glb içindeki jant ağı (lastik yarıçapı 1, dış yüz +x); yoksa null
+static func _jant_mesh(ad: String) -> Mesh:
+	if ad == "":
+		return null
+	if not _jant_cache.has(ad):
+		var m: Mesh = null
+		var p := "res://assets/cars/jant/jant_%s.glb" % ad
+		if ResourceLoader.exists(p):
+			var n: Node = (load(p) as PackedScene).instantiate()
+			for q in n.find_children("*", "MeshInstance3D", true, false):
+				m = (q as MeshInstance3D).mesh
+			n.free()
+		_jant_cache[ad] = m
+	return _jant_cache[ad]
 
 static var _rim_cache := {}
 

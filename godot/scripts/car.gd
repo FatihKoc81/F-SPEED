@@ -241,7 +241,7 @@ func _ready() -> void:
 		w.use_as_steering = front_axle
 		w.use_as_traction = not front_axle
 		add_child(w)
-		CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, rim_col, int(body.get("rim", 0)))
+		CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, rim_col, int(body.get("rim", 0)), body)
 		wheels.append(w)
 	_build_fx()
 	var rain := GameState.race_weather() == GameState.WEATHER_RAIN

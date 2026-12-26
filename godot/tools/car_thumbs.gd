@@ -57,7 +57,7 @@ func _run() -> void:
 			var w := Node3D.new()
 			w.position = Vector3(spec[0] * float(body.get("W", 1.0)), CarCatalog.wheel_r(body), spec[1])
 			holder.add_child(w)
-			CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, style["rim"], int(body.get("rim", 0)))
+			CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, style["rim"], int(body.get("rim", 0)), body)
 		for i in 4:
 			await process_frame
 		await RenderingServer.frame_post_draw

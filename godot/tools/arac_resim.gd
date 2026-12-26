@@ -15,7 +15,7 @@ func _arac(ana: Node3D, car: Dictionary, renk: Color, jant: Color) -> void:
 		var w := Node3D.new()
 		w.position = Vector3(spec[0] * float(body.get("W", 1.0)), r, spec[1])
 		ana.add_child(w)
-		CarVisual.build_wheel(w, r, spec[0] > 0, jant, int(body.get("rim", 0)))
+		CarVisual.build_wheel(w, r, spec[0] > 0, jant, int(body.get("rim", 0)), body)
 
 func _run() -> void:
 	var out := OS.get_environment("CEKIM")
@@ -62,7 +62,11 @@ func _run() -> void:
 	cam.fov = 24.0
 	d.add_child(cam)
 	cam.make_current()
-	for id in OS.get_environment("ARABA").split(",", false):
+	var idler := OS.get_environment("ARABA").split(",", false)
+	if idler.is_empty():  # boşsa bütün araçlar
+		for c: Dictionary in CarCatalog.CARS:
+			idler.append(str(c["id"]))
+	for id in idler:
 		var car := CarCatalog.by_id(id)
 		var st: Dictionary = gs.style_for(id)
 		var tut := Node3D.new()

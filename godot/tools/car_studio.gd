@@ -61,7 +61,7 @@ func _run() -> void:
 			var w := Node3D.new()
 			w.position = Vector3(spec[0] * W, CarCatalog.wheel_r(body), spec[1])
 			holder.add_child(w)
-			CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, Color(0.75, 0.77, 0.8), int(body.get("rim", 0)))
+			CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, Color(0.75, 0.77, 0.8), int(body.get("rim", 0)), body)
 		var views := {"34f": Vector3(5.2, 1.5, 6.4), "side": Vector3(9.5, 0.9, 0.0), "34r": Vector3(-5.0, 1.8, -6.6)}
 		for vn in views:
 			cam.position = views[vn]
