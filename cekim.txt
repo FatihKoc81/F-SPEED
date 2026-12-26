@@ -1,0 +1,43 @@
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+[Detaching after vfork from child process 3781]
+[New Thread 0x7ffff75ff6c0 (LWP 3783)]
+[New Thread 0x7ffff65fe6c0 (LWP 3784)]
+[New Thread 0x7ffff55fd6c0 (LWP 3785)]
+[New Thread 0x7ffff45fc6c0 (LWP 3786)]
+[New Thread 0x7ffff35fb6c0 (LWP 3787)]
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+[New Thread 0x7ffff25fa6c0 (LWP 3788)]
+[New Thread 0x7ffff15f96c0 (LWP 3789)]
+[New Thread 0x7fffdae056c0 (LWP 3790)]
+[New Thread 0x7fffd3fff6c0 (LWP 3791)]
+[New Thread 0x7fffd9e046c0 (LWP 3792)]
+[New Thread 0x7fffd2ffe6c0 (LWP 3793)]
+[New Thread 0x7fffd1ffd6c0 (LWP 3794)]
+[New Thread 0x7fffc3fff6c0 (LWP 3795)]
+[New Thread 0x7fffc2ffe6c0 (LWP 3796)]
+[New Thread 0x7fffc1ffd6c0 (LWP 3797)]
+[New Thread 0x7fffb7fff6c0 (LWP 3798)]
+[New Thread 0x7fffb6ffe6c0 (LWP 3799)]
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 128 bits)
+[New Thread 0x7fffb5ffd6c0 (LWP 3800)]
+[New Thread 0x7fffa1fff6c0 (LWP 3802)]
+[New Thread 0x7fff99fff6c0 (LWP 3803)]
+
+[New Thread 0x7fff93fff6c0 (LWP 3804)]
+[New Thread 0x7fff92ffe6c0 (LWP 3805)]
+[New Thread 0x7fff91ffd6c0 (LWP 3806)]
+
+Thread 11 "llvmpipe-1" received signal SIGSEGV, Segmentation fault.
+[Switching to Thread 0x7fffd9e046c0 (LWP 3792)]
+0x00007fffdbf6b1ed in ?? ()
+#0  0x00007fffdbf6b1ed in ?? ()
+#1  0x541494598510b700 in ?? ()
+#2  0x00007fffc408d4e0 in ?? ()
+#3  0x00007fffc40bbc30 in ?? ()
+#4  0x00007fffd9dff2b0 in ?? ()
+#5  0x00007fffc40e9150 in ?? ()
+#6  0x00007fffc40bbc30 in ?? ()
+#7  0x00007fffd9dff350 in ?? ()
+#8  0x00007fffe68682ef in ?? () from /lib/x86_64-linux-gnu/libLLVM.so.20.1
+Backtrace stopped: previous frame inner to this frame (corrupt stack?)
