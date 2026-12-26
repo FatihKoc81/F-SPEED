@@ -2,10 +2,21 @@ extends "res://scripts/race.gd"
 ## Yerel, bağımsız iki yarışçı: aynı pist ve fizik dünyası; ayrı kamera ve cihaz.
 
 const DEADZONE := 0.17
+const JOIN_THRESHOLD := 0.68
+const JOIN_NEUTRAL := 0.32
 const COLORS := [Color(0.18, 0.78, 1), Color(1.0, 0.46, 0.2)]
 var pads: Array[int] = [-1, -1]
 var axes: Array[Dictionary] = [{}, {}]
 var buttons: Array[Dictionary] = [{}, {}]
+var join_history: Dictionary = {}
+var seen_joy_ids: Dictionary = {}
+var slot_was_listed: Array[bool] = [false, false]
+var fallback_steer_axis: Array[int] = [-1, -1]
+var fallback_gas_button: Array[int] = [-1, -1]
+var os_pad_count := 0
+var last_input_text := "Henüz oyun kolu olayı yok."
+var diag_timer := 0.0
+var diagnostic: Label
 var local_cameras: Array[ChaseCamera] = []
 var views: Array[SubViewport] = []
 var panel_labels: Array[Label] = []
@@ -140,8 +151,8 @@ func _build_split() -> void:
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	overlay.offset_left = -460
 	overlay.offset_right = 460
-	overlay.offset_top = -220
-	overlay.offset_bottom = 220
+	overlay.offset_top = -300
+	overlay.offset_bottom = 300
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.025, 0.045, 0.075, 0.96)
 	style.border_color = Color(0.3, 0.7, 1.0)
@@ -157,6 +168,10 @@ func _build_split() -> void:
 	box.add_child(heading)
 	detail = _label_local("", 27)
 	box.add_child(detail)
+	diagnostic = _label_local("", 21, Color(0.65, 0.86, 1.0))
+	diagnostic.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	diagnostic.custom_minimum_size = Vector2(790, 0)
+	box.add_child(diagnostic)
 	start_button = _button_local(box, "YARIŞI BAŞLAT", _begin_countdown)
 	resume_button = _button_local(box, "DEVAM ET", _resume_local)
 	_button_local(box, "ANA MENÜ", _leave_local)
@@ -164,7 +179,8 @@ func _build_split() -> void:
 func _show_join() -> void:
 	overlay.show()
 	heading.text = "Gamepad Plus"
-	detail.text = "1. kol: %s\n2. kol: %s\nHer oyuncu kendi kolunda A / ✕ tuşuna bassın.\nSol çubuk: yön • R1: gaz • L1: fren\nR2: nitro • L2: el freni" % ["Hazır" if pads[0] >= 0 else "Bekleniyor", "Hazır" if pads[1] >= 0 else "Bekleniyor"]
+	detail.text = "1. kol: %s\n2. kol: %s\nHer oyuncu kendi kolunda herhangi bir düğmeye bassın\nveya çubuğu belirgin şekilde sağa/sola hareket ettirsin.\nSol çubuk: yön • R1/A: gaz • L1: fren\nR2: nitro • L2: el freni" % [_pad_text(0), _pad_text(1)]
+	_refresh_device_diagnostics()
 	start_button.visible = not was_racing
 	start_button.disabled = not _both_joined()
 	resume_button.visible = was_racing
@@ -173,27 +189,85 @@ func _show_join() -> void:
 func _both_joined() -> bool:
 	return pads[0] >= 0 and pads[1] >= 0 and pads[0] != pads[1]
 
-func _assign_device(device: int) -> bool:
+func _pad_text(i: int) -> String:
+	if pads[i] < 0:
+		return "Bekleniyor"
+	var pad_name := Input.get_joy_name(pads[i]) if Input.get_connected_joypads().has(pads[i]) else ""
+	return "Hazır • ID %d%s" % [pads[i], " · " + pad_name.left(32) if not pad_name.is_empty() else ""]
+
+func _refresh_device_diagnostics() -> void:
+	var ids := Input.get_connected_joypads()
+	os_pad_count = ids.size()
+	for i in 2:
+		if pads[i] < 0:
+			continue
+		if ids.has(pads[i]):
+			slot_was_listed[i] = true
+		elif slot_was_listed[i]:
+			_controller_changed(pads[i], false)
+			return
+	if diagnostic == null:
+		return
+	var descriptions: PackedStringArray = []
+	for device in ids:
+		var pad_name := Input.get_joy_name(device)
+		descriptions.append("%d:%s" % [device, pad_name.left(28) if not pad_name.is_empty() else "kol"])
+	var observed: PackedStringArray = []
+	for device in seen_joy_ids.keys():
+		observed.append(str(device))
+	var warning := "İki ayrı Android cihaz kimliği gerekir." if os_pad_count < 2 and not _both_joined() else ""
+	if os_pad_count < 2 and _both_joined():
+		warning = "Android listesindeki sayı farklı; iki ayrı gerçek olay kimliği algılandı."
+	diagnostic.text = "Android/Godot kol sayısı: %d • %s\nOturumda olay gönderen ID: %s | %s\n%s" % [os_pad_count, ", ".join(descriptions) if not descriptions.is_empty() else "listede yok", ", ".join(observed) if not observed.is_empty() else "yok", last_input_text, warning]
+
+func _assign_device(device: int, join_axis: int = -1, join_button: int = -1) -> bool:
 	if device < 0 or pads.has(device):
 		return false
 	var slot := pads.find(-1)
 	if slot < 0:
 		return false
 	pads[slot] = device
+	slot_was_listed[slot] = Input.get_connected_joypads().has(device)
+	fallback_steer_axis[slot] = join_axis if join_axis >= 0 and join_axis not in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y, JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT] else -1
+	fallback_gas_button[slot] = join_button if join_button >= 0 and join_button not in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_X,JOY_BUTTON_Y,JOY_BUTTON_BACK,JOY_BUTTON_GUIDE,JOY_BUTTON_START,JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT,15,16] else -1
 	axes[slot].clear()
 	buttons[slot].clear()
 	_show_join()
 	return true
+
+func _consider_motion_join(m: InputEventJoypadMotion) -> bool:
+	var key := "%d:%d" % [m.device, m.axis]
+	var prior: Variant = join_history.get(key)
+	join_history[key] = m.axis_value
+	if absf(m.axis_value) < JOIN_THRESHOLD:
+		return false
+	# A known stick movement is intentional even if Android did not report idle.
+	# For generic axes require a neutral sample before a large excursion; a resting
+	# trigger at -1 cannot accidentally claim a player slot.
+	if m.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		return false
+	var known_stick := m.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]
+	if (known_stick and (prior == null or absf(float(prior)) <= JOIN_NEUTRAL)) or (not known_stick and prior != null and absf(float(prior)) <= JOIN_NEUTRAL):
+		return _assign_device(m.device, m.axis)
+	return false
 
 func _controller_changed(device: int, connected: bool) -> void:
 	if connected:
 		if state == "joining":
 			_show_join()
 		return
+	for key in join_history.keys():
+		if str(key).begins_with("%d:" % device):
+			join_history.erase(key)
 	var slot := pads.find(device)
 	if slot < 0:
+		_refresh_device_diagnostics()
 		return
 	pads[slot] = -1
+	slot_was_listed[slot] = false
+	fallback_steer_axis[slot] = -1
+	fallback_gas_button[slot] = -1
+	last_input_text = "ID %d bağlantısı kesildi." % device
 	for i in 2:
 		axes[i].clear()
 		buttons[i].clear()
@@ -213,8 +287,11 @@ func _controller_changed(device: int, connected: bool) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton:
 		var b := event as InputEventJoypadButton
-		if state == "joining" and b.pressed and b.button_index == JOY_BUTTON_A:
-			_assign_device(b.device)
+		if b.device >= 0:
+			seen_joy_ids[b.device] = true
+		last_input_text = "ID %d düğme %d%s" % [b.device,b.button_index," basıldı" if b.pressed else " bırakıldı"]
+		if state == "joining" and b.pressed and not pads.has(b.device):
+			_assign_device(b.device, -1, b.button_index)
 			get_viewport().set_input_as_handled()
 			return
 		var slot := pads.find(b.device)
@@ -246,10 +323,19 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadMotion:
 		var m := event as InputEventJoypadMotion
+		if m.device >= 0:
+			seen_joy_ids[m.device] = true
+		last_input_text = "ID %d eksen %d: %.2f" % [m.device,m.axis,m.axis_value]
+		if state == "joining" and not pads.has(m.device):
+			if _consider_motion_join(m):
+				get_viewport().set_input_as_handled()
+			return
 		var slot := pads.find(m.device)
 		if slot >= 0:
 			axes[slot][m.axis] = m.axis_value
 			get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode != KEY_ESCAPE:
+		last_input_text = "Klavye tuşu algılandı; ayrı kol kimliği bildirilmiyor."
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if state in ["racing", "countdown"]:
 			_pause_local()
@@ -282,10 +368,20 @@ func _read_local(i: int) -> void:
 	var steer := _axis(i, JOY_AXIS_LEFT_X)
 	if absf(steer) < 0.01:
 		steer = _axis(i, JOY_AXIS_RIGHT_X)
+	if absf(steer) < 0.01 and fallback_steer_axis[i] >= 0:
+		steer = _axis(i, fallback_steer_axis[i])
 	steer += float(_button(i, JOY_BUTTON_DPAD_RIGHT)) - float(_button(i, JOY_BUTTON_DPAD_LEFT))
 	c.in_steer = clampf(steer, -1.0, 1.0)
-	c.in_throttle = maxf(float(_button(i, JOY_BUTTON_RIGHT_SHOULDER)), -_axis(i, JOY_AXIS_RIGHT_Y))
-	c.in_brake = maxf(float(_button(i, JOY_BUTTON_LEFT_SHOULDER)), _axis(i, JOY_AXIS_RIGHT_Y))
+	var y1 := _axis(i, JOY_AXIS_RIGHT_Y)
+	var y2 := _axis(i, JOY_AXIS_LEFT_Y)
+	var vertical := y1 if absf(y1) >= absf(y2) else y2
+	var gas := _button(i, JOY_BUTTON_RIGHT_SHOULDER) or _button(i, JOY_BUTTON_A) or (fallback_gas_button[i] >= 0 and _button(i, fallback_gas_button[i]))
+	var stop := _button(i, JOY_BUTTON_LEFT_SHOULDER)
+	if not c.manual:
+		gas = gas or _button(i, JOY_BUTTON_DPAD_UP)
+		stop = stop or _button(i, JOY_BUTTON_DPAD_DOWN)
+	c.in_throttle = maxf(float(gas), -vertical)
+	c.in_brake = maxf(float(stop), vertical)
 	c.in_nitro = _button(i, JOY_BUTTON_X) or _button(i, 16) or _axis(i, JOY_AXIS_TRIGGER_RIGHT) > 0.34
 	c.in_handbrake = _button(i, JOY_BUTTON_B) or _button(i, 15) or _axis(i, JOY_AXIS_TRIGGER_LEFT) > 0.34
 
@@ -322,6 +418,10 @@ func _resume_local() -> void:
 	overlay.hide()
 
 func _process(delta: float) -> void:
+	diag_timer += delta
+	if diag_timer >= 0.25:
+		diag_timer = 0.0
+		_refresh_device_diagnostics()
 	if state == "countdown":
 		_count -= delta
 		if _count <= 0.0:
@@ -366,3 +466,7 @@ func _leave_local() -> void:
 func _exit_tree() -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and overlay != null and state in ["racing", "countdown"]:
+		_pause_local()

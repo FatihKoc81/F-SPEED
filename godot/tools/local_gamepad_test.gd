@@ -39,21 +39,33 @@ func _run() -> void:
 	root.add_child(r)
 	await process_frame
 	if not _check(r.cars.size() == 2 and r.views.size() == 2 and r.local_cameras[0].target != r.local_cameras[1].target and r.views[0].world_3d == r.views[1].world_3d, "independent cars/cameras, shared world"): return
-	await _button(r, 3, JOY_BUTTON_A)
-	await _button(r, 3, JOY_BUTTON_A)
+	await _axis(r, 11, JOY_AXIS_TRIGGER_LEFT, -1.0)
+	await _axis(r, 3, JOY_AXIS_LEFT_X, 0.12)
+	if not _check(r.pads == [-1,-1], "idle trigger and noise cannot claim a player slot"): return
+	await _axis(r, 3, JOY_AXIS_LEFT_X, 0.86)
+	if not _check(r.pads == [3,-1], "deliberate analog movement joins player one"): return
+	await _button(r, 3, JOY_BUTTON_RIGHT_STICK)
 	if not _check(r.pads == [3,-1], "same controller cannot occupy two slots"): return
-	await _button(r, 7, JOY_BUTTON_A)
+	await _button(r, 7, JOY_BUTTON_RIGHT_STICK)
+	if not _check(r.pads == [3,7], "non-A generic button joins distinct player two"): return
+	if not _check(r.os_pad_count == Input.get_connected_joypads().size() and r.seen_joy_ids.has(3) and r.seen_joy_ids.has(7), "diagnostic OS count is real; observed event IDs separate"): return
 	await _button(r, 7, JOY_BUTTON_START)
 	await _button(r, 7, JOY_BUTTON_START, false)
 	await _button(r, 7, JOY_BUTTON_START)
 	if not _check(paused and r.state == "paused" and not r.was_racing, "pause during countdown"): return
 	r._controller_changed(7, false)
-	await _button(r, 7, JOY_BUTTON_A)
+	await _button(r, 7, JOY_BUTTON_RIGHT_STICK)
 	await _button(r, 7, JOY_BUTTON_START, false)
 	await _button(r, 7, JOY_BUTTON_START)
 	if not _check(not paused and r.state == "countdown", "disconnect during paused countdown resumes countdown"): return
 	for f in 200: await process_frame
 	if not _check(r.state == "racing", "countdown"): return
+	await _button(r, 7, JOY_BUTTON_RIGHT_STICK, false)
+	await _button(r, 7, JOY_BUTTON_RIGHT_STICK)
+	await physics_frame
+	await physics_frame
+	if not _check(r.cars[1].in_throttle == 1.0 and r.cars[0].in_throttle == 0.0, "generic join button also provides per-controller gas fallback"): return
+	await _button(r, 7, JOY_BUTTON_RIGHT_STICK, false)
 	await _axis(r, 3, JOY_AXIS_LEFT_X, 0.08)
 	await _button(r, 3, JOY_BUTTON_RIGHT_SHOULDER)
 	await physics_frame
@@ -76,13 +88,26 @@ func _run() -> void:
 	if not _check(r.local_cameras[0].mode != r.local_cameras[1].mode, "independent camera mode"): return
 	r._controller_changed(7, false)
 	if not _check(paused and r.state == "joining" and r.pads == [3,-1] and r.cars[1].in_throttle == 0.0, "disconnect pauses both and neutralizes"): return
-	await _button(r, 9, JOY_BUTTON_A)
+	await _axis(r, 9, JOY_AXIS_TRIGGER_LEFT, -1.0)
+	if not _check(r.pads == [3,-1], "idle trigger does not reconnect"): return
+	await _axis(r, 9, 6, 0.85)
+	if not _check(r.pads == [3,-1], "unknown axis must first show neutral"): return
+	await _axis(r, 9, 6, 0.0)
+	await _axis(r, 9, 6, 0.85)
+	if not _check(r.pads == [3,9] and r.fallback_steer_axis[1] == 6, "generic axis neutral-to-large reassigns player two"): return
 	await _button(r, 9, JOY_BUTTON_START)
 	if not _check(not paused and r.state == "racing" and r.pads == [3,9], "reconnect assigns missing player and resumes"): return
 	await _button(r, 7, JOY_BUTTON_RIGHT_SHOULDER)
 	await physics_frame
 	await physics_frame
 	if not _check(r.cars[1].in_throttle == 0.0, "old device ignored"): return
+	await _axis(r, 9, 6, -0.8)
+	await _axis(r, 9, JOY_AXIS_LEFT_Y, -0.9)
+	await physics_frame
+	await physics_frame
+	if not _check(r.cars[1].in_steer < -0.5 and r.cars[1].in_throttle > 0.7 and r.cars[0].in_throttle == 0.0, "generic steering axis and left-stick vertical throttle fallback"): return
+	await _axis(r, 9, 6, 0.0)
+	await _axis(r, 9, JOY_AXIS_LEFT_Y, 0.0)
 	await _button(r, 9, JOY_BUTTON_START)
 	if not _check(paused and r.state == "paused", "manual pause"): return
 	await _button(r, 3, JOY_BUTTON_START)
@@ -98,7 +123,7 @@ func _run() -> void:
 		if not _check(c.is_finished, "registered actual progress crossing for player %d" % i): return
 		if i == 0 and not _check(not r.cars[1].is_finished and r.winner == 0 and r.state == "racing", "first finish does not finish second"): return
 	if not _check(r.winner == 0 and r.state == "finished", "both finish and winner recorded"): return
-	print("GAMEPAD PLUS VALIDATION OK: 2 cars/cameras, independent device motions, deadzone, movement, disconnect/rejoin, pause, independent lap and finish")
+	print("GAMEPAD PLUS VALIDATION OK: deliberate stick/non-A/unknown-axis joins, real OS diagnostics, distinct device IDs, generic controls, 2 cars/cameras, deadzone, real movement, disconnect/rejoin, pause, independent lap and finish")
 	r.queue_free()
 	await process_frame
 	await process_frame
