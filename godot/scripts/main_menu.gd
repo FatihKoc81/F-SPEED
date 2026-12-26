@@ -583,6 +583,9 @@ func _build_ui() -> void:
 	_ach_btn.pressed.connect(_open_ach)
 	_settings_btn = _card(row, "AYARLAR", "Kontrol • grafik", Color(0.55, 0.62, 0.75), Vector2(245, 96), 32, "ic_settings")
 	_settings_btn.pressed.connect(_open_settings)
+	var gp_btn := _card(col, "Gamepad Plus", "2 oyuncu • 2 kol", Color(0.24, 0.82, 1.0), Vector2(735, 74), 34, "ic_race")
+	gp_btn.tooltip_text = "İki ayrı oyun koluyla aynı ekranda yarış"
+	gp_btn.pressed.connect(_start_local_gamepad)
 
 	# ---- Alt: kol ipuçları (sol) ve sürüm/kol durumu (sağ)
 	var hints := HBoxContainer.new()
@@ -800,6 +803,16 @@ func _build_home(root: Control) -> void:
 		b.focus_neighbor_right = _home_hits[(i + 1) % _home_hits.size()].get_path()
 		b.focus_neighbor_top = b.get_path()
 		b.focus_neighbor_bottom = b.get_path()
+	# Açılış resmi değişmez; boş alt orta bölümde bağımsız yerel yarış.
+	var local_btn := _g_btn("Gamepad Plus", 30, Vector2(350, 62), Color(0.3, 0.76, 1.0))
+	local_btn.name = "GamepadPlus"
+	local_btn.tooltip_text = "İki ayrı oyun koluyla aynı ekranda yarış"
+	local_btn.position = Vector2((HOME_PIC_W - 350) * 0.5, 835)
+	local_btn.size = Vector2(350, 62)
+	local_btn.pressed.connect(_start_local_gamepad)
+	_home_pic.add_child(local_btn)
+	local_btn.focus_neighbor_top = local_btn.get_path_to(_play_btn)
+	_play_btn.focus_neighbor_bottom = _play_btn.get_path_to(local_btn)
 	# Sol alt: resimdeki sürücü kutusunun içine canlı seviye, ilerleme çubuğu ve yıldız sayısı
 	_home_lv = _label("", 25, Color.WHITE, 900, true)
 	_home_lv.position = Vector2(HOME_PIC_PAD + 118, 846)
@@ -2329,3 +2342,8 @@ func _start_event(i: int) -> void:
 	GameState.career_event = i
 	GameState.mode = {"drift": GameState.MODE_DRIFT, "elim": GameState.MODE_ELIM}.get(GameState.CAREER[i]["type"], GameState.MODE_RACE)
 	_go_race(GameState.event()["name"])
+
+func _start_local_gamepad() -> void:
+	GameState.career_event = -1
+	GameState.mode = GameState.MODE_RACE
+	get_tree().change_scene_to_file("res://scenes/LocalRace.tscn")
