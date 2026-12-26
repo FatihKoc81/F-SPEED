@@ -14,14 +14,18 @@ func _button(r, device: int, code: int, down: bool = true) -> void:
 	event.device = device
 	event.button_index = code
 	event.pressed = down
-	r._input(event)
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await process_frame
 
 func _axis(r, device: int, code: int, value: float) -> void:
 	var event := InputEventJoypadMotion.new()
 	event.device = device
 	event.axis = code
 	event.axis_value = value
-	r._input(event)
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await process_frame
 
 func _run() -> void:
 	var gs = root.get_node("GameState")
@@ -35,15 +39,15 @@ func _run() -> void:
 	root.add_child(r)
 	await process_frame
 	if not _check(r.cars.size() == 2 and r.views.size() == 2 and r.local_cameras[0].target != r.local_cameras[1].target and r.views[0].world_3d == r.views[1].world_3d, "independent cars/cameras, shared world"): return
-	_button(r, 31, JOY_BUTTON_A)
-	_button(r, 31, JOY_BUTTON_A)
-	if not _check(r.pads == [31,-1], "same controller cannot occupy two slots"): return
-	_button(r, 54, JOY_BUTTON_A)
-	_button(r, 54, JOY_BUTTON_START)
+	await _button(r, 3, JOY_BUTTON_A)
+	await _button(r, 3, JOY_BUTTON_A)
+	if not _check(r.pads == [3,-1], "same controller cannot occupy two slots"): return
+	await _button(r, 7, JOY_BUTTON_A)
+	await _button(r, 7, JOY_BUTTON_START)
 	for f in 200: await process_frame
 	if not _check(r.state == "racing", "countdown"): return
-	_axis(r, 31, JOY_AXIS_LEFT_X, 0.08)
-	_button(r, 31, JOY_BUTTON_RIGHT_SHOULDER)
+	await _axis(r, 3, JOY_AXIS_LEFT_X, 0.08)
+	await _button(r, 3, JOY_BUTTON_RIGHT_SHOULDER)
 	await physics_frame
 	await physics_frame
 	if not _check(r.cars[0].in_throttle == 1.0 and r.cars[1].in_throttle == 0.0 and r.cars[0].in_steer == 0.0, "isolated throttle and deadzone"): return
@@ -51,29 +55,29 @@ func _run() -> void:
 	var before2: Vector3 = r.cars[1].global_position
 	for f in 120: await physics_frame
 	if not _check(r.cars[0].global_position.distance_to(before) > 2.0 and r.cars[0].global_position.distance_to(before) > r.cars[1].global_position.distance_to(before2) + 1.0, "real first-player acceleration"): return
-	_button(r, 31, JOY_BUTTON_RIGHT_SHOULDER, false)
-	_button(r, 54, JOY_BUTTON_RIGHT_SHOULDER)
-	_axis(r, 54, JOY_AXIS_LEFT_X, -0.7)
+	await _button(r, 3, JOY_BUTTON_RIGHT_SHOULDER, false)
+	await _button(r, 7, JOY_BUTTON_RIGHT_SHOULDER)
+	await _axis(r, 7, JOY_AXIS_LEFT_X, -0.7)
 	await physics_frame
 	await physics_frame
 	if not _check(r.cars[1].in_steer < -0.5 and r.cars[0].in_steer == 0.0 and r.cars[1].in_throttle == 1.0 and r.cars[0].in_throttle == 0.0, "isolated second-player analog + throttle"): return
 	before2 = r.cars[1].global_position
 	for f in 100: await physics_frame
 	if not _check(r.cars[1].global_position.distance_to(before2) > 2.0, "real second-player movement"): return
-	_button(r, 54, JOY_BUTTON_BACK)
+	await _button(r, 7, JOY_BUTTON_BACK)
 	if not _check(r.local_cameras[0].mode != r.local_cameras[1].mode, "independent camera mode"): return
-	r._controller_changed(54, false)
-	if not _check(paused and r.state == "joining" and r.pads == [31,-1] and r.cars[1].in_throttle == 0.0, "disconnect pauses both and neutralizes"): return
-	_button(r, 88, JOY_BUTTON_A)
-	_button(r, 88, JOY_BUTTON_START)
-	if not _check(not paused and r.state == "racing" and r.pads == [31,88], "reconnect assigns missing player and resumes"): return
-	_button(r, 54, JOY_BUTTON_RIGHT_SHOULDER)
+	r._controller_changed(7, false)
+	if not _check(paused and r.state == "joining" and r.pads == [3,-1] and r.cars[1].in_throttle == 0.0, "disconnect pauses both and neutralizes"): return
+	await _button(r, 9, JOY_BUTTON_A)
+	await _button(r, 9, JOY_BUTTON_START)
+	if not _check(not paused and r.state == "racing" and r.pads == [3,9], "reconnect assigns missing player and resumes"): return
+	await _button(r, 7, JOY_BUTTON_RIGHT_SHOULDER)
 	await physics_frame
 	await physics_frame
 	if not _check(r.cars[1].in_throttle == 0.0, "old device ignored"): return
-	_button(r, 88, JOY_BUTTON_START)
+	await _button(r, 9, JOY_BUTTON_START)
 	if not _check(paused and r.state == "paused", "manual pause"): return
-	_button(r, 31, JOY_BUTTON_START)
+	await _button(r, 3, JOY_BUTTON_START)
 	if not _check(not paused and r.state == "racing", "manual resume"): return
 	# Test actual track lap crossing and independent finish signal paths using ordinary car progress.
 	for i in 2:
