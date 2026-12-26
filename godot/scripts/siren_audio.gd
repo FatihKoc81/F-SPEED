@@ -9,6 +9,9 @@ var _t := 0.0
 var _rate := 22050.0
 
 func _ready() -> void:
+	if DisplayServer.get_name() == "headless":
+		set_process(false)
+		return
 	var gen := AudioStreamGenerator.new()
 	gen.mix_rate = _rate
 	gen.buffer_length = 0.15
@@ -34,3 +37,8 @@ func _process(_delta: float) -> void:
 		var s := tri * 0.35 * level
 		buf[i] = Vector2(s, s)
 	_pb.push_buffer(buf)
+
+func _exit_tree() -> void:
+	stop()
+	_pb = null
+	stream = null

@@ -101,7 +101,7 @@ void fragment() {
 	}
 	// 3.8: ince pullar (eskisi kumlu/oyuncak gibi görünüyordu) ve gövde altına doğru ortam gölgesi
 	float f = hash13(floor(lpos * 900.0));
-	float sparkle = step(0.97, f) * flake * 0.5;
+	float sparkle = step(0.983, f) * flake * 0.17;
 	float ry_ao = clamp((lpos.y - body_box.y) / max(body_box.z - body_box.y, 0.01), 0.0, 1.0);
 	col *= mix(0.42, 1.0, smoothstep(0.02, 0.42, ry_ao));
 	float scratch = smoothstep(0.2, 0.9, dmg);
@@ -304,7 +304,17 @@ void fragment() {
 	SPECULAR = 0.6;
 	CLEARCOAT = coat;
 	CLEARCOAT_ROUGHNESS = mix(0.05, 0.01, wet) + scratch * 0.35;
-	EMISSION = emit;
+	// Düşük çözünürlüklü çevre haritasına ek olarak vernikte uzun stüdyo ışıkları.
+	vec3 ref = (INV_VIEW_MATRIX * vec4(reflect(-normalize(VIEW), normalize(NORMAL)),0.)).xyz;
+	float nv = max(dot(normalize(NORMAL), normalize(VIEW)), 0.);
+	float fres = pow(1.0 - nv, 3.);
+	float edge = smoothstep(.72, .95, abs(ref.x)) * smoothstep(-.28,.05,ref.y);
+	float band = 1. - smoothstep(.009,.052,abs(ref.y + .115 * ref.x - .42));
+	float roofline = 1. - smoothstep(.016,.079,abs(ref.y + .17 * ref.z - .865));
+	float sill = 1. - smoothstep(.01,.065,abs(ref.y+.14));
+	vec3 strip = vec3(.78,.86,1.)*(band*.48 + roofline*.69 + edge*.145) + vec3(.7,.32,.16)*sill*.15;
+	vec3 bounce = (col * (.09 + .195*max(ref.y,0.)) + vec3(.047,.061,.088)*(.22+fres));
+	EMISSION = emit + (bounce + strip * (.22 + fres*.65 + .24*col)) * (.4+.6*ry_ao) * coat;
 #ifdef GLASS_PASS
 	// 6.0: gerçek cam (iç mekân görünür); kenara doğru yansıma artar (Fresnel)
 	float fr = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0);

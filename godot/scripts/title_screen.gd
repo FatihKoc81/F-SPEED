@@ -55,7 +55,7 @@ func _ready() -> void:
 		_lines.append(line)
 
 	_logo = TextureRect.new()
-	_logo.texture = load("res://assets/ui/logo.png") if ResourceLoader.exists("res://assets/ui/logo.png") else load("res://assets/fspeed_icon.png")
+	_logo.texture = RoadAssets.texture("res://assets/ui/logo.png") if ResourceLoader.exists("res://assets/ui/logo.png") else RoadAssets.texture("res://assets/fspeed_icon.png")
 	_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_logo.anchor_left = 0.5

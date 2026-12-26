@@ -7,7 +7,7 @@ signal launch
 signal closed
 
 const ACCENT := Color(1.0, 0.2, 0.14)
-const TRACK_INFO := {"merkez": "Şehir merkezi · gece ışıkları", "kiyi": "Sahil yolu · köprü ve deniz", "liman": "Konteyner limanı · vinçler",
+const TRACK_INFO := {"akcakoca": "Karadeniz · S virajları", "merkez": "Şehir merkezi · gece ışıkları", "kiyi": "Sahil yolu · köprü ve deniz", "liman": "Konteyner limanı · vinçler",
 	"havalimani": "Havalimanı · pist ışıkları", "otoban": "Hız ovali · uzun düzlükler"}
 const TODS := [["GECE", "Neon ve sokak lambaları", Color(0.05, 0.08, 0.2)], ["GÜN BATIMI", "Alçak güneş, turuncu ufuk", Color(0.42, 0.16, 0.06)]]
 const WEATHERS := [["AÇIK", "Kuru asfalt, tam yol tutuş", Color(0.06, 0.12, 0.2)], ["YAĞMUR", "Islak yol, yansımalar, su sisi", Color(0.08, 0.12, 0.17)],
@@ -69,22 +69,15 @@ func setup(m: Node) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_center_children.call_deferred()
 	var backdrop := TextureRect.new()
-	backdrop.texture = load("res://assets/ui/backdrops/race.jpg")
+	backdrop.texture = RoadAssets.texture("res://assets/ui/backdrops/race.svg")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	backdrop.modulate = Color.WHITE
+	backdrop.stretch_mode = TextureRect.STRETCH_SCALE
+	backdrop.modulate = Color(0.72, 0.78, 0.92, 0.42)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backdrop.set_meta("fixed_backdrop", true)
 	add_child(backdrop)
 	move_child(backdrop, 0)
-	# Başlık çizgisi: arka plan resmi artık opak, _draw'daki çizgi altında kalıyor
-	var rule := ColorRect.new()
-	rule.color = Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.5)
-	rule.position = Vector2(60, 140)
-	rule.size = Vector2(1800, 2)
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(rule)
 	_title = menu._label("YARIŞ ORTAMI", 52, Color.WHITE, 900, true)
 	_title.position = Vector2(400, 40)
 	add_child(_title)
@@ -101,12 +94,12 @@ func setup(m: Node) -> void:
 	_section("PİST", Vector2(60, 150))
 	for i in Track.LAYOUTS.size():
 		var lay: Dictionary = Track.LAYOUTS[i]
-		var b := _tile(Vector2(60 + i * 362, 196), Vector2(340, 300), Color(0.02, 0.03, 0.05))
+		var b := _tile(Vector2(60 + i * 302, 196), Vector2(288, 300), Color(0.02, 0.03, 0.05))
 		var ic := TrackIcon.new()
 		ic.pts = lay["points"]
 		ic.col = Color(0.35, 0.8, 1.0)
 		ic.position = Vector2(20, 16)
-		ic.size = Vector2(300, 180)
+		ic.size = Vector2(248, 180)
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(ic)
 		_tile_text(b, str(lay["name"]), TRACK_INFO.get(lay["id"], ""), 206)
@@ -129,7 +122,6 @@ func setup(m: Node) -> void:
 		_weathers.append(b)
 	_sum = menu._label("", 28, Color(0.82, 0.86, 0.94), 800, true)
 	_sum.position = Vector2(60, 800)
-	_outline(_sum)
 	add_child(_sum)
 	var back: Button = menu._g_btn("‹  GERİ", 32, Vector2(300, 86), Color(0.8, 0.84, 0.92))
 	back.position = Vector2(60, 930)
@@ -143,13 +135,7 @@ func setup(m: Node) -> void:
 func _section(t: String, p: Vector2) -> void:
 	var l: Label = menu._label(t, 26, ACCENT, 900, true)
 	l.position = p
-	_outline(l)
 	add_child(l)
-
-## Yazı resmin üstünde dururken okunur kalsın
-func _outline(l: Label) -> void:
-	l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.02, 0.9))
-	l.add_theme_constant_override("outline_size", 10)
 
 func _tile(p: Vector2, sz: Vector2, bg: Color) -> Button:
 	var b := Button.new()
@@ -163,11 +149,11 @@ func _tile(p: Vector2, sz: Vector2, bg: Color) -> Button:
 	return b
 
 func _tile_text(b: Button, name: String, info: String, y: float) -> void:
-	var n: Label = menu._label(name, 34, Color.WHITE, 900, true)
+	var n: Label = menu._label(name, 30 if y > 190 else 34, Color.WHITE, 900, true)
 	n.position = Vector2(22, y)
 	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(n)
-	var d: Label = menu._label(info, 19, Color(0.75, 0.8, 0.9), 700, true)
+	var d: Label = menu._label(info, 17 if y > 190 else 19, Color(0.75, 0.8, 0.9), 700, true)
 	d.position = Vector2(22, y + 46)
 	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(d)
@@ -199,3 +185,8 @@ func _paint(arr: Array, sel: int) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.012, 0.016, 0.03, 1.0))
+	draw_set_transform(Vector2(_dx, 0.0), 0.0, Vector2.ONE)
+	for gx in range(-int(_dx) / 60 * 60, int(size.x - _dx), 60):
+		draw_line(Vector2(gx, 0), Vector2(gx, 1080), Color(0.3, 0.5, 0.8, 0.04), 1.0)
+	draw_rect(Rect2(60, 140, 1800, 2), Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.5))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

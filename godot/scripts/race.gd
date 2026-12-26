@@ -40,6 +40,7 @@ var points: ShiftPoints
 ## 3.0 sinematik sunum (tanıtım, bitiş yörüngesi)
 var cine: Cinematic
 ## 3.1: zamana karşı hayaleti, drift puanı, eleme, hız radarları, istatistik
+var coach: Node3D
 var ghost: Ghost
 var drift: DriftScore
 var eliminated: Array = []
@@ -53,6 +54,8 @@ var replay: Replay
 var photo: PhotoMode
 
 func _ready() -> void:
+	net_mode = RaceNet.phase == "loading" and RaceNet.slot(RaceNet.uid) >= 0
+	skip_intro = skip_intro or net_mode
 	GameState.apply_quality(get_viewport())
 	_build_environment()
 	track = Track.new()
@@ -61,7 +64,10 @@ func _ready() -> void:
 	track.build(GameState.quality, GameState.race_track())
 	skid_marks = SkidMarks.new()
 	add_child(skid_marks)
-	_spawn_cars()
+	if net_mode:
+		_spawn_net()
+	else:
+		_spawn_cars()
 	camera = ChaseCamera.new()
 	camera.target = player
 	camera.mode = clampi(GameState.camera_mode, 0, ChaseCamera.MODES.size() - 1)
@@ -99,6 +105,10 @@ func _ready() -> void:
 	points.awarded.connect(func(text, value, prec): hud.add_points(text, value, prec); hud.set_points(points.prec, points.agg))
 	hud.set_points(0, 0)
 	_setup_modes()
+	if not net_mode and GameState.mode in [GameState.MODE_RACE, GameState.MODE_TIME, GameState.MODE_FREE, GameState.MODE_ELIM]:
+		coach = preload("res://scripts/rival_coach.gd").new()
+		add_child(coach)
+		coach.setup(track, player, hud.coach_label, GameState.mode in [GameState.MODE_RACE, GameState.MODE_TIME])
 	_build_radars()
 	replay = Replay.new()
 	replay.name = "Replay"
@@ -121,6 +131,9 @@ func _ready() -> void:
 	_timer = 0.0 if not skip_intro else 1.2
 	cine = Cinematic.new()
 	add_child(cine)
+	if net_mode:
+		_net_setup()
+		return
 	if not skip_intro and DisplayServer.get_name() != "headless":
 		# PS5 tarzı açılış: siyahtan açılış + üç planlık tanıtım, sonra geri sayım
 		state = "cinematic"
@@ -169,6 +182,8 @@ func _intro_texts() -> Array:
 
 ## Bitiş sinematiği: sürüş arayüzü gizlenir, araç çevresinde dönen kamera; yarışta kısa ağır çekim
 func _finish_cinematic(title: String, slow: bool) -> void:
+	if coach:
+		coach.hide()
 	if cine == null or skip_intro or DisplayServer.get_name() == "headless":
 		return
 	hud.visible = false
@@ -195,14 +210,15 @@ func _build_environment() -> void:
 	sky.radiance_size = Sky.RADIANCE_SIZE_256 if GameState.quality >= 2 else Sky.RADIANCE_SIZE_128
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.6 if dusk else 0.24
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.71, 0.79, 1.0)
+	e.ambient_light_energy = 1.04 if dusk else 0.72
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 1.05
+	e.tonemap_exposure = 0.99 if dusk else 1.14
 	e.tonemap_white = 6.0
 	e.glow_enabled = GameState.quality > 0 and not GameState.low_gpu
-	e.glow_intensity = 0.85
+	e.glow_intensity = 0.36
 	e.glow_strength = 1.0
 	e.glow_bloom = 0.04
 	e.glow_hdr_threshold = 0.95
@@ -232,12 +248,12 @@ func _build_environment() -> void:
 	# OpenGL'e düşüldüyse (Vulkan'sız TV, ör. TCL) parlama/derinlik daha zayıf: renk ve pozlamayı canlandır
 	# (sahip 2026-11-29 TV'de "donuk")
 	if RenderingServer.get_rendering_device() == null:
-		e.tonemap_exposure = 1.3
-		e.adjustment_contrast = 1.18
-		e.adjustment_saturation = 1.35
-		e.adjustment_brightness = 1.08
-		e.glow_intensity = 1.2
-		e.glow_hdr_threshold = 0.7
+		e.tonemap_exposure = 0.91 if dusk else 1.12
+		e.adjustment_contrast = 1.045
+		e.adjustment_saturation = 1.105
+		e.adjustment_brightness = 1.0
+		e.glow_intensity = 0.42
+		e.glow_hdr_threshold = 1.18
 	env.environment = e
 	add_child(env)
 	var moon := DirectionalLight3D.new()
@@ -478,7 +494,16 @@ func _end_chase(escaped: bool) -> void:
 	get_tree().create_timer(2.4, true, false, true).timeout.connect(func(): _show_results("KAÇTIN!" if escaped else "YAKALANDIN!", "\n".join(lines)))
 
 func _process(delta: float) -> void:
-	_read_input()
+	if net_mode:
+		_net_tick()
+	if net_mode and hud.is_paused_panel():
+		player.in_throttle = 0
+		player.in_steer = 0
+		player.in_brake = 1
+		player.in_handbrake = false
+		player.in_nitro = false
+	else:
+		_read_input()
 	if state == "racing":
 		GameState.adaptive_tick(get_viewport(), delta)
 	match state:
@@ -610,6 +635,8 @@ func _check_messages(delta: float) -> void:
 		pass
 
 func _on_lap(car: RaceCar, lap_time: float) -> void:
+	if car == player and coach:
+		coach.finish_lap(lap_time)
 	var ghost_flash := false
 	if car == player and ghost:
 		ghost_flash = ghost.lap_done(lap_time)
@@ -627,6 +654,8 @@ func _on_lap(car: RaceCar, lap_time: float) -> void:
 			_finish_drift()
 		return
 	if GameState.mode == GameState.MODE_RACE and car.lap > GameState.race_laps():
+		if car == player and not net_mode and GameState.record_lap(lap_time):
+			_new_record = true
 		car.mark_finished()
 		if car == player:
 			_player_finished()
@@ -647,6 +676,9 @@ func _on_lap(car: RaceCar, lap_time: float) -> void:
 		get_tree().create_timer(1.6).timeout.connect(func(): hud.flash("SON TUR!", Color(1.0, 0.4, 0.15), 1.4))
 
 func _player_finished() -> void:
+	if net_mode:
+		_net_finish()
+		return
 	state = "finished"
 	var order := hud.standings()
 	var pos := order.find(player) + 1
@@ -658,6 +690,8 @@ func _player_finished() -> void:
 	_finish_cinematic(title, true)
 	get_tree().create_timer(2.8, true, false, true).timeout.connect(func():
 		var lines := ["Toplam süre  %s  ·  En iyi tur  %s" % [GameState.format_time(player.finish_time), GameState.format_time(player.best_lap)]]
+		if coach and not coach.report.is_empty():
+			lines.append(coach.report)
 		var pts := points.total()
 		lines.append(_points_line(points.bank()))
 		if GameState.career_event >= 0:
@@ -699,7 +733,10 @@ func _setup_modes() -> void:
 func _physics_process(delta: float) -> void:
 	if player == null or state != "racing":
 		return
-	replay.tick(delta)
+	if not net_mode:
+		replay.tick(delta)
+	if coach and not player.is_finished:
+		coach.tick(delta)
 	if ghost and player.lap >= 1 and not player.is_finished:
 		ghost.tick(player, delta)
 		var d := ghost.delta_at(player.track_idx)
@@ -799,6 +836,8 @@ func _finish_time() -> void:
 	var title := "HAYALET YENİLDİ!" if _ghost_beaten else ("YENİ REKOR!" if _new_record else "SÜRE BİTTİ")
 	_finish_cinematic(title, _ghost_beaten)
 	var lines := ["En iyi tur  %s   ·   Pist rekoru  %s" % [GameState.format_time(player.best_lap), GameState.format_time(GameState.best_for(GameState.race_track())[0])]]
+	if coach and not coach.report.is_empty():
+		lines.append(coach.report)
 	lines.append("Toplam  %s   ·   Hayalet  %s" % [GameState.format_time(player.finish_time), GameState.format_time(ghost.best_time) if ghost else "--"])
 	lines.append(_points_line(points.bank()))
 	lines.append("Ödül  +%s ₺   (Toplam %s ₺)" % [GameState.format_money(reward), GameState.format_money(GameState.money)])
@@ -929,6 +968,8 @@ func _open_photo() -> void:
 	hud.visible = false
 	if post_fx:
 		post_fx.visible = false
+	if coach:
+		coach.hide()
 	photo.open(player, env.environment)
 
 func _close_photo() -> void:
@@ -939,6 +980,10 @@ func _close_photo() -> void:
 	hud.show_pause(true)
 
 func _toggle_pause() -> void:
+	if net_mode:
+		if state != "finished":
+			hud.show_pause(not hud.is_paused_panel())
+		return
 	if state == "finished" or (photo and photo.active):
 		return
 	var p := not get_tree().paused
@@ -951,6 +996,9 @@ func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 
 func _restart() -> void:
+	if net_mode:
+		_to_menu()
+		return
 	Engine.time_scale = 1.0
 	get_tree().paused = false
 	if points and GameState.mode == GameState.MODE_FREE:
@@ -958,8 +1006,111 @@ func _restart() -> void:
 	get_tree().reload_current_scene()
 
 func _to_menu() -> void:
+	if net_mode:
+		RaceNet.close_room()
 	Engine.time_scale = 1.0
 	get_tree().paused = false
 	if points and GameState.mode == GameState.MODE_FREE:
 		points.bank()
 	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
+
+var net_mode := false
+var net_rivals := {}
+var net_lap_label: Label
+var net_over := false
+var result_shown_at := 0
+var last_table := ""
+func _spawn_net() -> void:
+	for index in RaceNet.drivers.size():
+		var data: Array = RaceNet.drivers[index]
+		var own: bool = data[0] == RaceNet.uid
+		var spec: Dictionary = CarCatalog.CARS[int(data[1])]
+		var body: Dictionary = spec["body"]
+		var style := {"rim": CarCatalog.RIMS[int(data[3])].color, "wing": int(data[4]), "livery": int(data[5]), "lcolor": CarCatalog.LIVERY_COLORS[int(data[6])].color}
+		var paint: Color = GameState.PAINTS[int(data[2])].color
+		var car := RaceCar.new()
+		car.setup(track, paint, not own, "SEN" if own else "SÜRÜCÜ %d" % (index + 1), spec, spec.stats, style)
+		car.name = "Player" if own else "Remote%d" % index
+		if not own:
+			car.freeze = true
+			car.collision_layer = 0
+			car.collision_mask = 0
+			net_rivals[str(data[0])] = car
+		else:
+			car.manual = GameState.gearbox == GameState.GEARBOX_MANUAL
+			player = car
+			car.add_to_group("player")
+		add_child(car)
+		car.track_idx = track.widx(-6)
+		car.global_transform = track.transform_at(car.track_idx, (float(index) - (RaceNet.drivers.size() - 1) * 0.5) * 3.5, 0.55)
+		if own:
+			car.lap_completed.connect(_on_lap)
+			car.skid = skid_marks
+		else:
+			car.set_physics_process(false)
+
+			for w in car.wheels:
+				w.position.y = 0.27
+		cars.append(car)
+
+func _net_setup() -> void:
+	state = "sync"
+	net_lap_label = Label.new()
+	net_lap_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	net_lap_label.offset_left = -420
+	net_lap_label.offset_right = 420
+	net_lap_label.offset_top = 158
+	net_lap_label.offset_bottom = 216
+	net_lap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	net_lap_label.add_theme_font_size_override("font_size", 30)
+	net_lap_label.add_theme_color_override("font_color", Color("71dffe"))
+	net_lap_label.add_theme_constant_override("outline_size", 8)
+	net_lap_label.add_theme_font_override("font", load("res://scripts/main_menu.gd").menu_font(800))
+	net_lap_label.text = "SÜRÜCÜLER BEKLENİYOR"
+	hud.add_child(net_lap_label)
+	RaceNet.lost.connect(_lost)
+	RaceNet.ready_to_race()
+
+func _lost(_message: String) -> void:
+	if result_shown_at == 0:
+		get_tree().call_deferred("change_scene_to_file", "res://scenes/MainMenu.tscn")
+	else:
+		RaceNet.error_info = ""
+		net_over = true
+
+func _net_tick() -> void:
+	if net_over or RaceNet.link == null:
+		return
+	if RaceNet.phase == "race" and state == "sync":
+		var left := ceili(-RaceNet.elapsed() / 1000.0)
+		net_lap_label.text = "ÇEVRİM İÇİ     /     %d SÜRÜCÜ" % cars.size()
+		if left <= 3 and left != _last_count:
+			_last_count = left
+			hud.set_countdown(maxi(0, left))
+		if left <= 0:
+			_start_race()
+			net_lap_label.text = ""
+	if state == "racing":
+		RaceNet.send_drive(player)
+	for id in net_rivals:
+		RaceNet.draw_remote(net_rivals[id], id)
+	if state == "finished" and result_shown_at > 0:
+		var lines := PackedStringArray()
+		var order := hud.standings()
+		for i in order.size():
+			var c: RaceCar = order[i]
+			var tm := GameState.format_time(c.finish_time) if c.is_finished else ("—" if not c.visible else "PİSTTE")
+			lines.append("%d.   %s      %s" % [i + 1, c.driver_name, tm])
+		var table := "\n".join(lines)
+		if table != last_table:
+			hud.show_results("FİNİŞ", table)
+			last_table = table
+
+func _net_finish() -> void:
+	RaceNet.finish()
+	state = "finished"
+	player.finish_time = float(RaceNet.done[RaceNet.uid]) * 0.001
+	player.autopilot = true
+	result_shown_at = Time.get_ticks_msec()
+	hud.show_pause(false)
+	_net_tick()

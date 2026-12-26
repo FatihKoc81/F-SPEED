@@ -46,6 +46,7 @@ func _ready() -> void:
 		_tabs.append([b, cat])
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.follow_focus = true
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(sc)
 	_grid = GridContainer.new()
@@ -130,7 +131,7 @@ func _card(i: int, car: Dictionary, cat: String) -> Button:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(bg)
 	var path := "res://assets/ui/cars/%s.png" % car["id"]
-	var car_tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	var car_tex: Texture2D = null if art_tex(str(car["id"])) else RoadAssets.texture(path)
 	# 7.8: sahibin görselinden gelen araçlarda kartta o görsel tam olarak görünür
 	var art := art_tex(str(car["id"]))
 	if art != null:
@@ -160,7 +161,8 @@ func _card(i: int, car: Dictionary, cat: String) -> Button:
 	tr.offset_right = -6
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(tr)
-	var nm := _lbl(str(car["name"]), 26, Color.WHITE)
+	var rank := "%02d   " % int(car["poster"]) if car.has("poster") else ""
+	var nm := _lbl(rank + str(car["name"]), 26, Color.WHITE)
 	nm.clip_text = true
 	v.add_child(nm)
 	var owned := GameState.owns(car["id"])
@@ -172,13 +174,15 @@ func _card(i: int, car: Dictionary, cat: String) -> Button:
 
 ## 7.8: sahibin gönderdiği araç görselleri (assets/ui/cars_art/<id>.jpg); yoksa null
 static func art_tex(id: String) -> Texture2D:
+	if id in ["asteron9r", "goliath", "heritage72", "regents"]:
+		return RoadAssets.texture("res://assets/ui/cars_art/%s.webp" % id)
 	var p := "res://assets/ui/cars_art/%s.jpg" % id
-	return load(p) if ResourceLoader.exists(p) else null
+	return RoadAssets.texture(p)
 
 static var _street: Texture2D
 static func _street_tex() -> Texture2D:
-	if _street == null and ResourceLoader.exists("res://assets/ui/card_street.png"):
-		_street = load("res://assets/ui/card_street.png")
+	if _street == null:
+		_street = RoadAssets.texture("res://assets/ui/card_street.png")
 	return _street
 
 func _tag(t: String, c: Color) -> PanelContainer:

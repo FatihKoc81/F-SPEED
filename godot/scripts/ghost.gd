@@ -40,7 +40,13 @@ func setup(p_track: Track, p_key: String, body: Dictionary, style: Dictionary) -
 	mat.emission_enabled = true
 	mat.emission = Color(0.2, 0.7, 1.0)
 	mat.cull_mode = BaseMaterial3D.CULL_BACK
-	_apply_mat(_visual, mat)
+	for spec in CarCatalog.wheel_specs(body):
+		var w := Node3D.new()
+		w.position = Vector3(spec[0] * body["W"], 0.27, spec[1])
+		_visual.add_child(w)
+		CarVisual.rival_wheel(w, CarCatalog.wheel_r(body), Color.AQUA, 0)
+	if DisplayServer.get_name() != "headless":
+		_apply_mat(_visual, mat)
 	_visual.visible = false
 	_reset_rec()
 

@@ -1,0 +1,55 @@
+name: F-SPEED 9 denetim ve görüntü (yayın yapmaz)
+on:
+  push:
+    branches: [ "claude/surum-9" ]
+permissions:
+  contents: write
+concurrency:
+  group: surum9-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  is:
+    if: contains(github.event.head_commit.message, '[karsilastir]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        surum: [ "8.4.3", "9.1", "9.2" ]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hazırlık
+        run: |
+          set -e
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 > /dev/null
+          V=4.8; [ "${{ matrix.surum }}" = "8.4.3" ] && V=4.3
+          curl -fsSL https://github.com/godotengine/godot/releases/download/$V-stable/Godot_v$V-stable_linux.x86_64.zip -o $RUNNER_TEMP/g.zip
+          unzip -oq $RUNNER_TEMP/g.zip -d $RUNNER_TEMP/g; sudo ln -sf $RUNNER_TEMP/g/Godot_v$V-stable_linux.x86_64 /usr/local/bin/godot; godot --version
+          mkdir -p out proje
+          if [ "${{ matrix.surum }}" = "8.4.3" ]; then
+            git fetch -q --depth=1 origin main; git archive FETCH_HEAD godot | tar x -C proje; cp godot/tools/cekim.gd proje/godot/tools/
+          else
+            cp -r godot proje/; [ "${{ matrix.surum }}" = "9.2" ] && cp -r eski/9.2/* proje/godot/ || true
+          fi
+      - name: İçe aktar ve denetle
+        run: |
+          godot --headless --editor --path proje/godot --import > out/iceaktar.txt 2>&1 || true
+          grep -E "SCRIPT ERROR|Parse Error|ERROR" out/iceaktar.txt | sort | uniq -c | head -40 > out/hatalar.txt || true
+          if [ "${{ matrix.surum }}" != "8.4.3" ]; then
+            godot --headless --path proje/godot --export-pack Android $PWD/out/paket.zip > out/paket.txt 2>&1 || true
+            python3 araclar/denetle.py out/paket.zip dogrulama/${{ matrix.surum }}.0.json > out/denetim.txt 2>&1 || true
+            rm -f out/paket.zip
+          fi
+          cat out/hatalar.txt out/denetim.txt 2>/dev/null | head -80
+      - name: Görüntü
+        run: |
+          export CEKIM=$PWD/out KALITE=3 BOY=2400x1080
+          ARABA=goliath,asteron9r,heritage72,regents,ironclad,grandtour,riva58,meridian BOLUM=menu,garaj,liste,ortam timeout 1500 xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver vulkan --rendering-method mobile --fixed-fps 30 --path proje/godot --script res://tools/cekim.gd > out/cekim1.txt 2>&1 || true
+          SUR=asteron9r BOLUM=yaris timeout 1500 xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver vulkan --rendering-method mobile --fixed-fps 60 --path proje/godot --script res://tools/cekim.gd > out/cekim2.txt 2>&1 || true
+          tail -5 out/cekim1.txt out/cekim2.txt; ls -la out
+      - name: Çıktıyı dala koy
+        if: always()
+        run: |
+          cd out; git init -q -b x; git config user.name ci; git config user.email ci@users.noreply.github.com
+          echo "${{ github.sha }}" > KAYNAK; git add -A; git commit -qm "cikti ${{ matrix.surum }} ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" x:refs/heads/claude/cikti-${{ matrix.surum }}

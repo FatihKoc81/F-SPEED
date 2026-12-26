@@ -638,3 +638,50 @@ static func _tower(t: Track, x: float, z: float, spots: Array) -> void:
 	multi(t, cube(), [[box(Vector3(14, 1.0, 14), base + Vector3(0, 43.5, 0)), Color.WHITE]], Track.pbr(Color(0.15, 0.16, 0.18), 0.6), "TowerRoof")
 	multi(t, cube(), [[box(Vector3(0.8, 0.8, 0.8), base + Vector3(0, 46.0, 0)), Color(1.0, 0.1, 0.05)]], glow_mat(8.0), "TowerBeacon", true)
 	spots.append([base + Vector3(0, 40.0, 0), Color(0.25, 0.85, 1.0), 1.0])
+
+
+static func coastal_lights(t: Track) -> void:
+	var ribs: Array = []
+	var leds: Array = []
+	var steel := Color("24334a")
+	for j in 19:
+		var z := -110.0 - j * 16.0
+		for side in [-1.0, 1.0]:
+			var height := 10.5 + 1.6 * sin(j * 0.48 + side)
+			var tip := 2.8 + 1.9 * sin(j * 0.48 - side)
+			var a := Vector3(side * 12.4, 0, z)
+			var b := Vector3(side * 12.4, height * 0.59, z)
+			var c := Vector3(side * 8.3, height, z - 2.2)
+			var d := Vector3(side * tip, height, z - 3.4)
+			var col := Color("0de0ff").lerp(Color("f52b74"), 0.5 + 0.5 * sin(j * 0.28 + side))
+			for pair in [[a, b], [b, c], [c, d]]:
+				ribs.append([beam(pair[0], pair[1], 0.54), steel])
+				leds.append([beam(pair[0] + Vector3.BACK * 0.3, pair[1] + Vector3.BACK * 0.3, 0.155), col])
+			if j % 2 == 0:
+				t.glow_spots.append([b, col, 1.5])
+	multi(t, cube(), ribs, color_mat(0.32, 0.55), "CoastalRibs", true)
+	multi(t, cube(), leds, glow_mat(3.2), "CoastalLights", true)
+
+static func split_gates(t: Track) -> void:
+	var frame: Array = []
+	var lights: Array = []
+	for j in [1, 2]:
+		var i := ceili(t.count() * j / 3.0)
+		var pose := Transform3D(Basis.looking_at(t.tangents[i], Vector3.UP), t.points[i])
+		var col := Color("43f3de") if j == 1 else Color("f9b13a")
+		for side in [-1, 1]:
+			frame.append([pose * box(Vector3(0.64, 8.5, 0.78), Vector3(side * 12, 4.25, 0)), Color.WHITE])
+			lights.append([pose * box(Vector3(0.2, 8.5, 0.1), Vector3(side * 12, 4.25, 0.42)), col])
+		frame.append([pose * box(Vector3(24.6, 1.85, 0.72), Vector3(0, 8, 0)), Color.WHITE])
+		for h in [7.14, 8.86]:
+			lights.append([pose * box(Vector3(24.6, 0.1, 0.1), Vector3(0, h, 0.4)), col])
+		var badge := Label3D.new()
+		badge.text = "S%d   /   F-SPEED" % j
+		badge.font = GameState.ui_font(900, true)
+		badge.font_size = 120
+		badge.pixel_size = 0.012
+		badge.modulate = col
+		badge.transform = pose * Transform3D(Basis.IDENTITY, Vector3(0, 8, 0.43))
+		t.add_child(badge)
+	multi(t, cube(), frame, Track.pbr(Color("101926"), 0.36, 0.42), "SectorFrames")
+	multi(t, cube(), lights, glow_mat(2.4), "SectorEdges", true)

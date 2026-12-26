@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 80
-const VERSION_NAME := "8.4.3"
+const VERSION_CODE := 91
+const VERSION_NAME := "9.1.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -45,19 +45,21 @@ var best_escape_heat := 0
 
 const PAINTS := [
 	{"name": "Kızıl Alev", "color": Color("#d4141f")},
-	{"name": "Gece Mavisi", "color": Color("#1546d6")},
+	{"name": "Gece Mavisi", "color": Color("#1b4488")},
 	{"name": "Zehir Yeşili", "color": Color("#22c55e")},
 	{"name": "Altın Turuncu", "color": Color("#ff7a12")},
 	{"name": "Kar Beyazı", "color": Color("#e8edf2")},
-	{"name": "Siyah İnci", "color": Color("#121418")},
+	{"name": "Siyah İnci", "color": Color("#343842")},
 	{"name": "Neon Mor", "color": Color("#8b2cf5")},
 	{"name": "Titanyum Gri", "color": Color("#7d838c")},
-	{"name": "Bordo", "color": Color("#6a0b16")},
+	{"name": "Bordo", "color": Color("#620e24")},
 	{"name": "Şampanya", "color": Color("#c9b48a")},
 	{"name": "Okyanus Mavisi", "color": Color("#0b2a55")},
 	{"name": "Zeytin Yeşili", "color": Color("#4a5424")},
 	{"name": "Gümüş", "color": Color("#b9bfc7")},
 	{"name": "Turkuaz", "color": Color("#16727a")},
+	{"name": "Güneş Sarısı", "color": Color("#ffb509")},
+	{"name": "Orman Yeşili", "color": Color("#027047")},
 ]
 
 const RIVAL_NAMES := ["KARTAL", "GÖLGE", "FIRTINA", "TURBO", "ŞİMŞEK"]
@@ -70,10 +72,10 @@ var paint_index: int = 0
 ## Deneme için (sahip 2026-11-29: "başlangıçta tüm arabaları alacak param olsun"); 7.0: 32 aracın toplamı 4,56 milyon
 const START_MONEY := 5000000
 var money: int = START_MONEY
-var car_id: String = "meridian"
+var car_id: String = "asteron9r"
 var garage := {}
 var _tv_tuned := false
-var quality: int = 2 # 0 düşük, 1 orta, 2 yüksek, 3 ultra
+var quality: int = 1
 ## Hava (2. aşama)
 const WEATHER_CLEAR := 0
 const WEATHER_RAIN := 1
@@ -83,14 +85,14 @@ var weather: int = WEATHER_CLEAR
 ## 3.0: günün saati (GECE / GÜN BATIMI) ve pist seçimi; pist rekorları pist başına
 const TOD_NIGHT := 0
 const TOD_DUSK := 1
-var tod: int = TOD_NIGHT
+var tod: int = TOD_DUSK
 var track_id := 0
 var track_bests := {}
 ## Direksiyon kontrolü (sahip 2026-11-29: "Seçenek, Direksiyon, Jiroskop veya gamepad")
 const CONTROL_WHEEL := 0
 const CONTROL_TILT := 1
 const CONTROL_PAD := 2
-var control: int = CONTROL_PAD
+var control: int = CONTROL_WHEEL
 ## Direksiyon hassasiyeti (sahip: "az çevirince çok dönüyor"): 0 düşük, 1 orta, 2 yüksek
 var steer_sens: int = 1
 ## 5.0: kol analog ölü bölgesi (0 küçük, 1 orta, 2 büyük)
@@ -99,6 +101,7 @@ const PAD_DEADS := [0.08, 0.15, 0.25]
 ## 5.0: rakip zorluğu (kariyer dışı yarışlar; kariyerde kademe belirler)
 var ai_level: int = 1
 ## Sürüş yardımı: 0 kapalı, 1 orta, 2 yüksek (varsayılan yüksek; sahip: "yolda tutamıyorum")
+var line_guide := true
 var assist: int = 2
 const STEER_SENS := [0.55, 0.7, 0.85]
 var _tilt_zero := 0.0
@@ -284,6 +287,8 @@ func cycle_music() -> void:
 
 ## "menu" ya da "race" (iki yarış parçasından biri). Yumuşak geçiş.
 func play_music(which: String) -> void:
+	if DisplayServer.get_name() == "headless" and OS.get_environment("FSPEED_AUDIO_TEST") != "1":
+		return
 	if _music == null:
 		_music = AudioStreamPlayer.new()
 		_music.name = "Music"
@@ -295,7 +300,8 @@ func play_music(which: String) -> void:
 	if _music_name == file and _music.playing:
 		return
 	_music_name = file
-	var st = load("res://assets/music/%s.ogg" % file)
+	var path := "res://assets/music/%s.ogg" % file
+	var st = AudioStreamOggVorbis.load_from_file(path) if FileAccess.file_exists(path) else load(path)
 	if st == null:
 		return
 	if st is AudioStreamOggVorbis:
@@ -570,7 +576,7 @@ func car_cfg(id: String = "") -> Dictionary:
 		id = car_id
 	if not garage.has(id):
 		var car := CarCatalog.by_id(id)
-		garage[id] = {"owned": id == CarCatalog.CARS[0]["id"], "paint": int(car.get("paint", CarCatalog.index_of(id))) % PAINTS.size(), "rim": 0,
+		garage[id] = {"owned": id == CarCatalog.CARS[0]["id"], "paint": int(car.get("paint", CarCatalog.index_of(id))) % PAINTS.size(), "rim": 1 if id in ["goliath", "asteron9r", "regents"] else 0,
 			"wing": int(car["body"]["wing"]), "neon": 0, "motor": 0, "nitro": 0, "lastik": 0}
 	return garage[id]
 
@@ -806,8 +812,10 @@ func apply_quality(vp: Viewport) -> void:
 	# Telefonda 1'in üstündeki 3D ölçek görüntüyü döndürüp bozuyor (sahip 2026-12-04: "maksimum grafikte görüntü
 	# dönüyor"): Android'de ölçek en çok 1,0; ULTRA/MAKSİMUM kaliteyi MSAA + FXAA + büyük gölge haritası verir.
 	if OS.has_feature("mobile"):
-		vp.scaling_3d_scale = minf(vp.scaling_3d_scale, 1.0)
-	var shadow := 4096 if quality >= 3 else 2048
+		vp.scaling_3d_scale = minf(vp.scaling_3d_scale, 0.82 if quality <= 1 else 1.0)
+		if quality <= 1:
+			vp.msaa_3d = Viewport.MSAA_DISABLED
+	var shadow := 1024 if quality <= 1 else 2048
 	RenderingServer.directional_shadow_atlas_set_size(shadow, true)
 	vp.positional_shadow_atlas_size = shadow
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality >= 2 else Viewport.SCREEN_SPACE_AA_DISABLED
@@ -899,7 +907,7 @@ func load_data() -> void:
 	if cfg.load(SAVE_PATH) != OK:
 		return
 	paint_index = int(cfg.get_value("car", "paint", 0))
-	quality = int(cfg.get_value("settings", "quality", 2))
+	quality = int(cfg.get_value("settings", "quality", 1))
 	best_lap = float(cfg.get_value("records", "best_lap", 0.0))
 	best_race = float(cfg.get_value("records", "best_race", 0.0))
 	wins = int(cfg.get_value("records", "wins", 0))
@@ -909,10 +917,11 @@ func load_data() -> void:
 	if not bool(cfg.get_value("settings", "touch_back", false)):
 		# 2.1.0: kol zorunluluğu kalktı; eski kayıtlar ekran direksiyonuna döner
 		control = CONTROL_WHEEL
+	line_guide = bool(cfg.get_value("settings", "line_guide", true))
 	assist = int(cfg.get_value("settings", "assist", 2))
 	tilt_invert = bool(cfg.get_value("settings", "tilt_invert", false))
 	weather = int(cfg.get_value("settings", "weather", WEATHER_CLEAR))
-	tod = int(cfg.get_value("settings", "tod", TOD_NIGHT))
+	tod = int(cfg.get_value("settings", "tod", TOD_DUSK))
 	track_id = clampi(int(cfg.get_value("settings", "track", 0)), 0, Track.LAYOUTS.size() - 1)
 	var tb = cfg.get_value("records", "track_bests", {})
 	track_bests = tb if tb is Dictionary else {}
@@ -920,7 +929,7 @@ func load_data() -> void:
 	money = int(cfg.get_value("garage", "money", START_MONEY))
 	if not bool(cfg.get_value("garage", "test_bonus", false)):
 		money = maxi(money, START_MONEY)
-	car_id = str(cfg.get_value("garage", "car", "meridian"))
+	car_id = str(cfg.get_value("garage", "car", "asteron9r"))
 	var g = cfg.get_value("garage", "cars", {})
 	garage = g if g is Dictionary else {}
 	_migrate_fleet()
@@ -967,6 +976,7 @@ func save_data() -> void:
 	cfg.set_value("settings", "control", control)
 	cfg.set_value("settings", "touch_back", true)
 	cfg.set_value("settings", "cam_chase", true)
+	cfg.set_value("settings", "line_guide", line_guide)
 	cfg.set_value("settings", "assist", assist)
 	cfg.set_value("settings", "tilt_invert", tilt_invert)
 	cfg.set_value("settings", "weather", weather)
@@ -1137,3 +1147,10 @@ func ui_font(weight: int = 800, italic: bool = false) -> Font:
 	f.oversampling = 1.0
 	_fonts[key] = f
 	return f
+
+func _exit_tree() -> void:
+	if _music_tween:
+		_music_tween.kill()
+	if is_instance_valid(_music):
+		_music.stop()
+		_music.stream = null

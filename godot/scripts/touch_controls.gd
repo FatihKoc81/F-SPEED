@@ -33,7 +33,7 @@ func _ready() -> void:
 
 static func should_show() -> bool:
 	return OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("mobile") \
-		or DisplayServer.is_touchscreen_available() or OS.get_environment("FSPEED_TOUCH") == "1"
+or DisplayServer.is_touchscreen_available() or OS.get_environment("FSPEED_TOUCH") == "1"
 
 func _area() -> Vector2:
 	var s := size

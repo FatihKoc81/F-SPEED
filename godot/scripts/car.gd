@@ -212,6 +212,7 @@ func _ready() -> void:
 	if is_ai:
 		vstyle["lod"] = true  # 4.4: rakip/trafik/polis araçları uzakta düşük ayrıntı
 	visual = CarVisual.build(vis, paint, not is_ai, body, vstyle)
+	CarVisual.contact(self, body, 0.032 - (CarCatalog.wheel_r(body) - 0.35))
 	var rim_col: Color = car_style.get("rim", Color(0.12, 0.12, 0.13) if paint.get_luminance() > 0.5 else Color(0.78, 0.8, 0.84))
 	for spec in CarCatalog.wheel_specs(body):  # 7.8: 6x6 araçlarda üçüncü (çekişli) aks
 		var front_axle: bool = spec[1] > 0.0
@@ -229,9 +230,12 @@ func _ready() -> void:
 		# Düşük roll influence gövdenin virajda yatmasını ve takla riskini azaltır.
 		w.wheel_roll_influence = 0.08
 		w.use_as_steering = front_axle
-		w.use_as_traction = not front_axle
+		w.use_as_traction = not front_axle or bool(body.get("six", false))
 		add_child(w)
-		CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, rim_col, int(body.get("rim", 0)))
+		if is_ai and (GameState.low_gpu or GameState.quality <= 1):
+			CarVisual.rival_wheel(w, CarCatalog.wheel_r(body), rim_col, int(body.get("rim", 0)))
+		else:
+			CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, rim_col, int(body.get("rim", 0)))
 		wheels.append(w)
 	_build_fx()
 	var rain := GameState.race_weather() == GameState.WEATHER_RAIN
@@ -581,6 +585,10 @@ func _physics_process(delta: float) -> void:
 	if is_ai or autopilot:
 		s_in = in_steer
 	else:
+		if GameState.assist > 0 and not in_handbrake and not drift_hold and forward_speed > 0.0:
+
+			var blend := smoothstep(18.0, 48.0, speed) * (1.0 - smoothstep(0.28, 0.82, absf(in_steer)))
+			s_in *= 1.0 - blend * 0.12 * GameState.assist
 		s_in = _driving_assist(s_in)
 	var target := -s_in * max_steer
 	if drift_hold and not in_handbrake:
@@ -591,6 +599,9 @@ func _physics_process(delta: float) -> void:
 	# 3.9.2 (sahip: "çok hızlı yön değiştiriyor"): oyuncuda direksiyon daha yavaş döner
 	var rate_in := 3.0 if (is_ai or autopilot) else 1.7
 	var rate_out := 5.0 if (is_ai or autopilot) else 3.2
+	if not (is_ai or autopilot or in_handbrake or drift_hold) and GameState.assist > 0:
+
+		rate_in = lerpf(rate_in, max_steer * 7.5, smoothstep(22.0, 50.0, speed))
 	if drift_hold and not in_handbrake:
 		rate_in = 6.0
 		rate_out = 6.0
@@ -607,7 +618,10 @@ func _physics_process(delta: float) -> void:
 	if nitro_active:
 		nitro = maxf(0.0, nitro - delta * 0.28 / nitro_tank)
 	else:
-		nitro = minf(1.0, nitro + delta * (0.035 + drift_amount * 0.22))
+		var tow := 0.0
+		if role == "racer" and forward_speed > 18.0 and wall_time <= 0.0 and car_touch_time <= 0.0 and in_brake < 0.1 and not in_handbrake:
+			tow = smoothstep(0.18, 0.75, draft) * 0.11
+		nitro = minf(1.0, nitro + delta * (0.035 + drift_amount * 0.22 + tow))
 	# Motor / fren / geri vites
 	# 4.0: güç sınırlı itiş. Düşük hızda lastik tutuşu, sonra güç/hız; vitesin başında tork düşük, ortasında tam.
 	var v := maxf(forward_speed, 0.0)
@@ -692,7 +706,7 @@ func _physics_process(delta: float) -> void:
 	# 8.0.1 (sahip 2026-12-18 22:47: "arkadan biraz kaysın ama spin atmasın, Need for Speed gibi"): hızlı virajda
 	# direksiyon yarıdan fazla kırılınca arka en çok ~5° kayar; açı hedefi geçince tutuş ve dönme sönümü hemen geri gelir.
 	if player_drive and not in_handbrake and not ctl_drift and forward_speed > 0.0:
-		corner_slide = smoothstep(0.4, 0.95, absf(in_steer)) * smoothstep(25.0, 45.0, speed)
+		corner_slide = smoothstep(0.58, 0.98, absf(in_steer)) * smoothstep(25.0, 45.0, speed)
 	if corner_slide > 0.05:
 		var sa_c := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
 		_corner_beta = maxf(0.03, NFS_SLIDE_ANGLE * corner_slide)

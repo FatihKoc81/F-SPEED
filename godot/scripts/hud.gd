@@ -24,6 +24,7 @@ var _pos_total: Label
 var _lap_label: Label
 var _time_label: Label
 var _lap_time_label: Label
+var coach_label: Label
 var _best_label: Label
 var _board: VBoxContainer
 var _msg: Label
@@ -100,6 +101,10 @@ func _ready() -> void:
 	_best_label = _label("EN İYİ  --:--.--", 22, CYAN, 700)
 	_best_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tc.add_child(_best_label)
+	coach_label = _label("", 20, CYAN, 800)
+	coach_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coach_label.visible = false
+	tc.add_child(coach_label)
 
 	# Sağ üst: kamera, duraklat, mini harita
 	var top_right := HBoxContainer.new()
@@ -132,7 +137,8 @@ func _ready() -> void:
 	# Alt orta: hız göstergesi
 	speedo = Speedometer.new()
 	speedo.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	speedo.position = Vector2(-170, -282)
+	speedo.position = Vector2(-146, -238)
+	speedo.scale = Vector2(0.86, 0.86)
 	speedo.size = Vector2(340, 272)
 	speedo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(speedo)
@@ -223,8 +229,14 @@ func _ready() -> void:
 	root.add_child(touch)
 
 	_pause_panel = _make_panel("DURAKLATILDI", [["DEVAM", func(): resume_pressed.emit()], ["FOTOĞRAF MODU", func(): photo_pressed.emit()], ["YENİDEN BAŞLA", func(): restart_pressed.emit()], ["ANA MENÜ", func(): menu_pressed.emit()]])
+	if RaceNet.phase == "loading":
+		_pause_panel.free()
+		_pause_panel = _make_panel("YARIŞ SÜRÜYOR", [["DEVAM", func(): resume_pressed.emit()], ["ODADAN ÇIK", func(): menu_pressed.emit()]])
 	root.add_child(_pause_panel)
 	_result_panel = _make_panel("YARIŞ BİTTİ", [["TEKRAR YARIŞ", func(): restart_pressed.emit()], ["TEKRARI İZLE", func(): replay_pressed.emit()], ["ANA MENÜ", func(): menu_pressed.emit()]])
+	if RaceNet.phase == "loading":
+		_result_panel.free()
+		_result_panel = _make_panel("FİNİŞ", [["ANA MENÜ", func(): menu_pressed.emit()]])
 	root.add_child(_result_panel)
 
 ## Yarı saydam koyu kart (sol kenarda renkli ince şerit): modern yarış HUD'u

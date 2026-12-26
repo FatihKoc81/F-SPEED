@@ -349,14 +349,28 @@ static func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot
 	return mi
 
 ## 6.0: Blender'da üretilen 3B model (tools/make_cars.py → assets/cars/<id>.glb). Yoksa eski kod gövdesi kullanılır.
+static var _contact_mat: ShaderMaterial
+static func contact(root: Node3D, body: Dictionary, y: float) -> void:
+	if _contact_mat == null:
+		_contact_mat = ShaderMaterial.new()
+		_contact_mat.shader = load("res://shaders/contact.gdshader")
+		_contact_mat.render_priority = 3
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(float(body.get("W", 1.0)) * 2.85, float(body.get("L", 1.0)) * 5.75)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = plane
+	mesh.material_override = _contact_mat
+	mesh.position.y = y
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mesh)
+
 static func model_path(body: Dictionary) -> String:
 	var id := String(body.get("model", ""))
 	if id == "":
 		return ""
-	var p := "res://assets/cars/%s.glb" % id
-	return p if ResourceLoader.exists(p) else ""
+	var p := "res://assets/fleet/%s.fsc" % id
+	return p if FileAccess.file_exists(p) else ""
 
-static var _model_cache := {}
 static var _mat_cache := {}
 
 static func _std(c: Color, metal: float, rough: float, coat := 0.0) -> StandardMaterial3D:
@@ -377,16 +391,19 @@ static func _shared_mat(name: String) -> Material:
 	var m: Material
 	match name:
 		"black":
-			m = _std(Color(0.012, 0.012, 0.014), 0.3, 0.12, 1.0)
+			m = _std(Color(0.067, 0.07, 0.09), 0.34, 0.18, 1.0)
 		"carbon":
-			m = _std(Color(0.035, 0.037, 0.042), 0.5, 0.28, 0.8)
+			m = _std(Color(0.1, 0.115, 0.145), 0.45, 0.29, 0.62)
 		"mesh":
-			var mm := _std(Color(0.008, 0.008, 0.009), 0.0, 0.7)
+			var mm := ShaderMaterial.new()
+			mm.shader = load("res://shaders/grille.gdshader")
 			m = mm
 		"chrome":
-			m = _std(Color(0.86, 0.87, 0.9), 1.0, 0.08)
+			m = _std(Color(0.86, 0.87, 0.9), 0.74, 0.15)
+			m.emission_enabled = true
+			m.emission = Color(0.21, 0.241, 0.285)
 		"housing":
-			m = _std(Color(0.03, 0.032, 0.038), 0.9, 0.08, 1.0)
+			m = _std(Color(0.092, 0.11, 0.15), 0.57, 0.15, 1.0)
 		"led":
 			m = _glow(Color(1.0, 0.98, 0.95), 5.0)
 		"drl":
@@ -425,19 +442,25 @@ static func _glass_mat(see_through: bool) -> StandardMaterial3D:
 	var key := "glass_t" if see_through else "glass_o"
 	if _mat_cache.has(key):
 		return _mat_cache[key]
-	var m := _std(Color(0.015, 0.02, 0.026), 0.0, 0.03, 1.0)
+	var m := _std(Color(0.085, 0.11, 0.16), 0.15, 0.085, 1.0)
+	m.emission_enabled = true
+	m.emission = Color(0.115, 0.145, 0.19)
+	m.emission_energy_multiplier = 0.28
 	m.metallic_specular = 0.9
 	if see_through:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color.a = 0.74
+		m.albedo_color.a = 0.76
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat_cache[key] = m
 	return m
 
 static func build_model(root: Node3D, path: String, color: Color, with_lights: bool, body: Dictionary, style: Dictionary) -> Dictionary:
-	if not _model_cache.has(path):
-		_model_cache[path] = load(path)
-	var scene: Node3D = (_model_cache[path] as PackedScene).instantiate()
+	var lite := path.replace("/fleet/", "/light/")
+	var scene := RoadAssets.read_mesh(lite if style.get("lod", false) and FileAccess.file_exists(lite) else path)
+	if scene == null or not _has_valid_model_body(scene):
+		if scene:
+			scene.free()
+		return {}
 	root.add_child(scene)
 	var paint := paint_material(color)
 	var with_int: bool = with_lights or bool(style.get("interior", false))
@@ -505,7 +528,7 @@ static func build_model(root: Node3D, path: String, color: Color, with_lights: b
 				mi.visibility_range_end = LOD_FAR
 				mi.visibility_range_end_margin = 4.0
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if nm == "Body" or nm.begins_with("Wing") \
-				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif n is Node3D:
 			var nm2 := String(n.name)
 			if nm2.begins_with("EX_"):
@@ -550,7 +573,7 @@ static func build_model(root: Node3D, path: String, color: Color, with_lights: b
 			sl.spot_range = 60.0
 			sl.spot_angle = 26.0
 			sl.spot_attenuation = 0.8
-			sl.shadow_enabled = _q() >= 2
+			sl.shadow_enabled = _q() >= 3 and not OS.has_feature("mobile")
 			sl.position = Vector3(sx, 0.5, aabb.end.z - 0.05)
 			sl.rotation = Vector3(deg_to_rad(-4), PI, 0)
 			root.add_child(sl)
@@ -632,16 +655,10 @@ static func _has_valid_model_body(scene: Node) -> bool:
 static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionary = {}, style: Dictionary = {}) -> Dictionary:
 	var mp := model_path(body)
 	if mp != "":
-		var packed := load(mp) as PackedScene
-		if packed != null:
-			var probe := packed.instantiate()
-			var valid := _has_valid_model_body(probe)
-			probe.free()
-			if valid:
-				return build_model(root, mp, color, with_lights, body, style)
-			push_warning("Araç GLB içinde geçerli Body mesh'i yok; prosedürel gövde kullanılacak: %s" % mp)
-		else:
-			push_warning("Araç GLB yüklenemedi, prosedürel gövde kullanılacak: %s" % mp)
+		var model := build_model(root, mp, color, with_lights, body, style)
+		if not model.is_empty():
+			return model
+		push_warning("3B model yüklenemedi " + mp)
 	var paint := paint_material(color)
 	var plain := paint_plain(color)
 	var cb := CarBody.new(body)
@@ -914,7 +931,7 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 			sl.spot_range = 60.0
 			sl.spot_angle = 26.0
 			sl.spot_attenuation = 0.8
-			sl.shadow_enabled = _q() >= 2
+			sl.shadow_enabled = _q() >= 3 and not OS.has_feature("mobile")
 			sl.position = Vector3(sx, 0.5, 2.25)
 			sl.rotation = Vector3(deg_to_rad(-4), PI, 0)
 			root.add_child(sl)
@@ -1139,20 +1156,23 @@ static func build_interior(root: Node3D, body_secs: Array, cab_secs: Array, body
 ## büyük çok kollu jant (çukur yüz, dış dudak), fren diski ve renkli kaliper (kaliper dönmez: tekerleğin dönen düğümüne
 ## değil, ayrı "Caliper" düğümüne konur; RaceCar bulamazsa birlikte döner, görsel fark küçük).
 static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Color, design := 0) -> void:
-	var rubber := StandardMaterial3D.new()
-	rubber.albedo_color = Color(0.028, 0.028, 0.032)
-	rubber.roughness = 0.85
+	var rubber := ShaderMaterial.new()
+	rubber.shader = load("res://shaders/tyre.gdshader")
+	rubber.set_shader_parameter("trail", radius > 0.415)
 	var rim := StandardMaterial3D.new()
 	rim.albedo_color = rim_color
-	rim.metallic = 1.0
+	rim.metallic = 0.68
+	rim.emission_enabled = true
+	rim.emission = rim_color.lightened(0.24)
+	rim.emission_energy_multiplier = 0.24
 	rim.roughness = 0.16
 	var barrel := StandardMaterial3D.new()
 	barrel.albedo_color = rim_color.darkened(0.6)
 	barrel.metallic = 0.8
 	barrel.roughness = 0.4
 	var side := 1.0 if left else -1.0
-	var w := 0.26
-	var rr := radius * 0.79  # 4.0: büyük jant, ince yanak (alçak profil lastik)
+	var w := 0.315 if radius > 0.415 else 0.26
+	var rr := radius * (0.66 if radius > 0.415 else 0.79)
 	var segs := 40 if _q() >= 2 else 28
 	# Lastik: kesit (eksen x, yarıçap r) etrafında döndürülür
 	var prof := [Vector2(w * 0.5, rr), Vector2(w * 0.5, radius - 0.045), Vector2(w * 0.47, radius - 0.016),
@@ -1168,7 +1188,7 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	lm.rings = segs
 	lm.ring_segments = 8
 	lip.mesh = lm
-	lip.material_override = rim
+	lip.material_override = _shared_mat("accent") if radius > 0.415 else _shared_mat("housing") if rim_color.get_luminance() > 0.42 else _shared_mat("chrome")
 	lip.rotation = Vector3(0, 0, PI * 0.5)
 	lip.position = Vector3(side * w * 0.45, 0, 0)
 	wheel.add_child(lip)
@@ -1321,3 +1341,15 @@ static func _lathe(prof: Array, segs: int, mat: Material, inward := false) -> Me
 	mi.mesh = st.commit()
 	mi.material_override = mat
 	return mi
+
+
+static func rival_wheel(wheel: Node3D, radius: float, col: Color, design: int) -> void:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/rival_wheel.gdshader")
+	m.set_shader_parameter("radius", radius)
+	m.set_shader_parameter("rim", col)
+	m.set_shader_parameter("spokes", float([6, 9, 5, 11, 8][clampi(design, 0, 4)]))
+	var w := 0.159 if radius > 0.416 else 0.13
+	var mesh := _lathe([Vector2(w * 0.79, 0.001), Vector2(w * 0.98, radius * 0.74), Vector2(w, radius * 0.92), Vector2(w * 0.74, radius), Vector2(-w * 0.74, radius), Vector2(-w, radius * 0.92), Vector2(-w * 0.98, radius * 0.74), Vector2(-w * 0.79, 0.001)], 20, m)
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wheel.add_child(mesh)

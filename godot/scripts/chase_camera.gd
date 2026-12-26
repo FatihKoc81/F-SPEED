@@ -7,12 +7,25 @@ var mode := 0
 var _shake := 0.0
 var _look := Vector3.ZERO
 var _hit := 0.0
+var _lift := 0.0
+var _rear := 0.0
+var _hood := 1.13
+
+func _fit_vehicle() -> void:
+	var model := target.get_node_or_null("Visual/" + str(target.car_spec.get("id", "")) + "/Body") as MeshInstance3D
+	if model == null:
+		return
+	var bounds := model.get_aabb()
+	_lift = clampf((bounds.end.y - 1.26) * 1.38, 0.0, 1.67)
+	_rear = maxf(0.0, -bounds.position.z - 2.38) * 1.55 + _lift * 0.43
+	_hood = maxf(1.13, target.cockpit_eye().y + 0.07)
+
 
 ## Çarpışma sarsıntısı (0..1)
 func impact(amount: float) -> void:
 	_hit = maxf(_hit, clampf(amount, 0.0, 1.0))
 const MODES := [
-	{"back": 5.7, "up": 1.95, "look_up": 0.75, "fov": 64.0}, # 4.1: alçak, yakın (araba ekranın alt ortasında büyük)
+	{"back": 6.2, "up": 1.94, "look_up": 0.55, "fov": 59.0},
 	{"back": 9.5, "up": 3.4, "look_up": 1.2, "fov": 62.0},
 	{"back": -0.35, "up": 1.12, "look_up": 1.05, "fov": 74.0},
 	{"back": 0.0, "up": 0.0, "look_up": 0.0, "fov": 70.0}, # 3: araç içi (sürücü koltuğu)
@@ -33,9 +46,10 @@ func snap() -> void:
 		return
 	var m: Dictionary = MODES[mode]
 	var b := target.global_transform.basis
-	global_position = target.global_position - b.z * float(m["back"]) + Vector3.UP * float(m["up"])
+	_fit_vehicle()
+	global_position = target.global_position - b.z * (float(m["back"]) + _rear) + Vector3.UP * (float(m["up"]) + _lift)
 	_fwd = Vector3(b.z.x, 0, b.z.z).normalized()
-	_look = target.global_position + b.z * 4.0 + Vector3.UP * float(m["look_up"])
+	_look = target.global_position + b.z * 4.0 + Vector3.UP * (float(m["look_up"]) + 0.53 * _lift)
 	look_at(_look, Vector3.UP)
 
 var _fwd := Vector3.FORWARD
@@ -68,6 +82,10 @@ func _physics_process(delta: float) -> void:
 	var back: float = float(m["back"]) + clampf(spd / 70.0, 0.0, 1.0) * (0.9 if mode < 2 else 0.0)
 	var up: float = m["up"]
 	var look_up: float = m["look_up"]
+	if mode < 2:
+		back += _rear
+		up += _lift
+		look_up += 0.53 * _lift
 	if mode == 3:
 		var eye := target.cockpit_eye()
 		# Baş, ivmenin tersine kayar: frende öne, gazda geriye, virajda dışa (yerel +X = aracın solu)
@@ -81,8 +99,8 @@ func _physics_process(delta: float) -> void:
 		fov = lerpf(fov, 70.0 + clampf(spd / 75.0, 0.0, 1.0) * 6.0, clampf(delta * 3.0, 0.0, 1.0))
 		return
 	if mode == 2:
-		global_position = target.global_position - b.z * back + b.y * up
-		_look = target.global_position + b.z * 20.0 + b.y * 0.9
+		global_position = target.global_position + b.z * (1.13 + _rear * 0.17) + b.y * _hood
+		_look = target.global_position + b.z * 20.0 + b.y * (_hood - 0.75)
 	else:
 		var desired: Vector3 = target.global_position - _fwd * back + Vector3.UP * up
 		global_position = global_position.lerp(desired, clampf(delta * 18.0, 0.0, 1.0))

@@ -10,6 +10,8 @@ var _control_btn: Button
 var _sens_btn: Button
 var _dead_btn: Button
 var _ai_btn: Button
+var _guide_btn: Button
+var _compare_id := ""
 var _assist_btn: Button
 var _laps_btn: Button
 var _rivals_btn: Button
@@ -36,8 +38,8 @@ var _pad_btn: Button
 var _update_btn: Button
 var _updater: Updater
 var _settings: VBoxContainer
-var _settings_bg: ColorRect
-var _garage_bg: ColorRect
+var _settings_bg: TextureRect
+var _garage_bg: TextureRect
 var _settings_btn: Button
 var _career_desc: RichTextLabel
 var _race_desc: RichTextLabel
@@ -95,12 +97,13 @@ func _build_scene() -> void:
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.3
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.78, 0.85, 1)
+	e.ambient_light_energy = 0.92
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 0.95
-	e.glow_enabled = true
+	e.tonemap_exposure = 1.035
+	e.glow_enabled = false
 	e.glow_intensity = 0.8
 	e.glow_hdr_threshold = 0.95
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
@@ -119,7 +122,7 @@ func _build_scene() -> void:
 	fm.albedo_color = Color(0.015, 0.018, 0.026)
 	fm.albedo_color.a = 1.0 if GameState.low_gpu else 0.72
 	fm.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if GameState.low_gpu else BaseMaterial3D.TRANSPARENCY_ALPHA
-	fm.roughness = 0.12
+	fm.roughness = 0.23
 	fm.metallic = 0.0
 	fm.metallic_specular = 0.2
 	floor_mi.material_override = fm
@@ -164,11 +167,11 @@ func _build_scene() -> void:
 	# 7.7: sıradaki tüm araçları aydınlatan geniş soğuk ön ışık (ay ışığı / sokak lambası)
 	var front := DirectionalLight3D.new()
 	front.rotation = Vector3(deg_to_rad(-30), deg_to_rad(-6), 0)
-	front.light_color = Color(0.62, 0.72, 1.0)
-	front.light_energy = 0.8
+	front.light_color = Color(0.9, 0.945, 1.0)
+	front.light_energy = 1.38
 	front.shadow_enabled = false
 	add_child(front)
-	sun.shadow_enabled = not GameState.low_gpu
+	sun.shadow_enabled = false
 	add_child(sun)
 	for p in [[Vector3(-3.0, 5.0, 7.5), Color(0.85, 0.92, 1.0), 1.0], [Vector3(6.5, 1.6, 2.0), Color(1.0, 0.2, 0.15), 2.2], [Vector3(-5.5, 2.0, -2.0), Color(0.3, 0.6, 1.0), 2.4], [Vector3(2.0, 4.5, -6.5), Color(1.0, 0.6, 0.4), 2.6]]:
 		var l := SpotLight3D.new()
@@ -287,9 +290,9 @@ func _build_showroom() -> void:
 	top.rotation = Vector3(-PI * 0.5, 0, 0)
 	top.spot_angle = 28.0
 	top.spot_range = 12.0
-	top.light_energy = 6.0
+	top.light_energy = 2.2
 	top.light_color = Color(1.0, 0.96, 0.9)
-	top.shadow_enabled = not GameState.low_gpu
+	top.shadow_enabled = false
 	_showroom.add_child(top)
 	var rim := OmniLight3D.new()
 	rim.position = Vector3(0, 1.2, -6.0)
@@ -304,10 +307,10 @@ func _set_showroom(on: bool) -> void:
 
 ## Garajda araç değişince: yeni araç yandan kayarak gelir
 func _swap_anim(d: int) -> void:
-	_car_root.position = CAR_POS + Vector3(-6.0 * d, 0, 0)
+	_car_root.position = CAR_POS + Vector3(-0.44 * d, 0, 0)
 	_car_root.scale = Vector3.ONE * 0.92
 	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_car_root, "position", CAR_POS, 0.45)
+	tw.tween_property(_car_root, "position", CAR_POS, 0.24)
 	tw.tween_property(_car_root, "scale", Vector3.ONE, 0.45)
 
 ## Uzakta dağ silüeti ve ışıklı gökdelenler (building.gdshader); kameranın baktığı yönde (-Z) yay şeklinde
@@ -389,11 +392,12 @@ func _rebuild_car() -> void:
 		CarVisual.build_wheel(w, wr, spec[0] > 0, style["rim"], int(car["body"].get("rim", 0)))
 		vis.add_child(w)
 	vis.position.y = 0.0
+	CarVisual.contact(vis, car["body"], 0.021)
 	_headlight_pool(vis, car["body"])
 	if not (_garage != null and _garage.visible):
 		_car_root.position = CAR_POS
 	# 3.0 parlak zemin yansıması: aracın y=0,12 düzlemine göre ayna kopyası (yarı saydam zeminin altında)
-	if not GameState.low_gpu:
+	if not GameState.low_gpu and GameState.quality >= 2:
 		var mirror := Node3D.new()
 		mirror.position.y = 0.0
 		mirror.scale = Vector3(1, -1, 1)
@@ -415,8 +419,8 @@ func _place_camera() -> void:
 	if _garage != null and _garage.visible:
 		# Garaj: araç sağ yarıda, daha yakın ve büyük
 		# 7.1: araç sol menü ile sağ sütun arasındaki boşluğun ortasında
-		_cam.position = Vector3(0.6, 1.75, 9.9)
-		_cam.look_at(Vector3(1.95, 0.3, -0.4), Vector3.UP)
+		_cam.position = Vector3(0.6, 1.62, 11.42 if CarCatalog.by_id(_shown_car_id())["body"].get("six", false) else 8.38)
+		_cam.look_at(Vector3(1.86, -0.16 if CarCatalog.by_id(_shown_car_id())["body"].get("six", false) else -0.23, -0.4), Vector3.UP)
 		return
 	if _home_active:
 		# 7.2 açılış ekranı: araç ortada, iki yanında sedan ve arazi aracı
@@ -427,7 +431,7 @@ func _place_camera() -> void:
 	_cam.position = Vector3(-0.9, 1.35, 7.4)
 	_cam.look_at(Vector3(0.75, 0.62, -0.4), Vector3.UP)
 
-const MENU_YAW := -0.78
+const MENU_YAW := -0.764
 var _drag_yaw := 0.0
 var _idle_t := 0.0
 
@@ -456,7 +460,7 @@ func _process(delta: float) -> void:
 				gar = true
 		_top_chips.visible = not gar
 		if _diag:
-			_diag.visible = not gar
+			_diag.visible = false
 	_home_tick()
 
 var _start_btn: Button
@@ -467,7 +471,7 @@ const ORANGE_N := Color(1.0, 0.55, 0.12)
 
 static func _tex(name: String) -> Texture2D:
 	var path := "res://assets/ui/%s.png" % name
-	return load(path) if ResourceLoader.exists(path) else null
+	return RoadAssets.texture(path)
 
 ## Neon çerçeveli eğik panel (tasarım referansı): koyu cam zemin, renkli kenar ve dış parlama
 static func neon_box(accent: Color, glow := 10, bg := Color(0.02, 0.025, 0.04, 0.82), skew := 0.0, border := 2) -> StyleBoxFlat:
@@ -762,6 +766,10 @@ func _build_ui() -> void:
 	# 8.4.1 (sahip 2026-12-19: "bi tane F SPEED yazsın, 3 tane yazıyor"): "BAŞLAMAK İÇİN DOKUN" giriş katmanı
 	# (ikinci logo, büyük F-SPEED yazısı, alt satır, karartma) kaldırıldı; oyun doğrudan sahibin resmiyle açılır.
 	TitleScreen.shown = true
+	if RaceNet.error_info != "":
+		RaceNet.status = RaceNet.error_info
+		RaceNet.error_info = ""
+		call_deferred("_online")
 
 # ---- 7.2 açılış ekranı (sahip referansı): üstte F-SPEED logosu, ortada seçili araç ve iki yanında sedan + arazi aracı,
 # altta eğik düğmeler GARAJ · KARİYER · OYNA · DRİFT · AYARLAR · ÇIKIŞ; sol altta sürücü seviyesi ve yıldız, sağ altta slogan.
@@ -806,7 +814,7 @@ func _build_home(root: Control) -> void:
 	_home_pic.size = Vector2(HOME_PIC_W, HOME_PIC_H)
 	_home.add_child(_home_pic)
 	var pic := TextureRect.new()
-	pic.texture = load("res://assets/ui/home/home_bg.jpg")
+	pic.texture = RoadAssets.texture("res://assets/ui/home/home_bg.jpg")
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_SCALE
 	pic.position = Vector2.ZERO
@@ -870,6 +878,18 @@ func _build_home(root: Control) -> void:
 	_home_star.add_theme_constant_override("outline_size", 4)
 	_home_star.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_home_pic.add_child(_home_star)
+	var online := _g_btn("ÇEVRİM İÇİ   •   2–4", 32, Vector2(384, 84), Color("4ad4ff"))
+	online.name = "Online"
+	online.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	online.offset_left = -440
+	online.offset_right = -56
+	online.offset_top = 42
+	online.offset_bottom = 126
+	online.pressed.connect(_online)
+	_home.add_child(online)
+	for b in _home_hits:
+		b.focus_neighbor_top = b.get_path_to(online)
+	online.focus_neighbor_bottom = online.get_path_to(_play_btn)
 	_home.resized.connect(_fit_home_pic)
 	_fit_home_pic()
 	# Oyna görünümünde açılışa dönüş düğmesi
@@ -935,6 +955,7 @@ func _home_tick() -> void:
 		if GameState.pad_active:
 			_play_btn.grab_focus()
 	var home_on := _home.visible
+	visible = not home_on and not (_clist and _clist.visible)
 	if _side_cars:
 		_side_cars.visible = false  # 8.4: açılış artık sahibin resmi; 3B dizi gerekmez
 	if _barrier:
@@ -1179,9 +1200,12 @@ func _card(parent: Control, title: String, desc: String, accent: Color, sz: Vect
 
 ## AYARLAR paneli: yarış ve kontrol ayarları (kol ve dokunmatik)
 func _build_settings(root: Control) -> void:
-	_settings_bg = ColorRect.new()   # 8.4.3: çizim araba kalktı, yalnız hafif karartma (3D araç görünür)
-	_settings_bg.color = Color(0.02, 0.03, 0.06, 0.30)
+	_settings_bg = TextureRect.new()
+	_settings_bg.texture = RoadAssets.texture("res://assets/ui/backdrops/environment.svg")
 	_settings_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_settings_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_settings_bg.stretch_mode = TextureRect.STRETCH_SCALE
+	_settings_bg.modulate = Color(0.45, 0.55, 0.72, 0.3)
 	_settings_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_settings_bg.visible = false
 	_settings_bg.z_index = -1
@@ -1230,9 +1254,12 @@ func _build_settings(root: Control) -> void:
 	var brow := HBoxContainer.new()
 	brow.add_theme_constant_override("separation", 12)
 	_settings.add_child(brow)
-	_update_btn = _g_btn("GÜNCELLEME DENETLE  ·  SÜRÜM %s" % GameState.VERSION_NAME, 22, Vector2(470, 70), Color(0.35, 0.6, 1.0))
+	_update_btn = _g_btn("GÜNCELLEME  ·   %s" % GameState.VERSION_NAME, 22, Vector2(470, 70), Color(0.35, 0.6, 1.0))
 	_update_btn.pressed.connect(func(): _updater.check_manual())
 	brow.add_child(_update_btn)
+	_guide_btn = _g_btn("", 21, Vector2(274, 70), Color(0.2, 0.95, 0.8))
+	_guide_btn.pressed.connect(func(): GameState.line_guide = not GameState.line_guide; GameState.save_data(); _refresh())
+	brow.add_child(_guide_btn)
 	var back := _g_btn("‹  GERİ", 28, Vector2(226, 70), Color(0.75, 0.8, 0.9))
 	back.pressed.connect(_close_settings)
 	brow.add_child(back)
@@ -1344,6 +1371,7 @@ func _refresh() -> void:
 	_sens_btn.text = "HASSASİYET\n" + GameState.sens_name()
 	_dead_btn.text = "ÖLÜ BÖLGE\n" + GameState.dead_name()
 	_ai_btn.text = "RAKİPLER\n" + GameState.ai_name()
+	_guide_btn.text = "İDEAL ÇİZGİ  " + ("AÇIK" if GameState.line_guide else "KAPALI")
 	_assist_btn.text = "SÜRÜŞ YARDIMI\n" + GameState.assist_name()
 	_music_btn.text = "MÜZİK\n" + GameState.music_name()
 	_reset_btn.text = "KAMERA\n" + ChaseCamera.MODE_NAMES[clampi(GameState.camera_mode, 0, ChaseCamera.MODE_NAMES.size() - 1)]
@@ -1407,7 +1435,7 @@ static var _mfonts := {}
 static func menu_font(weight := 800) -> Font:
 	var n := "ExtraBoldItalic" if weight >= 900 else ("BoldItalic" if weight >= 800 else "SemiBoldItalic")
 	if not _mfonts.has(n):
-		var f: Font = load("res://assets/fonts/BarlowCondensed-%s.ttf" % n)
+		var f: Font = RoadAssets.font("res://assets/fonts/BarlowCondensed-%s.ttf" % n)
 		_mfonts[n] = f if f != null else GameState.ui_font(weight, true)
 	return _mfonts[n]
 
@@ -1445,8 +1473,7 @@ const G_ACC := Color(1.0, 0.2, 0.14)
 
 const G_RCOL_W := 430
 
-var _g_art_panel: Panel
-var _g_art: TextureRect
+
 
 func _build_garage(root: Control) -> void:
 	_garage = VBoxContainer.new()
@@ -1456,40 +1483,17 @@ func _build_garage(root: Control) -> void:
 	root.add_child(_garage)
 	var g := Control.new()
 	g.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_garage_bg = ColorRect.new()   # 8.4.3: çizim araba kalktı, yalnız hafif karartma (3D araç görünür)
-	_garage_bg.color = Color(0.02, 0.03, 0.06, 0.20)
+	_garage_bg = TextureRect.new()
+	_garage_bg.texture = RoadAssets.texture("res://assets/ui/backdrops/garage.svg")
 	_garage_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_garage_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_garage_bg.stretch_mode = TextureRect.STRETCH_SCALE
+	_garage_bg.modulate = Color(0.72, 0.72, 0.82, 0.0)
 	_garage_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	g.add_child(_garage_bg)
 	# 8.1 (sahip 2026-12-19 "Resimleri büyük göster"): sahibin resmi olan araçlar garajın üst alanında büyük resimle
 	# görünür (3D araç gizlenir); resmi olmayanlar 3D kalır. Yarışta hep 3D araç sürülür.
-	_g_art_panel = Panel.new()
-	var asb := StyleBoxFlat.new()
-	asb.bg_color = Color(0.0, 0.0, 0.0, 0.85)
-	asb.border_color = Color(G_ACC.r, G_ACC.g, G_ACC.b, 0.85)
-	asb.set_border_width_all(3)
-	asb.set_corner_radius_all(14)
-	asb.shadow_color = Color(G_ACC.r, G_ACC.g, G_ACC.b, 0.35)
-	asb.shadow_size = 18
-	_g_art_panel.add_theme_stylebox_override("panel", asb)
-	_g_art_panel.anchor_left = 0.19
-	_g_art_panel.anchor_right = 0.755
-	_g_art_panel.anchor_top = 0.105
-	_g_art_panel.anchor_bottom = 0.535
-	_g_art_panel.clip_contents = true
-	_g_art_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_g_art_panel.visible = false
-	_g_art = TextureRect.new()
-	_g_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_g_art.offset_left = 3
-	_g_art.offset_top = 3
-	_g_art.offset_right = -3
-	_g_art.offset_bottom = -3
-	_g_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_g_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_g_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_g_art_panel.add_child(_g_art)
-	g.add_child(_g_art_panel)
+
 	g.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_garage.add_child(g)
@@ -1807,7 +1811,7 @@ func _build_garage(root: Control) -> void:
 		sbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cb.add_child(sbg)
 		var th := TextureRect.new()
-		th.texture = _tex("cars/" + str(car["id"]))
+		th.texture = null if CarList.art_tex(str(car["id"])) else _tex("cars/" + str(car["id"]))
 		var art := CarList.art_tex(str(car["id"]))
 		if art != null:
 			sbg.texture = art
@@ -1965,6 +1969,7 @@ func _g_start() -> void:
 	_start(GameState.MODE_RACE)
 
 func _open_garage() -> void:
+	_compare_id = GameState.car_id
 	# Garaj her açıldığında filo sahipliğini ve seçili aracı doğrula.
 	# Eski kayıt dosyaları veya eksik sahiplik verisi araçların görünmesini engellemesin.
 	GameState.unlock_all_cars()
@@ -1993,8 +1998,6 @@ func _g_focus_card() -> void:
 func _close_garage() -> void:
 	_garage.visible = false
 	_car_root.visible = true
-	if _g_art_panel != null:
-		_g_art_panel.visible = false
 	_set_showroom(false)
 	_car_root.position = CAR_POS
 	_car_root.scale = Vector3.ONE
@@ -2037,6 +2040,14 @@ func _diag_refresh() -> void:
 	_diag.text = GameState.GAME_NAME + " %s   |   KOL: %s   |   SON GİRİŞ: %s" % [GameState.VERSION_NAME, "bağlı değil" if pads.is_empty() else ", ".join(names), _diag_last]
 
 func _input(event: InputEvent) -> void:
+	if _garage and _garage.visible and not (_clist and _clist.visible):
+		if event is InputEventScreenDrag or (event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT)):
+			var sz := get_viewport().get_visible_rect().size
+			if Rect2(sz * Vector2(0.19, 0.14), sz * Vector2(0.56, 0.52)).has_point(event.position):
+				_drag_yaw += event.relative.x * 0.008
+				_idle_t = 0.0
+				get_viewport().set_input_as_handled()
+				return
 	var t := ""
 	if event is InputEventJoypadButton and event.pressed:
 		t = "kol %d tuş %d" % [event.device, event.button_index]
@@ -2122,12 +2133,10 @@ func _upgrade(part: String) -> void:
 func _garage_refresh() -> void:
 	var car: Dictionary = CarCatalog.CARS[_view_idx]
 	var id: String = car["id"]
-	if _g_art_panel != null:
-		var art := CarList.art_tex(id)
-		_g_art_panel.visible = art != null
-		if art != null:
-			_g_art.texture = art
-		_car_root.visible = art == null
+	_car_root.visible = true
+	if GameState.owns(id) and GameState.car_id != id:
+		GameState.select_car(id)
+	_place_camera()
 	var owned := GameState.owns(id)
 	var cfg := GameState.car_cfg(id)
 	_g_money.text = GameState.format_money(GameState.money) + " ₺"
@@ -2143,11 +2152,30 @@ func _garage_refresh() -> void:
 	var r := CarCatalog.ratings(st)
 	for k in _g_bars:
 		_g_bars[k].value = r[k]
-	_g_vals["HIZ"].text = "%d km/s" % int(round(float(st["top"]) * 3.6))
+	_g_vals["HIZ"].text = "%d km/sa" % int(round(float(st["top"]) * 3.6))
 	_g_vals["İVME"].text = "%.1f sn" % CarCatalog.zero_to_100(st)
 	_g_vals["YOL TUTUŞ"].text = "%.1f" % (r["YOL TUTUŞ"] * 10.0)
 	_g_vals["FREN"].text = "%d m" % int(round(CarCatalog.brake_100(st)))
 	_g_vals["KONTROL"].text = "%.1f" % (r["KONTROL"] * 10.0)
+
+	for value in _g_vals.values():
+		value.add_theme_color_override("font_color", Color.WHITE)
+	if _compare_id != "" and id != _compare_id:
+		var ref := GameState.car_stats(_compare_id)
+		var base := CarCatalog.ratings(ref)
+		_g_desc.text = "Kıyas  •  " + str(CarCatalog.by_id(_compare_id)["name"])
+		var changes := {"HIZ": (float(st["top"]) - float(ref["top"])) * 3.6,
+			"İVME": CarCatalog.zero_to_100(st) - CarCatalog.zero_to_100(ref),
+			"FREN": CarCatalog.brake_100(st) - CarCatalog.brake_100(ref)}
+		for stat in ["YOL TUTUŞ", "KONTROL"]:
+			changes[stat] = (float(r[stat]) - float(base[stat])) * 10.0
+		for stat in changes:
+			var diff := snappedf(float(changes[stat]), 0.1)
+			if absf(diff) < 0.05:
+				continue
+			var good := diff < 0.0 if stat in ["İVME", "FREN"] else diff > 0.0
+			_g_vals[stat].text += "   %+.1f" % diff
+			_g_vals[stat].add_theme_color_override("font_color", Color("64efb2") if good else Color("ffa377"))
 	var eng: Dictionary = car["body"].get("eng", {})
 	var cyl := int(eng.get("cyl", 8))
 	var hp := int(round(float(st.get("kw", 250.0)) * 1.341))
@@ -2419,3 +2447,11 @@ func _start_event(i: int) -> void:
 	GameState.career_event = i
 	GameState.mode = {"drift": GameState.MODE_DRIFT, "elim": GameState.MODE_ELIM}.get(GameState.CAREER[i]["type"], GameState.MODE_RACE)
 	_go_race(GameState.event()["name"])
+
+var _lobby
+func _online() -> void:
+	if is_instance_valid(_lobby):
+		return
+	_lobby = load("res://scripts/online_lobby.gd").new()
+	_lobby.ui = self
+	add_child(_lobby)

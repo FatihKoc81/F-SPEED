@@ -1,0 +1,1178 @@
+class_name RaceCar
+extends VehicleBody3D
+## Oyuncu ve yapay zekâ için ortak araç: VehicleBody3D fiziği + arcade yardımları (yanal tutuş, downforce,
+## hıza göre direksiyon), nitro, drift, yarış ilerleme takibi ve otomatik kurtarma.
+
+signal lap_completed(car: RaceCar, lap_time: float)
+signal finished(car: RaceCar)
+## Manuel vites değişimi (perfect: devir kırmızı bölgeye yakınken yukarı vites)
+signal gear_shifted(up: bool, perfect: bool)
+
+const WHEEL_RADIUS := 0.35
+const TOP_SPEED := 72.0      # m/s ≈ 260 km/h
+const NITRO_TOP := 84.0      # m/s ≈ 300 km/h
+const ENGINE_FORCE := 6800.0
+const NITRO_FORCE := 3800.0
+const BRAKE_FORCE := 32.0
+const BRAKE_ASSIST_G := 0.55
+var _brake_assist := 0.0
+const GEAR_SPEEDS := [0.0, 14.0, 25.0, 36.0, 48.0, 61.0, 999.0]
+## 4.0 gerçekçi aktarma (sahip 2026-12-12: "gaza basar basmaz 300 yapıyor, yavaş yavaş hızlansın"):
+## itiş = min(lastik tutuşu, motor gücü / hız) × tork eğrisi; vites geçişinde kısa güç kesintisi;
+## direnç = hava (k·v², k son hızdan hesaplanır) + yuvarlanma. Varsayılan alan sönümü kapalı.
+const GEAR_FRACS := [0.0, 0.24, 0.39, 0.53, 0.67, 0.83]
+const CRR := 0.014
+const SHIFT_TIME := 0.24
+
+@export var is_ai := false
+@export var driver_name := "SEN"
+@export var paint := Color("#d4141f")
+@export var ai_skill := 0.92
+## 7.6 (sahip 2026-12-16: "rakip oyuncular çok yavaş"): rakip yarışçı oyuncuyu referans alır; geride kalınca hızlanır,
+## çok önde kaçınca hafifçe yavaşlar (lastik bant). ai_rubber = güç (zorluğa göre), ai_boost = motor gücü çarpanı.
+var rubber_ref: Node3D = null
+var ai_rubber := 1.0
+var ai_boost := 1.0
+@export var lane := 0.0
+
+var track: Track
+## 3. aşama: "racer" (yarışçı), "traffic" (sivil trafik), "police" (polis)
+var role := "racer"
+var chase_target: RaceCar
+var _siren_t := 0.0
+var _siren_lights: Array[OmniLight3D] = []
+var _siren_mats: Array[StandardMaterial3D] = []
+## Katalog aracı (garaj) ve son değerler
+var car_spec: Dictionary = {}
+var car_style: Dictionary = {}
+var top_speed := TOP_SPEED
+var nitro_top := NITRO_TOP
+var engine_force_max := ENGINE_FORCE
+var nitro_force := NITRO_FORCE
+var aero := 1.0
+var power_w := 250000.0
+var drag_k := 0.4
+var a_grip := 8.6
+var nitro_mult := 1.5
+var gear_speeds: Array = GEAR_SPEEDS.duplicate()
+var _shift_t := 0.0
+var _last_gear := 1
+var nitro_tank := 1.0
+var grip_mult := 1.0
+var steer_mult := 1.0
+# Girdi (-1..1)
+var in_throttle := 0.0
+var in_brake := 0.0
+var brake_mult := 1.0
+var susp_mult := 1.0
+var in_steer := 0.0
+var in_nitro := false
+var in_handbrake := false
+var autopilot := false
+## SHIFT (2.0.0): manuel vites (yalnız oyuncu), draft (önündeki aracın rüzgâr tüneli 0..1), temas türleri
+var manual := false
+var gear_sel := 1
+var draft := 0.0
+var wall_time := 0.0
+var car_touch_time := 0.0
+var wall_contacts := 0
+var _limiter := false
+var frozen := true
+
+var speed := 0.0
+var forward_speed := 0.0
+var lateral_speed := 0.0
+var rpm := 900.0
+var gear := 1
+var nitro := 1.0
+var nitro_active := false
+var drifting := false
+var drift_amount := 0.0
+# 6.1.0: sürdürülen drift (DRİFT ile başlar, gaz + direksiyonla açı korunur) ve gövde ağırlık aktarımı (yalpa/baş vurma)
+var drift_hold := false
+var wet_turn := false
+var slide_axis := 0.0
+var slide_mix := 0.0
+var slide_angle := 0.0
+var slide_lock := 0.0
+var _drift_dir := 0.0
+var _drift_exit := 0.0
+var _beta_prev := 0.0
+var _vis: Node3D
+var _prev_vel := Vector3.ZERO
+var _acc_s := Vector3.ZERO
+var steer_angle := 0.0
+
+var track_idx := -1
+var lap := 0
+var halfway := false
+var lap_start := 0.0
+var last_lap := 0.0
+var best_lap := 0.0
+var race_time := 0.0
+var finish_time := 0.0
+var is_finished := false
+var wrong_way_time := 0.0
+var _upside_time := 0.0
+var _stuck_time := 0.0
+var _lost_time := 0.0
+var _ai_lane_target := 0.0
+var _ai_avoid := 0.0
+
+var wheels: Array[VehicleWheel3D] = []
+var visual: Dictionary = {}
+var flames: Array[CPUParticles3D] = []
+## 2. aşama efektleri: bariyere sürtünme kıvılcımı, lastik izi, çarpma şiddeti (kamera/ekran için)
+var sparks: CPUParticles3D
+var skid: SkidMarks
+var impact := 0.0
+var _scrape_pos := Vector3.ZERO
+var _scrape_time := 0.0
+var _skid_dist := 0.0
+var smoke: Array[CPUParticles3D] = []
+var spray: Array[CPUParticles3D] = []
+## 3.0 görsel hasar: çarpma noktalarında göçük/çizik (boya gölgelendiricisinde), 0..1 toplam hasar
+var damage := 0.0
+var _dents := PackedColorArray()
+var _dent_next := 0
+var _dent_cool := 0.0
+var _pending_dent := Vector3.ZERO
+var _pending_dent_w := 0.0
+var _scrape_acc := 0.0
+
+func setup(p_track: Track, color: Color, ai: bool, name_text: String, spec: Dictionary = {}, stats: Dictionary = {}, style: Dictionary = {}) -> void:
+	track = p_track
+	paint = color
+	is_ai = ai
+	driver_name = name_text
+	car_spec = spec
+	car_style = style
+	if not stats.is_empty():
+		top_speed = stats["top"]
+		nitro_top = stats["top"] * (NITRO_TOP / TOP_SPEED)
+		engine_force_max = stats["power"]
+		nitro_force = NITRO_FORCE * stats["nitro"]
+		grip_mult = stats["grip"]
+		steer_mult = stats["steer"]
+		mass = stats["mass"]
+		aero = stats.get("aero", 1.0)
+		nitro_tank = stats.get("tank", 1.0)
+		power_w = stats.get("kw", 250.0) * 1000.0
+		brake_mult = stats.get("brake", 1.0)
+		susp_mult = stats.get("susp", 1.0)
+		nitro_mult = clampf(1.0 + 0.5 * stats["nitro"], 1.4, 1.65)
+		nitro_top = top_speed * pow(nitro_mult, 1.0 / 3.0)
+
+func _ready() -> void:
+	if car_spec.is_empty():
+		mass = 1180.0
+	var body: Dictionary = car_spec.get("body", {})
+	var L: float = body.get("L", 1.0)
+	var W: float = body.get("W", 1.0)
+	var H: float = maxf(body.get("H", 1.0), 0.95)
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = Vector3(0, -0.34, 0.0)
+	# Yüksek hızda ani direksiyon/süspansiyon değişimlerinin aracı takla attırmasını önle.
+	angular_damp = 3.0
+	# 4.0: sönüm yerine gerçek direnç (hava + yuvarlanma); hava katsayısı, güç bu hızda dirence eşit olacak şekilde
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	linear_damp = 0.0
+	power_w *= 0.86  # aktarma kaybı (tekerdeki güç)
+	drag_k = maxf(0.05, (power_w * 1.03 / top_speed - CRR * mass * 9.81) / (top_speed * top_speed))
+	# Kalkış tutuşu: sokak lastiği ~0,65 g, güçlü dört çekerler ~0,9-1,1 g
+	a_grip = 9.81 * clampf(0.62 * grip_mult + 0.5 * (power_w / 0.86 / mass / 1000.0 - 0.15), 0.6, 1.12)
+	for i in range(1, 6):
+		gear_speeds[i] = top_speed * GEAR_FRACS[i]
+	continuous_cd = true
+	contact_monitor = true
+	max_contacts_reported = 4
+	can_sleep = false
+	physics_material_override = PhysicsMaterial.new()
+	physics_material_override.friction = 0.35
+	physics_material_override.bounce = 0.05
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.9 * W, 0.62 * H, 4.45 * L)
+	shape.shape = box
+	shape.position = Vector3(0, 0.42, 0)
+	add_child(shape)
+	var cab_shape := CollisionShape3D.new()
+	var cab := BoxShape3D.new()
+	cab.size = Vector3(1.4, 0.4, 2.0)
+	cab_shape.shape = cab
+	cab_shape.position = Vector3(0, 0.92, -0.4)
+	add_child(cab_shape)
+	var vis := Node3D.new()
+	vis.name = "Visual"
+	vis.position.y = -CarVisual.VISUAL_DROP
+	add_child(vis)
+	_vis = vis
+	var vstyle := car_style.duplicate()
+	if is_ai:
+		vstyle["lod"] = true  # 4.4: rakip/trafik/polis araçları uzakta düşük ayrıntı
+	visual = CarVisual.build(vis, paint, not is_ai, body, vstyle)
+	CarVisual.contact(self, body, 0.032 - (CarCatalog.wheel_r(body) - 0.35))
+	var rim_col: Color = car_style.get("rim", Color(0.12, 0.12, 0.13) if paint.get_luminance() > 0.5 else Color(0.78, 0.8, 0.84))
+	for spec in CarCatalog.wheel_specs(body):  # 7.8: 6x6 araçlarda üçüncü (çekişli) aks
+		var front_axle: bool = spec[1] > 0.0
+		var w := VehicleWheel3D.new()
+		w.position = Vector3(spec[0] * W, 0.35, spec[1])
+		w.wheel_radius = CarCatalog.wheel_r(body)
+		w.wheel_rest_length = 0.17
+		w.suspension_travel = 0.20
+		# Süspansiyon yükseltmesi küçük ve kademeli etki eder; ani yay sertliği artışı spin oluşturmaz.
+		w.suspension_stiffness = 32.0 * clampf(susp_mult, 1.0, 1.08)
+		w.suspension_max_force = 18000.0
+		w.damping_compression = 2.6
+		w.damping_relaxation = 3.2
+		w.wheel_friction_slip = 4.2 * grip_mult
+		# Düşük roll influence gövdenin virajda yatmasını ve takla riskini azaltır.
+		w.wheel_roll_influence = 0.08
+		w.use_as_steering = front_axle
+		w.use_as_traction = not front_axle or bool(body.get("six", false))
+		add_child(w)
+		if is_ai and (GameState.low_gpu or GameState.quality <= 1):
+			CarVisual.rival_wheel(w, CarCatalog.wheel_r(body), rim_col, int(body.get("rim", 0)))
+		else:
+			CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, rim_col, int(body.get("rim", 0)))
+		wheels.append(w)
+	_build_fx()
+	var rain := GameState.race_weather() == GameState.WEATHER_RAIN
+	wet_turn = rain
+	if visual.get("paint") is ShaderMaterial:
+		visual["paint"].set_shader_parameter("wet", 1.0 if rain else 0.0)
+		if visual.get("glass") is ShaderMaterial:
+			visual["glass"].set_shader_parameter("wet", 1.0 if rain else 0.0)
+	if GameState.quality >= 1 and not GameState.low_gpu:
+		FX.add_car_lights(self, vis, 1.0 if rain else 0.3, true)
+	if role == "police":
+		_build_siren(H)
+	_ai_lane_target = lane
+
+func _build_fx() -> void:
+	var exhausts: Array = visual.get("exhausts", [])
+	for p in exhausts:
+		var f := CPUParticles3D.new()
+		f.emitting = false
+		f.amount = 18
+		f.lifetime = 0.16
+		f.local_coords = false
+		f.direction = Vector3(0, 0, -1)
+		f.spread = 6.0
+		f.initial_velocity_min = 9.0
+		f.initial_velocity_max = 13.0
+		f.gravity = Vector3.ZERO
+		f.scale_amount_min = 0.5
+		f.scale_amount_max = 0.9
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.3, 0.3)
+		var fm := StandardMaterial3D.new()
+		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		fm.vertex_color_use_as_albedo = true
+		fm.albedo_color = Color(1, 1, 1)
+		fm.albedo_texture = FX.soft_texture()
+		qm.material = fm
+		f.mesh = qm
+		var g := Gradient.new()
+		g.set_color(0, Color(0.85, 0.92, 1.0, 1.0))
+		g.set_color(1, Color(0.15, 0.2, 1.0, 0.0))
+		g.add_point(0.35, Color(0.3, 0.55, 1.0, 0.9))
+		f.color_ramp = g
+		f.position = p + Vector3(0, -CarVisual.VISUAL_DROP, 0)
+		add_child(f)
+		flames.append(f)
+	for sx: float in [0.95, -0.95]:
+		var s := CPUParticles3D.new()
+		s.emitting = false
+		s.amount = 40
+		s.lifetime = 0.76
+		s.local_coords = false
+		s.direction = Vector3(0, 1, 0)
+		s.spread = 40.0
+		s.initial_velocity_min = 0.6
+		s.initial_velocity_max = 1.8
+		s.gravity = Vector3(0, 0.6, 0)
+		s.damping_min = 0.5
+		s.damping_max = 1.0
+		# 8.4.2: duman küçüldü ve kenarı yumuşadı (sahip: "arka tekerler büyük görünüyor, arabadan bile büyük")
+		s.scale_amount_min = 0.8
+		s.scale_amount_max = 1.4
+		var curve := Curve.new()
+		curve.add_point(Vector2(0, 0.45))
+		curve.add_point(Vector2(1, 1.35))
+		s.scale_amount_curve = curve
+		var qm := QuadMesh.new()
+		qm.size = Vector2(1.1, 1.1)
+		var sm := StandardMaterial3D.new()
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.vertex_color_use_as_albedo = true
+		sm.albedo_texture = FX.mist_texture()
+		qm.material = sm
+		s.mesh = qm
+		if GameState.quality >= 2:
+			s.amount = 70
+		var g := Gradient.new()
+		g.set_color(0, Color(0.8, 0.82, 0.88, 0.0))
+		g.set_color(1, Color(0.55, 0.57, 0.65, 0.0))
+		g.add_point(0.15, Color(0.8, 0.82, 0.88, 0.32))
+		g.add_point(0.5, Color(0.72, 0.74, 0.8, 0.18))
+		s.color_ramp = g
+		s.position = Vector3(sx * _rear_x(), 0.1, _rear_z() - 0.1)
+		add_child(s)
+		smoke.append(s)
+	# Yağmurda arka tekerleklerden su sisi (yarışçılar)
+	if GameState.race_weather() == GameState.WEATHER_RAIN and GameState.quality >= 1 and role != "traffic" and not GameState.low_gpu:
+		for sx: float in [0.9, -0.9]:
+			var sp := CPUParticles3D.new()
+			sp.emitting = false
+			sp.amount = 26 if GameState.quality >= 2 else 14
+			sp.lifetime = 0.75
+			sp.local_coords = false
+			sp.direction = Vector3(0, 0.35, -1)
+			sp.spread = 16.0
+			sp.initial_velocity_min = 2.0
+			sp.initial_velocity_max = 5.5
+			sp.gravity = Vector3(0, -2.0, 0)
+			# 8.4.2: su sisi ince ve alçak: küçük, yumuşak kenarlı, az görünür lekeler (önce 1,2 m kareler 4,5 m'ye
+			# büyüyüp arka tekerin yanında dev gri daire gibi duruyordu)
+			sp.scale_amount_min = 0.6
+			sp.scale_amount_max = 1.1
+			var sc := Curve.new()
+			sc.add_point(Vector2(0, 0.5))
+			sc.add_point(Vector2(1, 1.5))
+			sp.scale_amount_curve = sc
+			var sq := QuadMesh.new()
+			sq.size = Vector2(0.6, 0.6)
+			var spm := StandardMaterial3D.new()
+			spm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			spm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			spm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			spm.vertex_color_use_as_albedo = true
+			spm.albedo_texture = FX.mist_texture()
+			sq.material = spm
+			sp.mesh = sq
+			var sg2 := Gradient.new()
+			sg2.set_color(0, Color(0.78, 0.82, 0.9, 0.0))
+			sg2.set_color(1, Color(0.7, 0.74, 0.82, 0.0))
+			sg2.add_point(0.15, Color(0.78, 0.82, 0.9, 0.16))
+			sp.color_ramp = sg2
+			sp.position = Vector3(signf(sx) * _rear_x(), 0.12, _rear_z() - 0.45)
+			add_child(sp)
+			spray.append(sp)
+	if GameState.quality > 0:
+		sparks = CPUParticles3D.new()
+		sparks.emitting = false
+		sparks.amount = 60 if GameState.quality >= 2 else 30
+		sparks.lifetime = 0.45
+		sparks.local_coords = false
+		sparks.direction = Vector3(0, 1, 0)
+		sparks.spread = 70.0
+		sparks.initial_velocity_min = 4.0
+		sparks.initial_velocity_max = 11.0
+		sparks.gravity = Vector3(0, -14, 0)
+		sparks.scale_amount_min = 0.5
+		sparks.scale_amount_max = 1.0
+		var sq := QuadMesh.new()
+		sq.size = Vector2(0.05, 0.22)
+		var spm := StandardMaterial3D.new()
+		spm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		spm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		spm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		spm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		spm.vertex_color_use_as_albedo = true
+		sq.material = spm
+		sparks.mesh = sq
+		var sg := Gradient.new()
+		sg.set_color(0, Color(1.0, 0.95, 0.7, 1.0))
+		sg.set_color(1, Color(1.0, 0.35, 0.05, 0.0))
+		sparks.color_ramp = sg
+		add_child(sparks)
+
+## Polis tepe lambası: kırmızı/mavi yanıp sönen çubuk (ışıklar kalite ayarına göre)
+func _build_siren(h: float) -> void:
+	var bar := Node3D.new()
+	bar.position = Vector3(0, 1.2 * h + 0.06, -0.35)
+	add_child(bar)
+	for k in 2:
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.emission_enabled = true
+		m.albedo_color = Color(1, 0.1, 0.1) if k == 0 else Color(0.15, 0.35, 1.0)
+		m.emission = m.albedo_color
+		m.emission_energy_multiplier = 6.0
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.42, 0.1, 0.2)
+		mi.mesh = bm
+		mi.material_override = m
+		mi.position = Vector3(0.24 if k == 0 else -0.24, 0, 0)
+		bar.add_child(mi)
+		_siren_mats.append(m)
+		if GameState.quality >= 1:
+			var l := OmniLight3D.new()
+			l.light_color = m.albedo_color
+			l.omni_range = 9.0
+			l.shadow_enabled = false
+			l.position = mi.position + Vector3(0, 0.3, 0)
+			bar.add_child(l)
+			_siren_lights.append(l)
+
+func _update_siren(delta: float) -> void:
+	_siren_t += delta
+	var phase := int(_siren_t * 7.0) % 4
+	var red_on := phase == 0 or phase == 1
+	for k in _siren_mats.size():
+		var on := red_on if k == 0 else not red_on
+		_siren_mats[k].emission_energy_multiplier = 9.0 if on else 0.4
+		if k < _siren_lights.size():
+			_siren_lights[k].light_energy = 3.5 if on else 0.0
+
+## Gövdenin dokunduğu yerler: yana bakan temaslar (bariyer, başka araç) sürtünme sayılır.
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	for i in state.get_contact_count():
+		var n := state.get_contact_local_normal(i)
+		if absf(n.y) < 0.6 and speed > 6.0:
+			_scrape_pos = state.get_contact_collider_position(i)
+			_scrape_time = 0.12
+			if state.get_contact_collider_object(i) is RaceCar:
+				car_touch_time = 0.3
+			else:
+				wall_time = 0.3
+				wall_contacts += 1
+			var imp := clampf(state.get_contact_impulse(i).length() / (mass * 6.0), 0.0, 1.0)
+			impact = maxf(impact, imp)
+			# Görsel hasar: sert çarpmada göçük, uzun sürtünmede çizik (işlem _physics_process'te)
+			if imp > 0.12 and _dent_cool <= 0.0:
+				_pending_dent = state.get_contact_local_position(i)
+				_pending_dent_w = clampf(imp * 1.3, 0.25, 1.0)
+			elif speed > 14.0 and _scrape_acc > 0.6 and _dent_cool <= 0.0:
+				_pending_dent = state.get_contact_local_position(i)
+				_pending_dent_w = 0.22
+				_scrape_acc = 0.0
+			return
+
+	if slide_mix > 0.0 and not frozen and not is_ai and not autopilot and not drift_hold:
+
+		var v := state.linear_velocity
+		var h := Vector3(v.x, 0, v.z)
+		var nose := state.transform.basis.z
+		nose.y = 0
+		if h.length() > 10.0 and nose.normalized().dot(h.normalized()) > 0.78:
+			var beta := nose.signed_angle_to(h, Vector3.UP)
+			var ay_limit := lerpf(24.0, 16.0, smoothstep(45.0, 72.0, speed))
+			var curve := clampf(speed * tan(steer_angle) / _wheelbase(), -ay_limit / speed, ay_limit / speed)
+			var yaw := curve - clampf((slide_angle - beta) * 7.0, -1.1, 1.1)
+			var spin := state.angular_velocity
+			spin.y = lerpf(spin.y, yaw, slide_mix * (1.0 - exp(-55.0 * state.step)))
+			state.angular_velocity = spin
+			var correction := clampf((slide_angle - beta) * 3.5, -0.48, 0.48)
+			state.linear_velocity = v.rotated(Vector3.UP, correction * state.step * slide_mix)
+
+## Çarpma noktasına (dünya konumu) göçük ekler; yakında göçük varsa onu derinleştirir. 8 göçük halkası.
+func _add_dent(world_pos: Vector3, strength: float) -> void:
+	var root := get_node_or_null("Visual") as Node3D
+	var paint = visual.get("paint")
+	if root == null or not (paint is ShaderMaterial):
+		return
+	if _dents.is_empty():
+		_dents.resize(8)
+	var lp := root.to_local(world_pos)
+	damage = minf(damage + strength * 0.06, 1.0)
+	for i in _dents.size():
+		var d := _dents[i]
+		if d.a > 0.0 and Vector3(d.r, d.g, d.b).distance_to(lp) < 0.45:
+			d.a = minf(d.a + strength * 0.5, 1.0)
+			_dents[i] = d
+			paint.set_shader_parameter("dents", _dents)
+			if visual.get("glass") is ShaderMaterial:
+				visual["glass"].set_shader_parameter("dents", _dents)
+			return
+	_dents[_dent_next] = Color(lp.x, lp.y, lp.z, strength)
+	_dent_next = (_dent_next + 1) % _dents.size()
+	paint.set_shader_parameter("dents", _dents)
+	if visual.get("glass") is ShaderMaterial:
+		visual["glass"].set_shader_parameter("dents", _dents)
+
+func gear_name() -> String:
+	if forward_speed < -0.5 and (not manual or in_brake > 0.1 or in_handbrake):
+		return "R"
+	if speed < 0.5 and in_throttle <= 0.0:
+		return "N"
+	return str(gear)
+
+func is_manual() -> bool:
+	return manual and not is_ai and not autopilot
+
+## Vitesin üst hızı (m/s); 6. vites nitro tepe hızına kadar
+func gear_top(g: int) -> float:
+	return gear_speeds[g] if g < 6 else nitro_top
+
+func rpm_frac() -> float:
+	return clampf(absf(forward_speed) / gear_top(gear), 0.0, 1.05)
+
+func shift_up() -> void:
+	if not is_manual() or gear_sel >= 6:
+		return
+	var f := rpm_frac()
+	gear_sel += 1
+	gear_shifted.emit(true, f > 0.86 and f < 1.0 and in_throttle > 0.5)
+
+func shift_down() -> void:
+	if not is_manual() or gear_sel <= 1:
+		return
+	# Aşırı devir koruması: düşük vitese inince devir sınırı aşılmasın
+	if absf(forward_speed) > gear_top(gear_sel - 1) * 1.04:
+		return
+	gear_sel -= 1
+	gear_shifted.emit(false, false)
+
+## Draft (rüzgâr tüneli): önde 2-32 m, aynı şeritte, hızlı giden araç varsa 0..1
+func _update_draft(delta: float) -> void:
+	var d := 0.0
+	if role == "racer" and speed > 18.0:
+		var b := global_transform.basis
+		for o in ai_neighbors:
+			if o == self or not is_instance_valid(o):
+				continue
+			var rel: Vector3 = o.global_position - global_position
+			var ahead := rel.dot(b.z)
+			if ahead < 2.0 or ahead > 32.0:
+				continue
+			var side := absf(rel.dot(b.x))
+			if side > 2.2 or o.linear_velocity.dot(b.z) < 12.0:
+				continue
+			d = maxf(d, clampf(1.15 - ahead / 32.0, 0.0, 1.0) * (1.0 - side / 2.4))
+	draft = move_toward(draft, d, delta * 2.5)
+
+func kmh() -> float:
+	return absf(forward_speed) * 3.6
+
+func progress() -> float:
+	if track == null:
+		return 0.0
+	return float(lap * track.count() + (track_idx if track_idx >= 0 else 0))
+
+func _physics_process(delta: float) -> void:
+	if track == null:
+		return
+	var vel := linear_velocity
+	var b := global_transform.basis
+	speed = vel.length()
+	forward_speed = vel.dot(b.z)
+	lateral_speed = vel.dot(b.x)
+	_update_progress(delta)
+	_update_draft(delta)
+	wall_time = maxf(0.0, wall_time - delta)
+	car_touch_time = maxf(0.0, car_touch_time - delta)
+	_dent_cool = maxf(0.0, _dent_cool - delta)
+	_scrape_acc = _scrape_acc + delta if _scrape_time > 0.0 else 0.0
+	if _pending_dent_w > 0.0:
+		_add_dent(_pending_dent, _pending_dent_w)
+		_pending_dent_w = 0.0
+		_dent_cool = 0.3
+	if role == "police":
+		_update_siren(delta)
+	if is_ai or autopilot:
+		_ai_drive(delta)
+	if frozen:
+		slide_mix = 0.0
+		slide_axis = 0.0
+		slide_lock = 0.0
+		engine_force = 0.0
+		brake = BRAKE_FORCE
+		steering = 0.0
+		_update_audio_state(delta)
+		return
+	# Direksiyon: hızla azalan açı, yumuşak geçiş
+	var max_steer := lerpf(0.50, 0.075, clampf(speed / 55.0, 0.0, 1.0)) * steer_mult
+	_update_drift_state(delta)
+	# 5.0.1: oyuncuda direksiyon açısı lastiğin taşıyabileceği yanal ivmeyle sınırlı (~2,4 g, arcade); tam kırınca araç
+	# tutuşunun ötesine dönüp spin atmaz, hafif kayarak döner
+	if not (is_ai or autopilot):
+		max_steer = minf(max_steer, atan(26.0 * grip_mult * 2.7 / maxf(speed * speed, 1.0)) + 0.035)
+	if in_handbrake:
+		# 6.1.0: yüksek hızda el freninde tam açı aracı anında döndürüyordu; açı hızla azalır
+		max_steer = maxf(max_steer, lerpf(0.42, 0.13, clampf((speed - 12.0) / 26.0, 0.0, 1.0)) if not (is_ai or autopilot) else 0.42)
+	elif drift_hold:
+		max_steer = maxf(max_steer, 0.3)  # driftte kontra için geniş açı
+	# Oyuncu: hafif eğri (küçük çevirmede az) ve hassasiyet ayarı; sürüş yardımı (sahip 2026-11-29: "yolda tutamıyorum")
+	var s_in := signf(in_steer) * pow(absf(in_steer), 1.6) * GameState.steer_scale()
+	if is_ai or autopilot:
+		s_in = in_steer
+	else:
+		if GameState.assist > 0 and not in_handbrake and not drift_hold and forward_speed > 0.0:
+
+			var blend := smoothstep(18.0, 48.0, speed) * (1.0 - smoothstep(0.28, 0.82, absf(in_steer)))
+			s_in *= 1.0 - blend * 0.12 * GameState.assist
+		s_in = _driving_assist(s_in)
+	var target := -s_in * max_steer
+	if drift_hold and not in_handbrake:
+		# Driftte ön tekerler kendiliğinden kaymaya karşı döner (kontra); oyuncunun direksiyonu açıyı ayarlar
+		var beta_s := absf(atan2(lateral_speed, maxf(absf(forward_speed), 1.0)))
+		var into_s := clampf(in_steer * _drift_dir, -1.0, 1.0)
+		target = clampf(_drift_dir * (0.85 * beta_s - 0.14 * into_s - 0.03), -0.55, 0.55)
+	# 3.9.2 (sahip: "çok hızlı yön değiştiriyor"): oyuncuda direksiyon daha yavaş döner
+	var rate_in := 3.0 if (is_ai or autopilot) else 1.7
+	var rate_out := 5.0 if (is_ai or autopilot) else 3.2
+	if not (is_ai or autopilot or in_handbrake or drift_hold) and GameState.assist > 0:
+
+		rate_in = lerpf(rate_in, max_steer * 7.5, smoothstep(22.0, 50.0, speed))
+	if drift_hold and not in_handbrake:
+		rate_in = 6.0
+		rate_out = 6.0
+	steer_angle = move_toward(steer_angle, target, delta * (rate_in if absf(target) > absf(steer_angle) else rate_out))
+	steering = steer_angle
+	var sw = visual.get("steering_wheel")
+	if sw:
+		sw.rotation.y = clampf(steer_angle * 6.0, -2.6, 2.6)
+	# Nitro
+	# 6.2.0 (sahip: "gazı bırakıp nitroya bassak da nitro çalışsın"): nitro tek başına tam gaz sayılır (fren basılı değilken)
+	if in_nitro and nitro > 0.02 and in_brake <= 0.1 and not is_finished and forward_speed > -1.0:
+		in_throttle = maxf(in_throttle, 1.0)
+	nitro_active = in_nitro and nitro > 0.02 and in_throttle > 0.1 and not is_finished
+	if nitro_active:
+		nitro = maxf(0.0, nitro - delta * 0.28 / nitro_tank)
+	else:
+		var tow := 0.0
+		if role == "racer" and forward_speed > 18.0 and wall_time <= 0.0 and car_touch_time <= 0.0 and in_brake < 0.1 and not in_handbrake:
+			tow = smoothstep(0.18, 0.75, draft) * 0.11
+		nitro = minf(1.0, nitro + delta * (0.035 + drift_amount * 0.22 + tow))
+	# Motor / fren / geri vites
+	# 4.0: güç sınırlı itiş. Düşük hızda lastik tutuşu, sonra güç/hız; vitesin başında tork düşük, ortasında tam.
+	var v := maxf(forward_speed, 0.0)
+	var p_eff := power_w * (nitro_mult if nitro_active else 1.0) * (ai_boost if is_ai else 1.0)
+	var cur_g := gear_sel if is_manual() else gear
+	if cur_g != _last_gear:
+		if cur_g > _last_gear and v > 3.0:
+			_shift_t = SHIFT_TIME
+		_last_gear = cur_g
+	_shift_t = maxf(0.0, _shift_t - delta)
+	var g_lo: float = gear_speeds[cur_g - 1]
+	var g_hi: float = gear_top(cur_g)
+	var band := clampf((v - g_lo) / maxf(g_hi - g_lo, 1.0), 0.0, 1.0)
+	var tq := lerpf(0.78, 1.0, smoothstep(0.0, 0.5, band)) if cur_g > 1 else 1.0
+	var power := minf(mass * a_grip, p_eff * tq / maxf(v, 2.5))
+	if _shift_t > 0.0:
+		power *= 0.15
+	# Tek tekerleğe uygulanır: VehicleBody3D her çekiş tekerine engine_force'u ayrı uygular
+	var n_trac := 0
+	for w in wheels:
+		if w.use_as_traction:
+			n_trac += 1
+	power /= maxf(n_trac, 1)
+	_limiter = false
+	if is_manual():
+		# Manuel: devir sınırında motor kesilir, düşük devirde güç düşer, yüksek devirde küçük bonus
+		var lo_f: float = gear_speeds[gear_sel - 1] / gear_top(gear_sel)
+		var rf := rpm_frac()
+		if rf >= 0.995:
+			power = 0.0
+			_limiter = true
+		elif rf < lo_f * 0.6:
+			power *= lerpf(0.4, 1.0, rf / maxf(lo_f * 0.6, 0.01))
+		elif rf > 0.7:
+			power *= 1.06
+	var ef := 0.0
+	var br := 0.0
+	# 5.5.0 (sahip: "L1 normal fren, L2 el freni; araç durunca bu iki tuştan birine basmaya devam edince geri gitsin"):
+	# durmuşken (≤1.5 m/s) fren YA DA el freni basılı = geri vites + gaz
+	var rev_in := maxf(in_brake, 1.0 if in_handbrake else 0.0)
+	var reversing := rev_in > 0.1 and forward_speed <= 1.5 and in_throttle <= 0.05
+	_brake_assist = 0.0
+	if in_brake > 0.1 and forward_speed > 1.5:
+		br = BRAKE_FORCE * brake_mult * in_brake
+		_brake_assist = in_brake * brake_mult
+	elif reversing:
+		# ~4.5 m/s², en fazla ~50 km/s
+		ef = -mass * 4.5 / 2.0 * maxf(rev_in, 0.6) if forward_speed > -14.0 else 0.0
+	if in_throttle > 0.05:
+		ef = power * in_throttle
+		if forward_speed < -1.0:
+			br = BRAKE_FORCE * 0.6
+	elif in_brake <= 0.1 and not reversing:
+		br = 1.2 # motor freni
+	if in_handbrake and not reversing:
+		# yavaşken el freni aracı tam durdurur (sonra basılı tutunca geri gider)
+		br = maxf(br, (3.0 if drift_hold else 8.0) if forward_speed > 8.0 else 22.0)
+	engine_force = ef
+	brake = br
+	var player_drive := not (is_ai or autopilot)
+	var ctl_drift := drift_hold and not in_handbrake
+	var signed_beta := atan2(lateral_speed, maxf(forward_speed, 1.0))
+	var eligible := player_drive and not drift_hold and not in_handbrake and forward_speed > 11.0 and _grounded() and maxf(wall_time, car_touch_time) <= 0.0
+	slide_lock = maxf(0.0, slide_lock - delta)
+	if slide_axis * in_steer < -0.09 and absf(slide_axis) > 0.2:
+		slide_lock = 0.22
+	var demand := 0.0
+	if eligible and slide_lock <= 0.0:
+		demand = signf(in_steer) * smoothstep(0.38, 0.92, absf(in_steer)) * smoothstep(14.0, 32.0, forward_speed) * smoothstep(0.12, 0.82, in_throttle) * (1.0 - in_brake)
+	var opening := absf(demand) > absf(slide_axis)
+	slide_axis = move_toward(slide_axis, demand, delta * (2.25 if opening else (5.4 if slide_lock > 0.0 else 3.8))) if eligible else 0.0
+	slide_angle = slide_axis * deg_to_rad((20.5 if wet_turn else 19.0) - 2.0 * GameState.assist + clampf((1.0 - grip_mult) * 9.0, -1.0, 2.0))
+	slide_mix = move_toward(slide_mix, smoothstep(0.02, 0.42, absf(slide_axis)), delta * 5.0) if eligible else 0.0
+	var power_slide := slide_mix
+	var rear_slip := 1.55 if in_handbrake else (_drift_rear_slip() * grip_mult if ctl_drift else lerpf(3.9, 0.74 if wet_turn else 0.85, slide_mix) * grip_mult)
+	var slip_rate := 16.0 if player_drive else 8.0
+	if slide_mix > 0.0:
+		steering = lerpf(steer_angle, clampf(signed_beta * 0.84 + steer_angle * 0.45, -0.43, 0.43), slide_mix)
+	for w in wheels:
+		if w.use_as_traction:
+			w.wheel_friction_slip = lerpf(w.wheel_friction_slip, rear_slip, clampf(delta * slip_rate, 0.0, 1.0))
+	drift_amount = clampf((absf(lateral_speed) - 3.0) / 8.0, 0.0, 1.0) if speed > 9.0 else 0.0
+	drifting = drift_amount > 0.15
+	# Arcade yardımları
+	var on_ground := _grounded()
+	if on_ground:
+		# Şasi yalpasını ayrıca sönümle; direksiyon bırakılınca araç düz çizgide sakinleşir.
+		var roll_rate := angular_velocity.dot(b.z)
+		apply_torque(-b.z * roll_rate * mass * 1.4)
+		var assist := (2.6 if not player_drive else 2.6 + 0.8 * GameState.assist) if not in_handbrake else 0.55
+		if ctl_drift:
+			assist = 0.15
+		# kayma açısı ~25°'yi geçerse yardım geri gelir: araba kayar ama dönüp gitmez
+		var slip_ang := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
+		var over := clampf((slip_ang - 0.28) / 0.17, 0.0, 1.0) if power_slide > 0.0 else 0.0
+		assist *= 1.0 - 0.6 * power_slide * (1.0 - over)
+		apply_central_force(-b.x * lateral_speed * mass * assist * clampf(speed / 12.0, 0.2, 1.0) * 0.5)
+		apply_central_force(-b.y * speed * speed * 2.2)
+		# 8.0 (sahip: "frene basıyorsun, araba çok yavaş yavaşlıyor"): ABS'li güçlü fren. Lastik kilitlemeden
+		# gidiş yönünün tersine ek ~0,55 g; tekerlek freniyle toplam ~1,1 g (100-0 ≈ 36 m). Yavaşta yumuşar.
+		if _brake_assist > 0.0 and forward_speed > 1.5:
+			var hv := Vector3(vel.x, 0.0, vel.z)
+			if hv.length() > 0.5:
+				apply_central_force(-hv.normalized() * mass * 9.81 * BRAKE_ASSIST_G * _brake_assist * clampf(forward_speed / 6.0, 0.3, 1.0))
+		# Virajda dönüşü destekleyen hafif yaw momenti
+		var yaw := -s_in * clampf(speed / 25.0, 0.0, 1.0) * mass * ((0.45 if drift_hold else 1.6) if in_handbrake else (0.9 if is_ai or autopilot else 0.3))
+		apply_torque(b.y * yaw * signf(forward_speed + 0.01))
+		if drift_hold:
+			_drift_control(delta, b, vel)
+		if player_drive and not in_handbrake and not ctl_drift and in_throttle > 0.3:
+			var yr := absf(angular_velocity.dot(b.y))
+			if yr > 1.7:
+				apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 3.0 * clampf((yr - 1.7) / 0.8, 0.0, 1.0))
+		# 5.0.1 (sahip: "virajda spin atıyor, arkadan biraz kaysın ama aşırı değil"): oyuncu el freni çekmeden
+		# ~22°'yi aşan kaymada araç kendini toplar: dönme sönümlenir, arka yanal kayma bastırılır (yardım kapalıyken de)
+		if player_drive and not in_handbrake and not ctl_drift and forward_speed > 3.0:
+			var sa := atan2(absf(lateral_speed), maxf(absf(forward_speed), 1.0))
+			# 8.4 (sahip 2026-12-19: "virajda az bir şey basıyorsun spin atıyor"): spin koruması ~6°'de başlar, ~11°'de tam
+			# (8.0.1'de 9°/17°) ve daha güçlü; duvar/kaldırım sürtünmesinden sonra da toplar
+			# 8.4.1 (sahip: "ıslak zeminde spin atıyor yine"): rakip arabalar çarpınca da araba yan kaymaz; ~5°'de başlar,
+			# ~9°'de tam; araç temasında yan kayma ayrıca bastırılır
+			var catch_k := clampf((sa - absf(slide_angle) - 0.08) / 0.08, 0.0, 1.0)
+			if catch_k > 0.0:
+				var touch_k := 1.6 if car_touch_time > 0.0 else 1.0
+				apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 8.0 * catch_k)
+				apply_central_force(-b.x * lateral_speed * mass * 3.5 * catch_k * touch_k)
+			# 8.4: dönme hızı, direksiyonun o hızda verebileceği dönüşü (tekerlek açısı ve aks mesafesi) aşamaz; gazla ya da
+			# tümsek/kaldırımla gelen fazla dönme hemen kesilir. Islak ya da kuru fark etmez. El freni/drift bunun dışında.
+			var yr_now := angular_velocity.dot(b.y)
+			var yr_max := absf(forward_speed) * tan(absf(steer_angle)) / _wheelbase() * 1.15 + 0.25
+			var yr_ex := absf(yr_now) - yr_max
+			if yr_ex > 0.0:
+				apply_torque(-b.y * signf(yr_now) * mass * 9.0 * minf(yr_ex, 2.0))
+		# Oyuncu: savrulmayı önleyen dönme sönümü (drift/el freni hariç)
+		if player_drive and not in_handbrake and not ctl_drift and GameState.assist > 0:
+			apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 0.55 * GameState.assist * clampf(speed / 20.0, 0.0, 1.0) * (1.0 - 0.7 * power_slide))
+	elif player_drive and not in_handbrake and not ctl_drift and speed > 3.0:
+		# 8.4.1: havadayken (tümsek, kaldırım, araç çarpması) dönme sönümlenir; araç yere yan inip spin atmaz
+		apply_torque(-b.y * angular_velocity.dot(b.y) * mass * 3.0)
+	# Hava direnci (draft'ta %30 az) + yuvarlanma direnci
+	var resist := drag_k * speed * speed * (1.0 - 0.3 * draft)
+	if on_ground and speed > 0.3:
+		resist += CRR * mass * 9.81
+	if speed > 0.05:
+		apply_central_force(-vel / speed * resist)
+	_update_body_motion(delta)
+	_update_audio_state(delta)
+	_recover(delta)
+
+## Drift durumu: DRİFT (el freni) + direksiyonla 40 km/s üstünde başlar. Bırakınca gaz basılı kaldıkça sürer;
+## gaz kesilince, açı kapanınca ya da yavaşlayınca biter.
+func _update_drift_state(delta: float) -> void:
+	var player_drive := not (is_ai or autopilot)
+	if not player_drive or forward_speed < 6.0 or frozen:
+		drift_hold = false
+		return
+	var beta := absf(atan2(lateral_speed, maxf(absf(forward_speed), 1.0)))
+	if not drift_hold:
+		if in_handbrake and absf(in_steer) > 0.25 and speed > 11.0:
+			drift_hold = true
+			_drift_dir = signf(in_steer)
+			_drift_exit = 0.0
+			_beta_prev = beta
+		return
+	if in_handbrake:
+		_drift_exit = 0.0
+		if absf(in_steer) > 0.5:
+			_drift_dir = signf(in_steer)
+		return
+	var ending := in_throttle < 0.25 or in_brake > 0.3 or speed < 8.0 or beta < 0.07
+	_drift_exit = _drift_exit + delta if ending else 0.0
+	if _drift_exit > 0.3:
+		drift_hold = false
+
+## 8.4.2: arka tekerleğin yan (x) ve boy (z) konumu; duman ve su sisi tam tekerlek arkasından çıksın
+func _rear_x() -> float:
+	var x := 0.0
+	for w in wheels:
+		x = maxf(x, absf(w.position.x))
+	return x if x > 0.1 else 0.95
+
+func _rear_z() -> float:
+	var z := 0.0
+	for w in wheels:
+		z = minf(z, w.position.z)
+	return z if z < -0.1 else -1.33
+
+var _wb := 0.0
+## Aks mesafesi (en öndeki ve en arkadaki tekerlek arası), 8.4 dönme hızı sınırı için
+func _wheelbase() -> float:
+	if _wb <= 0.0:
+		var zmin := 1e9
+		var zmax := -1e9
+		for w in wheels:
+			zmin = minf(zmin, w.position.z)
+			zmax = maxf(zmax, w.position.z)
+		_wb = maxf(zmax - zmin, 1.5)
+	return _wb
+
+func _drift_rear_slip() -> float:
+	var beta := absf(atan2(lateral_speed, maxf(absf(forward_speed), 1.0)))
+	var into := clampf(in_steer * _drift_dir, -1.0, 1.0)
+	var target := clampf(0.38 + 0.22 * into, 0.1, 0.62)
+	return lerpf(2.1, 3.6, clampf((beta - target) / 0.2, 0.0, 1.0))
+
+## Sürdürülen drift: kayma açısı direksiyonla ayarlanır (içe çevir = açı büyür ~35°, düz = ~22°, kontra = kapanır),
+## gaz hızı korur. Dönüp gitmez: açı sınırı yumuşak bir yay-sönüm ile tutulur.
+func _drift_control(delta: float, b: Basis, vel: Vector3) -> void:
+	var beta := absf(atan2(lateral_speed, maxf(absf(forward_speed), 1.0)))
+	var into := clampf(in_steer * _drift_dir, -1.0, 1.0)
+	var target := clampf(0.38 + 0.22 * into, 0.1, 0.62)
+	if in_handbrake:
+		target = clampf(0.5 + 0.12 * into, 0.3, 0.62)
+	var beta_dot := (beta - _beta_prev) / maxf(delta, 0.001)
+	_beta_prev = beta
+	var tq := clampf(14.0 * (target - beta) - 2.6 * beta_dot, -9.0, 9.0)
+	apply_torque(b.y * -_drift_dir * mass * tq)
+	# dönme hızı sınırı (hızla azalır: 120 km/s'te ~0,9 rad/s): araç kayar ama fırıldak olmaz
+	var yr := angular_velocity.dot(b.y)
+	var cap := clampf(13.0 / maxf(speed, 1.0) + 0.5, 0.9, 2.2)
+	if absf(yr) > cap:
+		apply_torque(-b.y * yr * mass * 9.0 * clampf((absf(yr) - cap) / 0.4, 0.0, 1.0))
+	# yay çizme: burun hızın önündeyse hız vektörü buruna doğru döner (araç virajı kayarak döner, duvara savrulmaz)
+	if speed > 3.0:
+		var vn := vel / speed
+		var d := b.z - vn * b.z.dot(vn)
+		if d.length() > 0.01:
+			apply_central_force(d.normalized() * mass * speed * 1.7 * minf(beta, 0.7))
+	# gaz: kayarken hız korunur (yanal sürtünmenin yediği hızın bir kısmı geri verilir)
+	if speed > 1.0 and speed < top_speed * 0.92:
+		var keep := clampf(beta / 0.3, 0.0, 1.0) * clampf(in_throttle, 0.0, 1.0)
+		apply_central_force(vel / speed * mass * 3.2 * keep)
+
+## Gövde ağırlık aktarımı: gazda burun kalkar, frende dalar, virajda gövde dışa yatar (yalnız görsel)
+func _update_body_motion(delta: float) -> void:
+	if _vis == null:
+		return
+	var vel := linear_velocity
+	var acc := (vel - _prev_vel) / maxf(delta, 0.001)
+	_prev_vel = vel
+	if acc.length() > 60.0:
+		acc = acc.normalized() * 60.0  # çarpışma sıçramaları
+	_acc_s = _acc_s.lerp(acc, clampf(delta * 5.0, 0.0, 1.0))
+	var b := global_transform.basis
+	var a_long := _acc_s.dot(b.z)
+	var a_lat := _acc_s.dot(b.x)
+	var on := 1.0 if _grounded() else 0.0
+	var pitch := clampf(-a_long * 0.0045, -0.045, 0.045) * on
+	var roll := clampf(a_lat * 0.0065, -0.055, 0.055) * on
+	_vis.rotation.x = lerpf(_vis.rotation.x, pitch, clampf(delta * 8.0, 0.0, 1.0))
+	_vis.rotation.z = lerpf(_vis.rotation.z, roll, clampf(delta * 8.0, 0.0, 1.0))
+
+func _grounded() -> bool:
+	for w in wheels:
+		if w.is_in_contact():
+			return true
+	return false
+
+func _update_audio_state(delta: float) -> void:
+	var s := absf(forward_speed)
+	# Otomatik vites, histerezisli (vites geçişindeki kısa güç kesintisi vitesi geri düşürmesin)
+	var g := clampi(gear, 1, 6)
+	while g < 6 and s > gear_speeds[g]:
+		g += 1
+	while g > 1 and s < gear_speeds[g - 1] * 0.86:
+		g -= 1
+	gear = g
+	var lo: float = gear_speeds[gear - 1]
+	var hi: float = gear_speeds[gear] if gear < 6 else nitro_top
+	var f := clampf((s - lo) / maxf(hi - lo, 1.0), 0.0, 1.0)
+	var target_rpm := 1500.0 + f * 5800.0 if s > 1.0 else 900.0 + in_throttle * 5200.0
+	if is_manual():
+		gear = gear_sel
+		target_rpm = 1000.0 + clampf(s / gear_top(gear), 0.0, 1.0) * 6300.0 if s > 1.0 else 900.0 + in_throttle * 5200.0
+		if _limiter:
+			target_rpm = 7300.0 - randf() * 500.0
+	if frozen:
+		target_rpm = 900.0 + in_throttle * 5600.0
+	rpm = lerpf(rpm, target_rpm, clampf(delta * 9.0, 0.0, 1.0))
+	for fl in flames:
+		fl.emitting = nitro_active
+	var plume := smoothstep(0.055, 0.235, absf(atan2(lateral_speed, maxf(1.0, forward_speed))))
+	var smoking := drifting and forward_speed > 6.0 and not wet_turn and plume > 0.035
+	for sm in smoke:
+		sm.emitting = smoking and _grounded()
+		if sm.emitting:
+			sm.color = Color(1, 1, 1, 0.24 + 0.76 * plume)
+	for sp in spray:
+		sp.emitting = speed > 14.0 and _grounded()
+	# Kıvılcım: sürtünme sürerken temas noktasında
+	_scrape_time = maxf(0.0, _scrape_time - delta)
+	impact = maxf(0.0, impact - delta * 2.0)
+	if sparks:
+		sparks.emitting = _scrape_time > 0.0
+		if sparks.emitting:
+			sparks.global_position = _scrape_pos
+	# Lastik izi: drift, el freni ya da sert fren; ~0,35 m'de bir
+	if skid and _grounded():
+		var marking := drifting or (in_handbrake and speed > 5.0) or (in_brake > 0.6 and forward_speed > 14.0)
+		if marking:
+			_skid_dist += speed * delta
+			if _skid_dist > 0.35:
+				var span := clampf(_skid_dist, 0.38, 2.5)
+				_skid_dist = 0.0
+				var up := global_transform.basis.y
+				for w in wheels:
+					if w.use_as_traction and w.is_in_contact():
+						var contact := w.global_position - up * WHEEL_RADIUS
+						contact.y = 0.0
+						var tire_v := linear_velocity + angular_velocity.cross(contact - global_position)
+						tire_v.y = 0.0
+						skid.add_mark(contact, tire_v, Vector3.UP, span)
+		else:
+			_skid_dist = 0.35
+	var tail = visual.get("tail")
+	if tail is StandardMaterial3D:
+		tail.emission_energy_multiplier = 7.0 if (in_brake > 0.1 or frozen) else 2.4
+	var bp = visual.get("paint")
+	if bp is ShaderMaterial:
+		bp.set_shader_parameter("brake", 1.0 if (in_brake > 0.1 or frozen) else 0.0)
+	var rear: OmniLight3D = visual.get("lights", {}).get("rear")
+	if rear:
+		rear.light_energy = 1.6 if in_brake > 0.1 else 0.35
+
+func _update_progress(delta: float) -> void:
+	var prev := track_idx
+	track_idx = track.nearest_index(global_position, track_idx, 30)
+	var n := track.count()
+	if prev >= 0:
+		if prev > n * 0.75 and track_idx < n * 0.25:
+			if halfway or lap == 0:
+				_cross_line()
+		elif prev < n * 0.25 and track_idx > n * 0.75:
+			pass # ters yönde çizgiyi geçti; sayılmaz
+		if track_idx > n * 0.4 and track_idx < n * 0.6:
+			halfway = true
+	if not frozen and not is_finished:
+		race_time += delta
+	# Ters yön algısı
+	if speed > 6.0 and linear_velocity.dot(track.tangents[track_idx]) < -4.0:
+		wrong_way_time += delta
+	else:
+		wrong_way_time = 0.0
+
+func _cross_line() -> void:
+	var had_lap := lap > 0
+	var lt := race_time - lap_start
+	lap += 1
+	lap_start = race_time
+	halfway = false
+	if had_lap:
+		last_lap = lt
+		if best_lap <= 0.0 or lt < best_lap:
+			best_lap = lt
+		lap_completed.emit(self, lt)
+
+func mark_finished() -> void:
+	if is_finished:
+		return
+	is_finished = true
+	finish_time = race_time
+	finished.emit(self)
+
+func reset_to_track() -> void:
+	var idx := track_idx if track_idx >= 0 else 0
+	var t := track.transform_at(idx, clampf(track.lateral_offset(global_position, idx), -5.0, 5.0), 0.6)
+	global_transform = t
+	linear_velocity = track.tangents[idx] * 8.0
+	angular_velocity = Vector3.ZERO
+	steer_angle = 0.0
+	_upside_time = 0.0
+	_stuck_time = 0.0
+	_lost_time = 0.0
+
+func _recover(delta: float) -> void:
+	if global_transform.basis.y.dot(Vector3.UP) < 0.35:
+		_upside_time += delta
+	else:
+		_upside_time = 0.0
+	if not frozen and in_throttle > 0.5 and speed < 1.2:
+		_stuck_time += delta
+	else:
+		_stuck_time = 0.0
+	var lat := absf(track.lateral_offset(global_position, track_idx))
+	var off_track := lat > Track.WALL_OFFSET + 3.0
+	# 6.0 (sahip: "yola geri dönemiyorsa yolda yeniden belirsin"): bariyerin dışında, yan yatmış ya da yol dışında
+	# hareketsiz kalan araç kısa sürede yola geri konur (gaz basılmasa da)
+	var tilted := global_transform.basis.y.dot(Vector3.UP) < 0.8
+	var bad := (lat > Track.WALL_OFFSET + 0.3) or (tilted and speed < 4.0) or (lat > Track.ROAD_WIDTH * 0.5 + 1.0 and speed < 2.0)
+	if bad and not frozen and not is_finished:
+		_lost_time += delta
+	else:
+		_lost_time = 0.0
+	if _upside_time > 1.4 or _stuck_time > (2.5 if is_ai else 4.0) or off_track or global_position.y < -5.0 or _lost_time > 2.0:
+		reset_to_track()
+
+# ---------------------------------------------------------------- yapay zekâ
+
+var ai_neighbors: Array = []
+
+## Araç içi kamera: sürücü göz hizası (yerel koordinat, gövde ölçeğine göre)
+func cockpit_eye() -> Vector3:
+	if visual.has("eye") and visual["eye"] != Vector3.ZERO:
+		return visual["eye"] - Vector3(0, CarVisual.VISUAL_DROP, 0)
+	var body: Dictionary = car_spec.get("body", {})
+	var cab: float = body.get("cab", 0.0)
+	var top: float = CarVisual._section_at(CarVisual.cabin_sections(body), -0.4 + cab)[2]
+	return Vector3(0.38 * body.get("W", 1.0), (top - 0.2) * maxf(body.get("H", 1.0), 0.95) - CarVisual.VISUAL_DROP, (-0.42 + cab) * body.get("L", 1.0))
+
+## Yolun bu anda istediği dönüş (-1..1, + = sağ); jiroskop yönünü otomatik bulmak için
+func road_steer() -> float:
+	if track_idx < 0:
+		return 0.0
+	var ti := track.widx(track_idx + int((8.0 + speed * 0.45) / Track.SPACING))
+	var to := track.points[ti] + track.rights[ti] * clampf(track.lateral_offset(global_position, track_idx), -5.0, 5.0) - global_position
+	var b := global_transform.basis
+	return clampf(-atan2(to.dot(b.x), to.dot(b.z)) * 2.2, -1.0, 1.0)
+
+## Sürüş yardımı (oyuncu): parmak/telefon az çevrildiğinde araç yolun gidişine göre kendini hizalar, duvara yaklaşınca
+## içeri döner. Oyuncunun girdisi büyüdükçe yardım azalır (tam çevirmede tamamen oyuncu). GameState.assist 0 kapalı, 1 orta, 2 yüksek.
+## Dönüş: s_in cinsinden (AI ile aynı işaret, + = sağa).
+func _driving_assist(s_in: float) -> float:
+	var level := GameState.assist
+	if level <= 0 or track_idx < 0 or speed < 4.0 or in_handbrake or drift_hold:
+		return s_in
+	var look := int((8.0 + speed * 0.45) / Track.SPACING)
+	var ti := track.widx(track_idx + look)
+	# Oyuncunun şeridini koru; yol kenarına 1,2 m'den fazla yaklaşma
+	var lat := clampf(track.lateral_offset(global_position, track_idx), -5.0, 5.0)
+	var target := track.points[ti] + track.rights[ti] * lat
+	var to := target - global_position
+	var b := global_transform.basis
+	var ang := atan2(to.dot(b.x), to.dot(b.z))
+	var auto := clampf(-ang * 2.2, -1.0, 1.0)
+	var k := 0.45 if level == 1 else 0.8
+	var free := 1.0 - clampf(absf(s_in) * 1.6, 0.0, 1.0)
+	var out := s_in + auto * k * free
+	# Duvar koruması: yolun kenarındayken dışarı doğru çevirme kısılır
+	var cur_lat := track.lateral_offset(global_position, track_idx)
+	if absf(cur_lat) > 5.4 and signf(out) == signf(-cur_lat) * -1.0:
+		out *= 0.4
+	return clampf(out, -1.0, 1.0)
+
+func _ai_drive(delta: float) -> void:
+	var n := track.count()
+	if track_idx < 0:
+		return
+	var look := int((9.0 + speed * 0.55) / Track.SPACING)
+	var ti := track.widx(track_idx + look)
+	# Önündeki araçtan kaçınmak için şerit değiştir
+	_ai_avoid = move_toward(_ai_avoid, 0.0, delta * 1.5)
+	for other in ai_neighbors:
+		if other == self or not is_instance_valid(other):
+			continue
+		var rel: Vector3 = other.global_position - global_position
+		var ahead := rel.dot(global_transform.basis.z)
+		var side := rel.dot(global_transform.basis.x)
+		if ahead > 0.0 and ahead < 14.0 and absf(side) < 2.6 and speed > other.speed - 2.0:
+			_ai_avoid = clampf(_ai_avoid + (-1.0 if side > 0.0 else 1.0) * delta * 6.0, -4.5, 4.5)
+	var lat := clampf(_ai_lane_target + _ai_avoid, -5.6, 5.6)
+	# Virajın iç tarafına doğru hafif çizgi
+	var curve_dir := track.tangents[track_idx].cross(track.tangents[track.widx(track_idx + 20)]).y
+	lat = clampf(lat + clampf(curve_dir * 18.0, -2.5, 2.5), -5.8, 5.8)
+	if role == "traffic":
+		lat = _ai_lane_target + _ai_avoid * 0.6
+	var target := track.points[ti] + track.rights[ti] * lat
+	# Polis: yakındaki kaçağa doğrudan yönelir (önünü kesmek için biraz ilerisine)
+	var chasing := false
+	if role == "police" and chase_target != null and is_instance_valid(chase_target):
+		var dist := global_position.distance_to(chase_target.global_position)
+		if dist < 90.0:
+			chasing = true
+			target = chase_target.global_position + chase_target.linear_velocity * clampf(dist / 60.0, 0.1, 0.8)
+	var to := target - global_position
+	var b := global_transform.basis
+	var ang := atan2(to.dot(b.x), to.dot(b.z))
+	in_steer = clampf(-ang * 2.4, -1.0, 1.0)
+	# Hız hedefi
+	var vmax := 999.0
+	for k in range(0, 18, 3):
+		vmax = minf(vmax, track.target_speed[track.widx(track_idx + k * 2)])
+	vmax *= ai_skill
+	# 7.6: tutuşu yüksek araç virajı daha hızlı alır
+	if role == "racer":
+		vmax *= clampf(sqrt(grip_mult / 1.05), 0.94, 1.08)
+	# 7.6: lastik bant — oyuncunun gerisindeyse virajda daha cesur, motor daha güçlü; çok öndeyse biraz yavaşlar
+	ai_boost = 1.0
+	var behind_m := 0.0
+	if is_ai and role == "racer" and rubber_ref != null and is_instance_valid(rubber_ref) and rubber_ref.has_method("progress"):
+		behind_m = (float(rubber_ref.call("progress")) - progress()) * Track.SPACING
+		if behind_m > 10.0:
+			var t := clampf((behind_m - 10.0) / 110.0, 0.0, 1.0) * ai_rubber
+			vmax *= 1.0 + 0.09 * t
+			ai_boost = 1.0 + 0.25 * t
+		elif behind_m < -45.0:
+			var t2 := clampf((-behind_m - 45.0) / 160.0, 0.0, 1.0)
+			vmax *= 1.0 - 0.05 * t2
+			ai_boost = 1.0 - 0.12 * t2
+	# 5.0: önündeki araç şeridi kapatıyorsa ve henüz yanından geçemiyorsa çarpmadan arkasında yavaşla
+	if role != "police":
+		for other in ai_neighbors:
+			if other == self or not is_instance_valid(other):
+				continue
+			var rel2: Vector3 = other.global_position - global_position
+			var ah := rel2.dot(global_transform.basis.z)
+			if ah > 2.0 and ah < 10.0 and absf(rel2.dot(global_transform.basis.x)) < 1.7:
+				vmax = minf(vmax, other.speed + (ah - 4.0) * 0.8)
+	if role == "traffic":
+		vmax = minf(vmax * 0.55, 24.0)
+	elif role == "police" and chase_target != null and is_instance_valid(chase_target):
+		var d2 := global_position.distance_to(chase_target.global_position)
+		if d2 > 25.0:
+			vmax = maxf(vmax, chase_target.speed + 8.0) * (1.0 if d2 > 60.0 else 0.95)
+		if chasing and d2 < 25.0:
+			vmax = chase_target.speed + 5.0
+	if speed < vmax - 1.5:
+		in_throttle = 1.0
+		in_brake = 0.0
+	elif speed > vmax + 3.0:
+		in_throttle = 0.0
+		in_brake = clampf((speed - vmax) / 8.0, 0.3, 1.0)
+	else:
+		in_throttle = 0.45
+		in_brake = 0.0
+	in_handbrake = false
+	# 7.6: rakip nitroyu düzlükte ve viraj çıkışında kullanır (önü açıkken, hız hedefinin altındayken)
+	var nitro_need := 0.3 if behind_m > 30.0 else 0.45
+	in_nitro = is_ai and nitro > nitro_need and speed > 14.0 and vmax > speed + 5.0 and absf(in_steer) < 0.22
+	if role == "traffic":
+		in_nitro = false
+	elif role == "police" and chase_target != null and is_instance_valid(chase_target):
+		in_nitro = nitro > 0.2 and global_position.distance_to(chase_target.global_position) > 45.0 and absf(in_steer) < 0.3
+	if wrong_way_time > 1.0:
+		reset_to_track()

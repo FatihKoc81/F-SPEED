@@ -42,6 +42,14 @@ const LAYOUTS := [
 		Vector2(0, 0), Vector2(0, -500), Vector2(0, -1000), Vector2(76, -1184), Vector2(260, -1260), Vector2(444, -1184),
 		Vector2(520, -1000), Vector2(520, -500), Vector2(520, 0), Vector2(520, 500), Vector2(520, 1000), Vector2(444, 1184),
 		Vector2(260, 1260), Vector2(76, 1184), Vector2(0, 1000), Vector2(0, 500)]},
+
+	{"id": "akcakoca", "name": "AKÇAKOCA", "theme": "coast", "sea_x": -42.0, "fog": 0.68, "points": [
+		Vector2(0, 0), Vector2(0, -250), Vector2(0, -510), Vector2(42, -628), Vector2(165, -680),
+		Vector2(276, -627), Vector2(322, -500), Vector2(421, -452), Vector2(531, -490),
+		Vector2(624, -440), Vector2(654, -318), Vector2(599, -217), Vector2(470, -155),
+		Vector2(372, -198), Vector2(288, -302), Vector2(191, -310), Vector2(142, -224),
+		Vector2(194, -114), Vector2(365, -8), Vector2(413, 108), Vector2(349, 208),
+		Vector2(205, 245), Vector2(60, 200), Vector2(2, 110)]},
 ]
 var layout: Dictionary = LAYOUTS[0]
 var CONTROL_POINTS: Array = LAYOUTS[0]["points"]
@@ -85,6 +93,9 @@ func build(quality: int = 2, layout_index: int = 0) -> void:
 			TrackThemes.build_harbor(self, quality)
 		"airport":
 			TrackThemes.build_airport(self, quality)
+	TrackThemes.split_gates(self)
+	if layout["id"] == "akcakoca":
+		TrackThemes.coastal_lights(self)
 	_build_billboards()
 	if quality >= 1 and not GameState.low_gpu:
 		_build_reflections()
@@ -638,6 +649,8 @@ func _build_city(quality: int) -> void:
 
 func _build_billboards() -> void:
 	var texts := ["NİTRO", "HIZ SINIRI YOK", GameState.GAME_NAME, "GECE KRALI", "DRIFT BÖLGESİ", "TURBO"]
+	if layout["id"] == "akcakoca":
+		texts = ["AKÇAKOCA", "81  /  DÜZCE", "KARADENİZ", "F-SPEED", "SAHİL ETABI"]
 	var colors := [Color(1.0, 0.3, 0.12), Color(0.2, 0.85, 1.0), Color(1.0, 0.85, 0.2), Color(0.85, 0.3, 1.0)]
 	var frame := pbr(Color(0.05, 0.055, 0.07), 0.4, 0.6)
 	var k := 0
