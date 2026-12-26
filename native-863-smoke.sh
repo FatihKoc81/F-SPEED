@@ -7,13 +7,20 @@ grep -q Success evidence/install.txt
 adb shell dumpsys package "$PKG" > evidence/package.txt
 grep -q 'versionCode=89' evidence/package.txt
 adb logcat -c
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
-sleep 25
-adb shell pidof "$PKG" | tee evidence/pid.txt
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$PKG" | tee evidence/start.txt
+for i in 1 2 3 4 5 6; do
+  sleep 10
+  printf 'Sample %s\n' "$i"
+  adb shell pidof "$PKG" | tee -a evidence/pid-samples.txt || true
+done
+adb shell pidof "$PKG" | tee evidence/pid.txt || true
+adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | tee evidence/resumed.txt || true
+adb exec-out screencap -p > evidence/launch.png || true
+adb logcat -d > evidence/logcat.txt || true
+adb logcat -b crash -d > evidence/crash.txt || true
+grep -Ei 'Fatal signal|Fatal exception|FATAL:|UnsatisfiedLinkError|ActivityTaskManager.*(crash|died)|AndroidRuntime|Godot.*(error|failed)' evidence/logcat.txt | tail -70 || true
+cat evidence/crash.txt || true
 test -s evidence/pid.txt
-adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | tee evidence/resumed.txt
 grep -q "$PKG" evidence/resumed.txt
-adb exec-out screencap -p > evidence/launch.png
-adb logcat -d -t 800 > evidence/logcat.txt
 if grep -A8 'FATAL EXCEPTION' evidence/logcat.txt | grep -q "$PKG"; then echo 'F-SPEED native fatal exception'; exit 1; fi
 echo "NATIVE F-SPEED 8.6.3 SIGNED FRESH INSTALL AND LAUNCH PASS" | tee evidence/status.txt
