@@ -68,6 +68,19 @@ func _ready() -> void:
 	attrs.dof_blur_amount = 0.06
 	cam.attributes = attrs
 	add_child(cam)
+	_olcule()
+	get_viewport().size_changed.connect(_olcule)
+
+## 8.6: karartma ve sinema şeritleri 1920 px sabitti; 20:9 telefonda ekranın sağ beşte birini açık bırakıyordu
+var _serit := false
+func _olcule() -> void:
+	var g := get_viewport().get_visible_rect().size
+	_top.size = Vector2(g.x, BAR_H)
+	_bot.size = Vector2(g.x, BAR_H)
+	_bot.position.y = g.y - BAR_H if _serit else g.y
+	_fade.size = g
+	_title_box.position.y = g.y - 320.0
+	_skip.position = Vector2(g.x - 330.0, g.y - BAR_H * 0.5 - 16)
 
 func _rect(c: Color, pos: Vector2, size: Vector2) -> ColorRect:
 	var r := ColorRect.new()
@@ -97,9 +110,11 @@ func fade_in(duration := 0.9) -> void:
 	tw.tween_property(_fade, "modulate:a", 0.0, duration)
 
 func _bars(show: bool) -> void:
+	_serit = show
+	var alt := get_viewport().get_visible_rect().size.y
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_top, "position:y", 0.0 if show else -BAR_H, 0.5)
-	tw.tween_property(_bot, "position:y", 1080.0 - BAR_H if show else 1080.0, 0.5)
+	tw.tween_property(_bot, "position:y", alt - BAR_H if show else alt, 0.5)
 
 ## Yarış öncesi tanıtım. target: oyuncu aracı (gridde), end_cam: sürüş kamerası (son plan ona süzülür)
 var _tw_title: Tween

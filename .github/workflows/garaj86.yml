@@ -19,7 +19,7 @@ jobs:
           ILETI: ${{ github.event.head_commit.message }}
         run: |
           . araclar/dunya/cekim.env; l=""
-          for t in eski tur menu arac; do case "$ILETI" in *"[$t]"*) l="$l,\"$t\"";; esac; done
+          for t in eski tur menu arac giris; do case "$ILETI" in *"[$t]"*) l="$l,\"$t\"";; esac; done
           case "$ILETI" in *"[gor]"*) for p in ${PIST//,/ }; do l="$l,\"gor$p\""; done;; esac
           case "$ILETI" in *"[film]"*) for p in ${FILM_AN//,/ }; do l="$l,\"film${p%%:*}\""; done;; esac
           echo "tur=[${l#,}]" >> "$GITHUB_OUTPUT"
@@ -54,6 +54,7 @@ jobs:
             eski) export PIST=${ESKI_PIST:-0} KIRILIM=; eval "timeout 1200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             tur) ARABA=${TUR_ARABA:-stormline} PIST=$TUR_PIST SURE=$TUR_SURE AYRINTI=1 timeout 1200 godot --headless --fixed-fps 60 --path godot --script res://tools/tur_testi.gd > out/cekim.txt 2>&1 || true;;
             menu) eval "KALITE=1 BOLUM=menu,ortam,garaj ARABA=stormline,goliath,hunkar,norvexe,grandtour,zevran,kaya,riva58 timeout 1200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
+            giris) eval "PIST=0,1,5,6 BOLUM=giris timeout 1500 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             arac) eval "ARABA=$ARACLAR timeout 1500 $V --script res://tools/arac_resim.gd" > out/cekim.txt 2>&1 || true;;
             film*) export PIST=$(echo ${{ matrix.tur }} | tr -d film); for p in ${FILM_AN//,/ }; do if [ "${p%%:*}" = "$PIST" ]; then IFS=: read -r _ ANLAR SURX <<< "$p"; export ANLAR SUR=${SURX:-$SUR}; fi; done
               export FILM=$FILM_KARE BOY=1280x576 KIRILIM= TEMIZ=; eval "timeout 2300 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true

@@ -59,6 +59,29 @@ func _run() -> void:
 			await _shot("ortam", 12)
 		menu.queue_free()
 		await process_frame
+	if "giris" in parts:
+		# Yarış öncesi tanıtım ve bitiş kamerası
+		for ps in _env("PIST", "0").split(","):
+			gs.track_id = int(ps)
+			gs.career_event = -1
+			gs.car_id = _env("SUR", "stormline")
+			var r2: Node = (load("res://scenes/Race.tscn") as PackedScene).instantiate()
+			root.add_child(r2)
+			current_scene = r2
+			var gec := 0
+			for sn in [1.8, 3.6, 4.8, 6.6]:
+				RenderingServer.render_loop_enabled = false
+				while gec < int(sn * 60.0):
+					await process_frame
+					gec += 1
+				RenderingServer.render_loop_enabled = true
+				await _shot("giris%s_%d" % [ps, int(sn * 10.0)], 3)
+				gec += 3
+			r2.get("cine").finish_intro()
+			r2.call("_finish_cinematic", "1. OLDUN", false)
+			await _shot("bitis%s" % ps, 50)
+			r2.queue_free()
+			await process_frame
 	if "yaris" in parts:
 		gs.track_id = int(_env("PIST", "0"))
 		gs.career_event = -1
