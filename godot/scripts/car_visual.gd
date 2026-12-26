@@ -402,7 +402,7 @@ static func _shared_mat(name: String) -> Material:
 		"accent":
 			m = _std(Color(0.6, 0.08, 0.05), 0.0, 0.6)
 		"screen":
-			m = _glow(Color(0.12, 0.3, 0.5), 1.2)
+			m = _glow(Color(0.04, 0.10, 0.17), 0.7)
 		"glow":
 			m = _glow(Color(1.0, 0.08, 0.04), 2.2)
 		# 7.0: yeni gövde üreticisinin parçaları
@@ -426,10 +426,10 @@ static func _glass_mat(see_through: bool) -> StandardMaterial3D:
 	if _mat_cache.has(key):
 		return _mat_cache[key]
 	var m := _std(Color(0.015, 0.02, 0.026), 0.0, 0.03, 1.0)
-	m.metallic_specular = 0.9
+	m.metallic_specular = 0.5  # 8.6: 0.9'da stüdyo ışığı düz camı gri boyuyordu
 	if see_through:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color.a = 0.74
+		m.albedo_color.a = 0.8
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat_cache[key] = m
 	return m
