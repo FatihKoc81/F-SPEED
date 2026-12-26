@@ -1,4 +1,5 @@
 """Ultra lüks arazi araçları: ortak kurucu + araç tanımları"""
+import os
 from arac import *
 def suv(T):
     A=Arac(); wb=T['aks']/2; w=T['w']; rw=T['teker']; zf,zr=T['zf'],T['zr']; ya=T['alt']; yb=T['kusak']; yh=T['kaput']; yt=T['tavan']; ax=[wb,-wb]+T.get('ek_aks',[]); ra=rw+T.get('kemer_pay',.075)
@@ -31,17 +32,18 @@ def suv(T):
     def govde(p):
         d=dolu(p); d=smax(d,-kemer(p),.012); d=np.maximum(d,-ickabuk(p)); d=smax(d,-camb(p),.008); return smax(d,-oy(p),.01)
     lo=(0,ya-.05,zr-.1); hi=(w+.2,yt+.08,zf+.12); A.govde=govde; A.dolu=dolu; A.alt=alt; A.kabin=kabin
-    A.sdf('paint',govde,lo,hi,h=T.get('h',.0145),hedef=T.get('ucgen',30000))
+    A.sdf('paint',govde,lo,hi,h=T.get('h',.0145)*float(os.environ.get('KABA','1')),hedef=T.get('ucgen',30000))
     A.sdf('glass',lambda p: np.maximum(np.maximum(kabin(p)+.014,camb(p)-.004),-(kabin(p)+.05)),(0,yb-.1,zr),(w,yt,zf),h=.02,hedef=3500)
     A.sdf('liner',lambda p: np.maximum(np.maximum(kemer(p,-.004),-kemer(p,-.03)),np.maximum(dolu(p)+.03,.12-p[:,1])),(0,0,zr),(w,yh,zf),h=.028,hedef=2500)
     A.sdf('under',lambda p: kutu(p,(0,ya+.02,(zf+zr)/2),(w-.40,.05,(zf-zr)/2-.25),.02),(0,ya-.1,zr),(w,ya+.15,zf),h=.04,hedef=300)
     A.sdf('interior',lambda p: np.maximum(np.maximum(kabin(p)+.085,-(kabin(p)+.12)),yb-.12-p[:,1]) if False else kutu(p,(0,yb-.14,(T['ic'][0]+T['ic'][1])/2),(T['kw']-.12,.05,(T['ic'][0]-T['ic'][1])/2),.02),(0,yb-.3,zr),(w,yb,zf),h=.04,hedef=200,grup='Interior')
     zg=T['ic'][0]; A.kut('interior',(0,yb-.03,zg-.12),(T['kw']-.14,.10,.16),.04,ayna=False,grup='Interior'); A.kut('screen',(0,yb+.10,zg-.26),(.34,.07,.008),ayna=False,grup='Interior')
-    for zz in T['koltuk']: A.sdf('seat',lambda p,zz=zz: smin(kutu(p,(.40,yb-.10,zz),(.25,.09,.26),.07),kutu(p,(.40,yb+.17,zz-.26),(.24,.30,.075),.07),.05),(0,yb-.3,zz-.5),(.8,yb+.6,zz+.4),h=.03,hedef=900,grup='Interior'); A.kut('seat',(.40,yb+.53,zz-.29),(.13,.085,.05),.03,grup='Interior')
-    A.eye=(.40,yt-.36,T['koltuk'][0]+.02); return A
+    sb=min(yb,yt-.78); sx=min(.40,T['kw']-.44)
+    for zz in T['koltuk']: A.sdf('seat',lambda p,zz=zz: smin(kutu(p,(sx,sb-.10,zz),(.25,.09,.26),.07),kutu(p,(sx,sb+.17,zz-.26),(.24,.30,.075),.07),.05),(0,sb-.3,zz-.5),(.8,sb+.6,zz+.4),h=.03,hedef=900,grup='Interior'); A.kut('seat',(sx,sb+.53,zz-.29),(.13,.085,.05),.03,grup='Interior')
+    A.eye=(sx,max(yt-.36,yb+.16),T['koltuk'][0]+.02); return A
 def jant_yeri(T): return T['aks']/2.71
-def gelan():
-    """KALDOR GELAND: köşeli, dik camlı klasik arazi aracı"""
+def kaya():
+    """KALDOR KAYA: köşeli, dik camlı klasik arazi aracı"""
     zf,zr=2.24,-2.30; T=dict(aks=2.89,w=.945,teker=.405,zf=zf,zr=zr,alt=.42,kusak=1.16,kaput=1.14,tavan=1.94,
       yan=[(zr,.56),(zr+.05,.47),(-1.9,.44),(1.75,.44),(zf-.04,.50),(zf,.60),(zf,1.06),(zf-.05,1.115),(1.02,1.175),(zr,1.175)],yan_r=[.05,.04,.03,.03,.05,.04,.05,.05,.02,.03],
       kabin=[(1.02,1.10),(.62,1.90),(.56,1.935),(-2.10,1.945),(zr+.03,1.915),(zr,1.10)],kabin_r=[.01,.06,.05,.06,.06,.01],plan=[(zr,.905),(zr+.06,.93),(1.9,.93),(zf-.05,.915),(zf,.885)],kw=.90,yatik=.115,kabin_on=.8,omuz=(.60,1.12,.015),omuz_yum=.012,yum=.035,kabin_yum=.05,
@@ -261,7 +263,7 @@ def trailforge():
     A.ex=[(.60,.55,zr-.02),(-.60,.55,zr-.02)]; A.sil('chrome',(.60,.55,zr+.12),(.60,.55,zr-.03),.042,n=16); return A,T
 def alti(renk):
     """altı tekerli kamyonet ortak kurucu (IRONCLAD, GOLIATH)"""
-    G=renk=='goliath'; zf,zr=2.86,-3.18; T=dict(aks=3.95,w=1.02,teker=.455,zf=zf,zr=zr,alt=.60,kusak=1.38,kaput=1.38,tavan=2.04,ek_aks=[-.87],
+    G=renk=='goliath'; zf,zr=2.86,-3.18; T=dict(aks=3.95,w=1.02,teker=.455,zf=zf,zr=zr,alt=.60,kusak=1.38,kaput=1.38,tavan=2.04,ek_aks=[-.849],
       yan=[(zr,.88),(zr+.10,.74),(-2.6,.68),(2.3,.68),(zf-.22,.74),(zf-.02,.92),(zf,1.22),(zf-.12,1.335),(1.72,1.43),(1.3,1.42),(-.62,1.42),(-.66,1.40),(zr+.05,1.40),(zr,1.36)],yan_r=[.05,.06,.04,.04,.09,.07,.07,.09,.12,.1,.02,.02,.04,.03],
       kabin=[(1.86,1.32),(1.18,1.90),(.94,1.995),(.2,2.04),(-.42,2.01),(-.60,1.32)],kabin_r=[.01,.12,.2,.3,.10,.01],plan=[(zr,.96),(zr+.06,1.0),(-2.2,1.02),(1.9,1.02),(2.45,1.0),(zf-.14,.93),(zf,.84)],kw=.96,yatik=.20,kabin_on=1.3,omuz=(.88,1.28,.03),omuz_yum=.022,yum=.045,kabin_yum=.06,genis=(.03,.07,.05),kose_kemer=True,
       camlar=[[(1.56,1.465),(1.10,1.83),(.88,1.905),(.50,1.925),(.50,1.465)],[(.38,1.465),(.38,1.925),(-.34,1.915),(-.45,1.465)]],on_cam=[(0,1.44),(.84,1.44),(.72,1.91),(0,1.93)],ar_cam=[(0,1.50),(.74,1.50),(.68,1.86),(0,1.88)],cam_z=(.95,-.35),

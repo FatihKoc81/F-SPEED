@@ -62,6 +62,10 @@ class Arac:
         U,Vv=np.meshgrid(np.linspace(x0,x1,nx),np.linspace(y0,y1,ny),indexing='ij'); yon=np.array(yon,float); q=np.stack([U,Vv,0*U],-1) if abs(yon[2])>.5 else np.stack([0*U,Vv,U],-1); q=q.reshape(-1,3); q=q-yon*3.2; ab=lambda p: f(np.concatenate([np.abs(p[:,:1]),p[:,1:]],1))
         for _ in range(90): q=q+yon*np.clip(ab(q),-.01,.3)[:,None]*.9
         e=.004; N=np.stack([ab(q+np.eye(3)[i]*e)-ab(q-np.eye(3)[i]*e) for i in range(3)],-1); N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-9; P=q+N*pay; a=np.arange(nx*ny).reshape(nx,ny); I=np.stack([a[:-1,:-1],a[1:,:-1],a[1:,1:],a[:-1,:-1],a[1:,1:],a[:-1,1:]],-1).reshape(-1,3); fn=np.cross(P[I[:,1]]-P[I[:,0]],P[I[:,2]]-P[I[:,0]]); I=I if (fn*N[I[:,0]]).sum()>0 else I[:,::-1]; s.ek(mat,P,N,I.reshape(-1),ayna)
+    def tasi(s,d):
+        d=np.asarray(d,float)
+        for k in s.p: s.p[k]=[(P+d,N,I) for P,N,I in s.p[k]]
+        s.ex=[tuple(np.asarray(e,float)+d) for e in s.ex]; s.eye=tuple(np.asarray(s.eye,float)+d)
     def yaz(s,yol):
         W=glt.W(); mats=sorted({m for _,m in s.p}); W.j['materials']=[dict(name=m) for m in mats]; top=0
         for g in dict.fromkeys(k[0] for k in s.p):

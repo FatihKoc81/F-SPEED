@@ -5,7 +5,11 @@
   lisans CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Değişiklikler: tekerlekler, plaka ve rozet
   çıkarıldı, poligon sayısı azaltıldı, malzemeler oyunun malzemelerine bağlandı, ölçek/konum oyuna uyarlandı.
 
-Diğer araç modelleri `tools/make_cars.py` ile oyunun kendisi tarafından üretilir.
+Diğer araç modelleri oyunun kendi üreticisiyle yapılır (8.6'dan beri `araclar/arac/uret.py`); tasarım bizimdir, gerçek marka, ad ve amblem yoktur.
+
+- `norvexe.glb` (NORVEX YILDIRIM E): "Hypercar" — drcollect / collect-cars, https://github.com/drcollect/collect-cars,
+  lisans CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Değişiklikler: tekerlekler çıkarıldı, poligon azaltıldı,
+  malzemeler oyunun malzemelerine bağlandı, ölçek/konum oyuna uyarlandı.
 - `vanguard.glb` (VANGUARD Z6): "Chevrolet Corvette C6 Z06" — yazar Randomness (https://sketchfab.com/jvfrhrbf9435793),
   lisans CC-BY-4.0. Değişiklikler: tekerlekler ve rozetler çıkarıldı, malzemeler düz oyun malzemelerine çevrildi, poligon azaltıldı.
 - `stormline.glb` (STORMLINE GT3): "2015 McLaren 650S GT3" — yazar Dave Love SketchFab (https://sketchfab.com/Tyler_Dave),

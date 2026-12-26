@@ -3,7 +3,7 @@ extends Node3D
 
 const COUNTDOWN := 3.0
 ## 7.0: trafikte dolaşan sıradan araçlar (hatchback, sedan, SUV, kamyonet, station wagon)
-const TRAFFIC_CARS := ["riva58", "heritage72", "grandtour", "regents", "trailforge", "zevran"]  # 8.4: kalan filodan hafif modeller
+const TRAFFIC_CARS := ["riva58", "heritage72", "grandtour", "regents", "trailforge", "zevran", "atmaca", "pasa", "kaya"]  # 8.4: kalan filodan hafif modeller
 
 var track: Track
 var player: RaceCar

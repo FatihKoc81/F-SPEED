@@ -193,7 +193,7 @@ func _ready() -> void:
 	physics_material_override.bounce = 0.05
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(1.9 * W, 0.62 * H, 4.45 * L)
+	box.size = Vector3(1.9 * W, 0.62 * H, float(body.get("bl", 4.45 * L)))
 	shape.shape = box
 	shape.position = Vector3(0, 0.42, 0)
 	add_child(shape)
