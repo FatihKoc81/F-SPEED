@@ -476,3 +476,5 @@ Kullanıcı özellikle istemediği sürece başka açıklama yapma.
 - Yan yana sürtünen iki araç birbirini 200'den 60 km/s'ye düşürüyordu: araç gövdesi sürtünmesi 0.35'ten 0.06'ya indi, bariyere sürtme ayrı yavaşlatır.
   Yapay zekânın kaçınma yönü baştan beri tersti (öndeki araca doğru kırıyordu); artık boş tarafa geçer ve yan yanayken aralarında yer bırakır.
 - Camlar koyulaştı (stüdyo ışığında gri görünüyordu), gösterge ekranı söndü, araç küçük resimleri yenilendi.
+- Araç arkaları ayrıntılandı (yarış kamerasında en çok görünen yer): uydurma plaka, üçüncü fren lambası, silecek, reflektör, geri vites ışığı, difüzör;
+  BOZKIR'da çelik jantlı yedek teker (`araclar/arac/arka.py`).
