@@ -1,7 +1,7 @@
-name: F-SPEED 8.6.3 Gamepad Plus controller compatibility unsigned validation
+name: F-SPEED 8.6.4 Gamepad Plus settings placement unsigned validation
 on:
   push:
-    branches: ["test/fspeed-863-gamepadplus-generic"]
+    branches: ["test/fspeed-864-gamepadplus-settings"]
   workflow_dispatch:
 permissions:
   contents: read
