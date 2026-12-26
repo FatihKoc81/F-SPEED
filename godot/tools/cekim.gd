@@ -34,6 +34,8 @@ func _run() -> void:
 		root.add_child(menu)
 		if "menu" in parts:
 			await _shot("menu", 20)
+			menu.call("_go_play")
+			await _shot("yaris_menu", 20)
 		if "garaj" in parts:
 			menu.call("_open_garage")
 			for id in _env("ARABA", "goliath,asteron9r,heritage72,regents").split(","):

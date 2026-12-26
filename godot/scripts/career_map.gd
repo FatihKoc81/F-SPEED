@@ -207,7 +207,7 @@ func _select(i: int) -> void:
 		"Tür:  " + TYPES[ev["type"]],
 		"Pist:  " + (GameState.track_name(0) if ev["type"] == "time" else GameState.track_name(int(ev.get("track", 0)))),
 		"Uzunluk:  " + ("her 25 sn bir araç elenir" if ev["type"] == "elim" else "%d tur" % int(ev["laps"])),
-		"Hava:  " + GameState.WEATHER_NAMES[int(ev["weather"])] + ("  ·  Gün batımı" if int(ev.get("tod", 0)) == GameState.TOD_DUSK else "  ·  Gece"),
+		"Hava:  " + GameState.WEATHER_NAMES[int(ev["weather"])] + "  ·  Gündüz",
 		"Hedef:  " + goal,
 		"Ödül:  %s ₺" % GameState.format_money(int(ev["reward"])),
 	]

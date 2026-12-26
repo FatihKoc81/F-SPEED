@@ -135,7 +135,7 @@ jobs:
           adb shell settings put system accelerometer_rotation 0; adb install -r F-SPEED-GODOT.apk | tee out/kurulum.txt; adb logcat -c
           adb shell settings put secure immersive_mode_confirmations confirmed; adb shell monkey -p com.fatihkoc.fspeed.sekiz -c android.intent.category.LAUNCHER 1
           R() { adb exec-out screencap -p > out/ekran_$1.png || true; }
-          sleep 100; R 1; adb shell input tap 1149 882; sleep 25; R 2; adb shell input keyevent 66; sleep 20; R 2b; adb shell input tap 450 300; sleep 5; adb shell input tap 1840 970; sleep 60; R 3
+          sleep 100; R 1; adb shell input tap 1149 882; sleep 30; R 2; adb shell input tap 400 461; sleep 25; R 2b; adb shell input tap 1840 970; sleep 70; R 3
           adb shell input swipe 2170 870 2170 870 40000 & for i in 4 5 6 7; do sleep 14; R $i; done; adb shell dumpsys gfxinfo com.fatihkoc.fspeed.sekiz | head -20 > out/kare.txt; adb shell dumpsys meminfo com.fatihkoc.fspeed.sekiz | head -40 > out/bellek.txt
           adb shell pidof com.fatihkoc.fspeed.sekiz | tee out/calisiyor.txt; adb logcat -d | grep -iE "godot|fatal|AndroidRuntime|vulkan" | tail -200 > out/logcat.txt || true; rm -f out/derleme.txt
       - name: Çıktıyı dala koy

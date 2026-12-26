@@ -478,3 +478,4 @@ Kullanıcı özellikle istemediği sürece başka açıklama yapma.
 - Camlar koyulaştı (stüdyo ışığında gri görünüyordu), gösterge ekranı söndü, araç küçük resimleri yenilendi.
 - Araç arkaları ayrıntılandı (yarış kamerasında en çok görünen yer): uydurma plaka, üçüncü fren lambası, silecek, reflektör, geri vites ışığı, difüzör;
   BOZKIR'da çelik jantlı yedek teker (`araclar/arac/arka.py`).
+- Yarış menüsünün arkasındaki düz dağ silueti, ışıklı kutular ve ok levhası kalktı; garajdaki stüdyo burada da kullanılır ve daha aydınlık. Kariyer ekranı "Gündüz" yazar.

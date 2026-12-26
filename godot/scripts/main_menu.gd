@@ -125,33 +125,6 @@ func _build_scene() -> void:
 	fm.metallic_specular = 0.2
 	floor_mi.material_override = fm
 	add_child(floor_mi)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4242
-	_build_skyline(rng)
-	# Sağda kırmızı neon ok bariyeri
-	var red := Track.glow(Color(1.0, 0.1, 0.12), 5.0)
-	var barrier := Node3D.new()
-	barrier.position = Vector3(5.6, 0, -3.5)
-	barrier.rotation.y = deg_to_rad(-62)
-	add_child(barrier)
-	_barrier = barrier
-	var bm := BoxMesh.new()
-	bm.size = Vector3(4.6, 0.75, 0.25)
-	var bmi := MeshInstance3D.new()
-	bmi.mesh = bm
-	bmi.material_override = Track.pbr(Color(0.06, 0.06, 0.07), 0.4)
-	bmi.position.y = 0.38
-	barrier.add_child(bmi)
-	for k in 4:
-		for sgn: float in [-1.0, 1.0]:
-			var ch := MeshInstance3D.new()
-			var cbm := BoxMesh.new()
-			cbm.size = Vector3(0.07, 0.36, 0.04)
-			ch.mesh = cbm
-			ch.material_override = red
-			ch.position = Vector3(-1.6 + k * 0.9, 0.38 + sgn * 0.12, 0.14)
-			ch.rotation.z = sgn * 0.75
-			barrier.add_child(ch)
 	_build_showroom()
 	_car_root = Node3D.new()
 	add_child(_car_root)
@@ -187,8 +160,8 @@ func _build_scene() -> void:
 	add_child(_cam)
 	_cam.make_current()
 	_place_camera()
+	_set_showroom(true)  # 8.6: yarış menüsünde de stüdyo; düz dağ silueti ve ok levhası kalktı
 
-var _barrier: Node3D
 var _gun: DirectionalLight3D
 var _ortam: Environment
 var _gok_acik: Sky
@@ -197,14 +170,14 @@ const CAR_POS := Vector3(1.6, 0, -0.4)
 
 ## 4.4 garaj showroom'u (sahip: "karanlık, lüks ve modern showroom, zeminde yansıma, sinematik ışık"): aracın etrafında
 ## koyu silindir duvar, yerde kırmızı ışıklı döner platform, tavanda halka ışıklar, duvarda dikey ışık panelleri.
-## Yalnız garaj açıkken görünür; zemin ve araç yansıması ana sahneyle ortaktır.
+## Garajda ve yarış menüsünde görünür; zemin ve araç yansıması ana sahneyle ortaktır.
 func _build_showroom() -> void:
 	_showroom = Node3D.new()
 	_showroom.position = CAR_POS
 	_showroom.visible = false
 	add_child(_showroom)
 	var wall_m := StandardMaterial3D.new()
-	wall_m.albedo_color = Color(0.018, 0.018, 0.022)
+	wall_m.albedo_color = Color(0.05, 0.052, 0.06)
 	wall_m.roughness = 0.55
 	wall_m.metallic = 0.3
 	wall_m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -291,7 +264,7 @@ func _build_showroom() -> void:
 	top.shadow_enabled = not GameState.low_gpu
 	_showroom.add_child(top)
 	# 8.6: önden beyaz stüdyo ışığı; boya kendi renginde görünür
-	for an: Array in [[Vector3(-5.0, 4.2, 6.5), 9.0], [Vector3(5.5, 2.6, 6.0), 4.0]]:
+	for an: Array in [[Vector3(-5.0, 4.2, 6.5), 15.0], [Vector3(5.5, 2.6, 6.0), 8.0]]:
 		var key := SpotLight3D.new()
 		key.position = an[0]
 		key.light_energy = an[1]
@@ -309,13 +282,12 @@ func _build_showroom() -> void:
 
 func _set_showroom(on: bool) -> void:
 	_showroom.visible = on
-	_barrier.visible = not on
 	# 8.6: garajda stüdyo yansıması; arkadan gelen turuncu gün batımı ışığı zeminde leke yapıyordu
 	_gun.visible = not on
 	if _gok_acik == null:
 		_gok_acik = _ortam.sky
 	_ortam.sky = FX.studyo_gok() if on else _gok_acik
-	_ortam.ambient_light_energy = 1.1 if on else 0.3
+	_ortam.ambient_light_energy = 1.5 if on else 0.3
 
 ## Garajda araç değişince: yeni araç yandan kayarak gelir
 func _swap_anim(d: int) -> void:
@@ -324,55 +296,6 @@ func _swap_anim(d: int) -> void:
 	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_car_root, "position", CAR_POS, 0.45)
 	tw.tween_property(_car_root, "scale", Vector3.ONE, 0.45)
-
-## Uzakta dağ silüeti ve ışıklı gökdelenler (building.gdshader); kameranın baktığı yönde (-Z) yay şeklinde
-func _build_skyline(rng: RandomNumberGenerator) -> void:
-	var mst := SurfaceTool.new()
-	mst.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 48
-	var prev := Vector3.ZERO
-	for i in n + 1:
-		var a := lerpf(-1.25, 1.25, float(i) / n)
-		var h := 8.0 + 16.0 * absf(sin(i * 1.7)) * absf(sin(i * 0.43 + 1.0)) + rng.randf_range(0, 5)
-		var p := Vector3(sin(a) * 900.0, h * 3.0, -cos(a) * 900.0)
-		var g := Vector3(p.x, -2.0, p.z)
-		if i > 0:
-			var gp := Vector3(prev.x, -2.0, prev.z)
-			for v in [gp, prev, p, gp, p, g]:
-				mst.add_vertex(v)
-		prev = p
-	mst.generate_normals()
-	var mtn := MeshInstance3D.new()
-	mtn.mesh = mst.commit()
-	var mm := StandardMaterial3D.new()
-	mm.albedo_color = Color(0.05, 0.035, 0.07)
-	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mtn.material_override = mm
-	add_child(mtn)
-	var bmat := ShaderMaterial.new()
-	bmat.shader = load("res://shaders/building.gdshader")
-	var count := 70 if GameState.low_gpu else 140
-	var mmesh := MultiMesh.new()
-	mmesh.transform_format = MultiMesh.TRANSFORM_3D
-	mmesh.use_custom_data = true
-	var cube := BoxMesh.new()
-	cube.size = Vector3.ONE
-	mmesh.mesh = cube
-	mmesh.instance_count = count
-	for k in count:
-		var a := rng.randf_range(-1.05, 1.05)
-		var r := rng.randf_range(420.0, 680.0)
-		var w := rng.randf_range(12, 26)
-		var h := rng.randf_range(6, 16) * (1.0 + 2.0 * pow(rng.randf(), 4.0)) * (1.0 + 1.0 * clampf(1.0 - absf(a - 0.3) * 2.2, 0.0, 1.0))
-		var pos := Vector3(sin(a) * r, h * 0.5, -cos(a) * r)
-		mmesh.set_instance_transform(k, Transform3D(Basis(Vector3.UP, -a).scaled(Vector3(w, h, w)), pos))
-		mmesh.set_instance_custom_data(k, Color(rng.randf(), rng.randf_range(0.3, 0.8), rng.randf(), rng.randf()))
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mmesh
-	mmi.material_override = bmat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
 
 func _shown_car_id() -> String:
 	if _garage != null and _garage.visible:
@@ -956,8 +879,6 @@ func _home_tick() -> void:
 	var home_on := _home.visible
 	if _side_cars:
 		_side_cars.visible = false  # 8.4: açılış artık sahibin resmi; 3B dizi gerekmez
-	if _barrier:
-		_barrier.visible = not home_on and not gar
 	_play_back.visible = _menu_col.visible and not _home_active
 	if home_on:
 		_top_chips.visible = false
@@ -1996,7 +1917,6 @@ func _open_garage() -> void:
 	_g_tab = 0
 	_menu_col.visible = false
 	_garage.visible = true
-	_set_showroom(true)
 	_garage_refresh()
 	_rebuild_car()
 	_place_camera()
@@ -2016,7 +1936,6 @@ func _close_garage() -> void:
 	_car_root.visible = true
 	if _g_art_panel != null:
 		_g_art_panel.visible = false
-	_set_showroom(false)
 	_car_root.position = CAR_POS
 	_car_root.scale = Vector3.ONE
 	_menu_col.visible = true
