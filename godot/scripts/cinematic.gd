@@ -157,12 +157,28 @@ func _next_shot() -> void:
 	attrs.dof_blur_far_transition = float(s["focus"]) * 1.2
 	_apply_shot(0.0)
 
+## 8.6: yol boyunca süzülen plan yolun kendisini izler; virajlı ya da eğimli başlangıçta duvarın ve yerin içine girmez
+var iz: Track
+var iz_idx := 0
+func _yolda(v: Vector3) -> Vector3:
+	var f := v.z / Track.SPACING
+	var i := floori(f)
+	var o: Array[Vector3] = []
+	for q in [iz_idx + i, iz_idx + i + 1]:
+		var w := iz.widx(q)
+		var yan := -v.x
+		o.append(iz.points[w] + iz.rights[w] * clampf(yan, 1.1 - iz.wall_at(w, -1.0), iz.wall_at(w, 1.0) - 1.1) + Vector3.UP * v.y)
+	return o[0].lerp(o[1], f - i)
+
 func _apply_shot(k: float) -> void:
 	var s: Dictionary = _shots[_shot]
 	var e := k * k * (3.0 - 2.0 * k)
 	var base := _track_base if s.get("space", "car") == "track" else _base
 	var pos: Vector3 = base * (s["a"] as Vector3).lerp(s["b"], e)
 	var look: Vector3 = base * (s["la"] as Vector3).lerp(s["lb"], e)
+	if s.get("space", "car") == "track" and iz != null and iz.is_world():
+		pos = _yolda((s["a"] as Vector3).lerp(s["b"], e))
+		look = _yolda((s["la"] as Vector3).lerp(s["lb"], e))
 	var t := Transform3D(Basis.looking_at(look - pos, Vector3.UP), pos)
 	if _shot == _shots.size() - 1 and _end_cam:
 		# Son plan sürüş kamerasına süzülür

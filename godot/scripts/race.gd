@@ -132,6 +132,8 @@ func _ready() -> void:
 		var base := track.transform_at(player.track_idx, 0.0, 0.0)
 		var side := 1.0 if track.lateral_offset(player.global_position, player.track_idx) >= 0.0 else -1.0
 		var tx := _intro_texts()
+		cine.iz = track
+		cine.iz_idx = player.track_idx
 		cine.play_intro(player, camera, base, side, tx[0], tx[1], tx[2])
 		cine.intro_done.connect(_on_intro_done)
 	else:

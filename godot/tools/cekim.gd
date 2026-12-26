@@ -75,11 +75,15 @@ func _run() -> void:
 					await process_frame
 					gec += 1
 				RenderingServer.render_loop_enabled = true
-				await _shot("giris%s_%d" % [ps, int(sn * 10.0)], 3)
-				gec += 3
+				await _shot("giris%s_%d" % [ps, int(sn * 10.0)], 2)
+				gec += 2
 			r2.get("cine").finish_intro()
 			r2.call("_finish_cinematic", "1. OLDUN", false)
-			await _shot("bitis%s" % ps, 50)
+			RenderingServer.render_loop_enabled = false
+			for i in 60:
+				await process_frame
+			RenderingServer.render_loop_enabled = true
+			await _shot("bitis%s" % ps, 3)
 			r2.queue_free()
 			await process_frame
 	if "yaris" in parts:
