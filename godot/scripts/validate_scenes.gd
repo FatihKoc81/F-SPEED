@@ -586,7 +586,10 @@ func _run() -> void:
 	var tk0 = load("res://scripts/track.gd").new()
 	tk0.layout = layouts[0]
 	tk0.CONTROL_POINTS = layouts[0]["points"]
-	tk0._compute_samples()
+	if tk0.is_world():
+		load("res://scripts/dunya.gd").yol_verisi(tk0)
+	else:
+		tk0._compute_samples()
 	g2.track = tk0
 	g2.key = "merkez"
 	g2._load()

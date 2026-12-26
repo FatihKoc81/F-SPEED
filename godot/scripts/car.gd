@@ -724,6 +724,7 @@ func _physics_process(delta: float) -> void:
 	_yuzey(delta)
 	drift_amount = clampf((absf(lateral_speed) - 3.0) / 8.0, 0.0, 1.0) if speed > 9.0 else 0.0
 	drifting = drift_amount > 0.15
+	_takla_koruma(delta)
 	# Arcade yardımları
 	var on_ground := _grounded()
 	if on_ground:
@@ -886,6 +887,41 @@ func _drift_control(delta: float, b: Basis, vel: Vector3) -> void:
 	if speed > 1.0 and speed < top_speed * 0.92:
 		var keep := clampf(beta / 0.3, 0.0, 1.0) * clampf(in_throttle, 0.0, 1.0)
 		apply_central_force(vel / speed * mass * 3.2 * keep)
+
+## 8.6: çarpma ya da bordürde iki teker üstüne kalkan araç yola geri oturur (yol eğimine göre), arkadan
+## çarpılan araç havaya fırlamaz. Polis araçları kovalamacada eskisi gibi savrulabilir.
+var _temas := 0.0
+func _takla_koruma(delta: float) -> void:
+	if role == "police" or frozen:
+		return
+	var b := global_transform.basis.orthonormalized()
+	var n := Vector3.UP
+	var yuk := 0.0
+	if track != null and track.is_world() and track_idx >= 0 and track_idx < track.count():
+		n = track.tangents[track_idx].cross(track.rights[track_idx]).normalized()
+		if n.y < 0.0:
+			n = -n
+		yuk = (global_position - track.points[track_idx]).dot(n)
+	_temas = maxf(_temas - delta, 0.0)
+	for c in get_colliding_bodies():
+		if c is VehicleBody3D:
+			_temas = 0.4
+	if _temas > 0.0:
+		var yukari := linear_velocity.dot(n)
+		if yukari > 0.8:
+			linear_velocity -= n * (yukari - 0.8) * 0.6
+	if yuk > 0.5:
+		apply_central_force(-n * mass * 12.0)
+	if b.y.dot(n) < 0.2:
+		return
+	var egim := asin(clampf(b.x.dot(n), -1.0, 1.0))
+	var fazla := absf(egim) - 0.07
+	if fazla > 0.0:
+		apply_torque(b.z * (-signf(egim) * minf(fazla, 0.6) * 90.0 - angular_velocity.dot(b.z) * 9.0) * mass)
+	var burun := asin(clampf(b.z.dot(n), -1.0, 1.0))
+	fazla = absf(burun) - 0.10
+	if fazla > 0.0:
+		apply_torque(b.x * (signf(burun) * minf(fazla, 0.6) * 300.0 - angular_velocity.dot(b.x) * 30.0) * mass)
 
 ## 8.6: çim/çakıl tutuşu düşürür ve yavaşlatır, bordür titretir (yalnız dunya pistleri). sarsinti: kamera ve kol için 0..1
 var sarsinti := 0.0
@@ -1133,7 +1169,8 @@ func _ai_drive(delta: float) -> void:
 		var rel: Vector3 = other.global_position - global_position
 		var ahead := rel.dot(global_transform.basis.z)
 		var side := rel.dot(global_transform.basis.x)
-		if ahead > 0.0 and ahead < 14.0 and absf(side) < 2.6 and speed > other.speed - 2.0:
+		var onu := 14.0 if not track.is_world() else clampf(12.0 + (speed - other.speed) * 1.6, 12.0, 34.0)
+		if ahead > 0.0 and ahead < onu and absf(side) < 2.6 and speed > other.speed - 2.0:
 			_ai_avoid = clampf(_ai_avoid + (-1.0 if side > 0.0 else 1.0) * delta * 6.0, -4.5, 4.5)
 	var lat := clampf(_ai_lane_target + _ai_avoid, -5.6, 5.6)
 	# Virajın iç tarafına doğru hafif çizgi
@@ -1181,6 +1218,7 @@ func _ai_drive(delta: float) -> void:
 			var t2 := clampf((-behind_m - 45.0) / 160.0, 0.0, 1.0)
 			vmax *= 1.0 - 0.05 * t2
 			ai_boost = 1.0 - 0.12 * t2
+	var takip := false
 	# 5.0: önündeki araç şeridi kapatıyorsa ve henüz yanından geçemiyorsa çarpmadan arkasında yavaşla
 	if role != "police":
 		for other in ai_neighbors:
@@ -1188,6 +1226,13 @@ func _ai_drive(delta: float) -> void:
 				continue
 			var rel2: Vector3 = other.global_position - global_position
 			var ah := rel2.dot(global_transform.basis.z)
+			if track.is_world():
+				# 8.6: takip mesafesi araç boyundan uzun; hızla yaklaşırken erken keser, arkadan vurup fırlatmaz
+				var kapanma := maxf(speed - other.speed, 0.0)
+				if ah > 2.0 and ah < 9.0 + kapanma * 1.3 and absf(rel2.dot(global_transform.basis.x)) < 1.9:
+					vmax = minf(vmax, other.speed + (ah - 6.6) * 0.75)
+					takip = true
+				continue
 			if ah > 2.0 and ah < 10.0 and absf(rel2.dot(global_transform.basis.x)) < 1.7:
 				vmax = minf(vmax, other.speed + (ah - 4.0) * 0.8)
 	if role == "traffic":
@@ -1201,7 +1246,7 @@ func _ai_drive(delta: float) -> void:
 	if speed < vmax - 1.5:
 		in_throttle = 1.0
 		in_brake = 0.0
-	elif speed > vmax + 3.0:
+	elif speed > vmax + (0.8 if takip else 3.0):
 		in_throttle = 0.0
 		in_brake = clampf((speed - vmax) / 8.0, 0.3, 1.0)
 	else:
@@ -1210,7 +1255,7 @@ func _ai_drive(delta: float) -> void:
 	in_handbrake = false
 	# 7.6: rakip nitroyu düzlükte ve viraj çıkışında kullanır (önü açıkken, hız hedefinin altındayken)
 	var nitro_need := 0.3 if behind_m > 30.0 else 0.45
-	in_nitro = is_ai and nitro > nitro_need and speed > 14.0 and vmax > speed + 5.0 and absf(in_steer) < 0.22
+	in_nitro = is_ai and not takip and nitro > nitro_need and speed > 14.0 and vmax > speed + 5.0 and absf(in_steer) < 0.22
 	if role == "traffic":
 		in_nitro = false
 	elif role == "police" and chase_target != null and is_instance_valid(chase_target):

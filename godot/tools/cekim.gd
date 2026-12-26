@@ -107,7 +107,9 @@ func _run() -> void:
 			if OS.get_environment("KIRILIM") == sn:
 				t += await _kirilim(race)
 		for i in film:
+			RenderingServer.render_loop_enabled = false
 			await process_frame
+			RenderingServer.render_loop_enabled = true
 			await process_frame
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_jpg(out + "/f_%05d.jpg" % i, 0.9)

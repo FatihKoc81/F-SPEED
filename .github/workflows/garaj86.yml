@@ -19,8 +19,9 @@ jobs:
           ILETI: ${{ github.event.head_commit.message }}
         run: |
           . araclar/dunya/cekim.env; l=""
-          for t in eski tur film; do case "$ILETI" in *"[$t]"*) l="$l,\"$t\"";; esac; done
+          for t in eski tur menu; do case "$ILETI" in *"[$t]"*) l="$l,\"$t\"";; esac; done
           case "$ILETI" in *"[gor]"*) for p in ${PIST//,/ }; do l="$l,\"gor$p\""; done;; esac
+          case "$ILETI" in *"[film]"*) for p in ${FILM_AN//,/ }; do l="$l,\"film${p%%:*}\""; done;; esac
           echo "tur=[${l#,}]" >> "$GITHUB_OUTPUT"
   cek:
     needs: hazir
@@ -52,8 +53,10 @@ jobs:
             gor*) export PIST=$(echo ${{ matrix.tur }} | tr -d gor); eval "timeout 1500 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             eski) export PIST=${ESKI_PIST:-0} KIRILIM=; eval "timeout 1200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             tur) PIST=$TUR_PIST SURE=$TUR_SURE AYRINTI=1 timeout 1200 godot --headless --fixed-fps 60 --path godot --script res://tools/tur_testi.gd > out/cekim.txt 2>&1 || true;;
-            film) export ANLAR=$FILM_AN FILM=$FILM_KARE BOY=1280x576 KIRILIM=; eval "timeout 2300 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true
-              ffmpeg -loglevel error -framerate 30 -i out/f_%05d.jpg -c:v libx264 -crf 20 -pix_fmt yuv420p out/film.mp4 || true; rm -f out/f_*.jpg;;
+            menu) eval "BOLUM=menu,ortam,garaj ARABA=stormline,goliath,trailforge timeout 1200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
+            film*) export PIST=$(echo ${{ matrix.tur }} | tr -d film); for p in ${FILM_AN//,/ }; do if [ "${p%%:*}" = "$PIST" ]; then export ANLAR=${p##*:}; fi; done
+              export FILM=$FILM_KARE BOY=1280x576 KIRILIM= TEMIZ=; eval "timeout 2300 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true
+              ffmpeg -loglevel error -framerate 30 -i out/f_%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/film.mp4 || true; rm -f out/f_*.jpg;;
           esac
           tail -40 out/cekim.txt; ls -la out
       - name: Çıktıyı dala koy
@@ -86,7 +89,7 @@ jobs:
           keytool -genkeypair -storetype PKCS12 -keystore ~/.android/fspeed-debug.keystore -storepass fspeed-ci-debug -alias fspeeddebug -keypass fspeed-ci-debug -dname "CN=gecici" -keyalg RSA -keysize 2048 -validity 100
           sed -i 's/^package\/unique_name=.*/package\/unique_name="com.fatihkoc.fspeed.sekiz"/; s/^package\/name=.*/package\/name="F-SPEED 8"/; s/^custom_features=.*/custom_features="sekiz"/' godot/export_presets.cfg
           chmod +x godot/build_android.sh; GODOT_BIN=godot RUNNER_TEMP=$RUNNER_TEMP godot/build_android.sh > out/derleme.txt 2>&1 || { tail -40 out/derleme.txt; exit 1; }
-          A=$(find $ANDROID_HOME/build-tools -name aapt | tail -1); $A dump badging F-SPEED-GODOT.apk > out/kimlik.txt; sha256sum F-SPEED-GODOT.apk | tee out/ozet.txt; ls -la F-SPEED-GODOT.apk
+          A=$(find $ANDROID_HOME/build-tools -name aapt | tail -1); $A dump badging F-SPEED-GODOT.apk > out/kimlik.txt 2>&1 || true; sha256sum F-SPEED-GODOT.apk | tee out/ozet.txt; ls -la F-SPEED-GODOT.apk
           split -b 45M F-SPEED-GODOT.apk out/apk.parca-; tail -c 3000 out/derleme.txt > out/derleme-son.txt; grep -E "ERROR|error" out/derleme.txt | sort | uniq -c | head -30 > out/hatalar.txt || true; rm out/derleme.txt
       - name: Çıktıyı dala koy
         if: always()

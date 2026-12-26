@@ -488,6 +488,7 @@ func _end_chase(escaped: bool) -> void:
 
 func _process(delta: float) -> void:
 	_read_input()
+	_kamera_onu()
 	if state == "racing":
 		GameState.adaptive_tick(get_viewport(), delta)
 	match state:
@@ -704,6 +705,22 @@ func _setup_modes() -> void:
 			_build_chase_hud()
 		GameState.MODE_ELIM:
 			_build_chase_hud()
+
+## Kamera ile oyuncu arasına giren araç görüşü kapatmasın: kameranın içinden geçtiği rakip o an çizilmez (fizik sürer)
+func _kamera_onu() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var acik := state == "racing" and cam == camera
+	for grup: Array in [cars, police, traffic]:
+		for c in grup:
+			if c == player or not is_instance_valid(c) or not c is Node3D or c in eliminated:
+				continue
+			var y: Vector3 = (c as Node3D).to_local(cam.global_position)
+			var pay := 0.0 if (c as Node3D).visible else 0.35
+			var gizle := acik and (absf(y.x) < 1.25 + pay and absf(y.z) < 2.75 + pay and y.y < 3.2)
+			if (c as Node3D).visible == gizle:
+				(c as Node3D).visible = not gizle
 
 func _physics_process(delta: float) -> void:
 	if player == null or state != "racing":
