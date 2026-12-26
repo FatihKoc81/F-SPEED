@@ -1142,7 +1142,7 @@ func _build_settings(root: Control) -> void:
 	# 7.2 (sahip referansı): koyu kırmızı neon; logo, dişli + AYARLAR başlığı, iki sütun simgeli ayar düğmesi,
 	# altta GÜNCELLEME DENETLE + sürüm ve GERİ yan yana; araç sağda görünür kalır
 	_settings.position = Vector2(40, 18)
-	_settings.size = Vector2(720, 1040)
+	_settings.size = Vector2(1090, 1040)
 	_settings.add_theme_constant_override("separation", 10)
 	_settings.visible = false
 	root.add_child(_settings)
@@ -1155,7 +1155,7 @@ func _build_settings(root: Control) -> void:
 	th.add_child(_icon("ic_settings", 54))
 	th.add_child(_label("AYARLAR", 56, Color.WHITE, 900, true))
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 3  # 8.7: 18 ayar, taşmasın
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 10)
 	_settings.add_child(grid)
@@ -1198,7 +1198,7 @@ func _build_settings(root: Control) -> void:
 	# 8.2: CC-BY lisanslı hazır 3D model(ler) için yazar ve lisans bilgisi (lisans şartı)
 	var credits := _label("3D modeller (değiştirildi; ayrıntı assets/cars/CREDITS.md). CC-BY-4.0: MERIDIAN VX8 Vertex_Bro · VANGUARD Z6 Randomness · STORMLINE GT3 Dave Love SketchFab · HERITAGE 72 Nick Broad · MONTARA GT Martin Trafas · SPORTCLASSIC ve FR-1 SINNIK · GRAND TOUR ve HÜNKÂR Jagguz_wrld · ASTERON 9R Karol Miklas · RIVA 58 Kristian LaGrange · YILDIRIM E Eric Chadwick / Darmstadt Graphics Group (Khronos) · KAYA V8 Unity Fan · TRAILFORGE Nieve5677 · KALE E Futurealiti. CC-BY-SA-4.0: ATMACA, PAŞA, BOZKIR, GOLIATH, IRONCLAD Ken Davie, BadKarma. CC0: REGENT S Mike Pan. Sketchfab Standard: AERION NX KOElkast1007", 16, Color(0.7, 0.74, 0.82), 700, false)
 	credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	credits.custom_minimum_size = Vector2(720, 0)
+	credits.custom_minimum_size = Vector2(1086, 0)
 	_settings.add_child(credits)
 
 func _set_button(icon: String) -> Button:

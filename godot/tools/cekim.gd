@@ -57,6 +57,10 @@ func _run() -> void:
 			menu.call("_close_garage")
 			menu.call("_start", "race")
 			await _shot("ortam", 12)
+		if "ayar" in parts:
+			menu.call("_close_garage")
+			menu.call("_open_settings")
+			await _shot("ayarlar", 12)
 		menu.queue_free()
 		await process_frame
 	if "giris" in parts:
@@ -105,6 +109,7 @@ func _run() -> void:
 		if OS.get_environment("KAMERA") != "":
 			race.get("camera").mode = int(OS.get_environment("KAMERA"))
 		player.autopilot = true
+		player.sanal_oyuncu = _env("SANAL", "0") == "1"  # 8.7: oyuncu fiziğiyle (arkadan kayış) sürer
 		var film := int(_env("FILM", "0")) # >0: bu kadar kare art arda kaydet (30 kare/sn)
 		var t := 0
 		for sn in _env("ANLAR", "13").split(","):

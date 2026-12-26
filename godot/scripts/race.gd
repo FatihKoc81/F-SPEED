@@ -99,7 +99,7 @@ func _ready() -> void:
 	points = ShiftPoints.new()
 	add_child(points)
 	points.bind(player, cars, traffic + police, track)
-	points.awarded.connect(func(text, value, prec): hud.add_points(text, value, prec); hud.set_points(points.prec, points.agg))
+	points.awarded.connect(func(text, value, prec): hud.add_points(text, value, prec); hud.set_points(points.prec, points.agg); _nitro_odulu(text, value))
 	hud.set_points(0, 0)
 	_setup_modes()
 	_build_radars()
@@ -507,9 +507,11 @@ func _process(delta: float) -> void:
 			if left != _last_count:
 				_last_count = left
 				hud.set_countdown(maxi(left, 0))
+			_kalkis_oku()
 			if _timer >= COUNTDOWN:
 				_start_race()
 		"racing":
+			_kalkis_ver(delta)
 			_check_messages(delta)
 			points.tick(delta, true)
 			_track_stats(delta)
@@ -523,8 +525,47 @@ func _process(delta: float) -> void:
 		"finished":
 			pass
 
+## 8.7: kalkış zamanlaması. Gaza ışık sönerken (en çok 0,35 sn önce, 0,30 sn sonra) basan güçlü kalkar; erken basana ceza yok.
+var _gaz_basik := false
+var _gaz_an := -9.0
+var _kalkis_t := -1.0
+var _kalkis_guc := 0.0
+func _kalkis_oku() -> void:
+	var g := player != null and player.in_throttle > 0.5
+	if g and not _gaz_basik:
+		_gaz_an = _timer - COUNTDOWN
+	_gaz_basik = g
+
+func _kalkis_ver(delta: float) -> void:
+	if player == null or _kalkis_t < 0.0:
+		return
+	_kalkis_t += delta
+	if _kalkis_guc <= 0.0:
+		var g := player.in_throttle > 0.5
+		if g and not _gaz_basik:
+			_gaz_an = _kalkis_t
+		_gaz_basik = g
+		if g and _gaz_an >= -0.35 and _gaz_an <= 0.30:
+			_kalkis_guc = 1.0 if absf(_gaz_an) < 0.18 else 0.6
+			_kalkis_t = 0.0
+			player.nitro = minf(1.0, player.nitro + 0.15 * _kalkis_guc)
+			hud.flash("MÜKEMMEL KALKIŞ" if _kalkis_guc > 0.9 else "İYİ KALKIŞ", Color(0.45, 1.0, 0.6), 1.0)
+		elif _kalkis_t > 0.4:
+			_kalkis_t = -1.0
+		return
+	if _kalkis_t < 1.1 and player.in_throttle > 0.5:
+		player.apply_central_force(player.global_transform.basis.z * player.mass * 5.0 * _kalkis_guc * (1.0 - _kalkis_t / 1.1))
+	else:
+		_kalkis_t = -1.0
+
+## 8.7: temiz ve yakın geçişler, iyi virajlar nitroyu da doldurur (risk alan ödülünü hemen görür)
+func _nitro_odulu(text: String, value: int) -> void:
+	if player and text in ["YAKIN GEÇİŞ", "TEMİZ GEÇİŞ", "MÜKEMMEL VİRAJ", "TEMİZ VİRAJ", "DRAFT", "MÜKEMMEL VİTES"]:
+		player.nitro = minf(1.0, player.nitro + minf(value * 0.0009, 0.14))
+
 func _start_race() -> void:
 	state = "racing"
+	_kalkis_t = 0.0
 	hud.set_countdown(0)
 	for c in cars + police:
 		c.frozen = false
@@ -610,6 +651,8 @@ func _rumble(delta: float) -> void:
 		GameState.rumble(0.6, clampf(drop / 120.0, 0.3, 1.0), 0.25)
 	elif player.nitro_active:
 		GameState.rumble(0.25, 0.0, 0.1)
+	elif player.sarsinti > 0.2:
+		GameState.rumble(0.10 + 0.25 * player.sarsinti, 0.12 * player.sarsinti, 0.1)
 	elif player.drifting:
 		GameState.rumble(0.18 * player.drift_amount + 0.05, 0.0, 0.1)
 
