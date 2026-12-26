@@ -473,3 +473,6 @@ Kullanıcı özellikle istemediği sürece başka açıklama yapma.
   patlama, turbo, lastik, rüzgâr, yol, çim, bordür, nitro ve çarpma sesleri; yandan geçen rakibin motoru konumlu duyulur. Hepsi bizim sentezimiz (`araclar/ses/ses.py`).
 - Gövde kutusu yol ağının üçgen kenarlarına takılıp düz yolda aracı bir anda durduruyordu (270'ten 40 km/s'ye). Gövde artık yola çarpmaz; yolu tekerlek ışınları
   görür, dibe vurmayı ve ters dönmeyi `_zemin_destek` taşır. Tur denemesi (`tools/tur_testi.gd`) ani hız kayıplarını DURDU satırıyla yazar.
+- Yan yana sürtünen iki araç birbirini 200'den 60 km/s'ye düşürüyordu: araç gövdesi sürtünmesi 0.35'ten 0.06'ya indi, bariyere sürtme ayrı yavaşlatır.
+  Yapay zekânın kaçınma yönü baştan beri tersti (öndeki araca doğru kırıyordu); artık boş tarafa geçer ve yan yanayken aralarında yer bırakır.
+- Camlar koyulaştı (stüdyo ışığında gri görünüyordu), gösterge ekranı söndü, araç küçük resimleri yenilendi.

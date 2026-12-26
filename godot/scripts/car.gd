@@ -189,7 +189,7 @@ func _ready() -> void:
 	max_contacts_reported = 4
 	can_sleep = false
 	physics_material_override = PhysicsMaterial.new()
-	physics_material_override.friction = 0.35
+	physics_material_override.friction = 0.06  # 8.6: 0.35'te yan yana sürtünen iki araç birbirini 200'den 60 km/s'ye düşürüyordu
 	physics_material_override.bounce = 0.05
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -979,6 +979,9 @@ func _yuzey(delta: float) -> void:
 				w.wheel_friction_slip = 4.2 * grip_mult
 	cim /= maxf(wheels.size(), 1)
 	bor /= maxf(wheels.size(), 1)
+	# Bariyere sürten araç hız kaybeder (gövde sürtünmesi araçlar birbirine yapışmasın diye düşük)
+	if wall_time > 0.15 and speed > 8.0:
+		apply_central_force(-linear_velocity * mass * 0.10)
 	cimde = cim
 	if cim > 0.0 and speed > 9.0 and _grounded():
 		apply_central_force(-linear_velocity * mass * 0.16 * cim)
@@ -1206,8 +1209,12 @@ func _ai_drive(delta: float) -> void:
 		var ahead := rel.dot(global_transform.basis.z)
 		var side := rel.dot(global_transform.basis.x)
 		var onu := 14.0 if not track.is_world() else clampf(12.0 + (speed - other.speed) * 1.6, 12.0, 34.0)
+		# 8.6: basis.x sola bakar; solundaki araçtan sağa kaçılır (eskiden araca doğru kırıyordu)
 		if ahead > 0.0 and ahead < onu and absf(side) < 2.6 and speed > other.speed - 2.0:
-			_ai_avoid = clampf(_ai_avoid + (-1.0 if side > 0.0 else 1.0) * delta * 6.0, -4.5, 4.5)
+			_ai_avoid = clampf(_ai_avoid + (1.0 if side > 0.0 else -1.0) * delta * 6.0, -4.5, 4.5)
+		elif track.is_world() and absf(ahead) <= 5.6 and absf(side) < 2.9:
+			# Yan yana: aralarında yer bırakır, birbirine yaslanıp yavaşlamaz
+			_ai_avoid = clampf(_ai_avoid + (1.0 if side > 0.0 else -1.0) * delta * 5.0, -4.5, 4.5)
 	var lat := clampf(_ai_lane_target + _ai_avoid, -5.6, 5.6)
 	# Virajın iç tarafına doğru hafif çizgi
 	var curve_dir := track.tangents[track_idx].cross(track.tangents[track.widx(track_idx + 20)]).y
