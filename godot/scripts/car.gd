@@ -222,7 +222,7 @@ func _ready() -> void:
 		w.suspension_travel = 0.20
 		# Süspansiyon yükseltmesi küçük ve kademeli etki eder; ani yay sertliği artışı spin oluşturmaz.
 		w.suspension_stiffness = 32.0 * clampf(susp_mult, 1.0, 1.08)
-		w.suspension_max_force = 18000.0
+		w.suspension_max_force = maxf(18000.0, mass * 14.0)  # 8.6: ağır araçta yay dibe vurmasın
 		w.damping_compression = 2.6
 		w.damping_relaxation = 3.2
 		w.wheel_friction_slip = 4.2 * grip_mult
@@ -891,7 +891,43 @@ func _drift_control(delta: float, b: Basis, vel: Vector3) -> void:
 ## 8.6: çarpma ya da bordürde iki teker üstüne kalkan araç yola geri oturur (yol eğimine göre), arkadan
 ## çarpılan araç havaya fırlamaz. Polis araçları kovalamacada eskisi gibi savrulabilir.
 var _temas := 0.0
+var _zemin_ayri := false
+## 8.6: gövde kutusu üçgen yol ağının kenarlarına takılıp aracı bir anda durduruyordu (270 > 40 km/s). Gövde yola hiç
+## çarpmaz; tekerlek ışınları yolu görür, süspansiyon dibe vurunca ya da araç ters dönünce taşımayı bu işlev yapar.
+func _zemin_destek() -> void:
+	if track == null or not track.is_world():
+		return
+	if not _zemin_ayri:
+		_zemin_ayri = true
+		var g := track.get_node_or_null("Ground")
+		if g != null:
+			add_collision_exception_with(g)
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.4, global_position + Vector3.DOWN * 2.5, collision_mask, [get_rid()])
+	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	if h.is_empty() or h["collider"] is VehicleBody3D:
+		return
+	var n: Vector3 = h["normal"]
+	if n.y < 0.0:
+		n = -n
+	if n.y < 0.5:
+		return
+	var b := global_transform.basis
+	var dik := clampf(b.y.dot(n), -1.0, 1.0)
+	var taban := lerpf(0.75, CarCatalog.wheel_r(car_spec.get("body", {})) - 0.33, clampf((dik - 0.2) / 0.6, 0.0, 1.0))
+	var yer := (global_position - (h["position"] as Vector3)).dot(n)
+	if yer >= taban:
+		return
+	var vn := linear_velocity.dot(n)
+	apply_central_force(n * mass * (minf((taban - yer) * 260.0, 40.0) - minf(vn, 0.0) * 12.0))
+	if yer < taban - 0.12:
+		global_position += n * (taban - 0.12 - yer)
+		if vn < 0.0:
+			linear_velocity -= n * vn
+	if dik < 0.4 and speed > 0.5:
+		apply_central_force(-linear_velocity / speed * mass * 6.0)
+
 func _takla_koruma(delta: float) -> void:
+	_zemin_destek()
 	if role == "police" or frozen:
 		return
 	var b := global_transform.basis.orthonormalized()

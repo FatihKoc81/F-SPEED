@@ -471,3 +471,5 @@ Kullanıcı özellikle istemediği sürece başka açıklama yapma.
   yarım kalan duvar logosu kalktı. NORVEX MONTERO GT adı gerçek bir modele benzediği için NORVEX MONTARA GT oldu.
 - Ses: tek kanallı sentetik vızıltı yerine katmanlı motor sesi (V8, V10, V12, altı, dört silindir, elektrik; devire göre beş kayıt, gaz açık/kapalı ayrı), vites, geri
   patlama, turbo, lastik, rüzgâr, yol, çim, bordür, nitro ve çarpma sesleri; yandan geçen rakibin motoru konumlu duyulur. Hepsi bizim sentezimiz (`araclar/ses/ses.py`).
+- Gövde kutusu yol ağının üçgen kenarlarına takılıp düz yolda aracı bir anda durduruyordu (270'ten 40 km/s'ye). Gövde artık yola çarpmaz; yolu tekerlek ışınları
+  görür, dibe vurmayı ve ters dönmeyi `_zemin_destek` taşır. Tur denemesi (`tools/tur_testi.gd`) ani hız kayıplarını DURDU satırıyla yazar.
