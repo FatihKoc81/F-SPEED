@@ -1,0 +1,76 @@
+name: F-SPEED Astra 9.5.0 exact signed draft native coexistence QA
+on:
+  push:
+    branches: ['qa/fspeed-astra-950-native']
+permissions:
+  contents: write
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: astra-native-smoke.sh
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 11076708
+          accept-android-sdk-licenses: true
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Read-only exact draft and public existing packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/astra evidence
+          gh release view fspeed-astra-v9.5.0 --repo FatihKoc81/F-SPEED --json isDraft | grep -q '"isDraft":true'
+          gh release download fspeed-astra-v9.5.0 --repo FatihKoc81/F-SPEED --pattern F-SPEED-Astra-9.5.0.apk --dir /tmp/astra
+          printf '%s  %s\n' '3e5dad5d84e8d82b8d23d3388fa9cad4c096b057b8478bae8aaa902291fc541e' /tmp/astra/F-SPEED-Astra-9.5.0.apk | sha256sum -c -
+          curl -fsSL --retry 3 https://github.com/FatihKoc81/F-SPEED/releases/download/godot-android-latest/F-SPEED-Android.apk -o /tmp/astra/base.apk
+          printf '%s  %s\n' '6400b36eb5c36909b144c60392247d3e772b7c43e2511dd44490166c445c3022' /tmp/astra/base.apk | sha256sum -c -
+          curl -fsSL --retry 3 https://github.com/FatihKoc81/F-SPEED/releases/download/fspeed-gamepadtest-v8.6.4/F-SPEED-Gamepad-Test-8.6.4.apk -o /tmp/astra/gamepad.apk
+          printf '%s  %s\n' '6b9652238211894c683e93d9ff2c1ffbe74e0ad34a000a064a052fd20c6f66f3' /tmp/astra/gamepad.apk | sha256sum -c -
+          T="$ANDROID_HOME/build-tools/36.0.0"
+          "$T/apksigner" verify --verbose --print-certs /tmp/astra/F-SPEED-Astra-9.5.0.apk | tee evidence/astra-cert.txt
+          grep -q 'be48872486e46e5f1ea66dbebaf9245918356ff08269ef5345073c3d3c093423' evidence/astra-cert.txt
+          "$T/apksigner" verify --print-certs /tmp/astra/base.apk > evidence/base-cert.txt
+          "$T/apksigner" verify --print-certs /tmp/astra/gamepad.apk > evidence/gamepad-cert.txt
+          for n in base gamepad F-SPEED-Astra-9.5.0; do "$T/aapt" dump xmltree "/tmp/astra/$n.apk" AndroidManifest.xml > "evidence/$n-manifest.txt"; done
+          grep -F 'package="com.fatihkoc.fspeed"' evidence/base-manifest.txt
+          grep -F 'package="com.fatihkoc.fspeed.gamepadtest"' evidence/gamepad-manifest.txt
+          grep -F 'package="com.fatihkoc.fspeed.astra"' evidence/F-SPEED-Astra-9.5.0-manifest.txt
+          grep -F 'F-SPEED Astra' evidence/F-SPEED-Astra-9.5.0-manifest.txt
+          grep -F 'com.fatihkoc.fspeed.astra.fileprovider' evidence/F-SPEED-Astra-9.5.0-manifest.txt
+          grep -F 'com.fatihkoc.fspeed.astra.androidx-startup' evidence/F-SPEED-Astra-9.5.0-manifest.txt
+          grep -F '9.5.0' evidence/F-SPEED-Astra-9.5.0-manifest.txt
+          if grep -F 'com.fatihkoc.fspeed.rivals' evidence/F-SPEED-Astra-9.5.0-manifest.txt; then exit 1; fi
+      - name: Free disposable runner storage
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            bash astra-native-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fspeed-astra-950-native-evidence
+          path: evidence/
+          retention-days: 2
