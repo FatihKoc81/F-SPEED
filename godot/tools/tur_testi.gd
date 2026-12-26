@@ -30,9 +30,19 @@ func _run() -> void:
 			var hiz := {}
 			var tak := {}
 			var yat := {}
+			var onceki := {}
 			var arac: Array = race.find_children("*", "VehicleBody3D", true, false)
 			for i in int(float(_env("SURE", "150")) * 60.0):
 				await process_frame
+				# Ani hız kaybı: nerede, neye değiyor
+				for c in arac:
+					var o: float = float(onceki.get(c, 0.0))
+					if o - c.speed > 5.0:
+						var kim := ""
+						for t in c.get_colliding_bodies():
+							kim += str(t.name) + "/" + (str(t.get_parent().name) if t.get_parent() else "") + " "
+						print("  DURDU %s t=%.1f idx=%d %.0f>%.0f km/s yan=%.1f yuk=%.2f y=%.1f degen=[%s] poz=%s" % [c.name, i / 60.0, c.track_idx, o * 3.6, c.speed * 3.6, p.track.lateral_offset(c.global_position, maxi(c.track_idx, 0)), (c.global_position - p.track.points[maxi(c.track_idx, 0)]).y, c.global_position.y, kim, str(c.global_position.round())])
+					onceki[c] = c.speed
 				if i % 6:
 					continue
 				for c in arac:
