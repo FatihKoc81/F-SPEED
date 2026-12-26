@@ -43,6 +43,12 @@ func _run() -> void:
 							kim += str(t.name) + "/" + (str(t.get_parent().name) if t.get_parent() else "") + " "
 						print("  DURDU %s t=%.1f idx=%d %.0f>%.0f km/s yan=%.1f yuk=%.2f y=%.1f degen=[%s] poz=%s" % [c.name, i / 60.0, c.track_idx, o * 3.6, c.speed * 3.6, p.track.lateral_offset(c.global_position, maxi(c.track_idx, 0)), (c.global_position - p.track.points[maxi(c.track_idx, 0)]).y, c.global_position.y, kim, str(c.global_position.round())])
 					onceki[c] = c.speed
+					# Yavaş kalan araç: 2 sn'de bir neden
+					if i > 600 and i % 120 == 0 and c.speed < 11.0 and not c.is_finished:
+						var kim2 := ""
+						for t in c.get_colliding_bodies():
+							kim2 += str(t.name) + " "
+						print("  YAVAŞ %s t=%d idx=%d %.0f km/s gaz=%.1f fren=%.1f dir=%.2f yan=%.1f yuk=%.2f yatma=%.2f dik=%.2f hedef=%.0f degen=[%s]" % [c.name, i / 60, c.track_idx, c.speed * 3.6, c.in_throttle, c.in_brake, c.steer_angle, p.track.lateral_offset(c.global_position, maxi(c.track_idx, 0)), (c.global_position - p.track.points[maxi(c.track_idx, 0)]).y, c.global_transform.basis.x.y, c.global_transform.basis.y.y, p.track.target_speed[maxi(c.track_idx, 0)] * 3.6, kim2])
 				if i % 6:
 					continue
 				for c in arac:
