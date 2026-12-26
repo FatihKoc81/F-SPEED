@@ -1,4 +1,4 @@
-name: F-SPEED 8.6.1 Gamepad Plus unsigned validation
+name: F-SPEED 8.6.2 Gamepad Plus unsigned validation
 on:
   push:
     branches: ["test/fspeed-861-gamepadplus-candidate"]
@@ -42,14 +42,14 @@ jobs:
           set -euo pipefail
           mkdir -p ~/.config/godot out
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.tres
-          sed -i 's|^package/unique_name=.*|package/unique_name="com.fatihkoc.fspeed.garaj861"|; s|^package/name=.*|package/name="F-SPEED 8 Test"|; s|^custom_features=.*|custom_features="sekiz"|; s|^package/signed=.*|package/signed=false|' godot/export_presets.cfg
+          sed -i 's|^package/signed=.*|package/signed=false|' godot/export_presets.cfg
           godot --headless --path godot --export-release Android "$PWD/out/F-SPEED-GamepadPlus-unsigned.apk"
           test -s out/F-SPEED-GamepadPlus-unsigned.apk
           # Godot 4.3's original template has android:required serialized as a
           # string and aapt dump badging returns 1; inspect the real manifest
           # and archive independently instead of ignoring aapt errors.
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump xmltree out/F-SPEED-GamepadPlus-unsigned.apk AndroidManifest.xml > out/manifest.txt
-          grep -F 'com.fatihkoc.fspeed.garaj861' out/manifest.txt
+          grep -F 'com.fatihkoc.fspeed.gamepadtest' out/manifest.txt
           grep -F 'android.intent.action.MAIN' out/manifest.txt
           grep -F 'android.intent.category.LAUNCHER' out/manifest.txt
           unzip -tq out/F-SPEED-GamepadPlus-unsigned.apk
