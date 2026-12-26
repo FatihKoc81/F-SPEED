@@ -62,7 +62,8 @@ func _ready() -> void:
 	cam.fov = 50.0
 	cam.far = 900.0
 	attrs = CameraAttributesPractical.new()
-	attrs.dof_blur_far_enabled = GameState.quality >= 2 and not GameState.low_gpu
+	# 8.6: gündüz pistlerinde alan derinliği kapalı; aracı da bulandırıyordu
+	attrs.dof_blur_far_enabled = GameState.quality >= 2 and not GameState.low_gpu and not GameState.is_world_track()
 	attrs.dof_blur_far_distance = 12.0
 	attrs.dof_blur_far_transition = 10.0
 	attrs.dof_blur_amount = 0.06
@@ -130,8 +131,8 @@ func play_intro(target: Node3D, end_cam: Camera3D, track_base: Transform3D, side
 	_sub.text = sub
 	# Araç yerel ekseni: +X sol, +Y yukarı, +Z ileri. a→b kamera, la→lb bakış noktası
 	_shots = [
-		{"dur": 2.7, "a": Vector3(2.5, 0.5, 5.8), "b": Vector3(-1.7, 0.62, 4.6), "la": Vector3(0, 0.55, 0.5), "lb": Vector3(0, 0.6, 0.0), "fov": 40.0, "focus": 5.5},
-		{"dur": 2.5, "space": "track", "a": Vector3(8.6 * side, 1.3, -7.0), "b": Vector3(8.6 * side, 1.8, 30.0), "la": Vector3(3.6 * side, 0.6, 0.0), "lb": Vector3(0, 0.7, 36.0), "fov": 48.0, "focus": 8.5},
+		{"dur": 2.7, "a": Vector3(3.4, 0.75, 7.0), "b": Vector3(-2.4, 0.9, 6.0), "la": Vector3(0, 0.45, 0.5), "lb": Vector3(0, 0.45, 0.0), "fov": 42.0, "focus": 5.5},
+		{"dur": 2.5, "space": "track", "a": Vector3(8.6 * side, 1.3, -7.0), "b": Vector3(8.6 * side, 1.8, 19.0), "la": Vector3(3.6 * side, 0.6, 0.0), "lb": Vector3(0, 0.6, 9.0), "fov": 48.0, "focus": 8.5},
 		{"dur": 2.6, "a": Vector3(3.0, 13.0, -24.0), "b": Vector3(0.0, 3.0, -8.0), "la": Vector3(0, 0.5, 14.0), "lb": Vector3(0, 0.8, 6.0), "fov": 55.0, "focus": 30.0},
 	]
 	_mode = "intro"
