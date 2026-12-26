@@ -106,6 +106,41 @@ def gok(ad='koru',hd='kloofendal_48d_partly_cloudy_puresky',kaz=1.,dolgun=1.):
     r=g.uniform(-.5,.5,up.shape); Image.fromarray(np.clip(up*255+r,0,255).round().astype(np.uint8)).save(D+f'gok_{ad}.jpg',quality=94,subsampling=0); imp(f'gok_{ad}.jpg','alb',0,True); print(up.shape)
 def zemin2():
     ph('polyhaven-textures-ground-and-terrain-2','gravel_floor',1,'cakil'); ph('polyhaven-textures-ground-and-terrain-5','withered_grass',1,'kuru'); 
+def levha():
+    '''yol levhaları atlası 1024x1024 (yer adları oyunun pistleri)'''
+    f=lambda b: ImageFont.truetype(F[0],b); W=Image.new('RGB',(1024,1024)); Y='#0b5a34'; B='#f4f6f4'
+    def yon(a,b,km1,km2,ok,y):
+        im=Image.new('RGB',(1024,256),Y); d=ImageDraw.Draw(im); d.rounded_rectangle([12,12,1011,243],26,outline=B,width=8); d.text((60,70),a,font=f(84),fill=B,anchor='lm'); d.text((60,184),b,font=f(84),fill=B,anchor='lm'); d.text((800,70),km1,font=f(84),fill=B,anchor='rm'); d.text((800,184),km2,font=f(84),fill=B,anchor='rm')
+        if ok: x=905; d.polygon([(x,50),(x+62,120),(x+24,120),(x+24,206),(x-24,206),(x-24,120),(x-62,120)],fill=B)
+        W.paste(im,(0,y))
+    yon('KORU','DAĞ GEÇİDİ','12','3',1,0); yon('KIYI','LİMAN','24','31',1,256); yon('MERKEZ','OTOBAN','46','8',1,768)
+    k=Image.new('RGB',(256,256),'#f2b400'); d=ImageDraw.Draw(k); 
+    for x in (0,): d.polygon([(70,28),(140,28),(214,128),(140,228),(70,228),(144,128)],fill='#0c0c0c')
+    d.rectangle([5,5,250,250],outline='#0c0c0c',width=7); W.paste(k,(0,512))
+    k=Image.new('RGB',(256,256),'#f2b400'); d=ImageDraw.Draw(k); d.rectangle([6,6,249,249],outline='#0c0c0c',width=8); d.line([(108,216),(108,150),(150,112),(150,66)],fill='#0c0c0c',width=24,joint='curve'); d.polygon([(150,30),(112,82),(188,82)],fill='#0c0c0c'); W.paste(k,(256,512))
+    k=Image.new('RGB',(256,256),'#e9ecec'); d=ImageDraw.Draw(k); d.ellipse([10,10,246,246],fill='#c01018'); d.ellipse([40,40,216,216],fill='#f4f4f4'); d.text((128,132),'90',font=f(104),fill='#111',anchor='mm'); W.paste(k,(512,512))
+    k=Image.new('RGB',(256,256),Y); d=ImageDraw.Draw(k); d.rectangle([8,8,247,247],outline=B,width=7); d.text((128,82),'KM',font=f(70),fill=B,anchor='mm'); d.text((128,172),'17',font=f(100),fill=B,anchor='mm'); W.paste(k,(768,512)); kay(W,'levha.jpg',q=92)
+def cephe():
+    '''bina cepheleri (ambientCG, CC0): renk + normal, alfa yerine ayrı pürüz (R pürüz, G metal)'''
+    B='/home/user/cc0/ambientcg-materials-facade/'
+    for k,(f,b) in enumerate((('018A',1024),('019A',1024),('021A',1024),('006',1024),('001',512),('024A',1024))):
+        g=lambda n: Image.open(f'{B}Facade{f}/1K-JPG/Facade{f}_1K-JPG_{n}.jpg').convert('RGB').resize((b,b),Image.LANCZOS); c=np.asarray(g('Color'))/255.; kaz={0:1.25,1:1.35,2:1.5,3:1.1,4:1.5,5:1.8}[k]; kay(Image.fromarray((np.clip(c**(1/1.0)*kaz,0,1)*255).astype(np.uint8)),f'cephe{k}.jpg'); kay(g('NormalGL'),f'cephe{k}_n.jpg','nor'); r=np.asarray(g('Roughness'))[...,0]; m=np.asarray(g('Metalness'))[...,0]; kay(Image.fromarray(np.stack([r,m,r*0],-1)),f'cephe{k}_r.jpg'); print(f,c.mean((0,1)).round(2),r.mean(),m.mean())
+    ph('polyhaven-textures-stone','floor_tiles_02',1,'kaldirim')
+def konteyner():
+    '''oluklu sac: yan (0-768) + kapı (768-1024) x 512; renk köşe renginden gelir (gri taban)'''
+    w,h=1024,512; r=np.random.default_rng(5); x=np.arange(w); o=(np.sin(x/768*2*np.pi*34)*1.6).clip(-1,1); nx=-np.gradient(o)*2.2; c=np.ones((h,w))*.86; c*=1+.10*o[None]; N=np.zeros((h,w,3)); N[...,2]=1; N[...,0]=nx[None]; yy,xx=np.mgrid[0:h,0:w]
+    d=xx>=768; c[d]=.84; N[d]=(0,0,1); pas=fbm(xx/60.,yy/60.,5,7); akma=fbm(xx/9.,yy/160.,4,8)
+    im=Image.fromarray((c*255).astype(np.uint8)); q=ImageDraw.Draw(im)
+    for (a,b_) in ((772,892),(900,1020)): q.rectangle([a,22,b_,490],outline=120,width=4); [q.rectangle([a+30+k*52,30,a+38+k*52,482],fill=205) for k in range(2)]; [q.rectangle([a+22+k*52,y,a+46+k*52,y+10],fill=70) for k in range(2) for y in (90,250,400)]
+    q.rectangle([0,0,1023,16],fill=190); q.rectangle([0,496,1023,511],fill=150)
+    for a in (0,752,768,1008): q.rectangle([a,0,a+15,511],fill=190)
+    c=np.asarray(im)/255.; k=np.stack([c]*3,-1); p=np.clip((pas-.60)/.12,0,1)*.55+np.clip((akma-.66)/.1,0,1)*.3*(yy/h); p=np.clip(p,0,.8)[...,None]; k=k*(1-p)+np.array([.55,.36,.24])*p; k*=(.90+.2*fbm(xx/30.,yy/30.,4,9))[...,None]; kay(Image.fromarray((np.clip(k,0,1)*255).astype(np.uint8)),'konteyner.jpg'); N/=np.linalg.norm(N,axis=-1,keepdims=True); kay(Image.fromarray(((N*.5+.5)*255).astype(np.uint8)),'konteyner_n.jpg','nor')
+def gokler():
+    hdr_=lambda a:'/home/user/cc0/polyhaven-hdris-pure-skies/%s/%s_2k.hdr'%(a,a)
+    for ad,h in (('kiyi','table_mountain_2_puresky'),('acik','kloofendal_43d_clear_puresky')):
+        a=hdr.oku(hdr_(h)); np.save(f'/tmp/{h}_2k.npy',a); y,x=np.unravel_index(a[:512].sum(-1).argmax(),(512,2048)); print(ad,'güneş az',x/2048*360,'yük',90-y/1024*180,'ort',a[:512].mean((0,1)).round(2)); gok(ad,h)
+def dag():
+    ph('polyhaven-textures-stone','cliff_side',1,'kaya'); gok('daglar','wasteland_clouds_puresky')
 def agacdoku():
     A='/home/user/w/uret/agac/'
     for f in ('yaprak','cam','uzak'): Image.open(A+f+'.png').save(D+f+'.png'); imp(f+'.png','alfa',0,True)

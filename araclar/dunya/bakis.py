@@ -14,7 +14,10 @@ def main(ad,cik,yer,size=(960,440),spp=20):
         m=dict(yol=S.mat(dict(col=[3.2,3.4,3.7,1],rough=.7,metal=0,alb=tx['asfalt'])),kenar=S.mat(dict(col=[.9,1,.8,1],rough=1,metal=0,alb=tx['cim'])),arazi=S.mat(dict(col=[.8,.9,.7,1],rough=1,metal=0,alb=tx['cim'])),bordur=S.mat(dict(col=[.6,.1,.1,1],rough=.6,metal=0)),pano=S.mat(dict(col=[1,1,1,1],rough=.5,metal=0,alb=tx['pano'])),seyirci=S.mat(dict(col=[1,1,1,1],rough=1,metal=0,alb=tx['seyirci'],mode='MASK',two=True)),lastik=S.mat(dict(col=[.8,.3,.3,1],rough=.8,metal=0,alb=tx['lastik'])),celik=S.mat(dict(col=[.45,.46,.48,1],rough=.45,metal=.6,two=True)),beton=S.mat(dict(col=[.5,.5,.48,1],rough=.9,metal=0)),cam_bina=S.mat(dict(col=[.03,.04,.05,1],rough=.08,metal=0)),renk=S.mat(dict(col=[.4,.41,.42,1],rough=.5,metal=0)),bayrak=S.mat(dict(col=[.6,.05,.05,1],rough=.8,metal=0,two=True)),yaprak=S.mat(dict(col=[1,1,1,1],rough=.9,metal=0,alb=tx['yaprak'],mode='MASK',two=True)),cam=S.mat(dict(col=[1,1,1,1],rough=.9,metal=0,alb=tx['cam'],mode='MASK',two=True)),kabuk=S.mat(dict(col=[.12,.09,.06,1],rough=1,metal=0)),uzak=S.mat(dict(col=[1,1,1,1],rough=1,metal=0,alb=tx['uzak'],mode='MASK',two=True)))
         for nm,mi,PP,N,U,II,_,_ in parts:
             k=mn[mi]
-            if k in ('iz','tel'): continue
+            if k in ('iz','tel','uzak'): continue
+            if ad=='daglar' and k in('arazi','kenar'): k='kuru'
+            if ad in ('merkez','liman') and k in('arazi','kenar'): k='zem'
+            if k not in m: m[k]=S.mat(dict(col=[.8,.7,.5,1] if k=='kuru' else [1,1,1,1],rough=1,metal=0,alb=I(D+({'kuru':'kuru.jpg','levha':'levha.jpg','sac':'konteyner.jpg','konteyner':'konteyner.jpg','apron':'asfalt.jpg'}.get(k) or (k+'.jpg' if k[:5]=='cephe' else 'kaldirim.jpg'))))) if k not in ('su','cambina') else S.mat(dict(col=[.03,.12,.16,1] if k=='su' else [.05,.07,.09,1],rough=.08,metal=.3))
             c=PP.mean(0); d=c-e
             if np.linalg.norm(d)>900 or (np.dot(d,f)<-150): continue
             S.add(PP,N,U/(4 if k in('yol',) else 2.5) if k in ('yol','kenar','arazi') else U,II,m[k])

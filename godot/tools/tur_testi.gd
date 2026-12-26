@@ -45,7 +45,7 @@ func _run() -> void:
 					print("  t=%d idx=%d hiz=%.0f y=%.1f yan=%.1f" % [i / 60, p.track_idx, p.speed * 3.6, p.global_position.y, p.track.lateral_offset(p.global_position, p.track_idx)])
 			for c in arac:
 				var ad := str(c.name)
-				print("TUR pist=%s %s %s ilerleme=%.0f m tur=%.2f çimde=%.1f sn takıldı=%.1f sn en yüksek=%.0f km/s" % [p.track.layout["id"], ar if c == p else "", ad, float(c.progress()) * Track.SPACING, float(gs.track_bests.get(p.track.layout["id"], [0.0, 0.0])[0]), cim.get(ad, 0.0), tak.get(ad, 0.0), hiz.get(ad, 0.0)])
+				print("TUR pist=%s %s %s ilerleme=%.0f m tur=%.2f çimde=%.1f sn takıldı=%.1f sn en yüksek=%.0f km/s" % [p.track.layout["id"], ar if c == p else "", ad, float(c.progress()) * 2.0, float(gs.track_bests.get(p.track.layout["id"], [0.0, 0.0])[0]), cim.get(ad, 0.0), tak.get(ad, 0.0), hiz.get(ad, 0.0)])
 			race.queue_free()
 			await process_frame
 			await process_frame

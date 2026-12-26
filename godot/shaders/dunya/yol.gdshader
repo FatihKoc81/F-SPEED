@@ -6,7 +6,7 @@ uniform sampler2D doku : source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform sampler2D doku_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D gur : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float yari = 6.5;
-uniform vec3 ton = vec3(4.6, 4.95, 5.5);
+uniform vec3 ton = vec3(4.0, 4.4, 5.0);
 uniform float puruz = 0.78;
 uniform float islak = 0.0;
 uniform int cizgi = 0; // 0 pist (beyaz kenar), 1 otoyol (sarı orta çift çizgi + beyaz kenar + kesik şerit)

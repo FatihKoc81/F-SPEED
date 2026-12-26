@@ -64,22 +64,41 @@ static func golge_uzakligi() -> float:
 static func malzemeler(id: String) -> Dictionary:
 	var gu := golge_uzakligi() if GameState.quality > 0 else 0.5
 	var gr := _tx("gurultu.png")
-	var otoyol := id == "daglar"
+	var ay: Dictionary = AYAR.get(id, AYAR["koru"])
+	var otoyol := bool(ay.get("otoyol", false))
 	var m := {}
 	m["yol"] = _sm("yol", {"doku": _tx("asfalt.jpg"), "doku_n": _tx("asfalt_n.jpg"), "gur": gr, "yari": float(veri(id)["en"]) * 0.5, "cizgi": 1 if otoyol else 0, "golge_uzak": gu})
 	var z := {"cim": _tx("cim.jpg"), "cim_n": _tx("cim_n.jpg"), "cakil": _tx("cakil.jpg"), "kuru": _tx("kuru.jpg"), "gur": gr, "golge_uzak": gu}
 	m["kenar"] = _sm("zemin", z)
 	m["arazi"] = _sm("zemin", z)
 	m["arazi"].set_shader_parameter("arazi", true)
-	if otoyol:
-		for k in ["kenar", "arazi"]:
-			m[k].set_shader_parameter("kuruluk", 0.62)
-			m[k].set_shader_parameter("kuru_ton", Vector3(0.86, 0.70, 0.42))
+	for k: String in ["kenar", "arazi"]:
+		m[k].set_shader_parameter("kuruluk", float(ay.get("kuruluk", 0.0)))
+		if ay.has("kuru_ton"):
+			m[k].set_shader_parameter("kuru_ton", ay["kuru_ton"])
+		if ay.has("zemin"):
+			m[k].set_shader_parameter("cim", _tx(ay["zemin"] + ".jpg"))
+			m[k].set_shader_parameter("cim_n", _tx(ay["zemin"] + "_n.jpg"))
+			m[k].set_shader_parameter("cim_ton", ay["zemin_ton"])
+			m[k].set_shader_parameter("sehir", true)
+	if ay.has("kaya_ton"):
 		m["arazi"].set_shader_parameter("kayalik", true)
 		m["arazi"].set_shader_parameter("kaya", _tx("kaya.jpg"))
 		m["arazi"].set_shader_parameter("kaya_n", _tx("kaya_n.jpg"))
-		m["arazi"].set_shader_parameter("kaya_ton", Vector3(1.35, 1.25, 1.15))
+		m["arazi"].set_shader_parameter("kaya_ton", ay["kaya_ton"])
+	if id in ["daglar", "otoban", "kiyi"]:
 		m["levha"] = _sm("dokulu", {"doku": _tx("levha.jpg"), "golge_uzak": gu, "puruz": 0.35, "ton": Vector3(1.1, 1.1, 1.1)})
+	if id == "merkez":
+		for k in 6:
+			m["cephe%d" % k] = _sm("cephe", {"doku": _tx("cephe%d.jpg" % k), "doku_n": _tx("cephe%d_n.jpg" % k), "doku_r": _tx("cephe%d_r.jpg" % k), "golge_uzak": gu})
+	if id in ["liman", "havalimani"]:
+		m["konteyner"] = _sm("dokulu", {"doku": _tx("konteyner.jpg"), "doku_n": _tx("konteyner_n.jpg"), "derin": 1.0, "golge_uzak": gu, "puruz": 0.55, "ton": Vector3(1.25, 1.25, 1.25)})
+		m["sac"] = m["konteyner"]
+	if id in ["liman", "kiyi"]:
+		m["su"] = _sm("su", {"gur": gr})
+	if id == "havalimani":
+		m["apron"] = _sm("dokulu", {"doku": _tx("asfalt.jpg"), "doku_n": _tx("asfalt_n.jpg"), "olcek": 0.22, "derin": 0.6, "golge_uzak": gu, "puruz": 0.85, "ton": Vector3(6.2, 6.3, 6.4)})
+	m["cambina"] = _sm("renk", {"gur": gr, "golge_uzak": gu, "puruz": 0.08, "metal": 0.6, "kir": 0.0, "ton": Vector3(0.06, 0.08, 0.10)})
 	m["bordur"] = _sm("bordur", {"gur": gr, "golge_uzak": gu})
 	m["renk"] = _sm("renk", {"gur": gr, "golge_uzak": gu})
 	m["celik"] = _sm("renk", {"gur": gr, "golge_uzak": gu, "puruz": 0.42, "metal": 0.55, "kir": 0.45, "ton": Vector3(0.36, 0.37, 0.39)})
@@ -94,11 +113,12 @@ static func malzemeler(id: String) -> Dictionary:
 	return m
 
 static func agac_malzemeleri() -> Dictionary:
+	var gr := _tx("gurultu.png")
 	return {
-		"yaprak": _sm("yaprak", {"doku": _tx("yaprak.png"), "boy": 2048.0, "ton": Vector3(1.45, 1.5, 1.35)}),
-		"cam": _sm("yaprak", {"doku": _tx("cam.png"), "boy": 2048.0, "ton": Vector3(1.1, 1.15, 1.05), "ruzgar": 0.03, "isik_gecir": 0.25}),
-		"uzak": _sm("yaprak", {"doku": _tx("uzak.png"), "boy": 2048.0, "ton": Vector3(1.5, 1.55, 1.4), "ruzgar": 0.0, "tek": true}),
-		"kabuk": _sm("dokulu", {"doku": _tx("kabuk.jpg"), "golge_uzak": 1e6, "puruz": 0.95, "ton": Vector3(0.9, 0.95, 1.05)})}
+		"yaprak": _sm("yaprak", {"doku": _tx("yaprak.png"), "gur": gr, "boy": 2048.0, "ton": Vector3(1.45, 1.42, 1.35)}),
+		"cam": _sm("yaprak", {"doku": _tx("cam.png"), "gur": gr, "boy": 2048.0, "ince": 0.6, "ton": Vector3(1.15, 1.12, 1.05), "ruzgar": 0.03, "isik_gecir": 0.25}),
+		"uzak": _sm("yaprak", {"doku": _tx("uzak.png"), "gur": gr, "boy": 2048.0, "ince": 0.35, "ton": Vector3(1.12, 1.10, 1.02), "ruzgar": 0.0, "tek": true}),
+		"kabuk": _sm("dokulu", {"doku": _tx("kabuk.jpg"), "golge_uzak": 1e6, "puruz": 0.95, "ton": Vector3(0.52, 0.52, 0.56)})}
 
 static func kur(t: Track, q: int) -> void:
 	var id := str(t.layout["dunya"])
@@ -122,8 +142,8 @@ static func kur(t: Track, q: int) -> void:
 			tur = "cam_bina"
 		if m.has(tur):
 			mi.material_override = m[tur]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if tur in ["yol", "kenar", "arazi", "bordur", "iz", "tel", "seyirci", "bayrak"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		if tur == "arazi" and id == "daglar" and q > 0:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if tur in ["yol", "kenar", "arazi", "bordur", "iz", "tel", "seyirci", "bayrak", "su", "apron"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if tur == "arazi" and AYAR.get(id, {}).has("kaya_ton") and q > 0:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON  # yamaçlar yola gölge düşürür
 		match tur:
 			"iz":
@@ -244,7 +264,7 @@ static func _kayalar(t: Track, id: String, q: int) -> void:
 		var mi: MeshInstance3D = lib.find_child(ad, true, false)
 		var me: Mesh = mi.mesh.duplicate()
 		var mn := me.surface_get_material(0).resource_name
-		me.surface_set_material(0, _sm("kaya", {"doku": _tx("kaya_%s.jpg" % mn), "doku_n": _tx("kaya_%s_n.jpg" % mn)}))
+		me.surface_set_material(0, _sm("kaya", {"doku": _tx("kaya_%s.jpg" % mn), "doku_n": _tx("kaya_%s_n.jpg" % mn), "ton": AYAR.get(id, {}).get("tas_ton", Vector3(1.0, 1.0, 1.0))}))
 		ag.append(me)
 	lib.free()
 	var h := 160.0
@@ -302,7 +322,7 @@ static func ortam(ana: Node) -> WorldEnvironment:
 	var ay: Dictionary = AYAR.get(id, AYAR["koru"])
 	var e := Environment.new()
 	var sky := Sky.new()
-	sky.sky_material = _sm("gok", {"doku": _tx("gok_%s.jpg" % id), "gunes_yon": yon, "kayma": float(ay["az"]) / 360.0 - atan2(yon.x, -yon.z) / TAU, "kuvvet": ay["gok"], "doygun": ay["doygun"], "ufuk": ay["ufuk"], "yer": ay["yer"], "gunes_renk": ay["gunes_renk"]})
+	sky.sky_material = _sm("gok", {"doku": _tx("gok_%s.jpg" % ay.get("gok_ad", id)), "gunes_yon": yon, "kayma": float(ay["az"]) / 360.0 - atan2(yon.x, -yon.z) / TAU, "kuvvet": ay["gok"], "doygun": ay["doygun"], "ufuk": ay["ufuk"], "yer": ay["yer"], "gunes_renk": ay["gunes_renk"]})
 	sky.radiance_size = Sky.RADIANCE_SIZE_256 if GameState.quality >= 2 else Sky.RADIANCE_SIZE_128
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
@@ -354,9 +374,23 @@ static func ortam(ana: Node) -> WorldEnvironment:
 	ana.add_child(s)
 	return w
 
-const AYAR := {
-	"koru": {"az": 214.2, "gok": 0.95, "doygun": 1.32, "ufuk": Vector3(0.70, 0.80, 0.90), "yer": Vector3(0.15, 0.17, 0.10), "gunes_renk": Vector3(1.0, 0.95, 0.86),
-		"gunes_renk_isik": Color(1.0, 0.95, 0.86), "gunes": 2.5, "ortam": 0.85, "poz": 0.92, "pus_renk": Color(0.62, 0.72, 0.84), "pus": 0.0009},
-	"daglar": {"az": 215.86, "gok": 0.80, "doygun": 1.12, "ufuk": Vector3(0.86, 0.86, 0.82), "yer": Vector3(0.20, 0.16, 0.10), "gunes_renk": Vector3(1.0, 0.90, 0.72),
-		"gunes_renk_isik": Color(1.0, 0.89, 0.72), "gunes": 2.9, "ortam": 0.80, "poz": 0.90, "pus_renk": Color(0.72, 0.75, 0.78), "pus": 0.0007},
+const _GUNDUZ := {"gok_ad": "koru", "az": 214.2, "gok": 0.95, "doygun": 1.32, "ufuk": Vector3(0.70, 0.80, 0.90), "yer": Vector3(0.15, 0.17, 0.10), "gunes_renk": Vector3(1.0, 0.95, 0.86),
+	"gunes_renk_isik": Color(1.0, 0.95, 0.86), "gunes": 2.5, "ortam": 0.85, "poz": 0.92, "pus_renk": Color(0.62, 0.72, 0.84), "pus": 0.0009}
+
+static var AYAR := {
+	"koru": _GUNDUZ,
+	"daglar": {"gok_ad": "daglar", "otoyol": true, "kuruluk": 0.62, "kuru_ton": Vector3(0.86, 0.70, 0.42), "kaya_ton": Vector3(1.35, 1.25, 1.15), "tas_ton": Vector3(1.75, 1.15, 0.68),
+		"az": 215.86, "gok": 0.42, "doygun": 1.30, "ufuk": Vector3(0.62, 0.68, 0.70), "yer": Vector3(0.20, 0.16, 0.10), "gunes_renk": Vector3(1.0, 0.90, 0.72),
+		"gunes_renk_isik": Color(1.0, 0.89, 0.72), "gunes": 2.9, "ortam": 1.25, "poz": 0.90, "pus_renk": Color(0.66, 0.71, 0.76), "pus": 0.0007},
+	"merkez": _birles({"zemin": "kaldirim", "zemin_ton": Vector3(0.62, 0.66, 0.72), "gunes_renk_isik": Color(1.0, 0.96, 0.89), "yer": Vector3(0.20, 0.20, 0.20)}),
+	"kiyi": _birles({"gok_ad": "kiyi", "az": 229.75, "gok": 1.55, "doygun": 1.15, "kuruluk": 0.24, "kuru_ton": Vector3(0.80, 0.68, 0.46), "kaya_ton": Vector3(1.55, 1.50, 1.45), "tas_ton": Vector3(1.15, 1.08, 0.95),
+		"ufuk": Vector3(0.66, 0.78, 0.88), "ortam": 1.0, "gunes": 2.6}),
+	"liman": _birles({"zemin": "asfalt", "zemin_ton": Vector3(5.6, 5.8, 6.1), "yer": Vector3(0.18, 0.18, 0.18)}),
+	"havalimani": _birles({"gok_ad": "acik", "az": 216.04, "gok": 0.85, "doygun": 1.15, "kuruluk": 0.18}),
+	"otoban": _birles({"otoyol": true, "kuruluk": 0.12, "kaya_ton": Vector3(1.1, 1.15, 1.2), "tas_ton": Vector3(0.9, 0.92, 0.95)}),
 }
+
+static func _birles(d: Dictionary) -> Dictionary:
+	var o := _GUNDUZ.duplicate()
+	o.merge(d, true)
+	return o

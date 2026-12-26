@@ -115,7 +115,7 @@ func setup(m: Node) -> void:
 	sira.add_theme_constant_override("separation", 22)
 	_scroll.add_child(sira)
 	var kut := {}
-	for i in _sirali():
+	for i: int in _sirali():
 		var lay: Dictionary = Track.LAYOUTS[i]
 		var b := _tile(Vector2.ZERO, Vector2(340, 300), Color(0.02, 0.03, 0.05), sira)
 		b.mouse_filter = Control.MOUSE_FILTER_PASS

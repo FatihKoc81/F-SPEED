@@ -128,15 +128,41 @@ func _kirilim(race: Node) -> int:
 	await process_frame
 	await process_frame
 	var tam: Vector2i = say.call()
-	print("KIRILIM toplam ", tam)
+	var sure := func() -> float:
+		var t0 := Time.get_ticks_usec()
+		for i in 3:
+			await process_frame
+		return (Time.get_ticks_usec() - t0) / 3000.0
+	await sure.call()
+	var ms: float = await sure.call()
+	print("KIRILIM toplam ", tam, " ", roundi(ms), " ms")
+	var gunes := race.get_node_or_null("Gunes") as DirectionalLight3D
+	if gunes:
+		gunes.shadow_enabled = false
+		print("KIRILIM golge ", roundi(ms - await sure.call()), " ms")
+		gunes.shadow_enabled = true
+	var fx = race.get("post_fx")
+	if fx:
+		fx.visible = false
+		print("KIRILIM ekran_efekti ", roundi(ms - await sure.call()), " ms")
+		fx.visible = true
+	var e: Environment = race.get("env").environment
+	e.glow_enabled = false
+	print("KIRILIM parlama ", roundi(ms - await sure.call()), " ms")
+	e.glow_enabled = true
+	if root.find_child("Dunya", true, false):
+		var tar := RenderingServer.VIEWPORT_DEBUG_DRAW_UNSHADED
+		root.debug_draw = Viewport.DEBUG_DRAW_UNSHADED
+		print("KIRILIM isik_hesabi ", roundi(ms - await sure.call()), " ms ", tar)
+		root.debug_draw = Viewport.DEBUG_DRAW_DISABLED
 	for ad: String in g:
 		if g[ad].is_empty():
 			continue
 		for n in g[ad]:
 			n.visible = false
 		await process_frame
-		await process_frame
-		print("KIRILIM ", ad, " ", g[ad].size(), " -> ", tam - say.call())
+		var y: float = await sure.call()
+		print("KIRILIM ", ad, " ", g[ad].size(), " -> ", tam - say.call(), " ", roundi(ms - y), " ms")
 		for n in g[ad]:
 			n.visible = true
 	paused = false

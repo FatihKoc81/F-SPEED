@@ -13,32 +13,32 @@ const CHUNK := 40
 ## 3.0: pistler. Hepsi (0,0)'dan -Z yönünde başlayan düzlükle açılır (grid ve ay/güneş görünümü için).
 ## theme: city (şehir), coast (kıyı: bir yanda deniz), harbor (liman: konteyner yığınları, vinçler, deniz), airport (havalimanı)
 const LAYOUTS := [
-	{"id": "merkez", "name": "MERKEZ", "theme": "city", "points": [
+	{"id": "merkez", "name": "MERKEZ", "theme": "dunya", "dunya": "merkez", "points": [
 		Vector2(0, 0), Vector2(0, -260), Vector2(40, -400), Vector2(160, -470), Vector2(300, -440),
 		Vector2(370, -330), Vector2(340, -200), Vector2(250, -140), Vector2(230, -40), Vector2(300, 60),
 		Vector2(330, 200), Vector2(250, 320), Vector2(110, 360), Vector2(-30, 330), Vector2(-120, 250),
 		Vector2(-150, 130), Vector2(-80, 60)]},
 	# 3.0: sahil yolu. Batı (-X) deniz, uzun sahil düzlüğü gün batımına doğru; uzakta köprü ve karşı kıyı
-	{"id": "kiyi", "name": "KIYI", "theme": "coast", "sea_x": -40.0, "fog": 0.75, "points": [
+	{"id": "kiyi", "name": "KIYI", "theme": "dunya", "dunya": "kiyi", "sea_x": -40.0, "fog": 0.75, "points": [
 		Vector2(0, 0), Vector2(0, -400), Vector2(30, -520), Vector2(120, -600), Vector2(240, -610),
 		Vector2(330, -560), Vector2(350, -470), Vector2(300, -390), Vector2(310, -300), Vector2(390, -250),
 		Vector2(420, -150), Vector2(390, -50), Vector2(310, 0), Vector2(230, -10), Vector2(160, 40),
 		Vector2(140, 130), Vector2(80, 190), Vector2(10, 170), Vector2(-5, 90)]},
 	# 3.0: konteyner limanı. Kuzey (-Z) deniz; rıhtım düzlüğü vinçlerin altından geçer, yanaşmış gemi
-	{"id": "liman", "name": "LİMAN", "theme": "harbor", "sea_z": -352.0, "fog": 0.9, "points": [
+	{"id": "liman", "name": "LİMAN", "theme": "dunya", "dunya": "liman", "sea_z": -352.0, "fog": 0.9, "points": [
 		Vector2(0, 0), Vector2(0, -190), Vector2(35, -285), Vector2(130, -320), Vector2(450, -320),
 		Vector2(525, -290), Vector2(535, -215), Vector2(475, -165), Vector2(385, -160), Vector2(335, -100),
 		Vector2(345, -15), Vector2(410, 50), Vector2(395, 150), Vector2(300, 180), Vector2(215, 130),
 		Vector2(140, 140), Vector2(80, 190), Vector2(20, 160), Vector2(2, 80)]},
 	# 3.3: havalimanı. Batıda uçak pisti; ana düzlük pistle paralel 650 m, iç sahada şikan
-	{"id": "havalimani", "name": "HAVALİMANI", "theme": "airport", "runway_x": -150.0, "fog": 0.8, "points": [
+	{"id": "havalimani", "name": "HAVALİMANI", "theme": "dunya", "dunya": "havalimani", "runway_x": -150.0, "fog": 0.8, "points": [
 		Vector2(0, 0), Vector2(0, -350), Vector2(10, -650), Vector2(60, -740), Vector2(150, -770),
 		Vector2(230, -720), Vector2(250, -620), Vector2(200, -540), Vector2(190, -450), Vector2(260, -380),
 		Vector2(330, -300), Vector2(340, -180), Vector2(280, -100), Vector2(290, 0), Vector2(250, 110),
 		Vector2(150, 150), Vector2(60, 130), Vector2(5, 70)]},
 	# 3.8: OTOBAN hız oval (sahip 2026-12-11: "hız 500'e kadar mümkün olsun"). İki 2 km düzlük, 260 m yarıçaplı virajlar;
 	# yapay zekâ hız sınırı 82 yerine 140 m/s
-	{"id": "otoban", "name": "OTOBAN", "theme": "city", "vmax": 140.0, "points": [
+	{"id": "otoban", "name": "OTOBAN", "theme": "dunya", "dunya": "otoban", "vmax": 140.0, "points": [
 		Vector2(0, 0), Vector2(0, -500), Vector2(0, -1000), Vector2(76, -1184), Vector2(260, -1260), Vector2(444, -1184),
 		Vector2(520, -1000), Vector2(520, -500), Vector2(520, 0), Vector2(520, 500), Vector2(520, 1000), Vector2(444, 1184),
 		Vector2(260, 1260), Vector2(76, 1184), Vector2(0, 1000), Vector2(0, 500)]},

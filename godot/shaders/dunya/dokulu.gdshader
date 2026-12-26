@@ -3,6 +3,9 @@ render_mode cull_disabled;
 // Dokulu eşya: pano, seyirci, lastik duvarı, tel. COLOR.rgb çarpan, .a gölge
 #include "res://shaders/dunya/ortak.gdshaderinc"
 uniform sampler2D doku : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D doku_n : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform float olcek = 1.0;
+uniform float derin = 0.0; // normal derinliği
 uniform float kesim = 0.0;
 uniform float puruz = 0.6;
 uniform vec3 ton = vec3(1.0);
@@ -15,9 +18,11 @@ void vertex() {
 	VERTEX.x += sin(TIME * 6.0 + w.y * 2.0 + w.z) * dalga * 0.4;
 }
 void fragment() {
-	vec4 c = texture(doku, UV);
+	vec4 c = texture(doku, UV * olcek);
 	if (c.a < kesim) discard;
 	ALBEDO = c.rgb * COLOR.rgb * ton * pisik(COLOR.a, uz);
 	ROUGHNESS = puruz;
 	SPECULAR = 0.35;
+	NORMAL_MAP = texture(doku_n, UV * olcek).rgb;
+	NORMAL_MAP_DEPTH = derin;
 }

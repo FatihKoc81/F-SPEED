@@ -8,6 +8,7 @@ uniform sampler2D cakil : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D kuru : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D gur : filter_linear_mipmap, repeat_enable;
 uniform bool arazi = false;
+uniform bool sehir = false; // kaldırım/beton: çim lekesi ve biçme şeridi yok
 uniform vec3 cim_ton = vec3(0.80, 0.80, 0.70);
 uniform vec3 kuru_ton = vec3(0.62, 0.62, 0.48);
 uniform float kuruluk = 0.0;
@@ -28,17 +29,20 @@ void fragment() {
 	vec3 c2 = texture(cim, u.yx / 8.0).rgb; // uzakta tekrar belli olmasın
 	c = mix(c, c2, 0.35 + 0.3 * smoothstep(15.0, 60.0, uz)) * cim_ton;
 	c *= 0.72 + 0.56 * g1.r;
-	c = mix(c, c * vec3(1.30, 1.06, 0.72), smoothstep(0.45, 0.72, g1.g)); // sararmış leke
+	if (!sehir) {
+		c = mix(c, c * vec3(1.30, 1.06, 0.72), smoothstep(0.45, 0.72, g1.g)); // sararmış leke
+		c = mix(vec3(dot(c, vec3(0.33, 0.57, 0.10))), c, 0.80);
+	}
 	vec3 k = texture(kuru, u / 4.0).rgb * kuru_ton;
 	float kr;
 	if (arazi) {
-		kr = clamp(COLOR.g * 0.55 + kuruluk, 0.0, 1.0);
+		kr = sehir ? 0.0 : clamp(COLOR.g * 0.55 + kuruluk, 0.0, 1.0);
 		c = mix(c, k, smoothstep(0.35, 0.75, kr + (g2.g - 0.5) * 0.7));
 		c = mix(c, c * vec3(0.50, 0.52, 0.42), COLOR.b * 0.85); // orman altı
 	} else {
 		// biçilmiş çim şeritleri
-		c *= mix(0.93, 1.07, smoothstep(0.45, 0.55, abs(fract(u.y / 16.0) - 0.5) * 2.0));
-		kr = clamp(COLOR.b * 0.9 + kuruluk, 0.0, 1.0);
+		if (!sehir) c *= mix(0.93, 1.07, smoothstep(0.45, 0.55, abs(fract(u.y / 16.0) - 0.5) * 2.0));
+		kr = sehir ? 0.0 : clamp(COLOR.b * 0.9 + kuruluk, 0.0, 1.0);
 		c = mix(c, k * 0.9, smoothstep(0.42, 0.78, kr + (g2.g - 0.5) * 0.9));
 		vec3 ck = texture(cakil, u / 2.5).rgb * vec3(0.98, 1.0, 1.04) * (0.8 + 0.4 * g2.r);
 		float f = smoothstep(0.40, 0.60, COLOR.r + (g2.b - 0.5) * 0.5 * step(0.02, COLOR.r));

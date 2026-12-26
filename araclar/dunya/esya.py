@@ -134,3 +134,57 @@ def izler(d,G,tohum=4,yogun=1.):
             e=.115*r.uniform(.8,1.3); yy=np.clip(y+t,-d.hw+.3,d.hw-.3); A=d.P[i]+d.R[i]*(yy-e)[:,None]+[0,.006,0]; Bb=d.P[i]+d.R[i]*(yy+e)[:,None]+[0,.006,0]; P,N,U,I=serit(A,Bb,0,1,(q-i0)*d.ds/2)
             if N[:,1].sum()<0: P,N,U,I=serit(A,Bb,0,1,(q-i0)*d.ds/2,True)
             C=np.zeros((2*L,4)); C[:,3]=np.concatenate([al,al]); C[:,:3]=1; G.ek('iz',P,N,U,I,C=C,grup='i%03d'%(i0//80))
+
+LU={'yon1':(0,0,1,.25),'yon2':(0,.25,1,.5),'ok':(0,.5,.25,.75),'viraj':(.25,.5,.5,.75),'hiz':(.5,.5,.75,.75),'km':(.75,.5,1,.75),'yon3':(0,.75,1,1)}
+def levha(G,p,on,w,h,ad,ters=False,yer=None):
+    """p orta nokta, on: baktığı yön; levha + koyu arka"""
+    on=np.array(on,float); on[1]=0; on/=np.linalg.norm(on); X=np.cross((0,1,0),on); u=LU[ad]; u0,u1=(u[2],u[0]) if ters else (u[0],u[2]); q=lambda a,b: p+X*w*a+np.array([0,h*b,0]); P,N,U,I=dort(q(-.5,-.5),q(.5,-.5),q(.5,.5),q(-.5,.5),(u0,u[3]),(u1,u[3]),(u1,u[1]),(u0,u[1])); G.ek('levha',P,N,U,I,yer=yer); P,N,U,I=dort(q(.5,-.5)-on*.04,q(-.5,-.5)-on*.04,q(-.5,.5)-on*.04,q(.5,.5)-on*.04); G.ek('renk',P,N,U,I,C=GRI,yer=yer)
+def ok_dizisi(d,G,esik=.0042,adim=6):
+    """viraj dışına sarı ok levhaları"""
+    y={s:kenar_y(d,s) for s in (-1,1)}; k=d.k_s
+    for i in range(0,d.n,adim):
+        if abs(k[i])<esik: continue
+        s=-1 if k[i]>0 else 1; p=nk(d,i,s,d.B[s][i]+.55); p[1]=y[s][i]+1.75; on=-d.T[i]*.9-d.R[i]*s*.35; levha(G,p,on,1.05,1.05,'ok',ters=s>0); G.ek('renk',*silindir(p-[0,2.1,0]-on*.06,p+[0,.4,0]-on*.06,.04,.04,5),C=GRI)
+def tabelalar(d,G,L):
+    y={s:kenar_y(d,s) for s in (-1,1)}
+    for i,s,ad,w,h in L: p=nk(d,i,s,d.B[s][i%d.n]+w*.5+.3); p[1]=y[s][i%d.n]+1.9+h/2; levha(G,p,-d.T[i%d.n],w,h,ad); [G.ek('renk',*silindir(p+d.R[i%d.n]*t*w*.35+d.T[i%d.n]*.08-[0,h/2+2.6,0],p+d.R[i%d.n]*t*w*.35+d.T[i%d.n]*.08+[0,h/2,0],.05,.05,6),C=GRI) for t in ((-1,1) if w>1.5 else (0,))]
+def portal(d,G,i,ads=('yon1','yon2'),h=6.3):
+    """yol üstü yeşil yön levhası taşıyan çelik portal"""
+    i%=d.n; T,R=d.T[i],d.R[i]; a=d.P[i]-R*(d.B[-1][i]+.9); b=d.P[i]+R*(d.B[1][i]+.9); a=a*[1,0,1]+[0,d.P[i][1],0]; b=b*[1,0,1]+[0,d.P[i][1],0]
+    for q in (a,b): G.ek('renk',*silindir(q-[0,1.2,0],q+[0,h+2.6,0],.19,.16,8),C=GRI,yer=a)
+    for t in (.4,2.3): G.ek('renk',*silindir(a+[0,h+t,0],b+[0,h+t,0],.11,.11,6),C=GRI,yer=a)
+    L=np.linalg.norm(b-a); n=int(L/1.9); 
+    for k in range(n): u=a+(b-a)*k/n; v=a+(b-a)*(k+1)/n; G.ek('renk',*silindir(u+[0,h+(.4 if k%2 else 2.3),0],v+[0,h+(2.3 if k%2 else .4),0],.055,.055,5),C=GRI,yer=a)
+    for k,ad in enumerate(ads): levha(G,(a+b)/2+R*(( k-.5*(len(ads)-1))*8.6)+[0,h+1.45,0]-T*.3,-T,8.2,2.05,ad,yer=a)
+def elektrik(d,G,s,a,b,adim=26,e=9.,h=11.):
+    """ahşap elektrik direkleri ve sarkan teller"""
+    on=None; KAH=(.13,.085,.055,1)
+    for i in range(a,b,adim):
+        p=zem(d,i,s,e); T=d.T[i%d.n]; R=d.R[i%d.n]; G.ek('renk',*silindir(p-[0,1.5,0],p+[0,h,0],.17,.12,7),C=KAH); G.ek('renk',*kutu(yer(p+[0,h-.7,0],R),(1.3,.07,.07)),C=KAH); G.ek('renk',*kutu(yer(p+[0,h-1.9,0],R),(1.0,.07,.07)),C=KAH)
+        uc=[p+R*x+[0,h-.7+.16,0] for x in (-1.2,-.5,.5,1.2)]
+        for q in uc: G.ek('renk',*silindir(q-[0,.15,0],q+[0,.04,0],.05,.04,5),C=(.5,.55,.55,1))
+        if on is not None:
+            for u,v in zip(on,uc):
+                t=np.linspace(0,1,9)[:,None]; q=u*(1-t)+v*t; q[:,1]-=1.1*4*(t*(1-t))[:,0]; A,Bb=q-[0,.012,0],q+[0,.012,0]; P,N,U,I=serit(A,Bb,0,1,t[:,0]); G.ek('renk',P,N,U,np.concatenate([I,I.reshape(-1,3)[:,::-1].reshape(-1)]),C=(.02,.02,.022,1))
+        on=uc
+def ust_gecit(d,G,i,h=6.4,en=4.6,yasak=None):
+    """yolu dik kesen beton köprü"""
+    i%=d.n; T,R=d.T[i],d.R[i]; T=T*[1,0,1]; T/=np.linalg.norm(T); c=d.P[i]; g=max(d.B[1][i],d.B[-1][i]); W=g+26
+    G.ek('beton',*kutu(yer(c+[0,h+.55,0],R),(W,.55,en)),yer=c); 
+    for t in (-1,1):
+        G.ek('beton',*kutu(yer(c+T*t*en+[0,h+1.6,0],R),(W,.55,.16)),yer=c); G.ek('celik',*silindir(c+T*t*en-R*W+[0,h+2.5,0],c+T*t*en+R*W+[0,h+2.5,0],.06,.06,5),yer=c)
+        for s in (-1,1):
+            G.ek('beton',*silindir(c+R*s*(g+1.6)+T*t*en*.6-[0,2,0],c+R*s*(g+1.6)+T*t*en*.6+[0,h,0],.55,.55,10),yer=c); G.ek('beton',*kutu(yer(c+R*s*(W-1)+[0,h/2-1,0],R),(1.2,h/2+1.5,en+.6)),yer=c)
+    G.ek('beton',*kutu(yer(c+R*(g+1.6)+[0,h-.35,0],T),(en*.95,.35,.7)),yer=c); G.ek('beton',*kutu(yer(c-R*(g+1.6)+[0,h-.35,0],T),(en*.95,.35,.7)),yer=c)
+def kayalar(d,yogun=1.,tohum=9):
+    """yamaç ve kıyı kayaları: (x,y,z,yön,ölçek,tür) tür 0 uçurum 1 yamaç 2 yüz 3-4 taş"""
+    from dunya import arz_h,yamac; r=np.random.default_rng(tohum); L=[]
+    for s in (-1,1):
+        A=yamac(d,np.arange(d.n),np.full(d.n,s),0*d.k,0*d.k); i=0
+        while i<d.n:
+            if A[i]>.45 and r.random()<.75*yogun:
+                t=int(r.choice([0,1,2,2])); e=r.uniform(4.5,9)+(2 if t<2 else 0); p=d.P[i]+d.R[i]*s*(d.B[s][i]+e); f=-d.R[i]*s; yon=np.arctan2(f[0],f[2])+r.normal()*.25; ol=r.uniform(.8,1.35)*(1. if t<2 else 1.3); L.append((p[0],arz_h(d,p[0],p[2])-1.6*ol,p[2],yon,ol,t)); i+=int(r.uniform(5,12)*(1.4 if t<2 else .8))
+            else:
+                if r.random()<.5*yogun: e=r.uniform(1.2,14); p=d.P[i]+d.R[i]*s*(d.B[s][i]+e); ol=r.uniform(.25,1.1)*(.6 if e<3 else 1); L.append((p[0],arz_h(d,p[0],p[2])-.25*ol,p[2],r.uniform(0,6.28),ol,int(r.integers(3,5))))
+                i+=int(r.uniform(4,16))
+    return np.array(L,np.float32)
