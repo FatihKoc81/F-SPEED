@@ -480,3 +480,18 @@ Kullanıcı özellikle istemediği sürece başka açıklama yapma.
   BOZKIR'da çelik jantlı yedek teker (`araclar/arac/arka.py`).
 - Yarış menüsünün arkasındaki düz dağ silueti, ışıklı kutular ve ok levhası kalktı; garajdaki stüdyo burada da kullanılır ve daha aydınlık. Kariyer ekranı "Gündüz" yazar.
 - Yarış tanıtımında karartma ve sinema şeritleri uzun ekranlı telefonda (20:9) ekranın sağını açık bırakıyordu; artık ekranın tamamını kaplar.
+
+## 8.7.0 (kod 100, 2026-12-26, dal claude/garaj-86; "F-SPEED 8", com.fatihkoc.fspeed.sekiz, 8.6.0'ın üstüne kurulur)
+- Taban 8.6.4 (iki kollu yerel yarış, Ayarlar'da Gamepad Plus) aynen içindedir; o kod değişmedi.
+- Sahip (2026-12-26): "Oradaki arkadan kayış olsun, yol tutuşu olsun, yollar falan hepsini uygulayacaktın… Aryon düzenlemelerini de alalım."
+  - Arkadan kayış: virajda frene dokununca arka yaklaşık 24° açılır (örnek otoyol videosunda ölçülen değer), gaz ve direksiyonla sürer, direksiyon düzelince 0,7 sn'de
+    toplanır, dönüp gitmez. DRİFT tuşu 30°. Ayarlar > ARKADAN KAYIŞ: AZ / ORTA / ÇOK. Kamera kayışta gidiş yönüne bakar. Kesintisiz lastik izi. İki kollu yarışta da çalışır.
+  - Bariyere yandan değen araç durmaz, bariyer boyunca kayıp gider; dik vuruş eskisi gibi çarpışmadır.
+  - Yollar: dikiz aynası (Ayarlar'dan kapanır; DÜŞÜK kalitede ve telefon zorlanınca yok), bariyerin hemen arkasında meşe, çalı ve taş (`araclar/dunya/yolkenari.py`),
+    daha sert güneş, DAĞ GEÇİDİ'nde mavi bulutlu gök.
+- Sahip (2026-12-26): "Garajda çoğu arabanın sadece resmi var. Ben resim istemiyorum. Gerçek 3 boyutlu, görsel ve oynayabilelim o arabalarla."
+  "Resimleri büyük göster" (2026-12-19) kararının yerine geçer: garajda, araç listesinde ve kartlarda yalnız yarışta sürülen gövde görünür; `cars_art` resimleri APK'ya girmez.
+  - 18 araca yeni gövde: ticari kullanıma açık (CC-BY, CC-BY-SA, CC0) modeller `araclar/arac/ithal.py` ile uyarlandı; rozet ve yazılar silindi, plakalar uydurma.
+    Kaynak ve lisans `godot/assets/cars/CREDITS.md`, kısa hali Ayarlar'ın altında. Bazı araçların görünüşü değişti (ASTERON 9R klasik turbo, RIVA 58 üstü açık, REGENT S coupe).
+  - Gerçek jant modelleri (`assets/cars/jant/`), oluklu lastik, geride duran fren diski. Garajda araç daha büyük, boya ışık kutularını yansıtır.
+- Oynanış: kalkış zamanlaması ("MÜKEMMEL KALKIŞ"), temiz ve yakın geçiş ile iyi virajlar nitroyu da doldurur, bordür ve çimde kol titreşimi. Tuş düzeni aynı.
