@@ -454,3 +454,13 @@ Kullanıcı özellikle istemediği sürece başka açıklama yapma.
 - Testlerden geçen her değişiklik doğrudan varsayılan dala (`main`) birleştirilir ve gönderilir.
 - "Birleştireyim mi?", "main'e alayım mı?" gibi onay soruları sorulmaz; PR açılmaz (sahip ayrıca isterse açılır).
 - Testler/derleme geçmezse birleştirilmez; hata düzeltilir, tekrar test edilir.
+
+## 8.6.0 (kod 86, 2026-12-26, dal claude/garaj-86; ayrı uygulama "F-SPEED 8", com.fatihkoc.fspeed.sekiz)
+- Sahip (2026-12-26): "8.4.3'ten devam et"; iki yarış videosu: "Bu gibi olsun sürüş hissi, yol ve çevre grafikleri… Rakipleri incele."
+- Yedi pist gündüz dünyası oldu: KORU, MERKEZ, DAĞ GEÇİDİ, KIYI, LİMAN, OTOBAN, HAVALİMANI. Eğimli yol, dokulu asfalt ve lastik izi, kabarık bordür, çim/çakıl,
+  orman, tribün, şehir, liman, uçaklar, deniz. `araclar/dunya/pistler.py <id>` üretir, `scripts/dunya.gd` yükler (`"theme": "dunya"`).
+- Sürüş: alçak ve dar açılı kamera, kenarlarda hız bulanıklığı, çim ve bordürde tutuş/titreşim, gövde yatması. 8.0-8.4 sürüş kararları (hafif kayma, spin koruması,
+  ABS, tuş düzeni, kademeli hızlanma) aynen duruyor.
+- Çarpılan araç havaya fırlamaz (`_takla_koruma`), rakip takip mesafesi bırakır, kameranın içine giren rakip o an çizilmez.
+- Yarış Ortamı ekranında pist, saat ve hava kutuları oyunun kendi görüntüsüyle.
+- Bu uygulama güncellemesini Sürümler metnindeki `fspeed8-kod=N` satırından bulur.

@@ -133,7 +133,7 @@ const TIERS := [
 	{"name": "KADEME 5 · EFSANE", "need": 40, "skill": 0.06},
 ]
 const CAREER := [
-	{"id": "t1a", "tier": 0, "name": "GECE ISINMASI", "type": "race", "laps": 1, "rivals": 3, "weather": 0, "reward": 2500, "pts": 400, "track": 0, "tod": 0},
+	{"id": "t1a", "tier": 0, "name": "ISINMA TURU", "type": "race", "laps": 1, "rivals": 3, "weather": 0, "reward": 2500, "pts": 400, "track": 0, "tod": 0},
 	{"id": "t1b", "tier": 0, "name": "ŞEHİR TURU", "type": "time", "laps": 2, "rivals": 0, "weather": 0, "reward": 2000, "times": [62.0, 58.0, 55.0], "track": 0, "tod": 0},
 	{"id": "t1c", "tier": 0, "name": "İLK DÜELLO", "type": "duel", "laps": 2, "rivals": 1, "weather": 0, "reward": 3000, "pts": 600, "track": 1, "tod": 1},
 	{"id": "t1d", "tier": 0, "name": "SOKAK KUPASI", "type": "race", "laps": 3, "rivals": 4, "weather": 0, "reward": 5000, "pts": 1200, "track": 0, "tod": 0},
@@ -141,14 +141,14 @@ const CAREER := [
 	{"id": "t2b", "tier": 1, "name": "KULÜP TURU", "type": "time", "laps": 2, "rivals": 0, "weather": 0, "reward": 5000, "times": [58.0, 55.0, 52.0], "track": 0, "tod": 0},
 	{"id": "t2c", "tier": 1, "name": "KULÜP DÜELLOSU", "type": "duel", "laps": 3, "rivals": 1, "weather": 0, "reward": 7000, "pts": 1000, "track": 2, "tod": 1},
 	{"id": "t2d", "tier": 1, "name": "KULÜP ŞAMPİYONASI", "type": "race", "laps": 3, "rivals": 5, "weather": 0, "reward": 10000, "pts": 1600, "track": 1, "tod": 0},
-	{"id": "t3a", "tier": 2, "name": "GECE YAĞMURU", "type": "race", "laps": 3, "rivals": 5, "weather": 1, "reward": 14000, "pts": 1800, "track": 1, "tod": 0},
+	{"id": "t3a", "tier": 2, "name": "YAĞMUR SINAVI", "type": "race", "laps": 3, "rivals": 5, "weather": 1, "reward": 14000, "pts": 1800, "track": 1, "tod": 0},
 	{"id": "t3b", "tier": 2, "name": "PRO TUR", "type": "time", "laps": 3, "rivals": 0, "weather": 0, "reward": 12000, "times": [55.0, 52.0, 49.0], "track": 0, "tod": 0},
 	{"id": "t3c", "tier": 2, "name": "PRO DÜELLO", "type": "duel", "laps": 3, "rivals": 1, "weather": 1, "reward": 16000, "pts": 1400, "track": 0, "tod": 1},
 	{"id": "t3d", "tier": 2, "name": "PRO GRAND PRİX", "type": "race", "laps": 5, "rivals": 5, "weather": 0, "reward": 25000, "pts": 3000, "track": 2, "tod": 1},
 	{"id": "t4a", "tier": 3, "name": "ŞAMPİYON ELEMESİ", "type": "race", "laps": 3, "rivals": 5, "weather": 0, "reward": 30000, "pts": 2200, "track": 1, "tod": 1},
 	{"id": "t4b", "tier": 3, "name": "REKOR TURU", "type": "time", "laps": 3, "rivals": 0, "weather": 1, "reward": 25000, "times": [56.0, 53.0, 50.0], "track": 0, "tod": 0},
 	{"id": "t4c", "tier": 3, "name": "EFSANE DÜELLO", "type": "duel", "laps": 5, "rivals": 1, "weather": 0, "reward": 40000, "pts": 2400, "track": 2, "tod": 0},
-	{"id": "t4d", "tier": 3, "name": "GECE ŞAMPİYONASI", "type": "race", "laps": 5, "rivals": 5, "weather": 1, "reward": 60000, "pts": 4000, "track": 0, "tod": 0},
+	{"id": "t4d", "tier": 3, "name": "BÜYÜK ŞAMPİYONA", "type": "race", "laps": 5, "rivals": 5, "weather": 1, "reward": 60000, "pts": 4000, "track": 0, "tod": 0},
 	# 3.4: kademe 5 — drift ve eleme etkinlikleri, havalimanı, sis
 	{"id": "t5a", "tier": 4, "name": "PİST IŞIKLARI", "type": "race", "laps": 3, "rivals": 5, "weather": 2, "reward": 70000, "pts": 3000, "track": 3, "tod": 0},
 	{"id": "t5b", "tier": 4, "name": "LİMAN DRİFTİ", "type": "drift", "laps": 2, "rivals": 0, "weather": 0, "reward": 50000, "scores": [3000.0, 6000.0, 10000.0], "track": 2, "tod": 1},

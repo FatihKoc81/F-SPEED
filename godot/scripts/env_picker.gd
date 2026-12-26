@@ -7,8 +7,8 @@ signal launch
 signal closed
 
 const ACCENT := Color(1.0, 0.2, 0.14)
-const TRACK_INFO := {"merkez": "Şehir merkezi · gece ışıkları", "kiyi": "Sahil yolu · köprü ve deniz", "liman": "Konteyner limanı · vinçler",
-	"havalimani": "Havalimanı · pist ışıkları", "otoban": "Hız ovali · uzun düzlükler",
+const TRACK_INFO := {"merkez": "Gökdelenler · dar sokak pisti", "kiyi": "Sahil yolu · deniz ve uçurum", "liman": "Konteyner limanı · vinçler",
+	"havalimani": "Uçaklar · hangarlar · geniş pist", "otoban": "Hız ovali · uzun düzlükler",
 	"koru": "Orman pisti · tribün ve çim", "daglar": "Dağ otoyolu · 5,9 km, uçurumlar"}
 const DAY_TOD := ["GÜNDÜZ", "Açık gök, uzun ağaç gölgeleri", Color(0.10, 0.27, 0.42)]
 const TODS := [["GECE", "Neon ve sokak lambaları", Color(0.05, 0.08, 0.2)], ["GÜN BATIMI", "Alçak güneş, turuncu ufuk", Color(0.42, 0.16, 0.06)]]
@@ -117,7 +117,7 @@ func setup(m: Node) -> void:
 	var kut := {}
 	for i: int in _sirali():
 		var lay: Dictionary = Track.LAYOUTS[i]
-		var b := _tile(Vector2.ZERO, Vector2(340, 300), Color(0.02, 0.03, 0.05), sira)
+		var b := _tile(Vector2.ZERO, Vector2(300, 300), Color(0.02, 0.03, 0.05), sira)
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
 		var res := "res://assets/ui/pist/%s.jpg" % lay["id"]
 		if ResourceLoader.exists(res):
@@ -126,13 +126,13 @@ func setup(m: Node) -> void:
 			r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 			r.position = Vector2(8, 8)
-			r.size = Vector2(324, 190)
+			r.size = Vector2(284, 190)
 			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			b.add_child(r)
 		var ic := TrackIcon.new()
 		ic.pts = Dunya.cizgi(str(lay["dunya"])) if lay.has("dunya") else lay["points"]
 		ic.col = Color.WHITE if ResourceLoader.exists(res) else Color(0.35, 0.8, 1.0)
-		ic.position = Vector2(222, 98) if ResourceLoader.exists(res) else Vector2(20, 16)
+		ic.position = Vector2(186, 98) if ResourceLoader.exists(res) else Vector2(20, 16)
 		ic.size = Vector2(104, 96) if ResourceLoader.exists(res) else Vector2(300, 180)
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(ic)
@@ -150,11 +150,13 @@ func setup(m: Node) -> void:
 		b.pressed.connect(func(): GameState.tod = ii; _changed())
 		_tods.append(b)
 	_gunduz = _tile(Vector2(60, 576), Vector2(702, 170), DAY_TOD[2])
+	_resim(_gunduz, "gunduz")
 	_tile_text(_gunduz, DAY_TOD[0], DAY_TOD[1], 70)
 	_gunduz.pressed.connect(func(): _changed())
 	_section("HAVA", Vector2(784, 530))
 	for i in WEATHERS.size():
 		var b := _tile(Vector2(784 + i * 362, 576), Vector2(340, 170), WEATHERS[i][2])
+		_resim(b, ["acik", "yagmur", "sis"][i % 3])
 		_tile_text(b, WEATHERS[i][0], WEATHERS[i][1], 70)
 		var ii := i
 		b.pressed.connect(func(): GameState.weather = ii; _changed())
@@ -183,16 +185,31 @@ func _outline(l: Label) -> void:
 	l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.02, 0.9))
 	l.add_theme_constant_override("outline_size", 10)
 
-## Gündüz pistleri önde
+const SIRA := ["koru", "merkez", "daglar", "kiyi", "liman", "otoban", "havalimani"]
 func _sirali() -> Array:
 	var o := []
+	for ad: String in SIRA:
+		for i in Track.LAYOUTS.size():
+			if Track.LAYOUTS[i]["id"] == ad:
+				o.append(i)
 	for i in Track.LAYOUTS.size():
-		if Track.LAYOUTS[i].has("dunya"):
-			o.append(i)
-	for i in Track.LAYOUTS.size():
-		if not Track.LAYOUTS[i].has("dunya"):
+		if not i in o:
 			o.append(i)
 	return o
+
+## Kutunun içine kenar payı bırakarak resim koyar (saat ve hava kutuları)
+func _resim(b: Button, ad: String) -> void:
+	var res := "res://assets/ui/pist/hava_%s.jpg" % ad
+	if not ResourceLoader.exists(res):
+		return
+	var r := TextureRect.new()
+	r.texture = load(res)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	r.position = Vector2(8, 8)
+	r.size = b.size - Vector2(16, 16)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(r)
 
 func _tile(p: Vector2, sz: Vector2, bg: Color, ana: Node = self) -> Button:
 	var b := Button.new()

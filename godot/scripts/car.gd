@@ -1229,8 +1229,8 @@ func _ai_drive(delta: float) -> void:
 			if track.is_world():
 				# 8.6: takip mesafesi araç boyundan uzun; hızla yaklaşırken erken keser, arkadan vurup fırlatmaz
 				var kapanma := maxf(speed - other.speed, 0.0)
-				if ah > 2.0 and ah < 9.0 + kapanma * 1.3 and absf(rel2.dot(global_transform.basis.x)) < 1.9:
-					vmax = minf(vmax, other.speed + (ah - 6.6) * 0.75)
+				if speed > 16.0 and ah > 2.0 and ah < 9.0 + kapanma * 1.3 and absf(rel2.dot(global_transform.basis.x)) < 1.9:
+					vmax = minf(vmax, other.speed + (ah - 5.8) * 0.8)
 					takip = true
 				continue
 			if ah > 2.0 and ah < 10.0 and absf(rel2.dot(global_transform.basis.x)) < 1.7:
