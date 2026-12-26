@@ -1,0 +1,35 @@
+name: F-SPEED 8 yayını
+# Yalnız bu dala gönderim çalıştırır. CI'ın derlediği APK'ya bizim imza bloğumuzu ekler, özetini doğrular ve sürümü açar.
+on:
+  push:
+    branches: [ "claude/yayin-fspeed8" ]
+permissions:
+  contents: write
+jobs:
+  yayin:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DEPO: ${{ github.repository }}
+      ETIKET: fspeed8-v8.6.0
+      KAYNAK: bf3d472dd51dbcf2af103a9daa8f74c771c90c7d
+      APK_DAL: dbc7bd5e6bcc3e53b095dfe8cdf7fd48058dcb2c
+      OZET: 5415d14f8928ee38d69de8ae6140f75c1a4a7be76565fc2bc88350373a4f8579
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.APK_DAL }}", path: apk }
+      - name: Birleştir ve doğrula
+        run: |
+          read -r ON SON < olcu.txt; cat apk/apk.parca-* > ham.apk
+          { head -c "$ON" ham.apk; cat orta.bin; tail -c "$SON" ham.apk; } > F-SPEED-8.6.0.apk
+          echo "$OZET  F-SPEED-8.6.0.apk" | sha256sum -c -
+          $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs F-SPEED-8.6.0.apk | grep -i "sha-256"
+      - name: Sürümü aç
+        run: |
+          set -euo pipefail
+          if gh api "repos/$DEPO/releases/tags/$ETIKET" --silent 2>/dev/null; then echo "Bu etiket zaten yayında"; exit 1; fi
+          jq -n --arg t "$ETIKET" --arg c "$KAYNAK" --rawfile b SURUM.md '{tag_name:$t,target_commitish:$c,name:"F-SPEED 8.6.0",body:$b,draft:true,prerelease:true}' > istek.json
+          ID=$(gh api -X POST "repos/$DEPO/releases" --input istek.json --jq .id)
+          curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/vnd.android.package-archive" --data-binary @F-SPEED-8.6.0.apk "https://uploads.github.com/repos/$DEPO/releases/$ID/assets?name=F-SPEED-8.6.0.apk" | jq '{name,size,content_type,state}'
+          gh api -X PATCH "repos/$DEPO/releases/$ID" -F draft=false -F prerelease=true --jq '.html_url, .assets[0].browser_download_url'
