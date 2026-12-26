@@ -208,6 +208,33 @@ def ek_isler(ad,A,c,T_=None):
         for x in (.30,.62): A.sil('black',(x,.42,z-.05),(x,1.02,z+.02),.026,n=12)
         A.sil('black',(-.62,1.02,z+.02),(.62,1.02,z+.02),.026,n=12,ayna=False); A.sil('black',(-.62,.72,z-.01),(.62,.72,z-.01),.022,n=12,ayna=False)
         for x in (.20,.44): A.sil('black',(x,.87,z+.01),(x,.87,z+.09),.085,n=22); A.sil('chrome',(x,.87,z+.088),(x,.87,z+.094),.078,n=22); A.sil('led',(x,.87,z+.092),(x,.87,z+.098),.055,n=20)
+    if ad in('atmaca','bozkir','pasa'): # stop lambasının içinde ışıklı çerçeve
+        V=np.concatenate([P for P,_,_ in A.p[('Body','lens')]]); q=V[(V[:,0]>.4)&(V[:,2]<-1.5)&(V[:,1]>.8)]; x0,x1,y0,y1=q[:,0].min()+.02,np.percentile(q[:,0],80),q[:,1].min()+.030,q[:,1].max()-.030
+        for ya,yb,xa,xb in ((y1,y1,x0,x1),(y0,y0,x0,x1),(y0,y1,x0,x0),((y0+y1)/2,(y0+y1)/2,x0+.05,x1)):
+            n=6; T=np.linspace(0,1,n+1); X=xa+(xb-xa)*T; Y=ya+(yb-ya)*T; Z=yuz(A,X,Y,-1); Z=np.where(np.abs(Z)>5,np.nan,Z)
+            if np.isnan(Z).all(): continue
+            Z=np.where(np.isnan(Z),np.nanmedian(Z),Z)
+            for k in range(n):
+                a_,b_=np.array([X[k],Y[k],Z[k]-.004]),np.array([X[k+1],Y[k+1],Z[k+1]-.004]); e=b_-a_; l=np.linalg.norm(e); e/=l
+                if l>.12: continue
+                o=np.array([0,0,-1.]); y=np.cross(o,e); y/=np.linalg.norm(y); o=np.cross(e,y); A.kut('tail',tuple((a_+b_)/2),(l/2+.002,.0085,.004),.0015,M=np.stack([e,y,o],1))
+    if ad in('grandtour','hunkar'): arka.plaka(A,dict(grandtour=.735,hunkar=.86)[ad],PLAKA[ad])
+    if ad=='kale': # sökülen amblemin çukuru düzlenir
+        L=A.p[('Body','paint')]; V=np.concatenate([P for P,_,_ in L]); f=lambda P: np.c_[np.ones(len(P)),P[:,0]**2,P[:,1],P[:,1]**2]
+        o=(np.abs(V[:,0])<.34)&(V[:,1]>1.10)&(V[:,1]<1.36)&(V[:,2]<-2.2); ic=lambda P: (np.abs(P[:,0])<.16)&(P[:,1]>1.165)&(P[:,1]<1.30)&(P[:,2]<-2.2)
+        q=V[o&~ic(V)]; k=np.linalg.lstsq(f(q),q[:,2],rcond=None)[0]; print('kale düz',len(q),ic(V).sum(),np.abs(f(q)@k-q[:,2]).max().round(3))
+        for n_,(P,N,I) in enumerate(L):
+            m=ic(P)
+            if m.any(): P=P.copy();N=N.copy(); P[m,2]=f(P[m])@k; g=np.c_[2*k[1]*P[m,0],k[2]+2*k[3]*P[m,1],-np.ones(m.sum())]; N[m]=g/np.linalg.norm(g,axis=1,keepdims=True); L[n_]=(P,N,I)
+    if ad=='fr1': # arka: içi karartan panel, dudağın altında boydan boya ışık, iki yanda kırık lamba, dörtlü egzoz
+        A.kut('black',(0,.50,-1.60),(.86,.23,.02),.01,ayna=False); A.kut('black',(0,.50,-1.80),(.36,.16,.02),.01,ayna=False)
+        X=[0,.2,.4,.6,.75]; zz=[-2.215,-2.200,-2.100,-1.945,-1.780]; f=lambda x: np.interp(x,X,zz); xs=np.linspace(0,.80,13)
+        for a,b in zip(xs[:-1],xs[1:]):
+            M=don('y',np.arctan2(-(f(b)-f(a)),b-a)); A.kut('black',((a+b)/2,.655,(f(a)+f(b))/2+.012),((b-a)/2+.004,.022,.020),.003,M=M); A.kut('tail',((a+b)/2,.655,(f(a)+f(b))/2-.010),((b-a)/2+.003,.0105,.005),.002,M=M)
+        for (x0,y0),(x1,y1) in (((.62,.650),(.86,.560)),((.86,.560),(.70,.470))):
+            p,q=np.array([x0,y0,f(min(x0,.75))-(.0 if x0<.8 else -.02)]),np.array([x1,y1,f(.75)+(.02 if x1>.8 else -.06)]); e=q-p; l=np.linalg.norm(e); e/=l; o=np.array([0,0,-1.]); y=np.cross(o,e); y/=np.linalg.norm(y); o=np.cross(e,y); M=np.stack([e,y,o],1)
+            A.kut('black',tuple((p+q)/2),(l/2+.012,.026,.016),.004,M=M); A.kut('tail',tuple((p+q)/2+o*.016),(l/2+.004,.012,.005),.002,M=M)
+        for x in (.075,.215): A.sil('chrome',(x,.455,-1.80),(x,.455,-2.00),.058,n=24); A.sil('black',(x,.455,-1.98),(x,.455,-2.004),.047,n=22)
     if ad=='regents': # tek parça ızgara
         V=np.concatenate([P for P,_,_ in A.p[('Body','chrome')]]); q=V[(np.abs(V[:,0])<.42)&(V[:,1]>.55)&(V[:,1]<.85)&(V[:,2]>1.8)]; ym=(q[:,1].min()+q[:,1].max())/2; z=q[:,2].max(); h=(q[:,1].max()-q[:,1].min())/2
         A.kut('black',(0,ym,z-.035),(.40,h+.012,.050),.03,ayna=False); A.kut('mesh',(0,ym,z+.012),(.375,h-.012,.006),.005,ayna=False)
