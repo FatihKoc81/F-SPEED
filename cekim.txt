@@ -1,0 +1,65 @@
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+[Detaching after vfork from child process 4414]
+[New Thread 0x7ffff75ff6c0 (LWP 4417)]
+[New Thread 0x7ffff65fe6c0 (LWP 4418)]
+[New Thread 0x7ffff55fd6c0 (LWP 4419)]
+[New Thread 0x7ffff45fc6c0 (LWP 4420)]
+[New Thread 0x7ffff35fb6c0 (LWP 4421)]
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+[New Thread 0x7ffff25fa6c0 (LWP 4422)]
+[New Thread 0x7fffebfff6c0 (LWP 4423)]
+[New Thread 0x7fffdafff6c0 (LWP 4424)]
+[New Thread 0x7fffd3fff6c0 (LWP 4425)]
+[New Thread 0x7fffd9ffe6c0 (LWP 4426)]
+[New Thread 0x7fffd2ffe6c0 (LWP 4427)]
+[New Thread 0x7fffd1ffd6c0 (LWP 4428)]
+[New Thread 0x7fffc3fff6c0 (LWP 4429)]
+[New Thread 0x7fffc2ffe6c0 (LWP 4430)]
+[New Thread 0x7fffc1ffd6c0 (LWP 4431)]
+[New Thread 0x7fffb7fff6c0 (LWP 4432)]
+[New Thread 0x7fffb6ffe6c0 (LWP 4433)]
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+[New Thread 0x7fffb5ffd6c0 (LWP 4434)]
+[New Thread 0x7fffa1fff6c0 (LWP 4436)]
+[New Thread 0x7fff99fff6c0 (LWP 4437)]
+
+[New Thread 0x7fff93fff6c0 (LWP 4438)]
+[New Thread 0x7fff92ffe6c0 (LWP 4439)]
+[New Thread 0x7fff91ffd6c0 (LWP 4440)]
+[Thread 0x7fff92ffe6c0 (LWP 4439) exited]
+[Thread 0x7fff93fff6c0 (LWP 4438) exited]
+[New Thread 0x7fff92ffe6c0 (LWP 4444)]
+[New Thread 0x7fff93fff6c0 (LWP 4445)]
+CEKIM menu
+CEKIM garaj_goliath
+CEKIM garaj_asteron9r
+[Thread 0x7fff91ffd6c0 (LWP 4440) exited]
+[Thread 0x7fff99fff6c0 (LWP 4437) exited]
+[Thread 0x7fffebfff6c0 (LWP 4423) exited]
+[Thread 0x7ffff25fa6c0 (LWP 4422) exited]
+[Thread 0x7fffb5ffd6c0 (LWP 4434) exited]
+[Thread 0x7fff93fff6c0 (LWP 4445) exited]
+[Thread 0x7fff92ffe6c0 (LWP 4444) exited]
+[Thread 0x7fffdafff6c0 (LWP 4424) exited]
+[Thread 0x7fffb7fff6c0 (LWP 4432) exited]
+[Thread 0x7fffc1ffd6c0 (LWP 4431) exited]
+[Thread 0x7fffc2ffe6c0 (LWP 4430) exited]
+[Thread 0x7fffc3fff6c0 (LWP 4429) exited]
+[Thread 0x7fffd9ffe6c0 (LWP 4426) exited]
+[Thread 0x7fffd3fff6c0 (LWP 4425) exited]
+[Thread 0x7fffd1ffd6c0 (LWP 4428) exited]
+[Thread 0x7fffd2ffe6c0 (LWP 4427) exited]
+[Thread 0x7fffb6ffe6c0 (LWP 4433) exited]
+[Thread 0x7fffa1fff6c0 (LWP 4436) exited]
+[Thread 0x7ffff35fb6c0 (LWP 4421) exited]
+[Thread 0x7ffff45fc6c0 (LWP 4420) exited]
+[Thread 0x7ffff55fd6c0 (LWP 4419) exited]
+[Thread 0x7ffff65fe6c0 (LWP 4418) exited]
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2284)
+[Thread 0x7ffff75ff6c0 (LWP 4417) exited]
+ERROR: 2 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:604)
+[Inferior 1 (process 4411) exited normally]
+No stack.
