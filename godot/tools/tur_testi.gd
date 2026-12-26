@@ -43,8 +43,8 @@ func _run() -> void:
 						tak[ad] = float(tak.get(ad, 0.0)) + 0.1
 					yat[ad] = maxf(float(yat.get(ad, 0.0)), rad_to_deg(absf(asin(clampf(c.global_transform.basis.x.y, -1.0, 1.0)))))
 					hiz[ad] = maxf(float(hiz.get(ad, 0.0)), c.speed * 3.6)
-				if i % 600 == 0 and OS.get_environment("AYRINTI") != "":
-					print("  t=%d idx=%d hiz=%.0f y=%.1f yan=%.1f" % [i / 60, p.track_idx, p.speed * 3.6, p.global_position.y, p.track.lateral_offset(p.global_position, p.track_idx)])
+				if i % 300 == 0 and OS.get_environment("AYRINTI") != "":
+					print("  t=%d idx=%d hiz=%.0f hedef=%.0f gaz=%.1f fren=%.1f vites=%s y=%.1f yan=%.1f" % [i / 60, p.track_idx, p.speed * 3.6, p.track.target_speed[p.track_idx] * 3.6, p.in_throttle, p.in_brake, str(p.get("gear")), p.global_position.y, p.track.lateral_offset(p.global_position, p.track_idx)])
 			for c in arac:
 				var ad := str(c.name)
 				print("TUR pist=%s %s %s ilerleme=%.0f m tur=%.2f çimde=%.1f sn takıldı=%.1f sn en yüksek=%.0f km/s yatma=%.0f°" % [p.track.layout["id"], ar if c == p else "", ad, float(c.progress()) * 2.0, float(gs.track_bests.get(p.track.layout["id"], [0.0, 0.0])[0]), cim.get(ad, 0.0), tak.get(ad, 0.0), hiz.get(ad, 0.0), yat.get(ad, 0.0)])
