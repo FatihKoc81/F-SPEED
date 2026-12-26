@@ -462,7 +462,7 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 	var with_int: bool = with_lights or bool(style.get("interior", false))
 	var lod: bool = style.get("lod", false)
 	var wing: int = int(style.get("wing", body.get("wing", 1)))
-	var tail_mat := _glow(Color(0.95, 0.012, 0.010), 1.5)  # 8.7: 2.4'te ton eşleme kırmızıyı turuncuya çeviriyordu
+	var tail_mat := _glow(Color(0.88, 0.0, 0.015), 1.0)  # 8.7: 2.4'te ton eşleme kırmızıyı turuncuya çeviriyordu
 	var glass := _glass_mat(with_int)
 	var aabb := AABB()
 	var exhausts: Array[Vector3] = []

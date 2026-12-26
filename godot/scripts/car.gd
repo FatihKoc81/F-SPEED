@@ -1111,7 +1111,7 @@ func _update_audio_state(delta: float) -> void:
 			_skid_dist = 0.6
 	var tail = visual.get("tail")
 	if tail is StandardMaterial3D:
-		tail.emission_energy_multiplier = 7.0 if (in_brake > 0.1 or frozen) else 2.4
+		tail.emission_energy_multiplier = 4.6 if (in_brake > 0.1 or frozen) else 1.3
 	var bp = visual.get("paint")
 	if bp is ShaderMaterial:
 		bp.set_shader_parameter("brake", 1.0 if (in_brake > 0.1 or frozen) else 0.0)

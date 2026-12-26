@@ -29,6 +29,8 @@ func _run() -> void:
 			p.sanal_oyuncu = _env("SANAL", "0") == "1"  # 8.7: otomatik sürücü oyuncu fiziğiyle (arkadan kayış) sürer
 			var enkay := 0.0
 			var kaysn := 0.0
+			var asiri := false
+			var iz := 0
 			var cim := {}
 			var hiz := {}
 			var tak := {}
@@ -66,6 +68,14 @@ func _run() -> void:
 							kim2 += str(t.name) + " "
 						print("  YAVAŞ %s t=%d idx=%d %.0f km/s gaz=%.1f fren=%.1f dir=%.2f yan=%.1f yuk=%.2f yatma=%.2f dik=%.2f hedef=%.0f degen=[%s]" % [c.name, i / 60, c.track_idx, c.speed * 3.6, c.in_throttle, c.in_brake, c.steer_angle, p.track.lateral_offset(c.global_position, maxi(c.track_idx, 0)), (c.global_position - p.track.points[maxi(c.track_idx, 0)]).y, c.global_transform.basis.x.y, c.global_transform.basis.y.y, p.track.target_speed[maxi(c.track_idx, 0)] * 3.6, kim2])
 				enkay = maxf(enkay, rad_to_deg(absf(p.kay_aci)))
+				var kd := absf(p.kay_aci) > deg_to_rad(34.0)
+				if kd and (not asiri or i % 10 == 0) and iz < 60:  # 8.7: aşırı açı: neden açıldı
+					iz += 1
+					var kim4 := ""
+					for t in p.get_colliding_bodies():
+						kim4 += str(t.name) + " "
+					print("  ACI t=%.2f idx=%d hiz=%.0f aci=%.0f hedef=%.0f w=%.2f mod=%d duvar=%.2f arac=%.2f dir=%.2f gaz=%.1f fren=%.1f cim=%.1f yan=%.1f don=%.2f degen=[%s]" % [i / 60.0, p.track_idx, p.speed * 3.6, rad_to_deg(p.kay_aci), rad_to_deg(p.kay_hedef), p.kay_w, p.kay_mod, p.wall_time, p.car_touch_time, p.in_steer, p.in_throttle, p.in_brake, p.cimde, p.track.lateral_offset(p.global_position, maxi(p.track_idx, 0)), p.angular_velocity.y, kim4])
+				asiri = kd
 				if absf(p.kay_aci) > 0.13:
 					kaysn += 1.0 / 60.0
 				if i % 6:
