@@ -56,7 +56,7 @@ jobs:
             kay) ARABA=${KAY_ARABA:-stormline,bozkir} timeout 900 godot --headless --fixed-fps 60 --path godot --script res://tools/kayis_testi.gd > out/kayis.txt 2>&1 || true
               SANAL=1 ARABA=${KAY_ARABA:-stormline,bozkir} PIST=${KAY_PIST:-5,6} SURE=${KAY_SURE:-120} timeout 1200 godot --headless --fixed-fps 60 --path godot --script res://tools/tur_testi.gd > out/cekim.txt 2>&1 || true; grep -E "KAYIS|SCRIPT|ERROR" out/kayis.txt | head -80;;
             kol) for t in gamepad_menu_test local_gamepad_test; do timeout 600 godot --headless --path godot --script res://tools/$t.gd > out/$t.txt 2>&1; echo "$t cikis=$?" >> out/cekim.txt; tail -15 out/$t.txt >> out/cekim.txt; done;;
-            menu) eval "KALITE=1 BOLUM=menu,ortam,garaj ARABA=stormline,goliath,hunkar,norvexe,grandtour,zevran,kaya,riva58 timeout 1200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
+            menu) eval "KALITE=1 BOLUM=menu,ortam,garaj ARABA=stormline,goliath,pasa,norvexe,bozkir,zevran,kaya,riva58 timeout 1200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             giris) eval "PIST=0,5 BOLUM=giris timeout 1500 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             arac) eval "ARABA=$ARACLAR timeout 1500 $V --script res://tools/arac_resim.gd" > out/cekim.txt 2>&1 || true;;
             film*) export PIST=$(echo ${{ matrix.tur }} | tr -d film); for p in ${FILM_AN//,/ }; do if [ "${p%%:*}" = "$PIST" ]; then IFS=: read -r _ ANLAR SURX <<< "$p"; export ANLAR SUR=${SURX:-$SUR}; fi; done

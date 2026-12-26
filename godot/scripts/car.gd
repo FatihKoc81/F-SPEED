@@ -455,7 +455,10 @@ func _update_siren(delta: float) -> void:
 			_siren_lights[k].light_energy = 3.5 if on else 0.0
 
 ## Gövdenin dokunduğu yerler: yana bakan temaslar (bariyer, başka araç) sürtünme sayılır.
+var _on_hiz := Vector3.ZERO  # temastan önceki hız
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	_bariyer_kay(state)
+	_on_hiz = state.linear_velocity
 	for i in state.get_contact_count():
 		var n := state.get_contact_local_normal(i)
 		if absf(n.y) < 0.6 and speed > 6.0:
@@ -477,6 +480,36 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 				_pending_dent_w = 0.22
 				_scrape_acc = 0.0
 			return
+
+## 8.7: bariyere yandan değen araç durmaz, bariyer boyunca kayıp gider (rakip oyunlardaki gibi); dik vuruşta normal çarpışma.
+func _bariyer_kay(state: PhysicsDirectBodyState3D) -> void:
+	var v0 := Vector3(_on_hiz.x, 0.0, _on_hiz.z)
+	var h0 := v0.length()
+	if h0 < 9.0:
+		return
+	for i in state.get_contact_count():
+		var n := state.get_contact_local_normal(i)
+		if absf(n.y) > 0.6 or not (state.get_contact_collider_object(i) is StaticBody3D):
+			continue
+		n = Vector3(n.x, 0.0, n.z).normalized()
+		if n.dot(v0) > 0.0:
+			n = -n
+		var dik := -n.dot(v0) / h0
+		if dik > 0.72 or dik < 0.01:
+			return
+		var tan := (v0 + n * h0 * dik).normalized()
+		var hiz := h0 * (1.0 - 0.45 * dik * dik) * sqrt(maxf(1.0 - dik * dik, 0.0))
+		var v1 := state.linear_velocity
+		if Vector2(v1.x, v1.z).length() < hiz:
+			var y := v1.y
+			v1 = tan * hiz + n * clampf(h0 * dik * 0.18, 0.4, 2.5)
+			v1.y = clampf(y, -3.0, 1.0)
+			state.linear_velocity = v1
+		# burun bariyer yönüne döner, araç savrulmaz
+		var b := state.transform.basis
+		var ac := Vector3(b.z.x, 0.0, b.z.z).normalized().signed_angle_to(tan, Vector3.UP)
+		state.angular_velocity = Vector3(state.angular_velocity.x * 0.4, clampf(ac * 3.0, -2.2, 2.2), state.angular_velocity.z * 0.4)
+		return
 
 ## Çarpma noktasına (dünya konumu) göçük ekler; yakında göçük varsa onu derinleştirir. 8 göçük halkası.
 func _add_dent(world_pos: Vector3, strength: float) -> void:
@@ -799,7 +832,7 @@ func _kayma_durumu(delta: float) -> void:
 			kay_yon = signf(in_steer)
 		kay_mod = 2
 		_kay_bit = 0.0
-	elif kay_mod == 0 and in_brake > 0.2 and absf(in_steer) > 0.4 and speed > 18.0 and yer and not carpti and cimde < 0.4:
+	elif kay_mod == 0 and in_brake > 0.2 and absf(in_steer) > 0.5 and speed > 18.0 and yer and not carpti and cimde < 0.4:
 		if kay_hedef < 0.03 or signf(in_steer) == kay_yon:
 			kay_yon = signf(in_steer)
 			kay_mod = 1
@@ -829,7 +862,7 @@ func _kayma_durumu(delta: float) -> void:
 ## Kaymada ön teker açısı: istenen çizgi dönüşü ve kayma açısı için gereken kontra (ön aks kayması ~0)
 func _kayma_direksiyon(s_in: float, cizgi_steer: float) -> float:
 	var v := maxf(speed, 6.0)
-	var yanal := minf(v * v * tan(absf(s_in) * cizgi_steer) / _wheelbase(), KAY_YANAL * grip_mult * (1.0 + 0.2 * clampf(kay_hedef / 0.4, 0.0, 1.0)))
+	var yanal := minf(v * v * tan(absf(s_in) * cizgi_steer) / _wheelbase(), KAY_YANAL * grip_mult * (1.0 + 0.05 * clampf(kay_hedef / 0.4, 0.0, 1.0)))
 	_kay_om = yanal * signf(s_in * kay_yon) / v
 	_kay_r = _kay_om + clampf((kay_hedef - kay_aci) * 6.0, -1.5, 1.0)
 	return -kay_yon * clampf(_kay_r * _on_z() / v - kay_aci, -0.6, 0.6)

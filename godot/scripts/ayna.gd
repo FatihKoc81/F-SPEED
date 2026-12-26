@@ -17,7 +17,6 @@ static func acik() -> bool:
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = BOYUT
-	size = BOYUT
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(470, 112) if GameState.quality >= 2 else Vector2i(352, 84)
 	_vp.msaa_3d = Viewport.MSAA_2X if GameState.quality >= 2 else Viewport.MSAA_DISABLED

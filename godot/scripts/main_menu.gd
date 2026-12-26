@@ -145,6 +145,7 @@ func _build_scene() -> void:
 	front.light_energy = 0.8
 	front.shadow_enabled = false
 	add_child(front)
+	_on_isik = front
 	sun.shadow_enabled = not GameState.low_gpu
 	add_child(sun)
 	for p in [[Vector3(-3.0, 5.0, 7.5), Color(0.85, 0.92, 1.0), 1.0]]:
@@ -165,6 +166,7 @@ func _build_scene() -> void:
 	_set_showroom(true)  # 8.6: yarış menüsünde de stüdyo; düz dağ silueti ve ok levhası kalktı
 
 var _gun: DirectionalLight3D
+var _on_isik: DirectionalLight3D
 var _ortam: Environment
 var _gok_acik: Sky
 var _showroom: Node3D
@@ -266,7 +268,7 @@ func _build_showroom() -> void:
 	top.shadow_enabled = not GameState.low_gpu
 	_showroom.add_child(top)
 	# 8.6: önden beyaz stüdyo ışığı; boya kendi renginde görünür
-	for an: Array in [[Vector3(-5.0, 4.2, 6.5), 11.0], [Vector3(5.5, 2.6, 6.0), 5.0]]:
+	for an: Array in [[Vector3(-5.0, 4.2, 6.5), 4.5], [Vector3(5.5, 2.6, 6.0), 2.2]]:
 		var key := SpotLight3D.new()
 		key.position = an[0]
 		key.light_energy = an[1]
@@ -286,6 +288,8 @@ func _set_showroom(on: bool) -> void:
 	_showroom.visible = on
 	# 8.6: garajda stüdyo yansıması; arkadan gelen turuncu gün batımı ışığı zeminde leke yapıyordu
 	_gun.visible = not on
+	# 8.7: mavi ön ışık açık boyayı düz ve mat gösteriyordu; stüdyoda parlaklığı ışık kutularının yansıması verir
+	_on_isik.light_energy = 0.25 if on else 0.8
 	if _gok_acik == null:
 		_gok_acik = _ortam.sky
 	_ortam.sky = FX.studyo_gok() if on else _gok_acik
@@ -363,8 +367,9 @@ func _place_camera() -> void:
 		# 8.6: uzun ve yüksek araçta kamera biraz geri çekilir
 		var gov: Dictionary = CarCatalog.by_id(_shown_car_id())["body"]
 		var k := maxf(float(gov["L"]), 0.98) + maxf(float(gov["H"]) - 1.1, 0.0) * 0.35
-		var hedef := Vector3(1.95, 0.02 + 0.12 * (k - 1.0), -0.4)
-		_cam.position = hedef + Vector3(-1.35, 1.55, 9.2) * k
+		# 8.7: araç daha büyük ve SEÇ düğmesinin üstünde durur
+		var hedef := Vector3(1.88, -0.12 + 0.10 * (k - 1.0), -0.4)
+		_cam.position = hedef + Vector3(-1.30, 1.42, 7.9) * k
 		_cam.look_at(hedef, Vector3.UP)
 		return
 	if _home_active:
@@ -1191,7 +1196,7 @@ func _build_settings(root: Control) -> void:
 	back.pressed.connect(_close_settings)
 	brow.add_child(back)
 	# 8.2: CC-BY lisanslı hazır 3D model(ler) için yazar ve lisans bilgisi (lisans şartı)
-	var credits := _label("3D modeller (değiştirildi; ayrıntı assets/cars/CREDITS.md). CC-BY-4.0: MERIDIAN VX8 Vertex_Bro · VANGUARD Z6 Randomness · STORMLINE GT3 Dave Love SketchFab · HERITAGE 72 Nick Broad · MONTARA GT Martin Trafas · SPORTCLASSIC ve FR-1 SINNIK · GRAND TOUR ve HÜNKÂR Jagguz_wrld · ASTERON 9R Karol Miklas · RIVA 58 Kristian LaGrange · YILDIRIM E Eric Chadwick / Darmstadt Graphics Group (Khronos). CC-BY-SA-4.0: ATMACA Ken Davie, BadKarma. CC0: REGENT S Mike Pan. Sketchfab Standard: AERION NX KOElkast1007", 16, Color(0.7, 0.74, 0.82), 700, false)
+	var credits := _label("3D modeller (değiştirildi; ayrıntı assets/cars/CREDITS.md). CC-BY-4.0: MERIDIAN VX8 Vertex_Bro · VANGUARD Z6 Randomness · STORMLINE GT3 Dave Love SketchFab · HERITAGE 72 Nick Broad · MONTARA GT Martin Trafas · SPORTCLASSIC ve FR-1 SINNIK · GRAND TOUR ve HÜNKÂR Jagguz_wrld · ASTERON 9R Karol Miklas · RIVA 58 Kristian LaGrange · YILDIRIM E Eric Chadwick / Darmstadt Graphics Group (Khronos) · KAYA V8 Unity Fan · TRAILFORGE Nieve5677 · KALE E Futurealiti. CC-BY-SA-4.0: ATMACA, PAŞA, BOZKIR, GOLIATH, IRONCLAD Ken Davie, BadKarma. CC0: REGENT S Mike Pan. Sketchfab Standard: AERION NX KOElkast1007", 16, Color(0.7, 0.74, 0.82), 700, false)
 	credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	credits.custom_minimum_size = Vector2(720, 0)
 	_settings.add_child(credits)

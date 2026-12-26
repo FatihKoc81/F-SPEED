@@ -107,7 +107,10 @@ func _ready() -> void:
 		ayna = DikizAynasi.new()
 		root.add_child(ayna)
 		ayna.set_anchors_preset(Control.PRESET_CENTER_TOP)
-		ayna.position = Vector2(-DikizAynasi.BOYUT.x * 0.5, 22)
+		ayna.offset_left = -DikizAynasi.BOYUT.x * 0.5
+		ayna.offset_right = DikizAynasi.BOYUT.x * 0.5
+		ayna.offset_top = 22
+		ayna.offset_bottom = 22 + DikizAynasi.BOYUT.y
 
 	# Sağ üst: kamera, duraklat, mini harita
 	var top_right := HBoxContainer.new()

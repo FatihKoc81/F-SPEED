@@ -448,7 +448,7 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 	var with_int: bool = with_lights or bool(style.get("interior", false))
 	var lod: bool = style.get("lod", false)
 	var wing: int = int(style.get("wing", body.get("wing", 1)))
-	var tail_mat := _glow(Color(1.0, 0.03, 0.025), 2.4)
+	var tail_mat := _glow(Color(0.95, 0.012, 0.010), 1.5)  # 8.7: 2.4'te ton eşleme kırmızıyı turuncuya çeviriyordu
 	var glass := _glass_mat(with_int)
 	var aabb := AABB()
 	var exhausts: Array[Vector3] = []
@@ -1180,7 +1180,7 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 		# model dışa +x bakar; sağ tekerde yarım tur döner
 		jm.transform = Transform3D(Basis(Vector3.UP, 0.0 if left else PI) * Basis.from_scale(Vector3(w * 0.5 / 0.37, radius, radius)), Vector3.ZERO)
 		wheel.add_child(jm)
-		_fren(wheel, rr, side)
+		_fren(wheel, rr, side, 0.085)
 		return
 	var lip := MeshInstance3D.new()
 	var lm := TorusMesh.new()
@@ -1237,7 +1237,7 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	wheel.add_child(cap)
 
 ## Fren diski ve kaliper (jant kollarının arkasında görünür)
-static func _fren(wheel: Node3D, rr: float, side: float) -> void:
+static func _fren(wheel: Node3D, rr: float, side: float, geri := 0.0) -> void:
 	var disc_m := StandardMaterial3D.new()
 	disc_m.albedo_color = Color(0.42, 0.43, 0.45)
 	disc_m.metallic = 0.85
@@ -1251,14 +1251,14 @@ static func _fren(wheel: Node3D, rr: float, side: float) -> void:
 	brake.mesh = bdm
 	brake.material_override = disc_m
 	brake.rotation = Vector3(0, 0, PI * 0.5)
-	brake.position = Vector3(side * 0.02, 0, 0)
+	brake.position = Vector3(side * (0.02 - geri), 0, 0)
 	wheel.add_child(brake)
 	var cal := MeshInstance3D.new()
 	var cbm := BoxMesh.new()
-	cbm.size = Vector3(0.07, rr * 0.5, 0.11)
+	cbm.size = Vector3(0.07 if geri == 0.0 else 0.05, rr * 0.42, 0.10)
 	cal.mesh = cbm
 	cal.material_override = _glow(Color(0.85, 0.08, 0.05), 0.25)
-	cal.position = Vector3(side * 0.05, rr * 0.62, -rr * 0.2)
+	cal.position = Vector3(side * (0.05 - geri), rr * 0.62, -rr * 0.2)
 	cal.rotation = Vector3(-0.3, 0, 0)
 	cal.name = "Caliper"
 	wheel.add_child(cal)
