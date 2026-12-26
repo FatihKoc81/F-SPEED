@@ -1,0 +1,1 @@
+      1 AndroidManifest.xml:0: error: failed to read attribute 'android:required': attribute is not an integer value

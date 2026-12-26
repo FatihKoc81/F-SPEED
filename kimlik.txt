@@ -1,0 +1,5 @@
+AndroidManifest.xml:0: error: failed to read attribute 'android:required': attribute is not an integer value
+package: name='com.fatihkoc.fspeed.sekiz' versionCode='86' versionName='8.6.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+install-location:'auto'
+sdkVersion:'21'
+targetSdkVersion:'34'

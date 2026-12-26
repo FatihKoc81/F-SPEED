@@ -1,0 +1,63 @@
+oreground.png
+ADDING: res/mipmap-mdpi-v4/icon.png
+ADDING: res/mipmap-mdpi-v4/icon_background.png
+ADDING: res/mipmap-mdpi-v4/icon_foreground.png
+ADDING: res/mipmap-xhdpi-v4/icon.png
+ADDING: res/mipmap-xhdpi-v4/icon_background.png
+ADDING: res/mipmap-xhdpi-v4/icon_foreground.png
+ADDING: res/mipmap-xxhdpi-v4/icon.png
+ADDING: res/mipmap-xxhdpi-v4/icon_background.png
+ADDING: res/mipmap-xxhdpi-v4/icon_foreground.png
+ADDING: res/mipmap-xxxhdpi-v4/icon.png
+ADDING: res/mipmap-xxxhdpi-v4/icon_background.png
+ADDING: res/mipmap-xxxhdpi-v4/icon_foreground.png
+ADDING: res/mipmap/icon.png
+ADDING: res/mipmap/icon_background.png
+ADDING: res/mipmap/icon_foreground.png
+ADDING: res/xml/godot_provider_paths.xml
+ADDING: resources.arsc
+	export: step 1: Adding files...
+	export: step 103: Aligning APK...
+Starting signing of the APK binary using /usr/local/lib/android/sdk/build-tools/34.0.0/apksigner
+	export: step 104: Signing release APK...
+Signing binary using: 
+/usr/local/lib/android/sdk/build-tools/34.0.0/apksigner sign --verbose --ks <REDACTED> --ks-pass pass:<REDACTED> --ks-key-alias <REDACTED> /home/runner/work/F-SPEED/F-SPEED/F-SPEED-GODOT.apk
+Signed
+
+	export: step 105: Verifying APK...
+Verifies
+Verified using v1 scheme (JAR signing): true
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+
+Successfully completed signing build.
+export: end
+EditorSettings: Save OK!
+XR: Clearing primary interface
+XR: Removed interface "Native mobile"
+XR: Removed interface "OpenXR"
+Orphan StringName: Node (static: 6, total: 7)
+StringName: 1 unclaimed string names at exit.
+Verifies
+Verified using v1 scheme (JAR signing): true
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V3.0 Signer: certificate DN: CN=gecici
+V3.0 Signer: certificate SHA-256 digest: 3c96f9294ceaecb3a988c65bfa49c24d985cd181845fcb774426623d384badbe
+V3.0 Signer: certificate SHA-1 digest: 632b4569e2225ae8bd6c6f541ebd4beef59e9c09
+V3.0 Signer: certificate MD5 digest: 2844f3fcf56e3ea8c38ea4a726e115fe
+AndroidManifest.xml:0: error: failed to read attribute 'android:required': attribute is not an integer value
+package: name='com.fatihkoc.fspeed.sekiz' versionCode='86' versionName='8.6.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+sdkVersion:'21'
+        A: android:screenOrientation(0x0101001e)=(type 0x10)0xb
+        A: android:configChanges(0x0101001f)=(type 0x11)0x1ff0
+APK_PATH=/home/runner/work/F-SPEED/F-SPEED/F-SPEED-GODOT.apk
