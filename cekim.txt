@@ -1,0 +1,25 @@
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+SCRIPT ERROR: Compile Error: Identifier not found: GameState
+          at: GDScript::reload (res://scripts/post_fx.gd:21)
+SCRIPT ERROR: Compile Error: 
+          at: GDScript::reload (res://tools/cekim.gd:-1)
+ERROR: Failed to load script "res://tools/cekim.gd" with error "Compilation failed".
+   at: load (modules/gdscript/gdscript.cpp:2936)
+CEKIM yaris_9
+CEKIM temiz_9
+DURUM t=9 hiz=183 idx=70 fov=58.8 y=20.7 cizim=521 ucgen=769416 nesne=521 doku=125MB
+SURE 3830.5835 ms/kare
+CEKIM yaris_14
+CEKIM temiz_14
+DURUM t=14 hiz=255 idx=224 fov=61.8 y=24.2 cizim=497 ucgen=764409 nesne=497 doku=125MB
+SURE 1876.2262 ms/kare
+CEKIM yaris_24
+CEKIM temiz_24
+DURUM t=24 hiz=262 idx=591 fov=62.2 y=54.1 cizim=494 ucgen=653539 nesne=494 doku=125MB
+SURE 4096.1186 ms/kare
+CEKIM yaris_40
+CEKIM temiz_40
+DURUM t=40 hiz=226 idx=1039 fov=60.6 y=70.1 cizim=337 ucgen=582110 nesne=337 doku=125MB
+SURE 3621.7528 ms/kare
