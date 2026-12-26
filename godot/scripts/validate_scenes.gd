@@ -86,18 +86,29 @@ func _run() -> void:
 	if int(menu.get("_view_idx")) != target:
 		_fail(["Garaj: alttaki karta gelince üstteki araç değişmedi (%d yerine %d)" % [int(menu.get("_view_idx")), target]])
 		return
-	# 8.1: resmi olan araç garajda büyük resimle, olmayan 3D ile görünür
-	var art_idx := CarCatalog.index_of("goliath")
-	(gcards[art_idx][0] as Control).grab_focus()
-	await process_frame
-	if not (menu.get("_g_art_panel") as Control).visible or (menu.get("_car_root") as Node3D).visible:
-		_fail(["Garaj: resimli araç (goliath) büyük resimle gösterilmiyor"])
-		return
-	(gcards[0][0] as Control).grab_focus()
-	await process_frame
-	if (menu.get("_g_art_panel") as Control).visible or not (menu.get("_car_root") as Node3D).visible:
-		_fail(["Garaj: resimsiz araçta 3D araç geri gelmedi"])
-		return
+	# Fotoğraf yalnız kartta kalmalı. Gerçek modeli ve tüm aksları kontrol et.
+	for i in CarCatalog.CARS.size():
+		(gcards[i][0] as Control).grab_focus()
+		await process_frame
+		var spec: Dictionary = CarCatalog.CARS[i]
+		var vis := home_car_root.get_child(0) as Node3D
+		var wheels := 6 if spec.body.get("six", false) else 4
+		if menu.call("_shown_car_id") != spec.id or not vis.is_visible_in_tree() or not _has_visible_glb_body(vis):
+			_fail(["Garajda 3B model açılmadı: " + str(spec.id)])
+			return
+		var model := vis.get_child(0).get_child(0)
+		if model.scene_file_path != CarVisual.model_path(spec.body) or vis.get_child_count() < wheels + 1:
+			_fail(["Yanlış model veya eksik tekerlek: " + str(spec.id)])
+			return
+		for j in wheels:
+			var wheel := vis.get_child(j + 1) as Node3D
+			if wheel.get_child_count() == 0 or not is_equal_approx(wheel.position.y, CarCatalog.wheel_r(spec.body)):
+				_fail(["Tekerlek yere oturmadı: " + str(spec.id)])
+				return
+			if spec.id == "aerion" and absf(wheel.position.z - (1.11 if j < 2 else -1.54)) > 0.02:
+				_fail(["Aerion NX aks hizası bozuk"])
+				return
+	print("GARAGE FLEET OK: ", CarCatalog.CARS.size())
 	# 8.4.1: dokunmatikte şerit kartları odak almaz (şerit kaymaz/kaynamaz), dokunuş seçer
 	var gs_t = root.get_node("GameState")
 	gs_t.pad_active = false

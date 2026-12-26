@@ -41,7 +41,7 @@ const CARS := [
 	{"id": "aerion", "paint": 0, "name": "AERION NX", "class": "S", "price": 242000,
 		"desc": "Gerçekçi hibrit orta motorlu spor otomobil. Alçak burun, keskin LED farlar, dört çeker ve sessiz elektrik itişi.",
 		"stats": {"kw": 427.0, "top": 85.0, "power": 10200.0, "grip": 1.26, "steer": 1.06, "nitro": 1.25, "mass": 1725.0},
-		"body": {"model": "aerion", "L": 0.9742, "W": 0.86, "H": 0.9, "ws": 0.943, "cab": 0.0, "cab_h": 0.9, "nose": 0.03, "tail": 0.0, "wing": 0,
+		"body": {"model": "aerion", "axle_offset": -0.24, "L": 0.9742, "W": 0.86, "H": 0.9, "ws": 0.943, "cab": 0.0, "cab_h": 0.9, "nose": 0.03, "tail": 0.0, "wing": 0,
 			"box": 0.0, "doors": 2, "head": 0, "rear": 0, "grille": 0, "rim": 4, "ex": 2, "fins": 0, "splitter": 0.0,
 			"eng": {"cyl": 6, "pitch": 1.2, "growl": 0.6}}},
 	# 7.8–7.9: sahibin gönderdiği resimlerdeki araçlar (kurgusal markalar, gerçek logo yok)
@@ -161,12 +161,19 @@ const CARS := [
 static func wheel_specs(body: Dictionary) -> Array:
 	var L: float = body.get("L", 1.0)
 	var r := wheel_r(body)
-	var a := [[0.93, 1.38 * L], [-0.93, 1.38 * L], [0.95, -1.33 * L], [-0.95, -1.33 * L]]
+	var offset := float(body.get("axle_offset", 0.0))
+	var front := 1.38 * L + offset
+	var rear := -1.33 * L + offset
+	var a := [[0.93, front], [-0.93, front], [0.95, rear], [-0.95, rear]]
 	if body.get("six", false):
-		var zm := -1.33 * L + 2.3 * r + 0.08
+		var zm := rear + 2.3 * r + 0.08
 		a.append([0.95, zm])
 		a.append([-0.95, zm])
 	return a
+
+## İçe aktarılan dört model ile gövde üreticisinin aks yükseklikleri farklı.
+static func hub_height(body: Dictionary) -> float:
+	return 0.335 if body.get("model", "") in ["meridian", "vanguard", "stormline", "aerion"] else 0.30
 
 ## 5.0: tekerlek yarıçapı (SUV'de büyük; fizik ve görsel aynı değeri kullanır)
 static func wheel_r(body: Dictionary) -> float:

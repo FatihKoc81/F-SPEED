@@ -356,7 +356,6 @@ static func model_path(body: Dictionary) -> String:
 	var p := "res://assets/cars/%s.glb" % id
 	return p if ResourceLoader.exists(p) else ""
 
-static var _model_cache := {}
 static var _mat_cache := {}
 
 static func _std(c: Color, metal: float, rough: float, coat := 0.0) -> StandardMaterial3D:
@@ -434,10 +433,7 @@ static func _glass_mat(see_through: bool) -> StandardMaterial3D:
 	_mat_cache[key] = m
 	return m
 
-static func build_model(root: Node3D, path: String, color: Color, with_lights: bool, body: Dictionary, style: Dictionary) -> Dictionary:
-	if not _model_cache.has(path):
-		_model_cache[path] = load(path)
-	var scene: Node3D = (_model_cache[path] as PackedScene).instantiate()
+static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: bool, body: Dictionary, style: Dictionary) -> Dictionary:
 	root.add_child(scene)
 	var paint := paint_material(color)
 	var with_int: bool = with_lights or bool(style.get("interior", false))
@@ -634,11 +630,11 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	if mp != "":
 		var packed := load(mp) as PackedScene
 		if packed != null:
-			var probe := packed.instantiate()
-			var valid := _has_valid_model_body(probe)
-			probe.free()
-			if valid:
-				return build_model(root, mp, color, with_lights, body, style)
+			var scene := packed.instantiate() as Node3D
+			if _has_valid_model_body(scene):
+				return build_model(root, scene, color, with_lights, body, style)
+			if scene != null:
+				scene.free()
 			push_warning("Araç GLB içinde geçerli Body mesh'i yok; prosedürel gövde kullanılacak: %s" % mp)
 		else:
 			push_warning("Araç GLB yüklenemedi, prosedürel gövde kullanılacak: %s" % mp)
