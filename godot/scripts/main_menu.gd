@@ -1464,7 +1464,7 @@ const G_ACC := Color(1.0, 0.2, 0.14)
 
 const G_RCOL_W := 430
 
-const GARAJDA_RESIM := false
+var _g_govde := ""   # görünüşü değiştirilen aracın kimliği; araç değişince boşalır
 var _g_art_panel: Panel
 var _g_art: TextureRect
 
@@ -2103,6 +2103,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _view(d: int) -> void:
 	_view_idx = posmod(_view_idx + d, CarCatalog.CARS.size())
+	_g_govde = ""
 	_garage_refresh()
 	_rebuild_car()
 	_swap_anim(d)
@@ -2128,6 +2129,7 @@ func _style(key: String) -> void:
 	if not GameState.owns(id):
 		return
 	GameState.cycle_style(key, id)
+	_g_govde = id
 	_garage_refresh()
 	_rebuild_car()
 
@@ -2145,13 +2147,15 @@ func _garage_refresh() -> void:
 	var id: String = car["id"]
 	if _g_art_panel != null:
 		var art := CarList.art_tex(id)
-		# 8.6: garajda gerçek (yarıştaki) gövde görünür, boya/jant/spoiler hemen fark edilir; sahibin resimleri kartlarda
-		if not GARAJDA_RESIM:
+		# 8.1 (sahip: "Resimleri büyük göster") sürer. 8.6: boya/jant/spoiler/neon/kaplama değişince fark edilsin diye gerçek gövdeye geçer
+		if _g_govde == id:
 			art = null
 		_g_art_panel.visible = art != null
 		if art != null:
 			_g_art.texture = art
 		_car_root.visible = art == null
+	if _cam != null:
+		_place_camera()
 	var owned := GameState.owns(id)
 	var cfg := GameState.car_cfg(id)
 	_g_money.text = GameState.format_money(GameState.money) + " ₺"

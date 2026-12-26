@@ -466,7 +466,8 @@ Kullanıcı özellikle istemediği sürece başka açıklama yapma.
 - Bu uygulama güncellemesini Sürümler metnindeki `fspeed8-kod=N` satırından bulur.
 - Araçlar (sahip: "Ultra Lux arazi araçları da ekle oyuna"): 22 araç. Yeni: KALDOR KAYA V8, ASTERON HÜNKÂR, TERVAN PAŞA, VEXARA ATMACA, DRAKON BOZKIR, NORVEX KALE E
   (elektrikli SUV) ve NORVEX YILDIRIM E (elektrikli süper spor). Ad ve amblem uydurma. Aynı gövdeyi kullanan 11 araca ayrı gövde verildi (`araclar/arac/uret.py`).
-- Garajda sahibin resimleri kartlarda kaldı; büyük alanda artık yarışta sürülen gerçek gövde görünür (boya, jant, spoiler hemen fark edilir). Turuncu zemin lekesi ve
+- Garajda resmi olan araçlar yine büyük resimle görünür (sahip 2026-12-19: "Resimleri büyük göster"); boya, jant, spoiler, neon ya da kaplama değiştirilince
+  değişiklik görülsün diye gerçek gövdeye geçer. Resmi olmayan araçlar gerçek gövdeyle durur. Garaj ışığı yenilendi; turuncu zemin lekesi ve
   yarım kalan duvar logosu kalktı. NORVEX MONTERO GT adı gerçek bir modele benzediği için NORVEX MONTARA GT oldu.
 - Ses: tek kanallı sentetik vızıltı yerine katmanlı motor sesi (V8, V10, V12, altı, dört silindir, elektrik; devire göre beş kayıt, gaz açık/kapalı ayrı), vites, geri
   patlama, turbo, lastik, rüzgâr, yol, çim, bordür, nitro ve çarpma sesleri; yandan geçen rakibin motoru konumlu duyulur. Hepsi bizim sentezimiz (`araclar/ses/ses.py`).
