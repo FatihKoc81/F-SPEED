@@ -8,6 +8,7 @@ uniform float kuvvet = 1.0;
 uniform float doygun = 1.25;
 uniform vec3 ufuk = vec3(0.72, 0.80, 0.88);
 uniform vec3 yer = vec3(0.16, 0.18, 0.12);
+uniform vec3 gok_ton = vec3(1.0);
 uniform float kapali = 0.0; // yağmur ve siste kapalı gök
 void sky() {
 	vec3 d = EYEDIR;
@@ -17,6 +18,7 @@ void sky() {
 	x = x * x; vec3 c = x / max(vec3(1.0) - x, vec3(0.03)) * kuvvet;
 	float l = dot(c, vec3(0.3, 0.55, 0.15));
 	c = max(mix(vec3(l), c, doygun), vec3(0.0));
+	c *= mix(vec3(1.0), gok_ton, clamp((c.b - c.r) * 2.5, 0.0, 1.0)); // yalnız mavi gök, bulut beyaz kalır
 	c = mix(c, ufuk, smoothstep(0.10, 0.0, el) * 0.75);
 	vec3 bulut = vec3(0.40, 0.43, 0.47) * (0.72 + 0.35 * clamp(l * 0.5, 0.0, 1.0)) * mix(1.25, 0.85, el);
 	c = mix(c, bulut, kapali);

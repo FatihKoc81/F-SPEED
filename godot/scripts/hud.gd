@@ -19,6 +19,7 @@ var race_mode := "race"
 var touch: TouchControls
 var speedo: Speedometer
 var minimap: Minimap
+var ayna: DikizAynasi
 var _pos_label: Label
 var _pos_total: Label
 var _lap_label: Label
@@ -84,7 +85,8 @@ func _ready() -> void:
 	# Üst orta: süreler
 	var tc_card := _card(CYAN)
 	tc_card.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	tc_card.position = Vector2(-180, 24)
+	# 8.7: dikiz aynası üst ortada; süre kutusu soluna kayar
+	tc_card.position = Vector2(-615 if DikizAynasi.acik() else -180, 24)
 	tc_card.custom_minimum_size = Vector2(360, 0)
 	root.add_child(tc_card)
 	var tc := VBoxContainer.new()
@@ -100,6 +102,12 @@ func _ready() -> void:
 	_best_label = _label("EN İYİ  --:--.--", 22, CYAN, 700)
 	_best_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tc.add_child(_best_label)
+
+	if DikizAynasi.acik():
+		ayna = DikizAynasi.new()
+		root.add_child(ayna)
+		ayna.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		ayna.position = Vector2(-DikizAynasi.BOYUT.x * 0.5, 22)
 
 	# Sağ üst: kamera, duraklat, mini harita
 	var top_right := HBoxContainer.new()
@@ -337,6 +345,8 @@ func _set_light(p: Panel, c: Color) -> void:
 	p.add_theme_stylebox_override("panel", sb)
 
 func bind(p: RaceCar, all: Array, track: Track, laps: int, mode: String) -> void:
+	if ayna:
+		ayna.bagla(p)
 	player = p
 	cars = all
 	total_laps = laps

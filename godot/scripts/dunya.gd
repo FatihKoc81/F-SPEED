@@ -164,6 +164,7 @@ static func kur(t: Track, q: int) -> void:
 	_duvar(t, _v3(veri(id)["duvar_sol"]), "WallL")
 	_agaclar(t, id, q, sahne)
 	_kayalar(t, id, q)
+	_kenar(t, id, q)
 
 static func _duvar(t: Track, p: PackedVector3Array, ad: String) -> void:
 	var f := PackedVector3Array()
@@ -254,6 +255,66 @@ static func _agaclar(t: Track, id: String, q: int, sahne: Node3D) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q > 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		kok.add_child(mi)
 
+## 8.7: yol kenarı (araclar/dunya/yolkenari.py): bariyerin hemen arkasında meşe, çalı ve taş; örnek videolardaki doluluk
+static func _kenar(t: Track, id: String, q: int) -> void:
+	var a: PackedFloat32Array = veri(id).get("kenar", PackedFloat32Array())
+	if a.is_empty():
+		return
+	var turler: Array = veri(id)["turler"]
+	var mat := agac_malzemeleri()
+	var ag := {}
+	var lib: Node = (load(K + "agac.glb") as PackedScene).instantiate()
+	for i in turler.size():
+		var mi := lib.find_child(str(turler[i]), true, false) as MeshInstance3D
+		if mi == null:
+			continue
+		var me: Mesh = mi.mesh.duplicate()
+		for s in me.get_surface_count():
+			var mn := me.surface_get_material(s).resource_name if me.surface_get_material(s) else "yaprak"
+			me.surface_set_material(s, mat.get(mn, mat["yaprak"]))
+		ag[i] = me
+	lib.free()
+	lib = (load(K + "kaya.glb") as PackedScene).instantiate()
+	for i in 2:
+		var mi := lib.find_child(["tas_a", "tas_b"][i], true, false) as MeshInstance3D
+		var me: Mesh = mi.mesh.duplicate()
+		var mn := me.surface_get_material(0).resource_name
+		me.surface_set_material(0, _sm("kaya", {"doku": _tx("kaya_%s.jpg" % mn), "doku_n": _tx("kaya_%s_n.jpg" % mn), "ton": AYAR.get(id, {}).get("tas_ton", Vector3(1.0, 1.0, 1.0))}))
+		ag[10 + i] = me
+	lib.free()
+	var h := 90.0
+	var hucre := {}
+	for i in range(0, a.size(), 6):
+		if q == 0 and (i / 6) % 2 == 1:
+			continue  # DÜŞÜK: yarısı
+		var k := Vector3i(floori(a[i] / h), floori(a[i + 2] / h), int(a[i + 5]))
+		if not hucre.has(k):
+			hucre[k] = PackedInt32Array()
+		hucre[k].append(i)
+	var kok := Node3D.new()
+	kok.name = "YolKenari"
+	t.add_child(kok)
+	for k: Vector3i in hucre:
+		if not ag.has(k.z):
+			continue
+		var l: PackedInt32Array = hucre[k]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = ag[k.z]
+		mm.instance_count = l.size()
+		var mer := Vector3(a[l[0]], a[l[0] + 1], a[l[0] + 2])
+		for s in l.size():
+			var i := l[s]
+			mm.set_instance_transform(s, Transform3D(Basis(Vector3.UP, a[i + 3]).scaled(Vector3.ONE * a[i + 4]), Vector3(a[i], a[i + 1], a[i + 2]) - mer))
+			mm.set_instance_custom_data(s, Color(fposmod(a[i] * 0.731 + a[i + 2] * 0.317, 1.0), 0, 0, 0))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.position = mer
+		mi.visibility_range_end = ([170.0, 260.0, 380.0, 520.0, 600.0] if k.z in [0, 1, 2, 4, 5] else [60.0, 95.0, 140.0, 190.0, 230.0])[clampi(q, 0, 4)]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q > 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		kok.add_child(mi)
+
 ## Taranmış kayalar (CC0): yamaç dibi ve yol kıyısı
 static func _kayalar(t: Track, id: String, q: int) -> void:
 	var a: PackedFloat32Array = veri(id).get("kaya", PackedFloat32Array())
@@ -323,7 +384,7 @@ static func ortam(ana: Node) -> WorldEnvironment:
 	var ay: Dictionary = AYAR.get(id, AYAR["koru"])
 	var e := Environment.new()
 	var sky := Sky.new()
-	sky.sky_material = _sm("gok", {"doku": _tx("gok_%s.jpg" % ay.get("gok_ad", id)), "gunes_yon": yon, "kayma": float(ay["az"]) / 360.0 - atan2(yon.x, -yon.z) / TAU, "kuvvet": ay["gok"], "doygun": ay["doygun"], "ufuk": ay["ufuk"], "yer": ay["yer"], "gunes_renk": ay["gunes_renk"]})
+	sky.sky_material = _sm("gok", {"doku": _tx("gok_%s.jpg" % ay.get("gok_ad", id)), "gunes_yon": yon, "kayma": float(ay["az"]) / 360.0 - atan2(yon.x, -yon.z) / TAU, "kuvvet": ay["gok"], "doygun": ay["doygun"], "ufuk": ay["ufuk"], "yer": ay["yer"], "gunes_renk": ay["gunes_renk"], "gok_ton": ay.get("gok_ton", Vector3.ONE)})
 	sky.radiance_size = Sky.RADIANCE_SIZE_256 if GameState.quality >= 2 else Sky.RADIANCE_SIZE_128
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
@@ -350,7 +411,7 @@ static func ortam(ana: Node) -> WorldEnvironment:
 	e.fog_sky_affect = 0.0
 	e.fog_sun_scatter = 0.12
 	e.adjustment_enabled = true
-	e.adjustment_contrast = 1.10
+	e.adjustment_contrast = 1.14
 	e.adjustment_saturation = 1.03
 	var w := WorldEnvironment.new()
 	w.environment = e
@@ -376,13 +437,13 @@ static func ortam(ana: Node) -> WorldEnvironment:
 	return w
 
 const _GUNDUZ := {"gok_ad": "koru", "az": 214.2, "gok": 0.95, "doygun": 1.32, "ufuk": Vector3(0.70, 0.80, 0.90), "yer": Vector3(0.15, 0.17, 0.10), "gunes_renk": Vector3(1.0, 0.95, 0.86),
-	"gunes_renk_isik": Color(1.0, 0.95, 0.86), "gunes": 2.5, "ortam": 0.85, "poz": 0.92, "pus_renk": Color(0.62, 0.72, 0.84), "pus": 0.0009}
+	"gunes_renk_isik": Color(1.0, 0.95, 0.86), "gunes": 3.0, "ortam": 0.74, "poz": 0.92, "pus_renk": Color(0.62, 0.72, 0.84), "pus": 0.0009}
 
 static var AYAR := {
 	"koru": _GUNDUZ,
-	"daglar": {"gok_ad": "daglar", "otoyol": true, "kuruluk": 0.62, "kuru_ton": Vector3(0.86, 0.70, 0.42), "kaya_ton": Vector3(1.35, 1.25, 1.15), "tas_ton": Vector3(1.75, 1.15, 0.68),
-		"az": 215.86, "gok": 0.42, "doygun": 1.30, "ufuk": Vector3(0.62, 0.68, 0.70), "yer": Vector3(0.20, 0.16, 0.10), "gunes_renk": Vector3(1.0, 0.90, 0.72),
-		"gunes_renk_isik": Color(1.0, 0.89, 0.72), "gunes": 2.9, "ortam": 1.25, "poz": 0.90, "pus_renk": Color(0.66, 0.71, 0.76), "pus": 0.0007},
+	"daglar": {"gok_ad": "koru", "otoyol": true, "kuruluk": 0.62, "kuru_ton": Vector3(0.86, 0.70, 0.42), "kaya_ton": Vector3(1.35, 1.25, 1.15), "tas_ton": Vector3(1.75, 1.15, 0.68),
+		"az": 214.2, "gok": 0.88, "doygun": 1.40, "gok_ton": Vector3(0.84, 1.08, 1.04), "ufuk": Vector3(0.70, 0.80, 0.86), "yer": Vector3(0.20, 0.16, 0.10), "gunes_renk": Vector3(1.0, 0.90, 0.72),
+		"gunes_renk_isik": Color(1.0, 0.88, 0.70), "gunes": 3.6, "ortam": 0.80, "poz": 0.92, "pus_renk": Color(0.66, 0.71, 0.76), "pus": 0.0007},
 	"merkez": _birles({"zemin": "kaldirim", "zemin_ton": Vector3(0.62, 0.66, 0.72), "gunes_renk_isik": Color(1.0, 0.96, 0.89), "yer": Vector3(0.20, 0.20, 0.20)}),
 	"kiyi": _birles({"kuruluk": 0.22, "kuru_ton": Vector3(0.80, 0.68, 0.46), "kaya_ton": Vector3(1.25, 1.20, 1.10), "kaya_gri": 0.72, "tas_ton": Vector3(1.15, 1.08, 0.95),
 		"gunes": 2.7, "gunes_renk_isik": Color(1.0, 0.94, 0.82)}),

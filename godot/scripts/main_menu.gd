@@ -12,6 +12,7 @@ var _dead_btn: Button
 var _ai_btn: Button
 var _assist_btn: Button
 var _kayma_btn: Button
+var _ayna_btn: Button
 var _laps_btn: Button
 var _rivals_btn: Button
 var _weather_btn: Button
@@ -1171,6 +1172,7 @@ func _build_settings(root: Control) -> void:
 	_ai_btn = mk.call("ic_career", func(): GameState.cycle_ai(); _refresh())
 	_assist_btn = mk.call("ic_garage", func(): GameState.cycle_assist(); _refresh())
 	_kayma_btn = mk.call("ic_garage", func(): GameState.cycle_kayma(); _refresh())
+	_ayna_btn = mk.call("ic_car", func(): GameState.toggle_ayna(); _refresh())
 	_music_btn = mk.call("ic_star", func(): GameState.cycle_music(); _refresh())
 	_reset_btn = mk.call("ic_ach", func(): GameState.cycle_camera_default(); _refresh())
 	# Gamepad Plus is exclusively in Ayarlar; original home controls remain intact.
@@ -1298,6 +1300,7 @@ func _refresh() -> void:
 	_ai_btn.text = "RAKİPLER\n" + GameState.ai_name()
 	_assist_btn.text = "SÜRÜŞ YARDIMI\n" + GameState.assist_name()
 	_kayma_btn.text = "ARKADAN KAYIŞ\n" + GameState.kayma_name()
+	_ayna_btn.text = "DİKİZ AYNASI\n" + ("AÇIK" if GameState.ayna else "KAPALI") + (" (ORTA+)" if GameState.quality < 1 else "")
 	_music_btn.text = "MÜZİK\n" + GameState.music_name()
 	_reset_btn.text = "KAMERA\n" + ChaseCamera.MODE_NAMES[clampi(GameState.camera_mode, 0, ChaseCamera.MODE_NAMES.size() - 1)]
 	_daily_refresh()

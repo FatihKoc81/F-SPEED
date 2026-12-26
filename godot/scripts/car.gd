@@ -93,8 +93,8 @@ var drift_hold := false
 ## 8.7: arkadan kayış örnek videolardan ölçüldü. Pist videosunda gazlı virajda arka 3-6° açılır; otoyol videosunda 345 km/s'te
 ## virajda frene dokununca ~1,5 sn'de ~24°'ye açılır, direksiyon içerideyken tutulur, bırakınca toplanır, hiç dönüp gitmez.
 ## Açı doğrudan hedeflenir: ön tekerler gereken kontrayı kendisi verir, araba gidiş çizgisini korur. Sıra: AZ, ORTA, ÇOK.
-const KAY_TABAN := [0.055, 0.11, 0.15]
-const KAY_FREN := [0.24, 0.42, 0.52]
+const KAY_TABAN := [0.055, 0.12, 0.16]
+const KAY_FREN := [0.24, 0.46, 0.54]
 const KAY_EL := [0.46, 0.56, 0.62]  # DRİFT tuşu
 var kay_mod := 0        # 0 yok, 1 virajda frenle, 2 DRİFT tuşuyla
 var kay_yon := 1.0      # +1 sağ viraj, -1 sol viraj
@@ -831,7 +831,7 @@ func _kayma_direksiyon(s_in: float, cizgi_steer: float) -> float:
 	var v := maxf(speed, 6.0)
 	var yanal := minf(v * v * tan(absf(s_in) * cizgi_steer) / _wheelbase(), KAY_YANAL * grip_mult * (1.0 + 0.2 * clampf(kay_hedef / 0.4, 0.0, 1.0)))
 	_kay_om = yanal * signf(s_in * kay_yon) / v
-	_kay_r = _kay_om + clampf((kay_hedef - kay_aci) * 5.0, -1.4, 0.9)
+	_kay_r = _kay_om + clampf((kay_hedef - kay_aci) * 6.0, -1.5, 1.0)
 	return -kay_yon * clampf(_kay_r * _on_z() / v - kay_aci, -0.6, 0.6)
 
 const KAY_YANAL := 24.0  # m/s² kaymada çizgiyi döndüren en büyük yanal ivme

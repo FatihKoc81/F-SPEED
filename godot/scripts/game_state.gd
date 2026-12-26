@@ -103,6 +103,7 @@ var ai_level: int = 1
 var assist: int = 2
 ## 8.7: virajda arkadan kayış 0 AZ, 1 ORTA (örnek videolar), 2 ÇOK
 var kayma: int = 1
+var ayna := true # 8.7: dikiz aynası (ORTA ve üstü kalitede)
 const STEER_SENS := [0.55, 0.7, 0.85]
 var _tilt_zero := 0.0
 ## Jiroskop yönü ters mi (telefona göre değişebilir; menüden seçilir)
@@ -727,6 +728,10 @@ func assist_name() -> String:
 func kayma_name() -> String:
 	return ["AZ", "ORTA", "ÇOK"][clampi(kayma, 0, 2)]
 
+func toggle_ayna() -> void:
+	ayna = not ayna
+	save_data()
+
 func cycle_kayma() -> void:
 	kayma = (kayma + 1) % 3
 	save_data()
@@ -926,6 +931,7 @@ func load_data() -> void:
 		control = CONTROL_WHEEL
 	assist = int(cfg.get_value("settings", "assist", 2))
 	kayma = clampi(int(cfg.get_value("settings", "kayma", 1)), 0, 2)
+	ayna = bool(cfg.get_value("settings", "ayna", true))
 	tilt_invert = bool(cfg.get_value("settings", "tilt_invert", false))
 	weather = int(cfg.get_value("settings", "weather", WEATHER_CLEAR))
 	tod = int(cfg.get_value("settings", "tod", TOD_NIGHT))
@@ -985,6 +991,7 @@ func save_data() -> void:
 	cfg.set_value("settings", "cam_chase", true)
 	cfg.set_value("settings", "assist", assist)
 	cfg.set_value("settings", "kayma", kayma)
+	cfg.set_value("settings", "ayna", ayna)
 	cfg.set_value("settings", "tilt_invert", tilt_invert)
 	cfg.set_value("settings", "weather", weather)
 	cfg.set_value("settings", "tod", tod)
