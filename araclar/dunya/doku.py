@@ -37,7 +37,7 @@ process/size_limit={boy}
 detect_3d/compress_to=0
 ''')
 def kay(im,ad,tur='alb',q=90,kalite=False): im.save(D+ad,**(dict(quality=q,subsampling=0) if ad.endswith('jpg') else {})); imp(ad,tur,0,kalite)
-PANO=[('F-SPEED','#c8102e','#ffffff',1),('VİRAJ LİGİ','#0b2a6b','#ffd200',0),('KORU PİSTİ','#0e5c33','#ffffff',0),('7000 DEVİR','#111111','#ff5a00',1),('TURBO LİGİ','#ffffff','#c8102e',1),('SON FREN','#e7b400','#111111',0),('HIZ GÜNLERİ','#1b1b1f','#38c6ff',1),('TAM GAZ','#e8ebee','#12306b',0)]
+PANO=[('F-SPEED','#c8102e','#ffffff',1),('VİRAJ LİGİ','#0b2a6b','#ffd200',0),('F-SPEED KUPASI','#0e5c33','#ffffff',0),('7000 DEVİR','#111111','#ff5a00',1),('TURBO LİGİ','#ffffff','#c8102e',1),('SON FREN','#e7b400','#111111',0),('HIZ GÜNLERİ','#1b1b1f','#38c6ff',1),('TAM GAZ','#e8ebee','#12306b',0)]
 def pano():
     W=Image.new('RGB',(2048,1024)); 
     for i,(t,z,y,e) in enumerate(PANO):
