@@ -32,7 +32,17 @@ adb shell settings put system user_rotation 0
 adb shell wm user-rotation lock 0 || true
 sleep 45
 adb logcat -c
-adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$PKG" | tee evidence/start.txt
+# The supplied Godot template has actual MAIN+LAUNCHER, but no DEFAULT category.
+# Android launcher queries categories without MATCH_DEFAULT_ONLY; prove this actual registered launcher.
+adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$PKG" | tee evidence/launcher-query.txt
+grep -F "$PKG/com.godot.game.GodotApp" evidence/launcher-query.txt
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 | tee evidence/start.txt
+grep -q 'Events injected: 1' evidence/start.txt
+sleep 8
+if ! adb shell pidof "$PKG" > evidence/initial-pid.txt; then
+  adb shell am start -W -n "$PKG/com.godot.game.GodotApp" | tee evidence/explicit-start.txt
+  grep -q 'Status: ok' evidence/explicit-start.txt
+fi
 for i in $(seq 1 12); do sleep 10; adb shell pidof "$PKG" | tee -a evidence/pid-samples.txt || true; done
 adb exec-out screencap -p > evidence/home.png || true
 adb logcat -d > evidence/home-logcat.txt || true
