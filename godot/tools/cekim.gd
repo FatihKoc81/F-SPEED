@@ -133,6 +133,14 @@ func _run() -> void:
 			print("DURUM t=%s hiz=%.0f idx=%d fov=%.1f y=%.1f cizim=%d ucgen=%d nesne=%d doku=%.0fMB" % [sn, player.speed * 3.6, player.track_idx, c.fov, player.global_position.y,
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1e6])
+			# görünüm başına yük: ana görüntü ve dikiz aynası ayrı
+			for gv in [root] + race.find_children("*", "SubViewport", true, false):
+				var r: RID = gv.get_viewport_rid()
+				RenderingServer.viewport_set_measure_render_time(r, true)
+				var yaz := ""
+				for tur in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, 2]:
+					yaz += " %d/%d" % [RenderingServer.viewport_get_render_info(r, tur, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(r, tur, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)]
+				print("GORUNUM ", gv.name, " cizim/ucgen gorunen, golge, 2B:", yaz)
 			var t0 := Time.get_ticks_usec()
 			for i in 10:
 				await process_frame
