@@ -31,6 +31,7 @@ func _run() -> void:
 			var tak := {}
 			var yat := {}
 			var onceki := {}
+			var saniye := {}
 			var arac: Array = race.find_children("*", "VehicleBody3D", true, false)
 			for i in int(float(_env("SURE", "150")) * 60.0):
 				await process_frame
@@ -43,6 +44,18 @@ func _run() -> void:
 							kim += str(t.name) + "/" + (str(t.get_parent().name) if t.get_parent() else "") + " "
 						print("  DURDU %s t=%.1f idx=%d %.0f>%.0f km/s yan=%.1f yuk=%.2f y=%.1f degen=[%s] poz=%s" % [c.name, i / 60.0, c.track_idx, o * 3.6, c.speed * 3.6, p.track.lateral_offset(c.global_position, maxi(c.track_idx, 0)), (c.global_position - p.track.points[maxi(c.track_idx, 0)]).y, c.global_position.y, kim, str(c.global_position.round())])
 					onceki[c] = c.speed
+					# Tam gazda hız kaybı: 1 sn'de bir neden
+					if i % 60 == 0:
+						var e: float = float(saniye.get(c, 0.0))
+						if i > 900 and c.in_throttle > 0.9 and c.in_brake < 0.05 and e > 15.0 and c.speed < e - 0.9:
+							var kim3 := ""
+							for t in c.get_colliding_bodies():
+								kim3 += str(t.name) + " "
+							var tek := ""
+							for w in c.wheels:
+								tek += "%d/%.2f " % [int(w.is_in_contact()), w.get_skidinfo()]
+							print("  KAYIP %s t=%d idx=%d %.0f>%.0f km/s motor=%.0f fren=%.1f teker=%s yan=%.1f yanhiz=%.1f don=%.2f yuk=%.2f burun=%.2f yatma=%.2f hedef=%.0f nitro=%s degen=[%s]" % [c.name, i / 60, c.track_idx, e * 3.6, c.speed * 3.6, c.engine_force, c.brake, tek, p.track.lateral_offset(c.global_position, maxi(c.track_idx, 0)), c.lateral_speed, c.angular_velocity.y, (c.global_position - p.track.points[maxi(c.track_idx, 0)]).y, c.global_transform.basis.z.y, c.global_transform.basis.x.y, p.track.target_speed[maxi(c.track_idx, 0)] * 3.6, str(c.get("nitro_active")), kim3])
+						saniye[c] = c.speed
 					# Yavaş kalan araç: 2 sn'de bir neden
 					if i > 600 and i % 120 == 0 and c.speed < 11.0 and not c.is_finished:
 						var kim2 := ""
