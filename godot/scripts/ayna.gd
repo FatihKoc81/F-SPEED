@@ -28,7 +28,7 @@ func _ready() -> void:
 	_kam = Camera3D.new()
 	_kam.fov = 19.0  # dikey; 4,2:1 ekranda yatay yaklaşık 70 derece
 	_kam.near = 0.3
-	_kam.far = 420.0 if GameState.quality >= 2 else 260.0
+	_kam.far = 260.0 if GameState.quality >= 2 else 180.0
 	_vp.add_child(_kam)
 	var cerceve := Panel.new()
 	cerceve.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -60,6 +60,34 @@ func _ready() -> void:
 func bagla(c: RaceCar) -> void:
 	hedef = c
 	_vp.world_3d = c.get_world_3d()
+	_golgesiz(c.get_parent())
+
+## Ayna gölge hesaplamaz: asıl güneş aynadan gizlenir, yerine gölgesiz eşi yalnız aynaya görünür (çizim çağrısı üçte bire iner)
+const ASIL := 1 << 18
+const ES := 1 << 19
+func _golgesiz(sahne: Node) -> void:
+	if sahne == null or _kam.cull_mask & ASIL == 0:
+		return
+	for n in sahne.find_children("*", "DirectionalLight3D", true, false):
+		var g := n as DirectionalLight3D
+		if not g.shadow_enabled:
+			continue
+		var es := g.duplicate(0) as DirectionalLight3D
+		es.name = "AynaIsigi"
+		es.shadow_enabled = false
+		es.layers = ES
+		g.layers = ASIL
+		sahne.add_child(es)
+		es.global_transform = g.global_transform
+	_kam.cull_mask = 0xFFFFF & ~ASIL
+	for k in get_tree().root.find_children("*", "Camera3D", true, false):
+		_kamera_ayar(k)
+	if not get_tree().node_added.is_connected(_kamera_ayar):
+		get_tree().node_added.connect(_kamera_ayar)
+
+func _kamera_ayar(n: Node) -> void:
+	if n is Camera3D and n != _kam:
+		(n as Camera3D).cull_mask &= ~ES
 
 func _process(delta: float) -> void:
 	if hedef == null or not is_instance_valid(hedef) or not hedef.is_inside_tree():
