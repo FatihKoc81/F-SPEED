@@ -198,8 +198,14 @@ func _controller_changed(device: int, connected: bool) -> void:
 		axes[i].clear()
 		buttons[i].clear()
 		_neutral(i)
-	if state in ["racing", "countdown", "paused"]:
-		was_racing = state != "countdown"
+	if state == "finished":
+		return
+	if state == "racing":
+		was_racing = true
+	elif state == "countdown":
+		was_racing = false
+	# A manually paused countdown must stay a countdown after reconnection.
+	# A manually paused running race preserves its was_racing flag.
 	state = "joining"
 	get_tree().paused = true
 	_show_join()

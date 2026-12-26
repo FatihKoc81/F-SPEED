@@ -44,6 +44,14 @@ func _run() -> void:
 	if not _check(r.pads == [3,-1], "same controller cannot occupy two slots"): return
 	await _button(r, 7, JOY_BUTTON_A)
 	await _button(r, 7, JOY_BUTTON_START)
+	await _button(r, 7, JOY_BUTTON_START, false)
+	await _button(r, 7, JOY_BUTTON_START)
+	if not _check(paused and r.state == "paused" and not r.was_racing, "pause during countdown"): return
+	r._controller_changed(7, false)
+	await _button(r, 7, JOY_BUTTON_A)
+	await _button(r, 7, JOY_BUTTON_START, false)
+	await _button(r, 7, JOY_BUTTON_START)
+	if not _check(not paused and r.state == "countdown", "disconnect during paused countdown resumes countdown"): return
 	for f in 200: await process_frame
 	if not _check(r.state == "racing", "countdown"): return
 	await _axis(r, 3, JOY_AXIS_LEFT_X, 0.08)
