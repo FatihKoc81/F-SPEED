@@ -145,7 +145,7 @@ func _build_scene() -> void:
 	add_child(front)
 	sun.shadow_enabled = not GameState.low_gpu
 	add_child(sun)
-	for p in [[Vector3(-3.0, 5.0, 7.5), Color(0.85, 0.92, 1.0), 1.0], [Vector3(6.5, 1.6, 2.0), Color(1.0, 0.2, 0.15), 2.2], [Vector3(-5.5, 2.0, -2.0), Color(0.3, 0.6, 1.0), 2.4], [Vector3(2.0, 4.5, -6.5), Color(1.0, 0.6, 0.4), 2.6]]:
+	for p in [[Vector3(-3.0, 5.0, 7.5), Color(0.85, 0.92, 1.0), 1.0]]:
 		var l := SpotLight3D.new()
 		l.position = p[0]
 		l.light_color = p[1]
@@ -264,7 +264,7 @@ func _build_showroom() -> void:
 	top.shadow_enabled = not GameState.low_gpu
 	_showroom.add_child(top)
 	# 8.6: önden beyaz stüdyo ışığı; boya kendi renginde görünür
-	for an: Array in [[Vector3(-5.0, 4.2, 6.5), 15.0], [Vector3(5.5, 2.6, 6.0), 8.0]]:
+	for an: Array in [[Vector3(-5.0, 4.2, 6.5), 11.0], [Vector3(5.5, 2.6, 6.0), 5.0]]:
 		var key := SpotLight3D.new()
 		key.position = an[0]
 		key.light_energy = an[1]
@@ -287,7 +287,7 @@ func _set_showroom(on: bool) -> void:
 	if _gok_acik == null:
 		_gok_acik = _ortam.sky
 	_ortam.sky = FX.studyo_gok() if on else _gok_acik
-	_ortam.ambient_light_energy = 1.5 if on else 0.3
+	_ortam.ambient_light_energy = 1.3 if on else 0.3
 
 ## Garajda araç değişince: yeni araç yandan kayarak gelir
 func _swap_anim(d: int) -> void:
