@@ -442,8 +442,22 @@ static func _glass_mat(see_through: bool) -> StandardMaterial3D:
 	_mat_cache[key] = m
 	return m
 
+## 8.7: gövde dosyasına ek parça (uydurma plaka, içi karartan kutu): assets/cars/ek/ek_<id>.glb
+static func _ek_parca(scene: Node3D, id: String) -> void:
+	var p := "res://assets/cars/ek/ek_%s.glb" % id
+	if id == "" or not ResourceLoader.exists(p):
+		return
+	var n := (load(p) as PackedScene).instantiate()
+	for q in n.find_children("*", "MeshInstance3D", true, false):
+		q.owner = null
+		q.get_parent().remove_child(q)
+		q.name = "Ek"
+		scene.add_child(q)
+	n.free()
+
 static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: bool, body: Dictionary, style: Dictionary) -> Dictionary:
 	root.add_child(scene)
+	_ek_parca(scene, String(body.get("model", "")))
 	var paint := paint_material(color)
 	var with_int: bool = with_lights or bool(style.get("interior", false))
 	var lod: bool = style.get("lod", false)

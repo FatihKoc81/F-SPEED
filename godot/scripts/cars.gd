@@ -23,7 +23,7 @@ const CARS := [
 	{"id": "meridian", "paint": 0, "name": "MERIDIAN VX8", "class": "S", "price": 0,
 		"desc": "Gerçekçi orta motorlu süper otomobil. Karbon aero paketi, dev arka kanat, yükseğe dönen V8.",
 		"stats": {"kw": 500.0, "top": 92.0, "power": 10600.0, "grip": 1.24, "steer": 1.08, "nitro": 1.2, "mass": 1560.0},
-		"body": {"model": "meridian", "jant": "norvexe", "jr": 0.854, "L": 0.9686, "W": 0.87, "H": 0.9, "ws": 0.914, "cab": 0.0, "cab_h": 0.9, "nose": 0.05, "tail": 0.0, "wing": 0,
+		"body": {"model": "meridian", "jant": "norvexe", "jr": 0.80, "L": 0.9686, "W": 0.87, "H": 0.9, "ws": 0.914, "cab": 0.0, "cab_h": 0.9, "nose": 0.05, "tail": 0.0, "wing": 0,
 			"box": 0.0, "doors": 2, "head": 0, "rear": 0, "grille": 0, "rim": 4, "ex": 4, "fins": 0, "splitter": 0.0,
 			"eng": {"cyl": 8, "pitch": 1.25, "growl": 0.8}}},
 	{"id": "vanguard", "paint": 10, "name": "VANGUARD Z6", "class": "A", "price": 168000,
@@ -41,7 +41,7 @@ const CARS := [
 	{"id": "aerion", "paint": 0, "name": "AERION NX", "class": "S", "price": 242000,
 		"desc": "Gerçekçi hibrit orta motorlu spor otomobil. Alçak burun, keskin LED farlar, dört çeker ve sessiz elektrik itişi.",
 		"stats": {"kw": 427.0, "top": 85.0, "power": 10200.0, "grip": 1.26, "steer": 1.06, "nitro": 1.25, "mass": 1725.0},
-		"body": {"model": "aerion", "jant": "norvexe", "jr": 0.854, "axle_offset": -0.24, "L": 0.9742, "W": 0.86, "H": 0.9, "ws": 0.943, "cab": 0.0, "cab_h": 0.9, "nose": 0.03, "tail": 0.0, "wing": 0,
+		"body": {"model": "aerion", "jant": "norvexe", "jr": 0.80, "axle_offset": -0.24, "L": 0.9742, "W": 0.86, "H": 0.9, "ws": 0.943, "cab": 0.0, "cab_h": 0.9, "nose": 0.03, "tail": 0.0, "wing": 0,
 			"box": 0.0, "doors": 2, "head": 0, "rear": 0, "grille": 0, "rim": 4, "ex": 2, "fins": 0, "splitter": 0.0,
 			"eng": {"cyl": 6, "pitch": 1.2, "growl": 0.6}}},
 	# 7.8–7.9: sahibin gönderdiği resimlerdeki araçlar (kurgusal markalar, gerçek logo yok)
@@ -66,7 +66,7 @@ const CARS := [
 	{"id": "asteron9r", "paint": 0, "name": "ASTERON 9R", "class": "S", "price": 395000,
 		"desc": "Balina kuyruklu klasik turbo. Geniş çamurluklar ve 483 beygirlik altı silindirli motor.",
 		"stats": {"kw": 360.2, "top": 85.000, "power": 11200, "grip": 1.22, "steer": 1.06, "nitro": 1.65, "mass": 1520, "aero": 0.45, "tank": 1.9},
-		"body": {"model": "asteron9r", "jant": "asteron9r", "jr": 0.795, "L": 0.8517, "W": 0.863, "H": 0.9, "ws": 0.937, "bl": 4.36, "cab": 0.0, "cab_h": 0.9, "nose": 0.06, "tail": 0.0, "wing": 0,
+		"body": {"model": "asteron9r", "jant": "asteron9r", "jr": 0.74, "L": 0.8517, "W": 0.863, "H": 0.9, "ws": 0.937, "bl": 4.36, "cab": 0.0, "cab_h": 0.9, "nose": 0.06, "tail": 0.0, "wing": 0,
 			"box": 0.0, "doors": 2, "head": 0, "rear": 0, "grille": 0, "rim": 4, "ex": 2, "fins": 7, "splitter": 0.5, "vents": true,
 			"eng": {"cyl": 6, "pitch": 1.35, "growl": 0.7}}},
 	{"id": "fr1", "paint": 0, "name": "F-SPEED FR-1", "class": "X", "price": 460000,
@@ -113,9 +113,9 @@ const CARS := [
 			"eng": {"cyl": 12, "pitch": 0.85, "growl": 0.4}}},
 	# 8.6: ultra lüks arazi araçları ve elektrikli süper spor (sahip 2026-12-26). Görünüş sınıfını andırır; ad ve amblem uydurmadır
 	{"id": "kaya", "paint": 7, "name": "KALDOR KAYA V8", "class": "A", "price": 268000,
-		"desc": "Köşeli, dik camlı arazi aracı. Halka LED farlar, tavan sepeti, arkada yedek lastik ve çift turbo V8.",
+		"desc": "Köşeli, dik camlı arazi aracı. Halka LED farlar, tavanda ışık barı, yandan egzoz, arkada yedek lastik ve çift turbo V8.",
 		"stats": {"kw": 430.0, "top": 66.667, "power": 11600.0, "grip": 1.05, "steer": 0.88, "nitro": 1.2, "mass": 2560.0},
-		"body": {"model": "kaya", "jant": "atmaca", "jr": 0.807, "L": 0.9765, "W": 1.0, "H": 1.35, "ws": 1.155, "bl": 4.72, "cab": 0.0, "cab_h": 1.35, "nose": 0.0, "tail": 0.0, "wing": 0,
+		"body": {"model": "kaya", "jant": "atmaca", "jr": 0.807, "L": 1.0664, "W": 0.909, "H": 1.35, "ws": 1.157, "bl": 4.90, "cab": 0.0, "cab_h": 1.35, "nose": 0.0, "tail": 0.0, "wing": 0,
 			"box": 1.0, "doors": 4, "head": 0, "rear": 0, "grille": 1, "rim": 1, "ex": 2, "fins": 0, "splitter": 0.0,
 			"eng": {"cyl": 8, "pitch": 0.78, "growl": 1.0}}},
 	{"id": "hunkar", "paint": 12, "name": "ASTERON HÜNKÂR", "class": "S", "price": 460000,
@@ -151,7 +151,7 @@ const CARS := [
 	{"id": "norvexe", "paint": 1, "name": "NORVEX YILDIRIM E", "class": "X", "price": 690000,
 		"desc": "Elektrikli süper spor. Pürüzsüz gövde, boydan boya ışık çizgisi, sessiz ve amansız hızlanma.",
 		"stats": {"kw": 960.0, "top": 108.333, "power": 18800.0, "grip": 1.34, "steer": 1.06, "nitro": 1.8, "mass": 2100.0, "aero": 0.4, "tank": 1.6},
-		"body": {"model": "norvexe", "jant": "norvexe", "jr": 0.854, "L": 1.0953, "W": 1.018, "H": 0.9, "ws": 1.173, "bl": 4.62, "cab": 0.0, "cab_h": 0.9, "nose": 0.0, "tail": 0.0, "wing": 1,
+		"body": {"model": "norvexe", "jant": "norvexe", "jr": 0.80, "L": 1.0953, "W": 1.018, "H": 0.9, "ws": 1.173, "bl": 4.62, "cab": 0.0, "cab_h": 0.9, "nose": 0.0, "tail": 0.0, "wing": 1,
 			"box": 0.0, "doors": 2, "head": 0, "rear": 0, "grille": 0, "rim": 4, "ex": 0, "fins": 0, "splitter": 0.0,
 			"eng": {"cyl": 0, "pitch": 1.25, "growl": 0.3}}}
 ]

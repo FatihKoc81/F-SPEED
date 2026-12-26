@@ -104,6 +104,8 @@ var kay_aci := 0.0      # ölçülen kayma açısı, viraj yönünde (rad)
 var _kay_bit := 0.0
 var _kay_om := 0.0      # istenen çizgi dönüşü (rad/s)
 var _kay_r := 0.0       # istenen gövde dönüşü (rad/s)
+var _kay_dis := 0.0     # kayarken yolun dışına taşma payı 0..1
+var _kay_icer := 0.0    # kayarken virajın içini kesme payı 0..1
 var _hiz_yonu := Vector3.ZERO
 var _hiz_om := 0.0      # gidiş yönünün ölçülen dönüşü (rad/s, + = sağa)
 ## Geliştirici denemesi: otomatik sürücü oyuncu fiziğiyle sürer / hazır girdiler uygulanır
@@ -853,16 +855,32 @@ func _kayma_durumu(delta: float) -> void:
 		h = float(KAY_TABAN[t]) * smoothstep(0.3, 0.95, ic) * smoothstep(14.0, 32.0, speed) * lerpf(1.35, 1.0, in_throttle)
 	if carpti or not yer or cimde > 0.4:
 		h = 0.0
+	_yol_payi()
+	h *= 1.0 - 0.3 * _kay_dis
 	var artis := 0.75 if kay_mod == 2 else (0.36 if kay_mod == 1 else 0.24)
 	kay_hedef = move_toward(kay_hedef, h, delta * (artis if h > kay_hedef else (1.2 if ic < 0.0 or carpti else 0.62)))
 	var wt := smoothstep(0.012, 0.05, maxf(kay_hedef, kay_aci if kay_w > 0.3 else 0.0))
 	kay_w = move_toward(kay_w, wt, delta * 7.0)
 	drift_hold = kay_mod > 0
 
+## Kayarken 0,7 sn sonra yolun neresinde olacağız: dış ya da iç kenara gidiyorsa kayma denetimi çizgiyi düzeltir
+func _yol_payi() -> void:
+	_kay_dis = 0.0
+	_kay_icer = 0.0
+	if track == null or sinav or track_idx < 0 or (kay_mod == 0 and kay_w < 0.05):
+		return
+	var ileri := global_position + linear_velocity * 0.7
+	var la := -kay_yon * track.lateral_offset(ileri, track.nearest_index(ileri, track_idx, 40))
+	var yari := track.road_w * 0.5
+	_kay_dis = smoothstep(yari - 2.6, yari + 0.8, la)
+	_kay_icer = smoothstep(yari - 2.2, yari + 0.8, -la)
+
 ## Kaymada ön teker açısı: istenen çizgi dönüşü ve kayma açısı için gereken kontra (ön aks kayması ~0)
 func _kayma_direksiyon(s_in: float, cizgi_steer: float) -> float:
 	var v := maxf(speed, 6.0)
 	var yanal := minf(v * v * tan(absf(s_in) * cizgi_steer) / _wheelbase(), KAY_YANAL * grip_mult * (1.0 + 0.05 * clampf(kay_hedef / 0.4, 0.0, 1.0)))
+	if s_in * kay_yon > 0.3:  # yol tutuşu: dışa taşarken çizgi sıkılaşır, içe keserken açılır
+		yanal *= 1.0 + 0.38 * _kay_dis - 0.45 * _kay_icer
 	_kay_om = yanal * signf(s_in * kay_yon) / v
 	_kay_r = _kay_om + clampf((kay_hedef - kay_aci) * 6.0, -1.5, 1.0)
 	return -kay_yon * clampf(_kay_r * _on_z() / v - kay_aci, -0.6, 0.6)
@@ -878,7 +896,7 @@ func _kayma_kuvvet(b: Basis, vel: Vector3) -> void:
 	var vn := vel / speed
 	var icine := vn.cross(b.y).normalized() * kay_yon
 	var om := _hiz_om * kay_yon
-	apply_central_force(icine * mass * clampf(_kay_om * speed * 0.35 + (_kay_om - om) * speed * 5.0, -30.0, 34.0) * kay_w)
+	apply_central_force(icine * mass * clampf(_kay_om * speed * 0.35 + (_kay_om - om) * speed * 5.0, -30.0, 40.0) * kay_w)
 	# Yan giden lastik hızı yer; gaz bunun bir bölümünü geri verir
 	var k := clampf(kay_aci / 0.42, 0.0, 1.5)
 	apply_central_force(-vn * mass * 4.5 * k * k * (1.0 - 0.5 * clampf(in_throttle, 0.0, 1.0)) * kay_w)

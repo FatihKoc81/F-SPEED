@@ -55,9 +55,7 @@ malzemeler oyunun malzemelerine bağlandı, ölçek ve konum oyuna uyarlandı (`
 - `atmaca.glb` (oyunda VEXARA ATMACA): "2016 Custom Land Rover Range Rover Sport / Custom Range Rover Sport" — yazar Ken Davie (https://sketchfab.com/KEN_AutomotiveDesigns), yeniden düzenleyen BadKarma (https://sketchfab.com/890244234),
   kaynak https://sketchfab.com/3d-models/2016-custom-land-rover-range-rover-sport-54b717eea6ab44f9820736cbbc4dd566 ve https://sketchfab.com/3d-models/custom-range-rover-sport-1bd2ecc36e5148bb9e339b51d8638b37,
   lisans CC-BY-SA-4.0 (https://creativecommons.org/licenses/by-sa/4.0/); **bu dosyanın oyundaki hali de aynı lisansla (CC-BY-SA-4.0) paylaşılır**.
-- `kaya.glb` (oyunda KALDOR KAYA V8): "reDESIGN Land Rover Defender 1966" — yazar Unity Fan (https://sketchfab.com/unityfan777),
-  kaynak https://sketchfab.com/3d-models/redesign-land-rover-defender-1966-by-unity-fan-02f808ab848841e8b590d637ecb91e54,
-  lisans CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Farlar, ızgara ve tavan sepeti eklendi.
+- `kaya.glb` (oyunda KALDOR KAYA V8): bizim çizimimiz (`araclar/arac/suv.py` ve `ithal.py` `kaya_yap`), dış kaynak yok; yalnız jantı ATMACA'nınkidir.
 - `trailforge.glb` (oyunda VEXARA TRAILFORGE 4X4): "Toyota Land Cruiser J501975" — yazar Nieve5677 (https://sketchfab.com/iori308408),
   kaynak https://sketchfab.com/3d-models/toyota-land-cruiser-j501975-5dfa809650cf4491922a44118ec50dc8,
   lisans CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Koruma demiri, ek farlar ve tavan sepeti eklendi.
