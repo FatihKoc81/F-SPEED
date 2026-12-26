@@ -44,6 +44,7 @@ const LAYOUTS := [
 		Vector2(260, 1260), Vector2(76, 1184), Vector2(0, 1000), Vector2(0, 500)]},
 	# 8.6: gündüz pisti (sahip 2026-12-26: "Bu gibi olsun sürüş hissi, yol ve çevre grafikleri"). Veri araclar/dunya'dan
 	{"id": "koru", "name": "KORU", "theme": "dunya", "dunya": "koru", "points": []},
+	{"id": "daglar", "name": "DAĞ GEÇİDİ", "theme": "dunya", "dunya": "daglar", "points": []},
 ]
 var layout: Dictionary = LAYOUTS[0]
 var CONTROL_POINTS: Array = LAYOUTS[0]["points"]

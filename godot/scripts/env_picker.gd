@@ -8,7 +8,9 @@ signal closed
 
 const ACCENT := Color(1.0, 0.2, 0.14)
 const TRACK_INFO := {"merkez": "Şehir merkezi · gece ışıkları", "kiyi": "Sahil yolu · köprü ve deniz", "liman": "Konteyner limanı · vinçler",
-	"havalimani": "Havalimanı · pist ışıkları", "otoban": "Hız ovali · uzun düzlükler"}
+	"havalimani": "Havalimanı · pist ışıkları", "otoban": "Hız ovali · uzun düzlükler",
+	"koru": "Orman pisti · tribün ve çim", "daglar": "Dağ otoyolu · 5,9 km, uçurumlar"}
+const DAY_TOD := ["GÜNDÜZ", "Açık gök, uzun ağaç gölgeleri", Color(0.10, 0.27, 0.42)]
 const TODS := [["GECE", "Neon ve sokak lambaları", Color(0.05, 0.08, 0.2)], ["GÜN BATIMI", "Alçak güneş, turuncu ufuk", Color(0.42, 0.16, 0.06)]]
 const WEATHERS := [["AÇIK", "Kuru asfalt, tam yol tutuş", Color(0.06, 0.12, 0.2)], ["YAĞMUR", "Islak yol, yansımalar, su sisi", Color(0.08, 0.12, 0.17)],
 	["SİS", "Kısa görüş, far hüzmeleri", Color(0.15, 0.16, 0.18)]]
@@ -49,6 +51,8 @@ var _title: Label
 var _sum: Label
 var _tracks: Array = []
 var _tods: Array = []
+var _gunduz: Button
+var _scroll: ScrollContainer
 var _weathers: Array = []
 var _go: Button
 
@@ -99,20 +103,45 @@ func setup(m: Node) -> void:
 	add_child(hi)
 	menu.screen_chips(self, Vector2(1180, 34))
 	_section("PİST", Vector2(60, 150))
-	for i in Track.LAYOUTS.size():
+	# 8.6: pist sayısı ekrana sığmıyor; kartlar yana kayar, seçili kart görünür kalır
+	_scroll = ScrollContainer.new()
+	_scroll.position = Vector2(60, 190)
+	_scroll.size = Vector2(1800, 326)
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_scroll.follow_focus = true
+	add_child(_scroll)
+	var sira := HBoxContainer.new()
+	sira.add_theme_constant_override("separation", 22)
+	_scroll.add_child(sira)
+	var kut := {}
+	for i in _sirali():
 		var lay: Dictionary = Track.LAYOUTS[i]
-		var b := _tile(Vector2(60 + i * 362, 196), Vector2(340, 300), Color(0.02, 0.03, 0.05))
+		var b := _tile(Vector2.ZERO, Vector2(340, 300), Color(0.02, 0.03, 0.05), sira)
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		var res := "res://assets/ui/pist/%s.jpg" % lay["id"]
+		if ResourceLoader.exists(res):
+			var r := TextureRect.new()
+			r.texture = load(res)
+			r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			r.position = Vector2(8, 8)
+			r.size = Vector2(324, 190)
+			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(r)
 		var ic := TrackIcon.new()
-		ic.pts = lay["points"]
-		ic.col = Color(0.35, 0.8, 1.0)
-		ic.position = Vector2(20, 16)
-		ic.size = Vector2(300, 180)
+		ic.pts = Dunya.cizgi(str(lay["dunya"])) if lay.has("dunya") else lay["points"]
+		ic.col = Color.WHITE if ResourceLoader.exists(res) else Color(0.35, 0.8, 1.0)
+		ic.position = Vector2(222, 98) if ResourceLoader.exists(res) else Vector2(20, 16)
+		ic.size = Vector2(104, 96) if ResourceLoader.exists(res) else Vector2(300, 180)
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(ic)
 		_tile_text(b, str(lay["name"]), TRACK_INFO.get(lay["id"], ""), 206)
 		var ii := i
 		b.pressed.connect(func(): GameState.track_id = ii; _changed())
-		_tracks.append(b)
+		kut[i] = b
+	for i in Track.LAYOUTS.size():
+		_tracks.append(kut[i])
 	_section("SAAT", Vector2(60, 530))
 	for i in TODS.size():
 		var b := _tile(Vector2(60 + i * 362, 576), Vector2(340, 170), TODS[i][2])
@@ -120,6 +149,9 @@ func setup(m: Node) -> void:
 		var ii := i
 		b.pressed.connect(func(): GameState.tod = ii; _changed())
 		_tods.append(b)
+	_gunduz = _tile(Vector2(60, 576), Vector2(702, 170), DAY_TOD[2])
+	_tile_text(_gunduz, DAY_TOD[0], DAY_TOD[1], 70)
+	_gunduz.pressed.connect(func(): _changed())
 	_section("HAVA", Vector2(784, 530))
 	for i in WEATHERS.size():
 		var b := _tile(Vector2(784 + i * 362, 576), Vector2(340, 170), WEATHERS[i][2])
@@ -151,15 +183,27 @@ func _outline(l: Label) -> void:
 	l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.02, 0.9))
 	l.add_theme_constant_override("outline_size", 10)
 
-func _tile(p: Vector2, sz: Vector2, bg: Color) -> Button:
+## Gündüz pistleri önde
+func _sirali() -> Array:
+	var o := []
+	for i in Track.LAYOUTS.size():
+		if Track.LAYOUTS[i].has("dunya"):
+			o.append(i)
+	for i in Track.LAYOUTS.size():
+		if not Track.LAYOUTS[i].has("dunya"):
+			o.append(i)
+	return o
+
+func _tile(p: Vector2, sz: Vector2, bg: Color, ana: Node = self) -> Button:
 	var b := Button.new()
 	b.position = p
 	b.size = sz
 	b.custom_minimum_size = sz
 	b.focus_mode = Control.FOCUS_ALL
 	b.set_meta("bg", bg)
-	b.mouse_entered.connect(func(): b.grab_focus())
-	add_child(b)
+	if ana == self:
+		b.mouse_entered.connect(func(): b.grab_focus())
+	ana.add_child(b)
 	return b
 
 func _tile_text(b: Button, name: String, info: String, y: float) -> void:
@@ -183,7 +227,13 @@ func _changed() -> void:
 	_paint(_tracks, GameState.track_id)
 	_paint(_tods, GameState.tod)
 	_paint(_weathers, GameState.weather)
-	_sum.text = "%s  ·  %s  ·  %s" % [GameState.track_name(), TODS[GameState.tod][0], WEATHERS[GameState.weather][0]]
+	_paint([_gunduz], 0)
+	var dunya: bool = Track.LAYOUTS[clampi(GameState.track_id, 0, Track.LAYOUTS.size() - 1)].has("dunya")
+	_gunduz.visible = dunya
+	for b: Button in _tods:
+		b.visible = not dunya
+	_sum.text = "%s  ·  %s  ·  %s" % [GameState.track_name(), DAY_TOD[0] if dunya else TODS[GameState.tod][0], WEATHERS[GameState.weather][0]]
+	_scroll.ensure_control_visible.call_deferred(_tracks[GameState.track_id])
 
 func _paint(arr: Array, sel: int) -> void:
 	for i in arr.size():

@@ -17,6 +17,14 @@ static func veri(id: String) -> Dictionary:
 		_veri[id] = j
 	return _veri[id]
 
+## Seçim kartları için sade pist çizgisi (x, z)
+static func cizgi(id: String) -> Array:
+	var p: PackedFloat32Array = veri(id)["P"]
+	var o := []
+	for i in range(0, p.size() / 3, 40):
+		o.append(Vector2(p[i * 3], p[i * 3 + 2]))
+	return o
+
 static func _v3(a: PackedFloat32Array) -> PackedVector3Array:
 	var o := PackedVector3Array()
 	o.resize(a.size() / 3)
@@ -63,6 +71,15 @@ static func malzemeler(id: String) -> Dictionary:
 	m["kenar"] = _sm("zemin", z)
 	m["arazi"] = _sm("zemin", z)
 	m["arazi"].set_shader_parameter("arazi", true)
+	if otoyol:
+		for k in ["kenar", "arazi"]:
+			m[k].set_shader_parameter("kuruluk", 0.62)
+			m[k].set_shader_parameter("kuru_ton", Vector3(0.86, 0.70, 0.42))
+		m["arazi"].set_shader_parameter("kayalik", true)
+		m["arazi"].set_shader_parameter("kaya", _tx("kaya.jpg"))
+		m["arazi"].set_shader_parameter("kaya_n", _tx("kaya_n.jpg"))
+		m["arazi"].set_shader_parameter("kaya_ton", Vector3(1.35, 1.25, 1.15))
+		m["levha"] = _sm("dokulu", {"doku": _tx("levha.jpg"), "golge_uzak": gu, "puruz": 0.35, "ton": Vector3(1.1, 1.1, 1.1)})
 	m["bordur"] = _sm("bordur", {"gur": gr, "golge_uzak": gu})
 	m["renk"] = _sm("renk", {"gur": gr, "golge_uzak": gu})
 	m["celik"] = _sm("renk", {"gur": gr, "golge_uzak": gu, "puruz": 0.42, "metal": 0.55, "kir": 0.45, "ton": Vector3(0.36, 0.37, 0.39)})
@@ -106,6 +123,8 @@ static func kur(t: Track, q: int) -> void:
 		if m.has(tur):
 			mi.material_override = m[tur]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if tur in ["yol", "kenar", "arazi", "bordur", "iz", "tel", "seyirci", "bayrak"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if tur == "arazi" and id == "daglar" and q > 0:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON  # yamaçlar yola gölge düşürür
 		match tur:
 			"iz":
 				mi.visibility_range_end = 160.0
@@ -123,6 +142,7 @@ static func kur(t: Track, q: int) -> void:
 	_duvar(t, _v3(veri(id)["duvar_sag"]), "WallR")
 	_duvar(t, _v3(veri(id)["duvar_sol"]), "WallL")
 	_agaclar(t, id, q, sahne)
+	_kayalar(t, id, q)
 
 static func _duvar(t: Track, p: PackedVector3Array, ad: String) -> void:
 	var f := PackedVector3Array()
@@ -213,6 +233,66 @@ static func _agaclar(t: Track, id: String, q: int, sahne: Node3D) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q > 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		kok.add_child(mi)
 
+## Taranmış kayalar (CC0): yamaç dibi ve yol kıyısı
+static func _kayalar(t: Track, id: String, q: int) -> void:
+	var a: PackedFloat32Array = veri(id).get("kaya", PackedFloat32Array())
+	if a.is_empty():
+		return
+	var lib: Node = (load(K + "kaya.glb") as PackedScene).instantiate()
+	var ag := []
+	for ad: String in ["ucurum", "yamac", "yuz", "tas_a", "tas_b"]:
+		var mi: MeshInstance3D = lib.find_child(ad, true, false)
+		var me: Mesh = mi.mesh.duplicate()
+		var mn := me.surface_get_material(0).resource_name
+		me.surface_set_material(0, _sm("kaya", {"doku": _tx("kaya_%s.jpg" % mn), "doku_n": _tx("kaya_%s_n.jpg" % mn)}))
+		ag.append(me)
+	lib.free()
+	var h := 160.0
+	var hucre := {}
+	for i in range(0, a.size(), 6):
+		var k := Vector3i(floori(a[i] / h), floori(a[i + 2] / h), int(a[i + 5]))
+		if not hucre.has(k):
+			hucre[k] = PackedInt32Array()
+		hucre[k].append(i)
+	var kok := Node3D.new()
+	kok.name = "Kayalar"
+	t.add_child(kok)
+	for k: Vector3i in hucre:
+		var l: PackedInt32Array = hucre[k]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = ag[k.z]
+		mm.instance_count = l.size()
+		var mer := Vector3(a[l[0]], a[l[0] + 1], a[l[0] + 2])
+		for s in l.size():
+			var i := l[s]
+			mm.set_instance_transform(s, Transform3D(Basis(Vector3.UP, a[i + 3]).scaled(Vector3.ONE * a[i + 4]), Vector3(a[i], a[i + 1], a[i + 2]) - mer))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.position = mer
+		mi.visibility_range_end = ([200.0, 320.0, 520.0, 800.0, 900.0] if k.z < 3 else [70.0, 110.0, 170.0, 240.0, 300.0])[clampi(q, 0, 4)]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q > 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		kok.add_child(mi)
+
+## Yağmur / sis: kapalı gök, sönük güneş, ıslak asfalt
+static func hava(ana: Node, env: WorldEnvironment, t: Track, yagmur: bool) -> void:
+	var e := env.environment
+	var gok := e.sky.sky_material as ShaderMaterial
+	gok.set_shader_parameter("kapali", 0.92 if yagmur else 0.75)
+	gok.set_shader_parameter("ufuk", Vector3(0.44, 0.47, 0.51))
+	var s := ana.get_node_or_null("Gunes") as DirectionalLight3D
+	if s:
+		s.light_energy *= 0.22 if yagmur else 0.4
+		s.light_color = Color(0.9, 0.95, 1.0)
+		s.shadow_opacity = 0.5
+	e.ambient_light_energy *= 1.15
+	e.fog_enabled = true
+	e.fog_light_color = Color(0.45, 0.48, 0.52)
+	e.fog_density *= 2.6 if yagmur else 9.0
+	e.fog_sky_affect = 0.25 if yagmur else 0.85
+	if yagmur and t.road_mat:
+		t.road_mat.set_shader_parameter("islak", 1.0)
+
 ## Gök, güneş, sis, ton
 static func ortam(ana: Node) -> WorldEnvironment:
 	var lay: Dictionary = Track.LAYOUTS[GameState.race_track()]
@@ -277,4 +357,6 @@ static func ortam(ana: Node) -> WorldEnvironment:
 const AYAR := {
 	"koru": {"az": 214.2, "gok": 0.95, "doygun": 1.32, "ufuk": Vector3(0.70, 0.80, 0.90), "yer": Vector3(0.15, 0.17, 0.10), "gunes_renk": Vector3(1.0, 0.95, 0.86),
 		"gunes_renk_isik": Color(1.0, 0.95, 0.86), "gunes": 2.5, "ortam": 0.85, "poz": 0.92, "pus_renk": Color(0.62, 0.72, 0.84), "pus": 0.0009},
+	"daglar": {"az": 215.86, "gok": 0.80, "doygun": 1.12, "ufuk": Vector3(0.86, 0.86, 0.82), "yer": Vector3(0.20, 0.16, 0.10), "gunes_renk": Vector3(1.0, 0.90, 0.72),
+		"gunes_renk_isik": Color(1.0, 0.89, 0.72), "gunes": 2.9, "ortam": 0.80, "poz": 0.90, "pus_renk": Color(0.72, 0.75, 0.78), "pus": 0.0007},
 }

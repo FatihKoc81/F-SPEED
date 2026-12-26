@@ -12,8 +12,14 @@ uniform vec3 cim_ton = vec3(0.80, 0.80, 0.70);
 uniform vec3 kuru_ton = vec3(0.62, 0.62, 0.48);
 uniform float kuruluk = 0.0;
 varying float uz;
+uniform sampler2D kaya : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D kaya_n : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform bool kayalik = false; // dik yamaçta kaya katmanları (dağ pisti)
+uniform vec3 kaya_ton = vec3(1.0);
 varying vec2 dun;
-void vertex() { uz = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz); dun = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
+varying vec3 dn;
+varying vec3 wn;
+void vertex() { uz = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz); dn = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; dun = dn.xz; wn = NORMAL; }
 void fragment() {
 	vec2 u = UV;
 	vec4 g1 = texture(gur, dun / 95.0);
@@ -43,9 +49,20 @@ void fragment() {
 		by = mix(by, vec3(0.2, 0.2, 0.19), smoothstep(0.62, 0.75, g2.b) * 0.5);
 		c = mix(c, by, b);
 	}
+	NORMAL_MAP = texture(cim_n, u / 2.0).rgb;
+	NORMAL_MAP_DEPTH = 0.8 * (1.0 - smoothstep(20.0, 60.0, uz));
+	if (kayalik) {
+		float dik = smoothstep(0.86, 0.70, normalize(wn).y + (g2.g - 0.5) * 0.30);
+		if (dik > 0.01) {
+			vec2 ku = (abs(wn.x) > abs(wn.z) ? dn.zy : dn.xy) * vec2(1.0, -1.0) / 9.0 + (g1.rg - 0.5) * 0.12;
+			vec3 ky = texture(kaya, ku).rgb * kaya_ton;
+			ky = mix(ky, texture(kaya, ku * 0.37).rgb * kaya_ton, 0.4) * (0.75 + 0.5 * g1.r);
+			c = mix(c, ky, dik);
+			NORMAL_MAP = mix(NORMAL_MAP, texture(kaya_n, ku).rgb, dik);
+			NORMAL_MAP_DEPTH = mix(NORMAL_MAP_DEPTH, 1.6 * (1.0 - smoothstep(60.0, 200.0, uz)), dik);
+		}
+	}
 	ALBEDO = c * pisik(COLOR.a, uz);
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.15;
-	NORMAL_MAP = texture(cim_n, u / 2.0).rgb;
-	NORMAL_MAP_DEPTH = 0.8 * (1.0 - smoothstep(20.0, 60.0, uz));
 }

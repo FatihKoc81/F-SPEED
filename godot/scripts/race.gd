@@ -73,6 +73,8 @@ func _ready() -> void:
 	add_child(post_fx)
 	if GameState.race_weather() == GameState.WEATHER_RAIN:
 		_build_rain()
+	elif GameState.race_weather() == GameState.WEATHER_FOG and GameState.is_world_track():
+		Dunya.hava(self, env, track, false)
 	elif GameState.race_weather() == GameState.WEATHER_FOG and env:
 		env.environment.fog_enabled = true # zayıf GPU'da da (sis ucuz, havanın kendisi)
 		env.environment.fog_density *= 4.2
@@ -290,6 +292,10 @@ func _build_rain() -> void:
 	rain.draw_pass_1 = q
 	rain.position = Vector3(0, 14, 0)
 	camera.add_child(rain)
+	if GameState.is_world_track():
+		Dunya.hava(self, env, track, true)
+		track.set_wet(1.0)
+		return
 	if track.road_mat:
 		track.road_mat.set_shader_parameter("rain_wet", 1.0)
 	track.set_wet(1.0)

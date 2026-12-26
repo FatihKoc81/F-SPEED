@@ -378,13 +378,25 @@ func _build_fx() -> void:
 		sparks.scale_amount_min = 0.5
 		sparks.scale_amount_max = 1.0
 		var sq := QuadMesh.new()
-		sq.size = Vector2(0.05, 0.22)
+		sq.size = Vector2(0.045, 0.045)
 		var spm := StandardMaterial3D.new()
 		spm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		spm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		spm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		spm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		spm.vertex_color_use_as_albedo = true
+		# 8.6: beyaz çubuk yerine küçük yuvarlak kor taneleri
+		var kg := Gradient.new()
+		kg.set_color(0, Color(1, 1, 1, 1))
+		kg.set_color(1, Color(1, 1, 1, 0))
+		var kt := GradientTexture2D.new()
+		kt.width = 32
+		kt.height = 32
+		kt.gradient = kg
+		kt.fill = GradientTexture2D.FILL_RADIAL
+		kt.fill_from = Vector2(0.5, 0.5)
+		kt.fill_to = Vector2(0.5, 0.0)
+		spm.albedo_texture = kt
 		sq.material = spm
 		sparks.mesh = sq
 		var sg := Gradient.new()
@@ -1109,6 +1121,8 @@ func _ai_drive(delta: float) -> void:
 	if track_idx < 0:
 		return
 	var look := int((9.0 + speed * 0.55) / Track.SPACING)
+	if track.is_world():
+		look = int((8.0 + speed * 0.34) / Track.SPACING)  # uzağa bakınca virajı içerden kesip çime taşıyordu
 	var ti := track.widx(track_idx + look)
 	# Önündeki araçtan kaçınmak için şerit değiştir
 	_ai_avoid = move_toward(_ai_avoid, 0.0, delta * 1.5)
@@ -1127,7 +1141,10 @@ func _ai_drive(delta: float) -> void:
 	if track.is_world():
 		# 8.6: gündüz pistlerinde ideal çizgi izlenir (şerit payı kadar yanında), çime taşılmaz
 		var kenar := track.road_w * 0.5 - 1.7
-		lat = clampf(track.ideal[ti] * 0.85 + _ai_lane_target * 0.28 + _ai_avoid, -kenar, kenar)
+		lat = clampf(track.ideal[ti] * 0.72 + _ai_lane_target * 0.28 + _ai_avoid, -kenar, kenar)
+		var simdi := track.lateral_offset(global_position, track_idx)
+		if absf(simdi) > kenar:
+			lat -= signf(simdi) * (absf(simdi) - kenar) * 2.0
 	if role == "traffic":
 		lat = _ai_lane_target + _ai_avoid * 0.6
 	var target := track.points[ti] + track.rights[ti] * lat
