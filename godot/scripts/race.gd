@@ -185,6 +185,9 @@ func _show_results(title: String, body: String) -> void:
 	hud.show_results(title, body)
 
 func _build_environment() -> void:
+	if GameState.is_world_track():
+		env = Dunya.ortam(self)
+		return
 	var tod := GameState.race_tod()
 	var dusk := tod == GameState.TOD_DUSK
 	env = WorldEnvironment.new()
@@ -868,7 +871,7 @@ func _radar_visual(idx: int) -> void:
 	root.global_transform = track.transform_at(idx, 0.0, 0.0)
 	var dark := Track.pbr(Color(0.08, 0.09, 0.11), 0.4, 0.8)
 	var glow := Track.glow(Color(1.0, 0.25, 0.15), 3.0)
-	var half := Track.WALL_OFFSET - 0.2
+	var half := maxf(track.wall_at(idx, 1.0), track.wall_at(idx, -1.0)) - 0.2
 	for side in [-1.0, 1.0]:
 		var pole := MeshInstance3D.new()
 		var pm := BoxMesh.new()

@@ -83,6 +83,7 @@ var weather: int = WEATHER_CLEAR
 ## 3.0: günün saati (GECE / GÜN BATIMI) ve pist seçimi; pist rekorları pist başına
 const TOD_NIGHT := 0
 const TOD_DUSK := 1
+const TOD_DAY := 2  # 8.6: gündüz (dunya pistleri)
 var tod: int = TOD_NIGHT
 var track_id := 0
 var track_bests := {}
@@ -414,7 +415,12 @@ func race_weather() -> int:
 	return int(event().get("weather", weather))
 
 func race_tod() -> int:
-	return int(event().get("tod", tod))
+	if is_world_track():
+		return TOD_DAY
+	return clampi(int(event().get("tod", tod)), 0, 1)
+
+func is_world_track(i: int = -1) -> bool:
+	return Track.LAYOUTS[race_track() if i < 0 else clampi(i, 0, Track.LAYOUTS.size() - 1)].has("dunya")
 
 func race_track() -> int:
 	return clampi(int(event().get("track", track_id)), 0, Track.LAYOUTS.size() - 1)
@@ -427,7 +433,7 @@ func cycle_track() -> void:
 	save_data()
 
 func tod_name(t: int = -1) -> String:
-	return ["GECE", "GÜN BATIMI"][clampi(tod if t < 0 else t, 0, 1)]
+	return ["GECE", "GÜN BATIMI", "GÜNDÜZ"][clampi(tod if t < 0 else t, 0, 2)]
 
 func cycle_tod() -> void:
 	tod = (tod + 1) % 2

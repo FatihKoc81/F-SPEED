@@ -1,4 +1,5 @@
 name: F-SPEED 8.6 deneme (yayın yapmaz)
+# Yalnız claude/garaj-86. Commit iletisindeki etiketler: [gor] yarış görüntüsü, [eski] 8.4.3 karşılaştırması, [film], [denet], [apk]
 on:
   push:
     branches: [ "claude/garaj-86" ]
@@ -7,33 +8,30 @@ permissions:
 concurrency:
   group: garaj86-${{ github.sha }}
 jobs:
-  deneme:
-    if: contains(github.event.head_commit.message, '[cizici]')
+  gor:
+    if: contains(github.event.head_commit.message, '[gor]')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        tur: [ vk1, vk3, vkaz, gl ]
+        tur: [ vk, gl ]
     steps:
       - uses: actions/checkout@v4
       - name: Hazırlık
         run: |
           (curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip; unzip -oq /tmp/g.zip -d /tmp/g; sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot) &
-          (sudo apt-get update -qq; sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri libglx-mesa0 gdb) > /dev/null 2>&1 &
-          wait; godot --version; mkdir -p out
+          (sudo apt-get update -qq; sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri libglx-mesa0) > /dev/null 2>&1 &
+          wait; mkdir -p out
           godot --headless --editor --path godot --import > out/iceaktar.txt 2>&1 || true
       - name: Görüntü
         run: |
-          export CEKIM=$PWD/out ARABA=goliath,asteron9r BOLUM=menu,garaj
-          R="--rendering-driver vulkan --rendering-method mobile"
+          export CEKIM=$PWD/out BOLUM=yaris; . araclar/dunya/cekim.env
           case ${{ matrix.tur }} in
-            vk1) export KALITE=1 BOY=1280x720;;
-            vk3) export KALITE=3 BOY=2400x1080;;
-            vkaz) export KALITE=2 BOY=1600x720 LP_NATIVE_VECTOR_WIDTH=128 GALLIVM_PERF=nopt;;
-            gl) export KALITE=3 BOY=2400x1080; R="--rendering-method gl_compatibility";;
+            vk) export KALITE=2 MSAA=0 BOY=1600x720; R="--rendering-driver vulkan --rendering-method mobile";;
+            gl) export KALITE=2 BOY=1600x720; R="--rendering-method gl_compatibility";;
           esac
-          timeout 900 xvfb-run -a -s "-screen 0 2400x1080x24" gdb -batch -ex run -ex bt --args godot --audio-driver Dummy $R --path godot --script res://tools/cekim.gd > out/cekim.txt 2>&1 || true
+          timeout 1000 xvfb-run -a -s "-screen 0 2400x1080x24" godot --audio-driver Dummy $R --path godot --script res://tools/cekim.gd > out/cekim.txt 2>&1 || true
           tail -40 out/cekim.txt; ls -la out
       - name: Çıktıyı dala koy
         if: always()

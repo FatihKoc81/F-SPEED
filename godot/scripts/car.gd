@@ -239,7 +239,11 @@ func _ready() -> void:
 		visual["paint"].set_shader_parameter("wet", 1.0 if rain else 0.0)
 		if visual.get("glass") is ShaderMaterial:
 			visual["glass"].set_shader_parameter("wet", 1.0 if rain else 0.0)
-	if GameState.quality >= 1 and not GameState.low_gpu:
+	var gunduz := GameState.race_tod() == GameState.TOD_DAY
+	if gunduz:
+		for l in vis.find_children("*", "Light3D", true, false):  # gündüz far/neon ışığı yok
+			l.visible = false
+	if GameState.quality >= 1 and not GameState.low_gpu and not gunduz:
 		FX.add_car_lights(self, vis, 1.0 if rain else 0.3, true)
 	if role == "police":
 		_build_siren(H)
@@ -705,6 +709,7 @@ func _physics_process(delta: float) -> void:
 	for w in wheels:
 		if w.use_as_traction:
 			w.wheel_friction_slip = lerpf(w.wheel_friction_slip, rear_slip, clampf(delta * slip_rate, 0.0, 1.0))
+	_yuzey(delta)
 	drift_amount = clampf((absf(lateral_speed) - 3.0) / 8.0, 0.0, 1.0) if speed > 9.0 else 0.0
 	drifting = drift_amount > 0.15
 	# Arcade yardımları
@@ -870,6 +875,31 @@ func _drift_control(delta: float, b: Basis, vel: Vector3) -> void:
 		var keep := clampf(beta / 0.3, 0.0, 1.0) * clampf(in_throttle, 0.0, 1.0)
 		apply_central_force(vel / speed * mass * 3.2 * keep)
 
+## 8.6: çim/çakıl tutuşu düşürür ve yavaşlatır, bordür titretir (yalnız dunya pistleri). sarsinti: kamera ve kol için 0..1
+var sarsinti := 0.0
+var cimde := 0.0
+func _yuzey(delta: float) -> void:
+	if track == null or not track.is_world() or track_idx < 0:
+		return
+	var cim := 0.0
+	var bor := 0.0
+	for w in wheels:
+		var y := track.surface_at(track_idx, track.lateral_offset(w.global_position, track_idx))
+		if y == 2:
+			cim += 1.0
+			w.wheel_friction_slip = minf(w.wheel_friction_slip, 2.1 * grip_mult)
+		else:
+			if y == 1:
+				bor += 1.0
+			if not w.use_as_traction:
+				w.wheel_friction_slip = 4.2 * grip_mult
+	cim /= maxf(wheels.size(), 1)
+	bor /= maxf(wheels.size(), 1)
+	cimde = cim
+	if cim > 0.0 and speed > 9.0 and _grounded():
+		apply_central_force(-linear_velocity * mass * 0.16 * cim)
+	sarsinti = move_toward(sarsinti, clampf((cim * 0.9 + bor * 1.1) * clampf(speed / 30.0, 0.0, 1.0), 0.0, 1.0), delta * 6.0)
+
 ## Gövde ağırlık aktarımı: gazda burun kalkar, frende dalar, virajda gövde dışa yatar (yalnız görsel)
 func _update_body_motion(delta: float) -> void:
 	if _vis == null:
@@ -884,10 +914,11 @@ func _update_body_motion(delta: float) -> void:
 	var a_long := _acc_s.dot(b.z)
 	var a_lat := _acc_s.dot(b.x)
 	var on := 1.0 if _grounded() else 0.0
-	var pitch := clampf(-a_long * 0.0045, -0.045, 0.045) * on
-	var roll := clampf(a_lat * 0.0065, -0.055, 0.055) * on
+	var pitch := clampf(-a_long * 0.0060, -0.050, 0.060) * on
+	var roll := clampf(a_lat * 0.0085, -0.075, 0.075) * on
 	_vis.rotation.x = lerpf(_vis.rotation.x, pitch, clampf(delta * 8.0, 0.0, 1.0))
-	_vis.rotation.z = lerpf(_vis.rotation.z, roll, clampf(delta * 8.0, 0.0, 1.0))
+	_vis.rotation.z = lerpf(_vis.rotation.z, roll + randf_range(-0.012, 0.012) * sarsinti, clampf(delta * 8.0, 0.0, 1.0))
+	_vis.position.y = -CarVisual.VISUAL_DROP + randf_range(-0.018, 0.018) * sarsinti + randf_range(-0.0025, 0.0025) * clampf(speed / 60.0, 0.0, 1.0) * on
 
 func _grounded() -> bool:
 	for w in wheels:
@@ -1013,16 +1044,17 @@ func _recover(delta: float) -> void:
 	else:
 		_stuck_time = 0.0
 	var lat := absf(track.lateral_offset(global_position, track_idx))
-	var off_track := lat > Track.WALL_OFFSET + 3.0
+	var duvar := track.wall_at(track_idx, track.lateral_offset(global_position, track_idx))
+	var off_track := lat > duvar + 3.0
 	# 6.0 (sahip: "yola geri dönemiyorsa yolda yeniden belirsin"): bariyerin dışında, yan yatmış ya da yol dışında
 	# hareketsiz kalan araç kısa sürede yola geri konur (gaz basılmasa da)
 	var tilted := global_transform.basis.y.dot(Vector3.UP) < 0.8
-	var bad := (lat > Track.WALL_OFFSET + 0.3) or (tilted and speed < 4.0) or (lat > Track.ROAD_WIDTH * 0.5 + 1.0 and speed < 2.0)
+	var bad := (lat > duvar + 0.3) or (tilted and speed < 4.0) or (lat > track.road_w * 0.5 + 1.0 and speed < 2.0 and in_throttle < 0.1 and in_brake < 0.1 and not in_handbrake)
 	if bad and not frozen and not is_finished:
 		_lost_time += delta
 	else:
 		_lost_time = 0.0
-	if _upside_time > 1.4 or _stuck_time > (2.5 if is_ai else 4.0) or off_track or global_position.y < -5.0 or _lost_time > 2.0:
+	if _upside_time > 1.4 or _stuck_time > (2.5 if is_ai else 4.0) or off_track or global_position.y < track.points[maxi(track_idx, 0)].y - 5.0 or _lost_time > 2.0:
 		reset_to_track()
 
 # ---------------------------------------------------------------- yapay zekâ

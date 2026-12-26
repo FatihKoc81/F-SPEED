@@ -42,6 +42,8 @@ const LAYOUTS := [
 		Vector2(0, 0), Vector2(0, -500), Vector2(0, -1000), Vector2(76, -1184), Vector2(260, -1260), Vector2(444, -1184),
 		Vector2(520, -1000), Vector2(520, -500), Vector2(520, 0), Vector2(520, 500), Vector2(520, 1000), Vector2(444, 1184),
 		Vector2(260, 1260), Vector2(76, 1184), Vector2(0, 1000), Vector2(0, 500)]},
+	# 8.6: gündüz pisti (sahip 2026-12-26: "Bu gibi olsun sürüş hissi, yol ve çevre grafikleri"). Veri araclar/dunya'dan
+	{"id": "koru", "name": "KORU", "theme": "dunya", "dunya": "koru", "points": []},
 ]
 var layout: Dictionary = LAYOUTS[0]
 var CONTROL_POINTS: Array = LAYOUTS[0]["points"]
@@ -52,6 +54,13 @@ var rights := PackedVector3Array()
 var radii := PackedFloat32Array()
 var target_speed := PackedFloat32Array()
 var length := 0.0
+## 8.6 (dunya pistleri): yol genişliği, örnek başına bariyer uzaklığı ve bordür; boşsa eski sabitler geçerli
+var road_w := ROAD_WIDTH
+var wall_r := PackedFloat32Array()
+var wall_l := PackedFloat32Array()
+var kerb_r := PackedFloat32Array()
+var kerb_l := PackedFloat32Array()
+var ideal := PackedFloat32Array()
 var lights_enabled := true
 var building_count := 0
 
@@ -68,6 +77,10 @@ var wet := 0.3
 func build(quality: int = 2, layout_index: int = 0) -> void:
 	layout = LAYOUTS[clampi(layout_index, 0, LAYOUTS.size() - 1)]
 	CONTROL_POINTS = layout["points"]
+	if layout.has("dunya"):
+		Dunya.yol_verisi(self)
+		Dunya.kur(self, quality)
+		return
 	_compute_samples()
 	_compute_speeds()
 	_make_noise()
@@ -91,6 +104,34 @@ func build(quality: int = 2, layout_index: int = 0) -> void:
 
 func count() -> int:
 	return points.size()
+
+func is_world() -> bool:
+	return layout.has("dunya")
+
+## Örnekteki bariyer uzaklığı (side: +1 sağ, -1 sol)
+func wall_at(idx: int, side: float) -> float:
+	if wall_r.is_empty():
+		return WALL_OFFSET
+	return wall_r[widx(idx)] if side >= 0.0 else wall_l[widx(idx)]
+
+## Tekerin altındaki yüzey: 0 asfalt, 1 bordür, 2 çim/çakıl
+func surface_at(idx: int, lat: float) -> int:
+	if wall_r.is_empty():
+		return 0
+	var a := absf(lat) - road_w * 0.5
+	if a < 0.0:
+		return 0
+	var k := kerb_r if lat > 0.0 else kerb_l
+	if a < 1.35 and k[widx(idx)] > 0.5:
+		return 1
+	return 2 if a > 0.25 else 0
+
+## Noktanın piste kabaca uzaklığı (her 20 örnekte bir)
+func kaba_uzaklik(p: Vector3) -> float:
+	var b := INF
+	for i in range(0, points.size(), 20):
+		b = minf(b, _flat_dist2(points[i], p))
+	return sqrt(b)
 
 func widx(i: int) -> int:
 	var n := points.size()

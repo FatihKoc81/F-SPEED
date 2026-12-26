@@ -1,0 +1,50 @@
+shader_type spatial;
+render_mode diffuse_lambert;
+// Pist asfaltı: taranmış doku + lastik birikimi (COLOR.r) + kenar tozu (COLOR.g) + çizgiler. UV = (yanal m, boyuna m; parça 80 m)
+#include "res://shaders/dunya/ortak.gdshaderinc"
+uniform sampler2D doku : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D doku_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D gur : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float yari = 6.5;
+uniform vec3 ton = vec3(5.6, 5.9, 6.3);
+uniform float puruz = 0.78;
+uniform float islak = 0.0;
+uniform int cizgi = 0; // 0 pist (beyaz kenar), 1 otoyol (sarı orta çift çizgi + beyaz kenar + kesik şerit)
+varying float uz;
+void vertex() { uz = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz); }
+float cz(float x, float c, float w) { float a = fwidth(x) + 0.004; return 1.0 - smoothstep(w - a, w + a, abs(x - c)); }
+void fragment() {
+	vec2 u = UV;
+	vec4 g1 = texture(gur, u / vec2(40.0));
+	vec4 g2 = texture(gur, u / vec2(5.0, 80.0) + vec2(0.13, 0.0)); // boyuna çizgilenme
+	vec3 a = texture(doku, u / 4.0).rgb * ton;
+	float ince = texture(gur, u / 8.0).g;
+	a *= 0.80 + 0.42 * (g1.r - 0.5) * 2.0 * 0.55 + 0.28 * ince;
+	a = mix(a, vec3(dot(a, vec3(0.333))) * vec3(1.02, 1.0, 0.96), 0.55);
+	// serim ekleri: ortada ve şeritlerde ince koyu derz, iki tonlu şeritler
+	float serit = smoothstep(-0.02, 0.02, u.x - 0.15);
+	a *= mix(0.94, 1.04, serit);
+	a *= 1.0 - 0.45 * cz(u.x + 0.03 * (g1.g - 0.5), 0.15, 0.018);
+	// lastik: ideal çizgide koyu ve biraz parlak
+	float l = clamp(COLOR.r * (0.55 + 1.5 * (g2.a - 0.35)), 0.0, 1.0);
+	a *= mix(1.0, 0.34, l);
+	// kenar tozu
+	float t = COLOR.g * smoothstep(0.35, 0.8, ince * 0.6 + g1.g * 0.6);
+	a = mix(a, vec3(0.20, 0.185, 0.15), t * 0.55);
+	// çizgiler
+	float as = smoothstep(0.18, 0.42, texture(gur, u / 3.0).b); // aşınma
+	float b = 0.0; float s = 0.0;
+	if (cizgi == 0) { b = cz(abs(u.x), yari - 0.22, 0.085); }
+	else {
+		b = cz(abs(u.x), yari - 0.55, 0.075) + cz(abs(u.x), yari * 0.5 - 0.1, 0.065) * step(fract(u.y / 10.0), 0.4);
+		s = cz(abs(u.x), 0.14, 0.055);
+	}
+	a = mix(a, vec3(0.62, 0.62, 0.60), clamp(b, 0.0, 1.0) * as * 0.92);
+	a = mix(a, vec3(0.62, 0.36, 0.03), clamp(s, 0.0, 1.0) * as * 0.92);
+	ALBEDO = a * pisik(COLOR.a, uz) * (1.0 - 0.45 * islak);
+	float r = puruz + (0.5 - ince) * 0.16 - l * 0.16;
+	ROUGHNESS = mix(clamp(r, 0.3, 1.0), 0.12, islak * smoothstep(0.35, 0.6, g1.r + 0.15));
+	SPECULAR = 0.5;
+	NORMAL_MAP = texture(doku_n, u / 4.0).rgb;
+	NORMAL_MAP_DEPTH = mix(0.9, 0.25, islak);
+}

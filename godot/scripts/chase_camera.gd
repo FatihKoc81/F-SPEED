@@ -12,16 +12,18 @@ var _hit := 0.0
 func impact(amount: float) -> void:
 	_hit = maxf(_hit, clampf(amount, 0.0, 1.0))
 const MODES := [
-	{"back": 5.7, "up": 1.95, "look_up": 0.75, "fov": 64.0}, # 4.1: alçak, yakın (araba ekranın alt ortasında büyük)
-	{"back": 9.5, "up": 3.4, "look_up": 1.2, "fov": 62.0},
+	# 8.6: örnek videolardan ölçüldü (araç ekran genişliğinin ~%24'ü, ufuk %45): dar açı + biraz geriden = çevre büyük durur
+	{"back": 6.2, "up": 1.78, "look_up": 0.98, "fov": 52.0}, # 4.1: alçak, yakın (araba ekranın alt ortasında büyük)
+	{"back": 8.8, "up": 2.75, "look_up": 1.15, "fov": 52.0},
 	{"back": -0.35, "up": 1.12, "look_up": 1.05, "fov": 74.0},
 	{"back": 0.0, "up": 0.0, "look_up": 0.0, "fov": 70.0}, # 3: araç içi (sürücü koltuğu)
 ]
 const MODE_NAMES := ["YAKIN", "UZAK", "KAPUT", "ARAÇ İÇİ"]
 
 func _ready() -> void:
-	near = 0.08
-	far = 1800.0
+	near = 0.12
+	far = 2600.0
+	_gur.frequency = 0.05
 	fov = 66.0
 
 func cycle_mode() -> void:
@@ -43,13 +45,17 @@ var _fwd := Vector3.FORWARD
 var _prev_vel := Vector3.ZERO
 var _g := Vector3.ZERO
 var _look_x := 0.0
+var _gecik := 0.0
+var _yat := 0.0
+var _sn := 0.0
+var _gur := FastNoiseLite.new()
 
 func _physics_process(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
 		return
 	var m: Dictionary = MODES[mode]
 	var b := target.global_transform.basis
-	var car_fwd := Vector3(b.z.x, 0, b.z.z).normalized()
+	var car_fwd := Vector3(b.z.x, b.z.y * (0.85 if target.track and target.track.is_world() else 0.0), b.z.z).normalized()
 	var spd := target.speed
 	var acc := (target.linear_velocity - _prev_vel) / maxf(delta, 0.001)
 	_prev_vel = target.linear_velocity
@@ -61,11 +67,14 @@ func _physics_process(delta: float) -> void:
 		_fwd = car_fwd
 	# 4.1: kayarken kamera gidiş yönüne döner, araba yan açıyla görünür
 	var aim := car_fwd
-	var hv := Vector3(target.linear_velocity.x, 0, target.linear_velocity.z)
+	var hv := Vector3(target.linear_velocity.x, car_fwd.y * spd, target.linear_velocity.z)
 	if mode < 2 and spd > 8.0 and hv.normalized().dot(car_fwd) > 0.3:
 		aim = car_fwd.slerp(hv.normalized(), 0.65 * target.drift_amount).normalized()
 	_fwd = _fwd.slerp(aim, clampf(delta * 6.0, 0.0, 1.0)).normalized()
-	var back: float = float(m["back"]) + clampf(spd / 70.0, 0.0, 1.0) * (0.9 if mode < 2 else 0.0)
+	var h01 := clampf(spd / 78.0, 0.0, 1.0)
+	# 8.6: gazda araç öne atılır, frende kameraya yaklaşır; hız arttıkça açı genişler ama araç boyu aynı kalır
+	_gecik = lerpf(_gecik, clampf(_g.z * 0.05, -0.75, 0.5) + (0.35 if target.nitro_active else 0.0), clampf(delta * 4.0, 0.0, 1.0))
+	var back: float = float(m["back"]) - h01 * 0.55 + (_gecik if mode < 2 else 0.0)
 	var up: float = m["up"]
 	var look_up: float = m["look_up"]
 	if mode == 3:
@@ -88,9 +97,15 @@ func _physics_process(delta: float) -> void:
 		global_position = global_position.lerp(desired, clampf(delta * 18.0, 0.0, 1.0))
 		global_position.y = maxf(global_position.y, target.global_position.y + 0.9)
 		_look = target.global_position + _fwd * (4.0 + spd * 0.05) + Vector3.UP * look_up
-	_shake = lerpf(_shake, (0.05 if target.nitro_active else 0.0) + clampf((spd - 50.0) / 500.0, 0.0, 0.02), delta * 4.0)
-	var jitter := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * (_shake + _hit * 0.35)
+	# Sarsıntı: beyaz gürültü yerine süzülmüş yol titreşimi; bordürde ve çimde belirgin
+	_sn += delta * (9.0 + spd * 0.35)
+	var hedef_s := 0.0025 + 0.010 * h01 * h01 + (0.018 if target.nitro_active else 0.0) + target.sarsinti * 0.055
+	_shake = lerpf(_shake, hedef_s, clampf(delta * 7.0, 0.0, 1.0))
+	var jitter := Vector3(_gur.get_noise_1d(_sn * 7.0), _gur.get_noise_1d(500.0 + _sn * 9.0) * 1.3, 0) * _shake * 2.2 + Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _hit * 0.35
+	var don := clampf(_g.x * 0.0026, -0.045, 0.045)
+	_yat = lerpf(_yat, don, clampf(delta * 4.5, 0.0, 1.0))
 	if global_position.distance_squared_to(_look) > 0.01:
-		look_at(_look + jitter, Vector3.UP)
-	var target_fov: float = float(m["fov"]) + clampf(spd / 75.0, 0.0, 1.0) * 14.0 + (8.0 if target.nitro_active else 0.0)
+		global_position += b.y * jitter.y * 0.5
+		look_at(_look + jitter * 3.0, Vector3.UP.rotated((_look - global_position).normalized(), _yat if mode < 3 else 0.0))
+	var target_fov: float = float(m["fov"]) + h01 * 11.0 + (6.0 if target.nitro_active else 0.0)
 	fov = lerpf(fov, target_fov, clampf(delta * 3.0, 0.0, 1.0))

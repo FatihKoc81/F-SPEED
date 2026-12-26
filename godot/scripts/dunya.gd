@@ -1,0 +1,266 @@
+class_name Dunya
+extends RefCounted
+## 8.6 gündüz dünyası: araclar/dunya/*.py ile üretilen pisti (assets/dunya/<id>.glb + .json) kurar; gök, güneş, malzemeler,
+## ağaç çoklu ağları, çarpışma. Pist verisi (merkez çizgi, bariyer uzaklığı, bordür, çakıl) Track'e yazılır.
+
+const K := "res://assets/dunya/"
+const G := "res://shaders/dunya/"
+static var _veri := {}
+static var _mat := {}
+
+static func veri(id: String) -> Dictionary:
+	if not _veri.has(id):
+		var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(K + id + ".json"))
+		for k: String in j.keys():
+			if j[k] is String:
+				j[k] = Marshalls.base64_to_raw(j[k]).to_float32_array()
+		_veri[id] = j
+	return _veri[id]
+
+static func _v3(a: PackedFloat32Array) -> PackedVector3Array:
+	var o := PackedVector3Array()
+	o.resize(a.size() / 3)
+	for i in o.size():
+		o[i] = Vector3(a[i * 3], a[i * 3 + 1], a[i * 3 + 2])
+	return o
+
+## Merkez çizgi ve sürüş verisi
+static func yol_verisi(t: Track) -> void:
+	var j := veri(str(t.layout["dunya"]))
+	t.points = _v3(j["P"])
+	t.tangents = _v3(j["T"])
+	t.rights = _v3(j["R"])
+	t.radii = j["yaricap"]
+	t.target_speed = j["hiz"]
+	t.length = float(j["uzunluk"])
+	t.road_w = float(j["en"])
+	t.wall_r = j["sag"]
+	t.wall_l = j["sol"]
+	t.kerb_r = j["bordur_sag"]
+	t.kerb_l = j["bordur_sol"]
+	t.ideal = j["ideal"]
+
+static func _sm(ad: String, p: Dictionary = {}) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(G + ad + ".gdshader")
+	for k: String in p:
+		m.set_shader_parameter(k, p[k])
+	return m
+
+static func _tx(ad: String) -> Texture2D:
+	return load(K + ad)
+
+static func golge_uzakligi() -> float:
+	return [55.0, 65.0, 90.0, 120.0, 140.0][clampi(GameState.quality, 0, 4)]
+
+static func malzemeler(id: String) -> Dictionary:
+	var gu := golge_uzakligi() if GameState.quality > 0 else 0.5
+	var gr := _tx("gurultu.png")
+	var otoyol := id == "daglar"
+	var m := {}
+	m["yol"] = _sm("yol", {"doku": _tx("asfalt.jpg"), "doku_n": _tx("asfalt_n.jpg"), "gur": gr, "yari": float(veri(id)["en"]) * 0.5, "cizgi": 1 if otoyol else 0, "golge_uzak": gu})
+	var z := {"cim": _tx("cim.jpg"), "cim_n": _tx("cim_n.jpg"), "cakil": _tx("cakil.jpg"), "kuru": _tx("kuru.jpg"), "gur": gr, "golge_uzak": gu}
+	m["kenar"] = _sm("zemin", z)
+	m["arazi"] = _sm("zemin", z)
+	m["arazi"].set_shader_parameter("arazi", true)
+	m["bordur"] = _sm("bordur", {"gur": gr, "golge_uzak": gu})
+	m["renk"] = _sm("renk", {"gur": gr, "golge_uzak": gu})
+	m["celik"] = _sm("renk", {"gur": gr, "golge_uzak": gu, "puruz": 0.42, "metal": 0.55, "kir": 0.45, "ton": Vector3(0.36, 0.37, 0.39)})
+	m["beton"] = _sm("renk", {"gur": gr, "golge_uzak": gu, "puruz": 0.85, "kir": 0.5, "ton": Vector3(0.50, 0.49, 0.46)})
+	m["cam_bina"] = _sm("renk", {"gur": gr, "golge_uzak": gu, "puruz": 0.08, "metal": 0.6, "kir": 0.0, "ton": Vector3(0.06, 0.08, 0.10)})
+	m["pano"] = _sm("dokulu", {"doku": _tx("pano.jpg"), "golge_uzak": gu, "puruz": 0.45})
+	m["seyirci"] = _sm("dokulu", {"doku": _tx("seyirci.png"), "golge_uzak": gu, "kesim": 0.45, "puruz": 0.9, "dalga": 0.05, "ton": Vector3(0.62, 0.60, 0.60)})
+	m["lastik"] = _sm("dokulu", {"doku": _tx("lastik.jpg"), "golge_uzak": gu, "puruz": 0.8, "ton": Vector3(1.5, 1.5, 1.5)})
+	m["tel"] = _sm("dokulu", {"doku": _tx("tel.png"), "golge_uzak": gu, "kesim": 0.35, "puruz": 0.5})
+	m["bayrak"] = _sm("dokulu", {"golge_uzak": gu, "puruz": 0.8, "dalga": 0.03})
+	m["iz"] = _sm("iz", {"gur": gr})
+	return m
+
+static func agac_malzemeleri() -> Dictionary:
+	return {
+		"yaprak": _sm("yaprak", {"doku": _tx("yaprak.png"), "boy": 2048.0, "ton": Vector3(1.45, 1.5, 1.35)}),
+		"cam": _sm("yaprak", {"doku": _tx("cam.png"), "boy": 2048.0, "ton": Vector3(1.1, 1.15, 1.05), "ruzgar": 0.03, "isik_gecir": 0.25}),
+		"uzak": _sm("yaprak", {"doku": _tx("uzak.png"), "boy": 2048.0, "ton": Vector3(1.5, 1.55, 1.4), "ruzgar": 0.0}),
+		"kabuk": _sm("dokulu", {"doku": _tx("kabuk.jpg"), "golge_uzak": 1e6, "puruz": 0.95, "ton": Vector3(0.9, 0.95, 1.05)})}
+
+static func kur(t: Track, q: int) -> void:
+	var id := str(t.layout["dunya"])
+	var m := malzemeler(id)
+	t.road_mat = m["yol"]
+	var sahne: Node3D = (load(K + id + ".glb") as PackedScene).instantiate()
+	sahne.name = "Dunya"
+	t.add_child(sahne)
+	var zemin := StaticBody3D.new()
+	zemin.name = "Ground"
+	zemin.physics_material_override = PhysicsMaterial.new()
+	zemin.physics_material_override.friction = 0.9
+	t.add_child(zemin)
+	for mi: MeshInstance3D in sahne.find_children("*", "MeshInstance3D", true, false):
+		var tur := mi.name.get_slice("_", 0)
+		if str(mi.name).begins_with("cam_bina"):
+			tur = "cam_bina"
+		if m.has(tur):
+			mi.material_override = m[tur]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if tur in ["yol", "kenar", "arazi", "bordur", "iz", "tel", "seyirci"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		match tur:
+			"iz":
+				mi.visibility_range_end = 160.0
+				mi.visible = q > 0
+			"celik", "lastik", "tel", "bayrak":
+				mi.visibility_range_end = 420.0 if q < 2 else 700.0
+			"yol":
+				mi.sorting_offset = 5.0
+		if tur == "yol" or tur == "kenar":
+			var cs := CollisionShape3D.new()
+			var sh := ConcavePolygonShape3D.new()
+			sh.set_faces(mi.mesh.get_faces())
+			cs.shape = sh
+			zemin.add_child(cs)
+	_duvar(t, _v3(veri(id)["duvar_sag"]), "WallR")
+	_duvar(t, _v3(veri(id)["duvar_sol"]), "WallL")
+	_agaclar(t, id, q)
+
+static func _duvar(t: Track, p: PackedVector3Array, ad: String) -> void:
+	var f := PackedVector3Array()
+	var n := p.size()
+	f.resize(n * 6)
+	for i in n:
+		var a := p[i] + Vector3.DOWN * 0.6
+		var b := p[(i + 1) % n] + Vector3.DOWN * 0.6
+		var u := Vector3.UP * 4.0
+		f[i * 6] = a; f[i * 6 + 1] = a + u; f[i * 6 + 2] = b + u
+		f[i * 6 + 3] = a; f[i * 6 + 4] = b + u; f[i * 6 + 5] = b
+	var s := ConcavePolygonShape3D.new()
+	s.backface_collision = true
+	s.set_faces(f)
+	var cs := CollisionShape3D.new()
+	cs.shape = s
+	var b := StaticBody3D.new()
+	b.name = ad
+	b.add_child(cs)
+	b.physics_material_override = PhysicsMaterial.new()
+	b.physics_material_override.friction = 0.25
+	b.physics_material_override.bounce = 0.15
+	t.add_child(b)
+
+static func _agaclar(t: Track, id: String, q: int) -> void:
+	var a: PackedFloat32Array = veri(id)["agac"]
+	var turler: Array = veri(id)["turler"]
+	var lib: Node = (load(K + "agac.glb") as PackedScene).instantiate()
+	var mat := agac_malzemeleri()
+	var ag := {}
+	for mi: MeshInstance3D in lib.find_children("*", "MeshInstance3D", true, false):
+		var me: Mesh = mi.mesh.duplicate()
+		for s in me.get_surface_count():
+			var mn := me.surface_get_material(s).resource_name if me.surface_get_material(s) else "yaprak"
+			me.surface_set_material(s, mat.get(mn, mat["yaprak"]))
+		ag[str(mi.name)] = me
+	lib.free()
+	var yakin: float = [60.0, 95.0, 140.0, 190.0, 230.0][clampi(q, 0, 4)]
+	var uzak: float = [480.0, 700.0, 1100.0, 1500.0, 1800.0][clampi(q, 0, 4)]
+	var h := 110.0
+	var hucre := {}
+	for i in range(0, a.size(), 6):
+		var k := Vector3i(floori(a[i] / h), floori(a[i + 2] / h), int(a[i + 5]))
+		if not hucre.has(k):
+			hucre[k] = PackedInt32Array()
+		hucre[k].append(i)
+	var kok := Node3D.new()
+	kok.name = "Agaclar"
+	t.add_child(kok)
+	for k: Vector3i in hucre:
+		var liste: PackedInt32Array = hucre[k]
+		var mer := Vector3((k.x + 0.5) * h, a[liste[0] + 1], (k.y + 0.5) * h)
+		var ad: String = turler[k.z]
+		for ek in ["", "_uzak"]:
+			if ek == "" and t.kaba_uzaklik(mer) > yakin + h:
+				continue  # pistten hiç yakından görülmez
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			mm.mesh = ag[ad + ek]
+			mm.instance_count = liste.size()
+			for s in liste.size():
+				var i := liste[s]
+				var b := Basis(Vector3.UP, a[i + 3]).scaled(Vector3.ONE * a[i + 4])
+				mm.set_instance_transform(s, Transform3D(b, Vector3(a[i], a[i + 1], a[i + 2]) - mer))
+				mm.set_instance_custom_data(s, Color(fposmod(a[i] * 0.731 + a[i + 2] * 0.317, 1.0), 0, 0, 0))
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			mi.position = mer
+			if ek == "":
+				mi.visibility_range_end = yakin
+				mi.visibility_range_end_margin = 6.0
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q > 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			else:
+				mi.visibility_range_begin = yakin if t.kaba_uzaklik(mer) <= yakin + h else 0.0
+				mi.visibility_range_begin_margin = 6.0
+				mi.visibility_range_end = uzak
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			kok.add_child(mi)
+
+## Gök, güneş, sis, ton
+static func ortam(ana: Node) -> WorldEnvironment:
+	var lay: Dictionary = Track.LAYOUTS[GameState.race_track()]
+	var id := str(lay["dunya"])
+	var g: Array = veri(id)["gunes"]
+	var yon := Vector3(g[0], g[1], g[2]).normalized()
+	var ay: Dictionary = AYAR.get(id, AYAR["koru"])
+	var e := Environment.new()
+	var sky := Sky.new()
+	sky.sky_material = _sm("gok", {"doku": _tx("gok_%s.jpg" % id), "gunes_yon": yon, "kayma": float(ay["az"]) / 360.0 - atan2(yon.x, -yon.z) / TAU, "kuvvet": ay["gok"], "doygun": ay["doygun"], "ufuk": ay["ufuk"], "yer": ay["yer"], "gunes_renk": ay["gunes_renk"]})
+	sky.radiance_size = Sky.RADIANCE_SIZE_256 if GameState.quality >= 2 else Sky.RADIANCE_SIZE_128
+	e.background_mode = Environment.BG_SKY
+	e.sky = sky
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	e.ambient_light_energy = ay["ortam"]
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.tonemap_exposure = ay["poz"]
+	e.tonemap_white = 5.0
+	e.glow_enabled = GameState.quality > 0 and not GameState.low_gpu
+	e.glow_intensity = 0.55
+	e.glow_strength = 1.0
+	e.glow_bloom = 0.0
+	e.glow_hdr_threshold = 1.05
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	e.set_glow_level(1, 0.6)
+	e.set_glow_level(2, 0.8)
+	e.set_glow_level(3, 0.6)
+	e.set_glow_level(4, 0.4)
+	e.fog_enabled = true
+	e.fog_light_color = ay["pus_renk"]
+	e.fog_light_energy = 1.0
+	e.fog_density = ay["pus"]
+	e.fog_sky_affect = 0.0
+	e.fog_sun_scatter = 0.12
+	e.adjustment_enabled = true
+	e.adjustment_contrast = 1.07
+	e.adjustment_saturation = 1.10
+	var w := WorldEnvironment.new()
+	w.environment = e
+	ana.add_child(w)
+	var s := DirectionalLight3D.new()
+	s.name = "Gunes"
+	s.light_color = ay["gunes_renk_isik"]
+	s.light_energy = ay["gunes"]
+	s.light_specular = 1.0
+	s.basis = Basis.looking_at(-yon, Vector3.UP)
+	s.shadow_enabled = GameState.quality > 0 and not GameState.low_gpu
+	s.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if GameState.quality < 3 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	s.directional_shadow_split_1 = 0.16 if GameState.quality < 3 else 0.08
+	s.directional_shadow_split_2 = 0.2
+	s.directional_shadow_split_3 = 0.45
+	s.directional_shadow_blend_splits = GameState.quality >= 2
+	s.directional_shadow_max_distance = golge_uzakligi()
+	s.directional_shadow_fade_start = 0.75
+	s.shadow_blur = 0.9
+	s.shadow_normal_bias = 1.2
+	s.shadow_bias = 0.06
+	ana.add_child(s)
+	return w
+
+const AYAR := {
+	"koru": {"az": 214.2, "gok": 0.95, "doygun": 1.32, "ufuk": Vector3(0.70, 0.80, 0.90), "yer": Vector3(0.15, 0.17, 0.10), "gunes_renk": Vector3(1.0, 0.95, 0.86),
+		"gunes_renk_isik": Color(1.0, 0.95, 0.86), "gunes": 2.5, "ortam": 0.85, "poz": 0.92, "pus_renk": Color(0.62, 0.72, 0.84), "pus": 0.0009},
+}

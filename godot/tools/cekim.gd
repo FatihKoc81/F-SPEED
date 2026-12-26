@@ -69,11 +69,36 @@ func _run() -> void:
 		root.add_child(race)
 		current_scene = race
 		await process_frame
+		if OS.get_environment("MSAA") == "0":
+			root.msaa_3d = Viewport.MSAA_DISABLED
+			root.scaling_3d_scale = 1.0
 		var player = race.get("player")
+		if OS.get_environment("KAMERA") != "":
+			race.get("camera").mode = int(OS.get_environment("KAMERA"))
 		player.autopilot = true
-		RenderingServer.render_loop_enabled = false
-		for i in 60 * 13:
+		var film := int(_env("FILM", "0")) # >0: bu kadar kare art arda kaydet (30 kare/sn)
+		var t := 0
+		for sn in _env("ANLAR", "13").split(","):
+			RenderingServer.render_loop_enabled = false
+			var hedef := int(float(sn) * 60.0)
+			while t < hedef:
+				await process_frame
+				t += 1
+			RenderingServer.render_loop_enabled = true
+			await _shot("yaris_" + sn, 6)
+			t += 6
+			var c = race.get("camera")
+			print("DURUM t=%s hiz=%.0f idx=%d fov=%.1f y=%.1f cizim=%d ucgen=%d nesne=%d doku=%.0fMB" % [sn, player.speed * 3.6, player.track_idx, c.fov, player.global_position.y,
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1e6])
+			var t0 := Time.get_ticks_usec()
+			for i in 10:
+				await process_frame
+			t += 10
+			print("SURE ", (Time.get_ticks_usec() - t0) / 10000.0, " ms/kare")
+		for i in film:
 			await process_frame
-		RenderingServer.render_loop_enabled = true
-		await _shot("yaris_takip", 8)
+			await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_jpg(out + "/f_%05d.jpg" % i, 0.9)
 	quit()
