@@ -87,7 +87,7 @@ static func malzemeler(id: String) -> Dictionary:
 		m["arazi"].set_shader_parameter("kaya_n", _tx("kaya_n.jpg"))
 		m["arazi"].set_shader_parameter("kaya_ton", ay["kaya_ton"])
 		m["arazi"].set_shader_parameter("kaya_gri", float(ay.get("kaya_gri", 0.0)))
-	if id in ["daglar", "otoban", "kiyi"]:
+	if id in ["daglar", "otoban", "kiyi", "akcakoca"]:
 		m["levha"] = _sm("dokulu", {"doku": _tx("levha.jpg"), "golge_uzak": gu, "puruz": 0.35, "ton": Vector3(1.1, 1.1, 1.1)})
 	if id == "merkez":
 		for k in 6:
@@ -95,7 +95,7 @@ static func malzemeler(id: String) -> Dictionary:
 	if id in ["liman", "havalimani"]:
 		m["konteyner"] = _sm("dokulu", {"doku": _tx("konteyner.jpg"), "doku_n": _tx("konteyner_n.jpg"), "derin": 1.0, "golge_uzak": gu, "puruz": 0.55, "ton": Vector3(1.25, 1.25, 1.25)})
 		m["sac"] = m["konteyner"]
-	if id in ["liman", "kiyi"]:
+	if id in ["liman", "kiyi", "akcakoca"]:
 		m["su"] = _sm("su", {"gur": gr})
 	if id == "havalimani":
 		m["apron"] = _sm("dokulu", {"doku": _tx("asfalt.jpg"), "doku_n": _tx("asfalt_n.jpg"), "olcek": 0.22, "derin": 0.6, "golge_uzak": gu, "puruz": 0.85, "ton": Vector3(6.2, 6.3, 6.4)})
@@ -111,6 +111,10 @@ static func malzemeler(id: String) -> Dictionary:
 	m["tel"] = _sm("dokulu", {"doku": _tx("tel.png"), "golge_uzak": gu, "kesim": 0.35, "puruz": 0.5})
 	m["bayrak"] = _sm("dokulu", {"golge_uzak": gu, "puruz": 0.8, "dalga": 0.03})
 	m["iz"] = _sm("iz", {"gur": gr})
+	if GameState.race_tod() == GameState.TOD_NIGHT:
+		for k: String in m:
+			if k.begins_with("cephe") or k == "renk":
+				m[k].set_shader_parameter("gece", 1.0)
 	return m
 
 static func agac_malzemeleri() -> Dictionary:
@@ -361,7 +365,8 @@ static func hava(ana: Node, env: WorldEnvironment, t: Track, yagmur: bool) -> vo
 	var e := env.environment
 	var gok := e.sky.sky_material as ShaderMaterial
 	gok.set_shader_parameter("kapali", 0.92 if yagmur else 0.75)
-	gok.set_shader_parameter("ufuk", Vector3(0.44, 0.47, 0.51))
+	var k: float = [0.10, 0.72, 1.0][GameState.race_tod()]  # gece ve akşam sisi de koyu
+	gok.set_shader_parameter("ufuk", Vector3(0.44, 0.47, 0.51) * k)
 	var s := ana.get_node_or_null("Gunes") as DirectionalLight3D
 	if s:
 		s.light_energy *= 0.22 if yagmur else 0.4
@@ -369,7 +374,7 @@ static func hava(ana: Node, env: WorldEnvironment, t: Track, yagmur: bool) -> vo
 		s.shadow_opacity = 0.5
 	e.ambient_light_energy *= 1.15
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.45, 0.48, 0.52)
+	e.fog_light_color = Color(0.45, 0.48, 0.52) * k
 	e.fog_density *= 2.6 if yagmur else 9.0
 	e.fog_sky_affect = 0.25 if yagmur else 0.85
 	if yagmur and t.road_mat:
@@ -381,10 +386,15 @@ static func ortam(ana: Node) -> WorldEnvironment:
 	var id := str(lay["dunya"])
 	var g: Array = veri(id)["gunes"]
 	var yon := Vector3(g[0], g[1], g[2]).normalized()
-	var ay: Dictionary = AYAR.get(id, AYAR["koru"])
+	var saat := GameState.race_tod()
+	var ay := saat_ayari(AYAR.get(id, AYAR["koru"]), saat)
+	if saat == GameState.TOD_DUSK:  # alçak güneş, aynı yönden
+		yon = Vector3(yon.x, 0, yon.z).normalized() * cos(deg_to_rad(13.0)) + Vector3.UP * sin(deg_to_rad(13.0))
+	elif saat == GameState.TOD_NIGHT:
+		yon = Vector3(yon.x, 0, yon.z).normalized() * cos(deg_to_rad(38.0)) + Vector3.UP * sin(deg_to_rad(38.0))
 	var e := Environment.new()
 	var sky := Sky.new()
-	sky.sky_material = _sm("gok", {"doku": _tx("gok_%s.jpg" % ay.get("gok_ad", id)), "gunes_yon": yon, "kayma": float(ay["az"]) / 360.0 - atan2(yon.x, -yon.z) / TAU, "kuvvet": ay["gok"], "doygun": ay["doygun"], "ufuk": ay["ufuk"], "yer": ay["yer"], "gunes_renk": ay["gunes_renk"], "gok_ton": ay.get("gok_ton", Vector3.ONE)})
+	sky.sky_material = _sm("gok", {"doku": _tx("gok_%s.jpg" % ay.get("gok_ad", id)), "gunes_yon": yon, "kayma": float(ay["az"]) / 360.0 - atan2(yon.x, -yon.z) / TAU, "kuvvet": ay["gok"], "doygun": ay["doygun"], "ufuk": ay["ufuk"], "yer": ay["yer"], "gunes_renk": ay["gunes_renk"], "gok_ton": ay.get("gok_ton", Vector3.ONE), "saat": [2, 1, 0][saat]})
 	sky.radiance_size = Sky.RADIANCE_SIZE_256 if GameState.quality >= 2 else Sky.RADIANCE_SIZE_128
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
@@ -413,6 +423,10 @@ static func ortam(ana: Node) -> WorldEnvironment:
 	e.adjustment_enabled = true
 	e.adjustment_contrast = 1.14
 	e.adjustment_saturation = 1.03
+	if saat != GameState.TOD_DAY:
+		e.fog_sun_scatter = 0.35 if saat == GameState.TOD_DUSK else 0.0
+		e.glow_intensity = 0.8
+		e.adjustment_contrast = 1.08
 	var w := WorldEnvironment.new()
 	w.environment = e
 	ana.add_child(w)
@@ -436,6 +450,19 @@ static func ortam(ana: Node) -> WorldEnvironment:
 	ana.add_child(s)
 	return w
 
+## 8.8: gün batımı ve gece, gündüz ayarının üstüne işlenir
+static func saat_ayari(gun: Dictionary, saat: int) -> Dictionary:
+	if saat == GameState.TOD_DAY:
+		return gun
+	var o := gun.duplicate()
+	if saat == GameState.TOD_DUSK:
+		o.merge({"gunes_renk": Vector3(1.0, 0.66, 0.34), "gunes_renk_isik": Color(1.0, 0.60, 0.32), "gunes": 3.3, "ortam": 0.92, "poz": 1.0,
+			"yer": Vector3(0.10, 0.08, 0.07), "pus_renk": Color(0.72, 0.46, 0.34), "pus": float(gun["pus"]) * 1.5}, true)
+	else:
+		o.merge({"gunes_renk": Vector3(0.80, 0.88, 1.0), "gunes_renk_isik": Color(0.55, 0.68, 1.0), "gunes": 0.42, "ortam": 2.3, "poz": 1.12,
+			"yer": Vector3(0.010, 0.012, 0.018), "pus_renk": Color(0.035, 0.045, 0.080), "pus": float(gun["pus"]) * 1.6}, true)
+	return o
+
 const _GUNDUZ := {"gok_ad": "koru", "az": 214.2, "gok": 0.95, "doygun": 1.32, "ufuk": Vector3(0.70, 0.80, 0.90), "yer": Vector3(0.15, 0.17, 0.10), "gunes_renk": Vector3(1.0, 0.95, 0.86),
 	"gunes_renk_isik": Color(1.0, 0.95, 0.86), "gunes": 3.0, "ortam": 0.74, "poz": 0.92, "pus_renk": Color(0.62, 0.72, 0.84), "pus": 0.0009}
 
@@ -447,6 +474,8 @@ static var AYAR := {
 	"merkez": _birles({"zemin": "kaldirim", "zemin_ton": Vector3(0.62, 0.66, 0.72), "gunes_renk_isik": Color(1.0, 0.96, 0.89), "yer": Vector3(0.20, 0.20, 0.20)}),
 	"kiyi": _birles({"kuruluk": 0.22, "kuru_ton": Vector3(0.80, 0.68, 0.46), "kaya_ton": Vector3(1.25, 1.20, 1.10), "kaya_gri": 0.72, "tas_ton": Vector3(1.15, 1.08, 0.95),
 		"gunes": 2.7, "gunes_renk_isik": Color(1.0, 0.94, 0.82)}),
+	"akcakoca": _birles({"gok_ad": "acik", "az": 216.04, "gok": 0.88, "doygun": 1.22, "kuruluk": 0.02, "kaya_ton": Vector3(1.05, 1.08, 1.02), "kaya_gri": 0.8, "tas_ton": Vector3(0.95, 0.96, 0.92),
+		"gunes": 2.8, "gunes_renk_isik": Color(1.0, 0.95, 0.85)}),
 	"liman": _birles({"zemin": "asfalt", "zemin_ton": Vector3(5.6, 5.8, 6.1), "yer": Vector3(0.18, 0.18, 0.18)}),
 	"havalimani": _birles({"gok_ad": "acik", "az": 216.04, "gok": 0.85, "doygun": 1.15, "kuruluk": 0.18}),
 	"otoban": _birles({"otoyol": true, "kaya_gri": 0.7, "kuruluk": 0.12, "kaya_ton": Vector3(1.1, 1.15, 1.2), "tas_ton": Vector3(0.9, 0.92, 0.95)}),

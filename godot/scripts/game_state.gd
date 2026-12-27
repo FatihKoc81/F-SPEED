@@ -93,6 +93,7 @@ const TOD_NIGHT := 0
 const TOD_DUSK := 1
 const TOD_DAY := 2  # 8.6: gündüz (dunya pistleri)
 var tod: int = TOD_NIGHT
+var saat: int = TOD_DAY  # 8.8: yeni pistlerde günün saati
 var track_id := 0
 var track_bests := {}
 ## Direksiyon kontrolü (sahip 2026-11-29: "Seçenek, Direksiyon, Jiroskop veya gamepad")
@@ -428,7 +429,9 @@ func race_weather() -> int:
 
 func race_tod() -> int:
 	if is_world_track():
-		return TOD_DAY
+		if career_event >= 0:  # kariyerde akşam yarışları gün batımında
+			return TOD_DUSK if int(event().get("tod", 0)) == TOD_DUSK else TOD_DAY
+		return clampi(saat, 0, 2)
 	return clampi(int(event().get("tod", tod)), 0, 1)
 
 func is_world_track(i: int = -1) -> bool:
@@ -445,10 +448,10 @@ func cycle_track() -> void:
 	save_data()
 
 func tod_name(t: int = -1) -> String:
-	return ["GECE", "GÜN BATIMI", "GÜNDÜZ"][clampi(tod if t < 0 else t, 0, 2)]
+	return ["GECE", "GÜN BATIMI", "GÜNDÜZ"][clampi(saat if t < 0 else t, 0, 2)]
 
-func cycle_tod() -> void:
-	tod = (tod + 1) % 2
+func cycle_saat() -> void:
+	saat = posmod(saat - 1, 3)
 	save_data()
 
 ## Pistin en iyi turu ve en iyi yarışı [tur, yarış]. MERKEZ eski kayıtları kullanır.
@@ -949,6 +952,7 @@ func load_data() -> void:
 	tilt_invert = bool(cfg.get_value("settings", "tilt_invert", false))
 	weather = int(cfg.get_value("settings", "weather", WEATHER_CLEAR))
 	tod = int(cfg.get_value("settings", "tod", TOD_NIGHT))
+	saat = clampi(int(cfg.get_value("settings", "saat", TOD_DAY)), 0, 2)
 	track_id = clampi(int(cfg.get_value("settings", "track", 0)), 0, Track.LAYOUTS.size() - 1)
 	var tb = cfg.get_value("records", "track_bests", {})
 	track_bests = tb if tb is Dictionary else {}
@@ -1010,6 +1014,7 @@ func save_data() -> void:
 	cfg.set_value("settings", "tilt_invert", tilt_invert)
 	cfg.set_value("settings", "weather", weather)
 	cfg.set_value("settings", "tod", tod)
+	cfg.set_value("settings", "saat", saat)
 	cfg.set_value("settings", "track", track_id)
 	cfg.set_value("records", "track_bests", track_bests)
 	cfg.set_value("settings", "tv_tuned", _tv_tuned)

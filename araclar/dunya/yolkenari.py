@@ -4,7 +4,7 @@ import sys,json,base64,numpy as np,glt
 D='/home/claude/f-speed/godot/assets/dunya/'
 b64=lambda a: base64.b64encode(np.asarray(a,np.float32).tobytes()).decode()
 # (ara m, olasılık, ağaç payı, çalı payı, taş payı, ağaç türleri, bariyerden uzaklık)
-AY=dict(koru=(7,.75,.50,.42,.0,(0,1,2,2),(2.6,9.)),daglar=(7,.80,.34,.40,.26,(0,0,2,5),(2.2,9.)),otoban=(8,.75,.45,.45,.10,(0,1,2,4),(2.6,10.)),kiyi=(8,.65,.35,.45,.20,(2,2,5,0),(2.4,8.)))
+AY=dict(akcakoca=(7,.80,.46,.42,.08,(4,5,1,5),(2.4,9.)),koru=(7,.75,.50,.42,.0,(0,1,2,2),(2.6,9.)),daglar=(7,.80,.34,.40,.26,(0,0,2,5),(2.2,9.)),otoban=(8,.75,.45,.45,.10,(0,1,2,4),(2.6,10.)),kiyi=(8,.65,.35,.45,.20,(2,2,5,0),(2.4,8.)))
 def zemin(g):
     T=[]
     for nm,mi,P,N,U,I,_,_ in g.parts():

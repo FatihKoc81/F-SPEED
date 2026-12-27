@@ -71,6 +71,27 @@ def kiyi():
     for a,b,s in ((100,200,1),(420,520,-1),(760,840,1)): E.pano_dizi(d,G,s,a,b,ras=a//30)
     for i,s,k in ((250,1,2),(480,1,5),(700,-1,3),(930,1,1)): E.buyuk_pano(d,G,i%n,s,k=k,e=9)
     E.ok_dizisi(d,G,esik=.008); d.kaya=E.kayalar(d,yogun=.7); return _bitir(d,G,T,yas)
+def akcakoca():
+    """AKÇAKOCA: Karadeniz kıyısı; uzun sahil düzlüğü, çam ve kayın ormanı, yamaçta evler (pist çizgisi F-SPEED Chroma 9.6.0'dan)"""
+    T=dict(cp=[(0,0,6),(0,-250,6),(0,-510,7),(42,-628,9.5),(165,-680,14),(276,-627,19),(322,-500,24),(421,-452,28),(531,-490,31),(624,-440,32),(654,-318,30),(599,-217,27),(470,-155,24.5),(372,-198,24),(288,-302,22),(191,-310,18),(142,-224,15),(194,-114,14),(365,-8,16),(413,108,15),(349,208,12),(205,245,9),(60,200,7),(2,110,6.2)],
+      en=13.5,duvar=9.8,kacis=9.,bordur=True,cakil=.7,set=3.5,dag=11.,vadi=6.5,yan=.45,pay=5.5,tepe=62.,sirt=150.,gunes=(-.46,.70,-.55),orman=1.,seyrek=.95,agac_pay=6.5,cam_esik=.43,agac_kiyi=26.,deniz=lambda x,z: np.maximum(-24-x+8*np.sin(z/110.)+3*np.sin(z/37.),-9999.),kiyi=12.,yamac_ozel=[(-130,290,-1,-1.),(-60,70,1,.1)])
+    d=kur(T); d.P_yum=d.P[:,1]; G=Ag(150.); r=np.random.default_rng(81); arazi(d,G,adim=6.5)
+    seritler(d,G); n=d.n; yas=[]; S.deniz(d,G,T['deniz'],y=.2)
+    E.bariyer(d,G); E.izler(d,G,yogun=.7); E.kemer(d,G,4,0); E.kemer(d,G,n//2,3); E.tribun(d,G,14,54,1,yasak=yas); E.tribun(d,G,60,92,1,yasak=yas,renk=(.04,.20,.32,1))
+    for s in (-1,1): m=(d.cakil[s]>.5); E.lastik_duvar(d,G,s,m)
+    for i,s in ((n*36//100,1),(n*70//100,-1)): E.tribun(d,G,i-12,i+12,s,e=7,kat=8,cati=False,yasak=yas,renk=(.42,.03,.03,1))
+    D=S.Dolu(d); S.tribun_ekle(D,yas); m=0
+    for q in range(6000):
+        x,z=r.uniform(d.P[:,0].min()-60,d.P[:,0].max()+220),r.uniform(d.P[:,2].min()-220,d.P[:,2].max()+220); c=np.array([x,0,z]); y=arz_h(d,np.array([x-5,x+5,x,x]),np.array([z,z,z-5,z+5]))
+        if T['deniz'](x,z)>-16 or y.max()-y.min()>4.2 or fbm(np.array([x/130.]),np.array([z/130.]),2,97)[0]<.54: continue
+        w=r.uniform(9,13); on=np.array([-1.,0,r.normal()*.3])
+        if not D.uygun(c,on,w,9.,7): continue
+        c[1]=y.min()+.7; S.ev(G,c,on,r,w=w,dp=r.uniform(8,10),kat=int(r.integers(1,4))); D.koy(c,on,w+5,14); yas.append((x,z,1,0,w/2+1,6)); m+=1
+        if m>80: break
+    print('ev',m,'n',n); S.lambalar(d,G,-1,20,270,adim=16)
+    for a,b,s in ((104,190,1),(n*30//100,n*30//100+80,-1),(n*62//100,n*62//100+70,1),(n*84//100,n*84//100+70,-1)): E.pano_dizi(d,G,s,a,b,ras=a//30)
+    for i,s,k in ((240,1,2),(n*41//100,1,5),(n*55//100,-1,3),(n*78//100,1,1),(n*92//100,-1,7)): E.buyuk_pano(d,G,i%n,s,k=k,e=9)
+    E.bayraklar(d,G,1,200,236); E.ok_dizisi(d,G,esik=.008); d.kaya=E.kayalar(d,yogun=.45); return _bitir(d,G,T,yas)
 def liman():
     """LİMAN: konteyner sahası, vinçler, gemiler"""
     T=dict(cp=[(0,0,3),(0,-190,3),(35,-285,3),(130,-320,3),(450,-320,3),(525,-290,3),(535,-215,3),(475,-165,3),(385,-160,3),(335,-100,3),(345,-15,3),(410,50,3),(395,150,3),(300,180,3),(215,130,3),(140,140,3),(80,190,3),(20,160,3),(2,80,3)],

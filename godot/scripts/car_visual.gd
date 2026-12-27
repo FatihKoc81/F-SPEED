@@ -1157,6 +1157,33 @@ static func build_interior(root: Node3D, body_secs: Array, cab_secs: Array, body
 ## Tekerlek görseli; VehicleWheel3D'nin çocuğu olarak döner. 3.6: alçak profilli yuvarlak omuzlu lastik (döndürülmüş kesit),
 ## büyük çok kollu jant (çukur yüz, dış dudak), fren diski ve renkli kaliper (kaliper dönmez: tekerleğin dönen düğümüne
 ## değil, ayrı "Caliper" düğümüne konur; RaceCar bulamazsa birlikte döner, görsel fark küçük).
+## 8.8: aracın ve lastiklerin yere değdiği yerde yumuşak koyuluk (F-SPEED Chroma 9.6.0'dan)
+static var _temas := {}
+static func temas_golgesi(root: Node3D, body: Dictionary, y: float) -> MeshInstance3D:
+	var key := str(CarCatalog.wheel_specs(body)) + str(body.get("W", 1.0))
+	if not _temas.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/temas_golgesi.gdshader")
+		m.render_priority = 3
+		m.set_shader_parameter("radius", CarCatalog.wheel_r(body))
+		var ad := ["axle_a", "axle_b", "axle_c"]
+		var k := 0
+		for spec in CarCatalog.wheel_specs(body):
+			if float(spec[0]) > 0.0 and k < 3:
+				m.set_shader_parameter(ad[k], Vector2(float(spec[0]) * float(body.get("W", 1.0)), float(spec[1])))
+				k += 1
+		_temas[key] = m
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(float(body.get("W", 1.0)) * 3.03, float(body.get("L", 1.0)) * 5.96)
+	var mi := MeshInstance3D.new()
+	mi.name = "Temas"
+	mi.mesh = pm
+	mi.material_override = _temas[key]
+	mi.position.y = y
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	return mi
+
 static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Color, design := 0, body := {}) -> void:
 	var rubber := StandardMaterial3D.new()
 	rubber.albedo_color = Color(0.028, 0.028, 0.032)

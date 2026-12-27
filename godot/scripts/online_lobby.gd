@@ -179,6 +179,7 @@ func _sync() -> void:
 	code_btn.text=RaceNet.code+"  /  KOPYALA"
 	code_btn.add_theme_font_size_override("font_size",26 if RaceNet.code.length()==13 else 32)
 	circuit.text=GameState.track_name(int(RaceNet.settings[0]))
+	hint.text+="   •   %s   •   %s" % [GameState.tod_name(int(RaceNet.settings[2])),GameState.WEATHER_NAMES[int(RaceNet.settings[3])]]
 	laps.text="%d TUR" % int(RaceNet.settings[1])
 	laps.disabled=not RaceNet.is_host
 	circuit.disabled=not RaceNet.is_host

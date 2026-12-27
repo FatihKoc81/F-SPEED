@@ -45,6 +45,8 @@ const LAYOUTS := [
 	# 8.6: gündüz pisti (sahip 2026-12-26: "Bu gibi olsun sürüş hissi, yol ve çevre grafikleri"). Veri araclar/dunya'dan
 	{"id": "koru", "name": "KORU", "theme": "dunya", "dunya": "koru", "points": []},
 	{"id": "daglar", "name": "DAĞ GEÇİDİ", "theme": "dunya", "dunya": "daglar", "points": []},
+	# 8.8: Karadeniz kıyısı; pist çizgisi F-SPEED Chroma 9.6.0'dan, dünya araclar/dunya/pistler.py akcakoca
+	{"id": "akcakoca", "name": "AKÇAKOCA", "theme": "dunya", "dunya": "akcakoca", "points": []},
 ]
 var layout: Dictionary = LAYOUTS[0]
 var CONTROL_POINTS: Array = LAYOUTS[0]["points"]

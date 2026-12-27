@@ -135,7 +135,7 @@ func _run() -> void:
 			gs.ideal_cizgi = _env("CIZGI", "0") == "1"
 		gs.career_event = -1
 		if OS.get_environment("SAAT") != "":
-			gs.tod = int(OS.get_environment("SAAT"))
+			gs.saat = int(OS.get_environment("SAAT"))
 		if OS.get_environment("SUR") != "":
 			gs.car_id = OS.get_environment("SUR")
 		var race: Node = (load("res://scenes/Race.tscn") as PackedScene).instantiate()

@@ -2,7 +2,7 @@ class_name GarajSeridi
 extends RefCounted
 ## 8.8: garajdaki araç kartları şeridi (F-SPEED Chroma 9.6.0'dan): parmakla akıcı kaydırma, bırakınca süzülme, kısa dokunuşla seçme.
 ## Olay düğmeden önce yakalanır; kaydırırken yanlışlıkla araç seçilmez.
-var ui: Control
+var ui  # ana menü (main_menu.gd)
 var _kim := -1
 var _bas := Vector2.ZERO
 var _son := Vector2.ZERO

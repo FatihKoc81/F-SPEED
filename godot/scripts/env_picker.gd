@@ -9,9 +9,10 @@ signal closed
 const ACCENT := Color(1.0, 0.2, 0.14)
 const TRACK_INFO := {"merkez": "Gökdelenler · dar sokak pisti", "kiyi": "Sahil yolu · deniz ve uçurum", "liman": "Konteyner limanı · vinçler",
 	"havalimani": "Uçaklar · hangarlar · geniş pist", "otoban": "Hız ovali · uzun düzlükler",
+	"akcakoca": "Karadeniz kıyısı · çam ormanı",
 	"koru": "Orman pisti · tribün ve çim", "daglar": "Dağ otoyolu · 5,9 km, uçurumlar"}
-const DAY_TOD := ["GÜNDÜZ", "Açık gök, uzun ağaç gölgeleri", Color(0.10, 0.27, 0.42)]
-const TODS := [["GECE", "Neon ve sokak lambaları", Color(0.05, 0.08, 0.2)], ["GÜN BATIMI", "Alçak güneş, turuncu ufuk", Color(0.42, 0.16, 0.06)]]
+## sıra: GameState.TOD_* değeri
+const TODS := [["GECE", "Ay ışığı ve farlar", Color(0.05, 0.08, 0.2)], ["GÜN BATIMI", "Alçak güneş", Color(0.42, 0.16, 0.06)], ["GÜNDÜZ", "Açık gök", Color(0.10, 0.27, 0.42)]]
 const WEATHERS := [["AÇIK", "Kuru asfalt, tam yol tutuş", Color(0.06, 0.12, 0.2)], ["YAĞMUR", "Islak yol, yansımalar, su sisi", Color(0.08, 0.12, 0.17)],
 	["SİS", "Kısa görüş, far hüzmeleri", Color(0.15, 0.16, 0.18)]]
 
@@ -51,7 +52,6 @@ var _title: Label
 var _sum: Label
 var _tracks: Array = []
 var _tods: Array = []
-var _gunduz: Button
 var _scroll: ScrollContainer
 var _weathers: Array = []
 var _go: Button
@@ -144,15 +144,12 @@ func setup(m: Node) -> void:
 		_tracks.append(kut[i])
 	_section("SAAT", Vector2(60, 530))
 	for i in TODS.size():
-		var b := _tile(Vector2(60 + i * 362, 576), Vector2(340, 170), TODS[i][2])
+		var b := _tile(Vector2(60 + (2 - i) * 236, 576), Vector2(222, 170), TODS[i][2])
+		_resim(b, ["gece", "aksam", "gunduz"][i])
 		_tile_text(b, TODS[i][0], TODS[i][1], 70)
 		var ii := i
-		b.pressed.connect(func(): GameState.tod = ii; _changed())
+		b.pressed.connect(func(): GameState.saat = ii; _changed())
 		_tods.append(b)
-	_gunduz = _tile(Vector2(60, 576), Vector2(702, 170), DAY_TOD[2])
-	_resim(_gunduz, "gunduz")
-	_tile_text(_gunduz, DAY_TOD[0], DAY_TOD[1], 70)
-	_gunduz.pressed.connect(func(): _changed())
 	_section("HAVA", Vector2(784, 530))
 	for i in WEATHERS.size():
 		var b := _tile(Vector2(784 + i * 362, 576), Vector2(340, 170), WEATHERS[i][2])
@@ -185,7 +182,7 @@ func _outline(l: Label) -> void:
 	l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.02, 0.9))
 	l.add_theme_constant_override("outline_size", 10)
 
-const SIRA := ["koru", "merkez", "daglar", "kiyi", "liman", "otoban", "havalimani"]
+const SIRA := ["koru", "akcakoca", "merkez", "daglar", "kiyi", "liman", "otoban", "havalimani"]
 func _sirali() -> Array:
 	var o := []
 	for ad: String in SIRA:
@@ -242,14 +239,9 @@ func open(mode: String, title: String) -> void:
 
 func _changed() -> void:
 	_paint(_tracks, GameState.track_id)
-	_paint(_tods, GameState.tod)
+	_paint(_tods, GameState.saat)
 	_paint(_weathers, GameState.weather)
-	_paint([_gunduz], 0)
-	var dunya: bool = Track.LAYOUTS[clampi(GameState.track_id, 0, Track.LAYOUTS.size() - 1)].has("dunya")
-	_gunduz.visible = dunya
-	for b: Button in _tods:
-		b.visible = not dunya
-	_sum.text = "%s  ·  %s  ·  %s" % [GameState.track_name(), DAY_TOD[0] if dunya else TODS[GameState.tod][0], WEATHERS[GameState.weather][0]]
+	_sum.text = "%s  ·  %s  ·  %s" % [GameState.track_name(), TODS[GameState.saat][0], WEATHERS[GameState.weather][0]]
 	_scroll.ensure_control_visible.call_deferred(_tracks[GameState.track_id])
 
 func _paint(arr: Array, sel: int) -> void:

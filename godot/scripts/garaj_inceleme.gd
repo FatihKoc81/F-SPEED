@@ -4,7 +4,7 @@ extends Control
 ## hazır açılar, üç stüdyo ışığı ve boya. Garajın kendi sahnesini ve kamerasını kullanır; ayrı sahne kurmaz.
 const ACILAR := [["ÖN ÇAPRAZ", -0.72, 0.13], ["YAN", -PI * 0.5, 0.05], ["ARKA ÇAPRAZ", -2.42, 0.13], ["ARKA", PI, 0.08], ["TEPEDEN", -0.95, 0.52], ["ÖN", 0.0, 0.06]]
 const ISIKLAR := ["STÜDYO", "BUZ", "GÜN BATIMI"]
-var ui: Control
+var ui  # ana menü (main_menu.gd)
 var panel: Control  # garajın normal arayüzü (inceleme açıkken gizli)
 var acik := false
 var aci := 0
@@ -21,7 +21,7 @@ var _aci_dg: Button
 var _geri: Button
 var _fov := 34.0
 
-func kur(menu: Control, garaj_panel: Control) -> void:
+func kur(menu, garaj_panel: Control) -> void:
 	ui = menu
 	panel = garaj_panel
 	_fov = ui._cam.fov

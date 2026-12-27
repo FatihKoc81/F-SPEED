@@ -128,6 +128,7 @@ func _build_scene() -> void:
 	fm.metallic_specular = 0.2
 	floor_mi.material_override = fm
 	add_child(floor_mi)
+	_yer = floor_mi
 	_build_showroom()
 	_car_root = Node3D.new()
 	add_child(_car_root)
@@ -181,83 +182,34 @@ func _build_showroom() -> void:
 	_showroom.position = CAR_POS
 	_showroom.visible = false
 	add_child(_showroom)
-	var wall_m := StandardMaterial3D.new()
-	wall_m.albedo_color = Color(0.05, 0.052, 0.06)
-	wall_m.roughness = 0.55
-	wall_m.metallic = 0.3
-	wall_m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# 8.8: aydınlık stüdyo (F-SPEED Chroma 9.6.0'dan): ışık çizgili kavisli duvar, halkalı döner zemin; koyu araçlar da seçilir
+	_st_duvar = ShaderMaterial.new()
+	_st_duvar.shader = load("res://shaders/studyo.gdshader")
+	_st_duvar.render_priority = -8
 	var wall := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = 15.0
-	cm.bottom_radius = 15.0
+	cm.top_radius = 12.0
+	cm.bottom_radius = 12.0
 	cm.height = 10.0
-	cm.radial_segments = 48
+	cm.radial_segments = 128
 	cm.cap_bottom = false
 	wall.mesh = cm
-	wall.material_override = wall_m
+	wall.material_override = _st_duvar
 	wall.position.y = 5.0
 	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_showroom.add_child(wall)
-	var red := Track.glow(Color(1.0, 0.08, 0.06), 4.0)
-	var white := Track.glow(Color(1.0, 0.97, 0.92), 3.0)
-	var ring := func(r: float, y: float, thick: float, mat: Material) -> void:
-		var t := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = r - thick
-		tm.outer_radius = r
-		tm.rings = 64
-		tm.ring_segments = 6
-		t.mesh = tm
-		t.material_override = mat
-		t.position.y = y
-		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_showroom.add_child(t)
-	# Döner platform: koyu parlak metal disk, kırmızı ışıklı kenar
+	_st_zemin = ShaderMaterial.new()
+	_st_zemin.shader = _st_duvar.shader
+	_st_zemin.render_priority = 1
+	_st_zemin.set_shader_parameter("turntable", true)
+	_st_zemin.set_shader_parameter("mirror", not GameState.low_gpu)
 	var plat := MeshInstance3D.new()
-	var pcm := CylinderMesh.new()
-	pcm.top_radius = 3.6
-	pcm.bottom_radius = 3.65
-	pcm.height = 0.05
-	pcm.radial_segments = 64
+	var pcm := PlaneMesh.new()
+	pcm.size = Vector2(25, 25)
 	plat.mesh = pcm
-	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color(0.03, 0.03, 0.035, 0.85)
-	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pmat.metallic = 0.6
-	pmat.roughness = 0.18
-	plat.material_override = pmat
-	plat.position.y = 0.0
+	plat.material_override = _st_zemin
+	plat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_showroom.add_child(plat)
-	ring.call(3.66, 0.02, 0.05, red)
-	ring.call(14.9, 0.25, 0.06, red)
-	ring.call(14.9, 3.2, 0.03, red)
-	# 5.2: tavanda altıgen ışık çerçevesi (iki kat). 8.6: duvardaki logo üst şeridin altında yarım kaldığı için kalktı
-	for hx in [[3.4, 6.2, 0.12], [4.6, 6.6, 0.05]]:
-		var h := MeshInstance3D.new()
-		var htm := TorusMesh.new()
-		htm.inner_radius = hx[0] - hx[2]
-		htm.outer_radius = hx[0]
-		htm.rings = 6
-		htm.ring_segments = 4
-		h.mesh = htm
-		h.material_override = Track.glow(Color(0.85, 0.92, 1.0), 4.5)
-		h.position.y = hx[1]
-		h.rotation.y = PI / 6.0
-		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_showroom.add_child(h)
-	ring.call(4.8, 6.4, 0.06, red)
-	# Duvarda dikey ışık panelleri (arka yarıda)
-	for k in 14:
-		var a := -PI * 0.15 + k * (PI * 1.3 / 13.0) + PI
-		var pnl := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.12, 4.2, 0.05)
-		pnl.mesh = bm
-		pnl.material_override = white if k % 3 == 1 else red
-		pnl.position = Vector3(sin(a) * 14.85, 2.6, cos(a) * 14.85)
-		pnl.rotation.y = a
-		pnl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_showroom.add_child(pnl)
 	# Tavandan dar spot (sinematik üst ışık) ve kırmızı kontur ışığı
 	var top := SpotLight3D.new()
 	top.position = Vector3(0, 7.5, 0.5)
@@ -282,8 +234,8 @@ func _build_showroom() -> void:
 		key.basis = Basis.looking_at(Vector3(0, 0.6, 0) - an[0], Vector3.UP)
 	var rim := OmniLight3D.new()
 	rim.position = Vector3(0, 1.2, -6.0)
-	rim.light_color = Color(1.0, 0.15, 0.1)
-	rim.light_energy = 3.0
+	rim.light_color = Color("a1c3ff")
+	rim.light_energy = 2.2
 	rim.omni_range = 10.0
 	_showroom.add_child(rim)
 	_st_isik.append(top)
@@ -291,6 +243,7 @@ func _build_showroom() -> void:
 
 func _set_showroom(on: bool) -> void:
 	_showroom.visible = on
+	_yer.visible = not on
 	# 8.6: garajda stüdyo yansıması; arkadan gelen turuncu gün batımı ışığı zeminde leke yapıyordu
 	_gun.visible = not on
 	# 8.7: mavi ön ışık açık boyayı düz ve mat gösteriyordu; stüdyoda parlaklığı ışık kutularının yansıması verir
@@ -300,6 +253,10 @@ func _set_showroom(on: bool) -> void:
 	_ortam.sky = FX.studyo_gok() if on else _gok_acik
 	_ortam.ambient_light_energy = 1.3 if on else 0.3
 
+var _st_duvar: ShaderMaterial
+var _st_zemin: ShaderMaterial
+var _yer: MeshInstance3D  # açılış sahnesinin ıslak zemini (stüdyoda gizli)
+var _kiyas := ""  # garaja girerken kullanılan araç; değerler ona göre kıyaslanır
 var _st_isik: Array = []  # 8.8: stüdyo ışıkları [ana, yan, üst, kontur]
 var _inceleme: GarajInceleme
 var _serit := GarajSeridi.new()
@@ -313,9 +270,11 @@ func studyo_isigi(k: int) -> void:
 	_st_isik[0].light_color = ana
 	_st_isik[1].light_color = ana
 	_st_isik[2].light_color = [Color(1.0, 0.96, 0.9), Color(0.80, 0.93, 1.0), Color(1.0, 0.80, 0.62)][k]
-	_st_isik[3].light_color = [Color(1.0, 0.15, 0.1), Color(0.25, 0.62, 1.0), Color(1.0, 0.42, 0.16)][k]
-	_st_isik[3].light_energy = [3.0, 4.6, 4.6][k]
-	_ortam.ambient_light_energy = [1.3, 1.15, 1.0][k]
+	_st_isik[3].light_color = [Color("a1c3ff"), Color("4f98ff"), Color("ff713c")][k]
+	_st_isik[3].light_energy = [2.2, 3.4, 3.8][k]
+	var kenar: Vector3 = [Vector3(0.61, 0.79, 1.0), Vector3(0.27, 0.74, 1.0), Vector3(1.0, 0.51, 0.235)][k]
+	_st_duvar.set_shader_parameter("tint", kenar)
+	_st_zemin.set_shader_parameter("tint", kenar)
 
 var _swap: Tween
 
@@ -361,6 +320,7 @@ func _rebuild_car() -> void:
 		vis.add_child(w)
 	vis.position.y = 0.0
 	_headlight_pool(vis, car["body"])
+	CarVisual.temas_golgesi(vis, car["body"], 0.021)
 	if not (_garage != null and _garage.visible):
 		_car_root.position = CAR_POS
 	# 3.0 parlak zemin yansıması: aracın y=0,12 düzlemine göre ayna kopyası (yarı saydam zeminin altında)
@@ -1206,7 +1166,7 @@ func _build_settings(root: Control) -> void:
 		grid.add_child(b)
 		return b
 	_track_btn = mk.call("ic_race", func(): GameState.cycle_track(); _refresh())
-	_tod_btn = mk.call("ic_time", func(): GameState.cycle_tod(); _refresh())
+	_tod_btn = mk.call("ic_time", func(): GameState.cycle_saat(); _refresh())
 	_laps_btn = mk.call("ic_start", _cycle_laps)
 	_rivals_btn = mk.call("ic_elim", _cycle_rivals)
 	_weather_btn = mk.call("ic_free", func(): GameState.cycle_weather(); _refresh())
@@ -1956,6 +1916,7 @@ func _open_garage() -> void:
 		return
 	_view_idx = clampi(CarCatalog.index_of(GameState.car_id), 0, CarCatalog.CARS.size() - 1)
 	_g_tab = 0
+	_kiyas = GameState.car_id
 	_menu_col.visible = false
 	_garage.visible = true
 	_garage_refresh()
@@ -2121,6 +2082,26 @@ func _upgrade(part: String) -> void:
 		return
 	_garage_refresh()
 
+## 8.8: garaja girerken kullanılan araca göre farklar (yeşil iyi, turuncu kötü)
+func _kiyasla(id: String, st: Dictionary, r: Dictionary) -> void:
+	for v: Label in _g_vals.values():
+		v.add_theme_color_override("font_color", Color.WHITE)
+	if _kiyas == "" or id == _kiyas:
+		return
+	var o := GameState.car_stats(_kiyas)
+	var ro := CarCatalog.ratings(o)
+	var fark := {"HIZ": (float(st["top"]) - float(o["top"])) * 3.6, "İVME": CarCatalog.zero_to_100(st) - CarCatalog.zero_to_100(o),
+		"FREN": CarCatalog.brake_100(st) - CarCatalog.brake_100(o), "YOL TUTUŞ": (float(r["YOL TUTUŞ"]) - float(ro["YOL TUTUŞ"])) * 10.0,
+		"KONTROL": (float(r["KONTROL"]) - float(ro["KONTROL"])) * 10.0}
+	for k: String in fark:
+		var tam := k in ["HIZ", "FREN"]
+		var d := snappedf(float(fark[k]), 1.0 if tam else 0.1)
+		if absf(d) < 0.05:
+			continue
+		var iyi := d < 0.0 if k in ["İVME", "FREN"] else d > 0.0
+		_g_vals[k].text += ("   %+d" % int(d)) if tam else ("   %+.1f" % d)
+		_g_vals[k].add_theme_color_override("font_color", Color("64efb2") if iyi else Color("ffa377"))
+
 func _garage_refresh() -> void:
 	var car: Dictionary = CarCatalog.CARS[_view_idx]
 	var id: String = car["id"]
@@ -2142,11 +2123,12 @@ func _garage_refresh() -> void:
 	var r := CarCatalog.ratings(st)
 	for k in _g_bars:
 		_g_bars[k].value = r[k]
-	_g_vals["HIZ"].text = "%d km/s" % int(round(float(st["top"]) * 3.6))
+	_g_vals["HIZ"].text = "%d km/sa" % int(round(float(st["top"]) * 3.6))
 	_g_vals["İVME"].text = "%.1f sn" % CarCatalog.zero_to_100(st)
 	_g_vals["YOL TUTUŞ"].text = "%.1f" % (r["YOL TUTUŞ"] * 10.0)
 	_g_vals["FREN"].text = "%d m" % int(round(CarCatalog.brake_100(st)))
 	_g_vals["KONTROL"].text = "%.1f" % (r["KONTROL"] * 10.0)
+	_kiyasla(id, st, r)
 	var eng: Dictionary = car["body"].get("eng", {})
 	var cyl := int(eng.get("cyl", 8))
 	var hp := int(round(float(st.get("kw", 250.0)) * 1.341))

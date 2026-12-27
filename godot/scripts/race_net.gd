@@ -87,6 +87,7 @@ func open_room(hosting: bool, key := "", wifi := false) -> void:
 	host_uid = uid if hosting else ""
 	if is_host:
 		drivers = [_profile()]
+		settings = [clampi(GameState.track_id, 0, Track.LAYOUTS.size() - 1), 2, GameState.saat, GameState.weather]  # kurucunun son seçimi
 	phase = "dial"
 	status = "Bağlanıyor…"
 	joined = Time.get_ticks_msec()
@@ -253,12 +254,12 @@ func _load_race(token: String) -> void:
 	race_id = token
 	phase = "loading"
 	change_at = Time.get_ticks_msec()
-	saved = [GameState.track_id, GameState.laps, GameState.tod, GameState.weather, GameState.mode, GameState.career_event]
+	saved = [GameState.track_id, GameState.laps, GameState.saat, GameState.weather, GameState.mode, GameState.career_event]
 	GameState.career_event = -1
 	GameState.mode = GameState.MODE_RACE
 	GameState.track_id = int(settings[0])
 	GameState.laps = int(settings[1])
-	GameState.tod = int(settings[2])
+	GameState.saat = int(settings[2])
 	GameState.weather = int(settings[3])
 	launch.emit()
 
@@ -390,7 +391,7 @@ func close_room() -> void:
 	if not saved.is_empty():
 		GameState.track_id = saved[0]
 		GameState.laps = saved[1]
-		GameState.tod = saved[2]
+		GameState.saat = saved[2]
 		GameState.weather = saved[3]
 		GameState.mode = saved[4]
 		GameState.career_event = saved[5]
