@@ -1,0 +1,37 @@
+name: Deliver exact Claude F-SPEED 8.8.0 APK
+on:
+  push:
+    branches: [delivery/claude-880-original]
+    paths: [.github/workflows/deliver-claude-880-original.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Recover pinned original and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          root='https://raw.githubusercontent.com/FatihKoc81/F-SPEED/f0dae936421ff82e7120c9437adb92cf9fa4ea11'
+          file='F-SPEED-8.8.0-Claude-original-temporary-signed.apk'
+          for part in aa ab ac ad ae af; do
+            curl -fsSL --retry 3 "$root/apk.parca-$part" >> "$file"
+          done
+          test "$(stat -c %s "$file")" = 277635496
+          printf '4ed176606dcf9bf12f6e287f5cd944630e281fe367eed9bd5d2f3b9cbdc2794e  %s\n' "$file" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          unzip -tq "$file"
+      - name: Publish distinct nonlatest prerelease without re-signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create fspeed8-v8.8.0-claude-original-temp \
+            --repo "$GITHUB_REPOSITORY" \
+            --target f0dae936421ff82e7120c9437adb92cf9fa4ea11 \
+            --title 'F-SPEED 8.8.0 — Claude orijinal APK (geçici imza)' \
+            --notes 'Claude çıktısının birebir kopyasıdır. 8.6.0 ile imzası farklıdır; eski uygulamayı kaldırmayın. Mevcut kurulumun üzerine güncellenemez. Google Play için değildir. Paket: com.fatihkoc.fspeed.sekiz; sürüm kodu: 101; kaynak: 586dafde3627ed7dc00e1b379563b7f3e5351469.' \
+            --prerelease --latest=false \
+            F-SPEED-8.8.0-Claude-original-temporary-signed.apk SHA256SUMS
