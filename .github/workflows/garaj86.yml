@@ -143,6 +143,7 @@ jobs:
           keytool -genkeypair -storetype PKCS12 -keystore ~/.android/fspeed-debug.keystore -storepass fspeed-ci-debug -alias fspeeddebug -keypass fspeed-ci-debug -dname "CN=gecici" -keyalg RSA -keysize 2048 -validity 100
           sed -i 's/^package\/unique_name=.*/package\/unique_name="com.fatihkoc.fspeed.sekiz"/; s/^package\/name=.*/package\/name="F-SPEED 8"/; s/^custom_features=.*/custom_features="sekiz"/' godot/export_presets.cfg
           sed -i 's/^architectures\/armeabi-v7a=.*/architectures\/armeabi-v7a=false/; s/^architectures\/arm64-v8a=.*/architectures\/arm64-v8a=false/; s/^architectures\/x86_64=.*/architectures\/x86_64=true/' godot/export_presets.cfg
+          cp godot/tools/ag_deneme.gd godot/scripts/ag_deneme.gd; sed -i 's#^\[autoload\]#[autoload]\n\nAgDeneme="*res://scripts/ag_deneme.gd"#' godot/project.godot  # yalnız bu deneme APK'sında
           sed -i 's/--export-debug/--export-release/' godot/build_android.sh; K=$HOME/.android/fspeed-debug.keystore; export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$K GODOT_ANDROID_KEYSTORE_RELEASE_USER=fspeeddebug GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=fspeed-ci-debug
           chmod +x godot/build_android.sh; GODOT_BIN=godot RUNNER_TEMP=$RUNNER_TEMP godot/build_android.sh > out/derleme.txt 2>&1 || { tail -40 out/derleme.txt; exit 1; }
           tail -c 1500 out/derleme.txt; ls -la F-SPEED-GODOT.apk
@@ -168,7 +169,7 @@ jobs:
           R() { adb exec-out screencap -p > out/ekran_$1.png || true; }
           sleep 100; R 1; adb shell input tap 460 353; sleep 45; R 2; adb shell input tap 160 184; sleep 50; R 3; adb shell input tap 736 388
           for i in 4 5 6 7 8 9 10 11 12 13; do sleep 32; R $i; done; adb shell dumpsys gfxinfo com.fatihkoc.fspeed.sekiz | head -20 > out/kare.txt; adb shell dumpsys meminfo com.fatihkoc.fspeed.sekiz | head -40 > out/bellek.txt
-          adb shell pidof com.fatihkoc.fspeed.sekiz | tee out/calisiyor.txt; adb logcat -d | grep -iE "godot|fatal|AndroidRuntime|vulkan|ActivityManager.*fspeed|androidemu|ANR" | (head -150; tail -150) > out/logcat.txt || true; rm -f out/derleme.txt
+          adb shell pidof com.fatihkoc.fspeed.sekiz | tee out/calisiyor.txt; adb logcat -d | grep -vE "androidemu" | grep -iE "godot|fatal|AndroidRuntime|vulkan|ActivityManager.*fspeed|androidemu|ANR" | (head -150; tail -150) > out/logcat.txt || true; rm -f out/derleme.txt
       - name: Çıktıyı dala koy
         if: always()
         run: |
