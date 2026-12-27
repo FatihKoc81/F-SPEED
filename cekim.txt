@@ -1,0 +1,55 @@
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+SCRIPT ERROR: Compile Error: Identifier not found: GameState
+          at: GDScript::reload (res://scripts/post_fx.gd:17)
+SCRIPT ERROR: Compile Error: 
+          at: GDScript::reload (res://tools/cekim.gd:-1)
+ERROR: Failed to load script "res://tools/cekim.gd" with error "Compilation failed".
+   at: load (modules/gdscript/gdscript.cpp:2936)
+CEKIM yaris_9
+DURUM t=9 hiz=185 idx=70 fov=59.2 y=-0.0 cizim=1042 ucgen=1919971 nesne=1042 doku=97MB
+GORUNUM root cizim/ucgen gorunen, golge, 2B: 129/829809 7/1076353 906/13809
+SURE 308.1177 ms/kare
+CEKIM yaris_24
+DURUM t=24 hiz=141 idx=466 fov=58.0 y=-0.0 cizim=1132 ucgen=1958314 nesne=1132 doku=97MB
+GORUNUM root cizim/ucgen gorunen, golge, 2B: 202/824229 12/1120252 918/13833
+SURE 345.8064 ms/kare
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2284)
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+SCRIPT ERROR: Compile Error: Identifier not found: GameState
+          at: GDScript::reload (res://scripts/post_fx.gd:17)
+SCRIPT ERROR: Compile Error: 
+          at: GDScript::reload (res://tools/cekim.gd:-1)
+ERROR: Failed to load script "res://tools/cekim.gd" with error "Compilation failed".
+   at: load (modules/gdscript/gdscript.cpp:2936)
+CEKIM yaris_9
+DURUM t=9 hiz=140 idx=56 fov=58.0 y=-0.0 cizim=1010 ucgen=857629 nesne=1010 doku=97MB
+GORUNUM root cizim/ucgen gorunen, golge, 2B: 138/387744 17/457918 855/11967
+SURE 300.6405 ms/kare
+CEKIM yaris_24
+DURUM t=24 hiz=145 idx=422 fov=58.5 y=-0.0 cizim=993 ucgen=663989 nesne=993 doku=97MB
+GORUNUM root cizim/ucgen gorunen, golge, 2B: 94/303522 11/348434 888/12033
+SURE 249.3338 ms/kare
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+SCRIPT ERROR: Compile Error: Identifier not found: GameState
+          at: GDScript::reload (res://scripts/post_fx.gd:17)
+SCRIPT ERROR: Compile Error: 
+          at: GDScript::reload (res://tools/cekim.gd:-1)
+ERROR: Failed to load script "res://tools/cekim.gd" with error "Compilation failed".
+   at: load (modules/gdscript/gdscript.cpp:2936)
+CEKIM yaris_9
+DURUM t=9 hiz=184 idx=69 fov=59.2 y=-0.0 cizim=963 ucgen=661524 nesne=963 doku=97MB
+GORUNUM root cizim/ucgen gorunen, golge, 2B: 96/347288 9/301987 858/12249
+SURE 316.6028 ms/kare
+CEKIM yaris_24
+DURUM t=24 hiz=133 idx=459 fov=58.3 y=-0.0 cizim=1135 ucgen=629148 nesne=1135 doku=97MB
+GORUNUM root cizim/ucgen gorunen, golge, 2B: 148/302207 9/314452 978/12489
+SURE 322.8865 ms/kare
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2284)
