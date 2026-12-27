@@ -1,0 +1,25 @@
+name: F-SPEED Chroma 9.5.7 APK
+on:
+  push:
+    branches: [chroma-9.5.7-apk]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/chroma-9.5.7-apk'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify signed APK and publish Chroma 9.5.7
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          file=F-SPEED-Chroma-9.5.7.apk
+          cat parts/apk.* > "$file"
+          echo "10e6700e06c313a354f2539c7596f6274ec29f7fb43d30925a0c288b279cdfb2  $file" | sha256sum -c -
+          unzip -tq "$file"
+          gh release create chroma-9.5.7 "$file" --target "$GITHUB_SHA" --title 'F-SPEED Chroma 9.5.7' --notes 'Android APK • 9.5.7 (102). Garajda yatay kaydırma ve kart seçimi düzeltildi. Camlar, farlar ve kaporta güncellendi. Mevcut Chroma sürümünün üzerine kurulabilir.' --prerelease
