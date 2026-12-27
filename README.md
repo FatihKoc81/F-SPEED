@@ -1,3 +1,3 @@
-# F-SPEED Chroma 9.5.9
+# F-SPEED Chroma 9.6.0
 
-[Android APK](https://github.com/FatihKoc81/F-SPEED/releases/download/chroma-9.5.9/F-SPEED-Chroma-9.5.9.apk)
+[Android APK ve ZIP](https://github.com/FatihKoc81/F-SPEED/releases/tag/chroma-9.6.0)

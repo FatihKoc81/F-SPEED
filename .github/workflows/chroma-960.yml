@@ -1,0 +1,33 @@
+name: F-SPEED Chroma 9.6.0 APK
+on:
+  push:
+    branches: [chroma-9.6.0-apk]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/chroma-9.6.0-apk'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify signed APK and ZIP and check downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          file=F-SPEED-Chroma-9.6.0.apk
+          archive=F-SPEED-960.zip
+          cat parts/apk.* > "$file"
+          sha256sum -c SHA256SUMS
+          unzip -tq "$file"
+          zip -q -0 -X "$archive" "$file"
+          unzip -p "$archive" "$file" | cmp - "$file"
+          if ! gh release view chroma-9.6.0 >/dev/null 2>&1; then
+            gh release create chroma-9.6.0 "$file" "$archive" --target "$GITHUB_SHA" --title 'F-SPEED Chroma 9.6.0' --notes 'Android Test 105 • 22 araçta gövde, kabin, kaput ve yüzey değişiklikleri. 9.5.9 ile aynı imza. ZIP içinde aynı APK bulunur.' --prerelease
+          fi
+          gh release download chroma-9.6.0 -p "$file" -p "$archive" -D verify
+          cmp verify/"$file" "$file"
+          unzip -p verify/"$archive" "$file" | cmp - "$file"
