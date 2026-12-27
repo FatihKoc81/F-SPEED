@@ -268,7 +268,7 @@ func _label(text: String, size_px: int, color: Color, weight := 800, italic := f
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
 	l.add_theme_constant_override("shadow_offset_x", 0)
 	l.add_theme_constant_override("shadow_offset_y", 2)
-	l.add_theme_constant_override("shadow_outline_size", 6)
+	l.add_theme_constant_override("shadow_outline_size", 6 if GameState.quality >= 2 else 0)  # 8.7: her harf üç kez çiziliyordu; hafif kalitede iki
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
