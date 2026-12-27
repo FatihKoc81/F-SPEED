@@ -58,7 +58,9 @@ jobs:
             kay) timeout 300 godot --headless --fixed-fps 60 --path godot --script res://tools/kalkis_testi.gd > out/kalkis.txt 2>&1 || true; ARABA=${KAY_ARABA:-stormline,bozkir} timeout 900 godot --headless --fixed-fps 60 --path godot --script res://tools/kayis_testi.gd > out/kayis.txt 2>&1 || true
               SANAL=1 ARABA=${KAY_ARABA:-stormline,bozkir} PIST=${KAY_PIST:-5,6} SURE=${KAY_SURE:-120} timeout 1200 godot --headless --fixed-fps 60 --path godot --script res://tools/tur_testi.gd > out/cekim.txt 2>&1 || true; grep -E "KAYIS|SCRIPT|ERROR" out/kayis.txt | head -80;;
             kol) for t in gamepad_menu_test local_gamepad_test; do timeout 600 godot --headless --path godot --script res://tools/$t.gd > out/$t.txt 2>&1; echo "$t cikis=$?" >> out/cekim.txt; tail -15 out/$t.txt >> out/cekim.txt; done;;
-            chroma1) eval "KALITE=2 BOLUM=menu,garaj,liste,ayar,ortam ARABA=$GARAJ timeout 2200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
+            chroma1) G="xvfb-run -a -s '-screen 0 2400x1080x24' godot --audio-driver Dummy --rendering-driver opengl3 --rendering-method gl_compatibility --path godot"
+              eval "KALITE=1 BOLUM=garaj ARABA=$GARAJ timeout 1500 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true
+              if [ "$(ls out/garaj_* 2>/dev/null | wc -l)" -lt 20 ]; then eval "KALITE=2 BOLUM=garaj,liste,ayar,ortam ARABA=$GARAJ timeout 1500 $G --fixed-fps 60 --script res://tools/cekim.gd" >> out/cekim.txt 2>&1 || true; fi;;
             chroma2) for p in 5 1 0; do eval "KALITE=2 KIRILIM= TEMIZ= PIST=$p timeout 1100 $V --fixed-fps 60 --script res://tools/cekim.gd" >> out/cekim.txt 2>&1 || true; for f in out/yaris_*.jpg; do mv $f out/p${p}_$(basename $f); done; done;;
             menu) eval "KALITE=2 BOLUM=menu,garaj,liste,ayar,ortam ARABA=$GARAJ timeout 2200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             giris) eval "PIST=0,5 BOLUM=giris timeout 1500 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
