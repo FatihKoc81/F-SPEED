@@ -23,9 +23,11 @@ jobs:
           cat parts/apk.* > "$file"
           echo "$digest  $file" | sha256sum -c -
           unzip -tq "$file"
-          if ! gh release view chroma-9.5.9 >/dev/null 2>&1; then
-            gh release create chroma-9.5.9 "$file" --target "$GITHUB_SHA" --title 'F-SPEED Chroma 9.5.9' --notes 'Android APK • 9.5.9 (104). GT direksiyon, yeni jantlar, LED farlar ve fren lambaları. Chroma 9.5.8 üzerine kurulabilir.' --prerelease
-          fi
+          archive=F-SPEED-959.zip
+          zip -q -0 -X "$archive" "$file"
+          unzip -p "$archive" "$file" | sha256sum | grep -F "$digest"
+          gh release upload chroma-9.5.9 "$archive"
+          gh release download chroma-9.5.9 -p "$archive" -D verify
+          cmp "$archive" "verify/$archive"
           gh release download chroma-9.5.9 -p "$file" -D verify
-          echo "$digest  verify/$file" | sha256sum -c -
-          gh release view chroma-9.5.9 --json assets --jq '.assets[].url'
+          cmp "$file" "verify/$file"
