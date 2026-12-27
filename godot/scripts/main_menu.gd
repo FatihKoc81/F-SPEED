@@ -2259,8 +2259,9 @@ func _go_race(title: String) -> void:
 	var ldx := maxf((get_viewport().get_visible_rect().size.x - 1920.0) * 0.5, 0.0)
 	for c in [stripe, lt, li, tip, lo, brand]:
 		c.position.x += ldx
-	await get_tree().process_frame
-	await get_tree().process_frame
+	# 8.8: ekranın üç görüntü tamponu da yükleme ekranıyla dolsun; yoksa sahne kurulurken eski menü karesi görünebiliyor
+	for i in 5:
+		await get_tree().process_frame
 	get_tree().change_scene_to_file("res://scenes/Race.tscn")
 
 func _start(mode: String) -> void:
