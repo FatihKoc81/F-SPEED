@@ -26,6 +26,10 @@ func _ready() -> void:
 	_gur.frequency = 0.05
 	fov = 66.0
 
+## 8.8: yüksek araçta kamera biraz yukarı ve geri; önündeki yol kapanmasın (düşünce F-SPEED Chroma'dan)
+func _boy_payi() -> float:
+	return clampf(float((target.car_spec.get("body", {}) as Dictionary).get("H", 1.0)) - 1.12, 0.0, 0.7) if mode < 2 else 0.0
+
 func cycle_mode() -> void:
 	mode = (mode + 1) % MODES.size()
 	snap()
@@ -35,9 +39,10 @@ func snap() -> void:
 		return
 	var m: Dictionary = MODES[mode]
 	var b := target.global_transform.basis
-	global_position = target.global_position - b.z * float(m["back"]) + Vector3.UP * float(m["up"])
+	var pay := _boy_payi()
+	global_position = target.global_position - b.z * (float(m["back"]) + pay * 1.3) + Vector3.UP * (float(m["up"]) + pay * 1.1)
 	_fwd = Vector3(b.z.x, 0, b.z.z).normalized()
-	_look = target.global_position + b.z * 4.0 + Vector3.UP * float(m["look_up"])
+	_look = target.global_position + b.z * 4.0 + Vector3.UP * (float(m["look_up"]) + pay * 0.6)
 	look_at(_look, Vector3.UP)
 
 var _fwd := Vector3.FORWARD
@@ -77,8 +82,10 @@ func _physics_process(delta: float) -> void:
 	# 8.6: gazda araç öne atılır, frende kameraya yaklaşır; hız arttıkça açı genişler ama araç boyu aynı kalır
 	_gecik = lerpf(_gecik, clampf(_g.z * 0.05, -0.75, 0.5) + (0.35 if target.nitro_active else 0.0), clampf(delta * 4.0, 0.0, 1.0))
 	var back: float = float(m["back"]) - h01 * 0.55 + (_gecik if mode < 2 else 0.0)
-	var up: float = m["up"]
-	var look_up: float = m["look_up"]
+	var pay := _boy_payi()
+	back += pay * 1.3
+	var up: float = float(m["up"]) + pay * 1.1
+	var look_up: float = float(m["look_up"]) + pay * 0.6
 	if mode == 3:
 		var eye := target.cockpit_eye()
 		# Baş, ivmenin tersine kayar: frende öne, gazda geriye, virajda dışa (yerel +X = aracın solu)

@@ -49,7 +49,7 @@ func _ciz() -> void:
 		_hiz[i] = track.target_speed[i] * sqrt(tutus)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sekil := [Vector3(-0.95, 0, 0.22), Vector3(0, 0, -0.83), Vector3(0.95, 0, 0.22), Vector3(0.95, 0, 0.72), Vector3(0, 0, -0.33), Vector3(-0.95, 0, 0.72)]
+	var sekil := [Vector3(-1.05, 0, 0.35), Vector3(0, 0, -1.55), Vector3(1.05, 0, 0.35), Vector3(1.05, 0, 1.75), Vector3(0, 0, -0.15), Vector3(-1.05, 0, 1.75)]
 	for i: int in [0, 1, 4, 0, 4, 5, 1, 2, 3, 1, 3, 4]:
 		st.add_vertex(sekil[i])
 	var ag := st.commit()
@@ -86,8 +86,8 @@ func _oklar(idx: int) -> void:
 		var yon := _nokta[track.widx(i + 1)] - _nokta[track.widx(i - 1)]
 		_ok.set_instance_transform(j, Transform3D(Basis.looking_at(yon.normalized(), Vector3.UP), _nokta[i]))
 		var pay := _hiz[i] - car.speed
-		var c := Color("37e6b0") if pay > 3.0 else (Color("ffc54b") if pay > -2.5 else Color("ff4049"))
-		c.a = 0.62 * (1.0 - smoothstep(16.0, 25.0, j)) * smoothstep(0.0, 2.0, j + 0.6)
+		var c := Color("18e89a") if pay > 3.0 else (Color("ffb020") if pay > -2.5 else Color("ff2634"))
+		c.a = 0.88 * (1.0 - smoothstep(16.0, 25.0, j)) * smoothstep(0.0, 2.0, j + 0.6)
 		_ok.set_instance_color(j, c)
 
 func _bol(t: float) -> void:

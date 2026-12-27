@@ -35,6 +35,12 @@ if [[ ! -s "$TEMPLATE_DIR/android_debug.apk" || ! -s "$TEMPLATE_DIR/android_rele
   cp "$RUNNER_TEMP/godot-templates/templates/"* "$TEMPLATE_DIR/"
 fi
 
+# 8.8: açılışta geç değişen telefon ayarı (yazı boyutu, dil...) etkinliği yeniden kurdurup oyunu kapatıyordu
+for t in android_debug android_release; do
+  python3 "$ROOT_DIR/araclar/ekran_ayari.py" "$TEMPLATE_DIR/$t.apk" "$RUNNER_TEMP/$t.yama.apk"
+  mv "$RUNNER_TEMP/$t.yama.apk" "$TEMPLATE_DIR/$t.apk"
+done
+
 CONFIG_DIR="$HOME/.config/godot"
 mkdir -p "$CONFIG_DIR"
 JAVA_HOME_PATH="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"

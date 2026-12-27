@@ -499,3 +499,19 @@ Kullanıcı özellikle istemediği sürece başka açıklama yapma.
     (`araclar/arac/ayikla.py`), dördüne de uydurma plaka kondu (`eklenti.py`, `assets/cars/ek/`). Küçük araç kartları gerçek gövdeden yeniden çekildi.
   - Gerçek jant modelleri (`assets/cars/jant/`), oluklu lastik, geride duran fren diski. Garajda araç daha büyük, boya ışık kutularını yansıtır.
 - Oynanış: kalkış zamanlaması ("MÜKEMMEL KALKIŞ"), temiz ve yakın geçiş ile iyi virajlar nitroyu da doldurur, bordür ve çimde kol titreşimi. Tuş düzeni aynı.
+
+## 8.8.0 (kod 101, 2026-12-27, dal claude/garaj-86; "F-SPEED 8", com.fatihkoc.fspeed.sekiz, 8.6.0'ın üstüne kurulur)
+- Sahip (2026-12-27): "Şu anki mevcut son sürümle kıyasla. İkisinin de iyi yanlarını birleştir. Yeni sürüm olarak apk ver."
+  Kıyaslanan: 8.7.0 (bu dal) ve aynı gün çıkan F-SPEED Chroma 9.6.0 (başka ajanın ayrı uygulaması; kaynağı depoda yok, APK'nın içindeki betiklerden okundu).
+- 8.7.0'dan kalan: pistler ve çevre, arkadan kayış ve yol tutuşu, 22 gerçek 3B gövde ve jant, dikiz aynası, iki kollu yarış (Gamepad Plus), tuş düzeni.
+- Chroma'dan alınan ya da onun düşüncesiyle bizde yeniden yapılan:
+  - Çevrim içi yarış, 2–4 kişi (`race_net.gd`, `room_link.gd`, `lan_room.gd`, `online_lobby.gd`): internet odası 8 haneli kodla (genel deneme sunucusu, broker.emqx.io), Wi-Fi odası
+    13 haneli kodla yalnız yerel ağda. Oda adları Chroma'nınkilerden ayrıdır. Pist, saat ve hava kurucunun son seçimidir. Araçlar birbirine çarpmaz.
+  - İdeal çizgi okları (Ayarlar > İDEAL ÇİZGİ, kapalı gelir), üç bölüm süresi ve ideal tur (`vira_rehberi.gd`), öndeki aracın arkasında nitro dolması.
+  - Garaj: aydınlık stüdyo, 360° inceleme (6 açı, 3 ışık, iki parmakla yakınlaştırma, `garaj_inceleme.gd`), araç şeridinde akıcı kaydırma (`garaj_seridi.gd`),
+    kullanılan araca göre kıyaslama, 7 yeni boya, aracın altında temas gölgesi.
+  - Ekrandaki direksiyon gerçek direksiyon resmi. Yüksek araçta kamera biraz yukarıda.
+  - AKÇAKOCA pisti: çizgisi Chroma'dan, dünyası bizim gündüz pistleri gibi baştan üretildi (`araclar/dunya/pistler.py akcakoca`).
+  - Günün saati: GÜNDÜZ, GÜN BATIMI, GECE (eski kayıtta gündüz gelir; kariyerin akşam yarışları gün batımında).
+- İlk açılışta kapanma: Godot şablonu yazı boyutu, dil gibi telefon ayarlarının değişmesini kendisi karşılamıyordu; Android ekranı yeniden kurunca oyun kapanıyordu.
+  `araclar/ekran_ayari.py` şablonun manifestini düzeltir (derleme sırasında).

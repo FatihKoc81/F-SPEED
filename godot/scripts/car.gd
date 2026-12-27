@@ -73,7 +73,7 @@ var autopilot := false
 var manual := false
 var gear_sel := 1
 var draft := 0.0
-var _temas: MeshInstance3D
+var _yer_golge: MeshInstance3D
 var hava_koridoru := false  # 8.8: öndeki aracın arkasında nitro dolar
 var wall_time := 0.0
 var car_touch_time := 0.0
@@ -247,8 +247,8 @@ func _ready() -> void:
 		add_child(w)
 		CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, rim_col, int(body.get("rim", 0)), body)
 		wheels.append(w)
-	_temas = CarVisual.temas_golgesi(self, body, 0.03)  # 8.8
-	_temas.visibility_range_end = 110.0
+	_yer_golge = CarVisual.temas_golgesi(self, body, 0.03)  # 8.8
+	_yer_golge.visibility_range_end = 110.0
 	_build_fx()
 	var rain := GameState.race_weather() == GameState.WEATHER_RAIN
 	if visual.get("paint") is ShaderMaterial:
@@ -1071,9 +1071,9 @@ func _update_body_motion(delta: float) -> void:
 	var a_long := _acc_s.dot(b.z)
 	var a_lat := _acc_s.dot(b.x)
 	var on := 1.0 if _grounded() else 0.0
-	_temas.visible = on > 0.0
+	_yer_golge.visible = on > 0.0
 	if on > 0.0 and wheels.size() >= 4:
-		_temas.position.y = (wheels[0].position.y + wheels[1].position.y + wheels[2].position.y + wheels[3].position.y) * 0.25 - wheels[0].wheel_radius + 0.03
+		_yer_golge.position.y = (wheels[0].position.y + wheels[1].position.y + wheels[2].position.y + wheels[3].position.y) * 0.25 - wheels[0].wheel_radius + 0.03
 	var pitch := clampf(-a_long * 0.0060, -0.050, 0.060) * on
 	var roll := clampf(a_lat * 0.0085, -0.075, 0.075) * on
 	_vis.rotation.x = lerpf(_vis.rotation.x, pitch, clampf(delta * 8.0, 0.0, 1.0))
