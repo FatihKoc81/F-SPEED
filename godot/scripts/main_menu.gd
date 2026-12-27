@@ -222,7 +222,7 @@ func _build_showroom() -> void:
 	_showroom.add_child(top)
 	_st_isik.clear()
 	# 8.6: önden beyaz stüdyo ışığı; boya kendi renginde görünür
-	for an: Array in [[Vector3(-5.0, 4.2, 6.5), 6.5], [Vector3(5.5, 2.6, 6.0), 3.2]]:
+	for an: Array in [[Vector3(-5.0, 4.2, 6.5), 7.4], [Vector3(5.5, 2.6, 6.0), 3.8]]:
 		var key := SpotLight3D.new()
 		key.position = an[0]
 		key.light_energy = an[1]
@@ -1419,7 +1419,7 @@ func _build_garage(root: Control) -> void:
 	var g := Control.new()
 	g.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_garage_bg = ColorRect.new()   # 8.4.3: çizim araba kalktı, yalnız hafif karartma (3D araç görünür)
-	_garage_bg.color = Color(0.02, 0.03, 0.06, 0.20)
+	_garage_bg.color = Color(0.02, 0.03, 0.06, 0.0)  # 8.8: aydınlık stüdyo; karartma boyayı matlaştırıyordu
 	_garage_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_garage_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	g.add_child(_garage_bg)
