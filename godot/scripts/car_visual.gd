@@ -570,8 +570,8 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 			sl.spot_angle = 30.0
 			sl.spot_attenuation = 0.8
 			sl.shadow_enabled = false  # 8.8: ışık gövdenin içinde kalıp kendi gölgesinde sönüyordu
-			sl.position = Vector3(sx, 0.5, aabb.end.z - 0.05)
-			sl.rotation = Vector3(deg_to_rad(-4), PI, 0)
+			sl.position = Vector3(sx, 1.3, aabb.end.z + 0.05)  # 8.8: yola daha dik vursun
+			sl.rotation = Vector3(deg_to_rad(-7), PI, 0)
 			root.add_child(sl)
 		var under := OmniLight3D.new()
 		under.light_color = color.lightened(0.3)
@@ -934,8 +934,8 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 			sl.spot_angle = 30.0
 			sl.spot_attenuation = 0.8
 			sl.shadow_enabled = false  # 8.8: ışık gövdenin içinde kalıp kendi gölgesinde sönüyordu
-			sl.position = Vector3(sx, 0.5, 2.25)
-			sl.rotation = Vector3(deg_to_rad(-4), PI, 0)
+			sl.position = Vector3(sx, 1.3, 2.3)
+			sl.rotation = Vector3(deg_to_rad(-7), PI, 0)
 			root.add_child(sl)
 		var under := OmniLight3D.new()
 		under.light_color = color.lightened(0.3)

@@ -469,7 +469,7 @@ static func ortam(ana: Node) -> WorldEnvironment:
 		e.adjustment_contrast = 1.08
 	if saat == GameState.TOD_NIGHT:
 		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		e.ambient_light_color = Color(0.34, 0.42, 0.62)
+		e.ambient_light_color = Color(0.37, 0.41, 0.54)
 		e.ambient_light_energy = 0.62
 	var w := WorldEnvironment.new()
 	w.environment = e
@@ -505,7 +505,7 @@ static func saat_ayari(gun: Dictionary, saat: int) -> Dictionary:
 		o.merge({"gunes_renk": Vector3(1.0, 0.66, 0.34), "gunes_renk_isik": Color(1.0, 0.60, 0.32), "gunes": 3.3, "ortam": 0.92, "poz": 1.0,
 			"yer": Vector3(0.10, 0.08, 0.07), "pus_renk": Color(0.72, 0.46, 0.34), "pus": float(gun["pus"]) * 1.5}, true)
 	else:
-		o.merge({"gunes_renk": Vector3(0.80, 0.88, 1.0), "gunes_renk_isik": Color(0.55, 0.68, 1.0), "gunes": 0.75, "ortam": 1.0, "poz": 1.15,
+		o.merge({"gunes_renk": Vector3(0.80, 0.88, 1.0), "gunes_renk_isik": Color(0.64, 0.73, 1.0), "gunes": 0.75, "ortam": 1.0, "poz": 1.15,
 			"yer": Vector3(0.010, 0.012, 0.018), "pus_renk": Color(0.035, 0.045, 0.080), "pus": float(gun["pus"]) * 1.6}, true)
 	return o
 
