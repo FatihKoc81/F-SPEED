@@ -68,6 +68,12 @@ func _run() -> void:
 							kim2 += str(t.name) + " "
 						print("  YAVAŞ %s t=%d idx=%d %.0f km/s gaz=%.1f fren=%.1f dir=%.2f yan=%.1f yuk=%.2f yatma=%.2f dik=%.2f hedef=%.0f degen=[%s]" % [c.name, i / 60, c.track_idx, c.speed * 3.6, c.in_throttle, c.in_brake, c.steer_angle, p.track.lateral_offset(c.global_position, maxi(c.track_idx, 0)), (c.global_position - p.track.points[maxi(c.track_idx, 0)]).y, c.global_transform.basis.x.y, c.global_transform.basis.y.y, p.track.target_speed[maxi(c.track_idx, 0)] * 3.6, kim2])
 				enkay = maxf(enkay, rad_to_deg(absf(p.kay_aci)))
+				if _env("KAYDIR", "0") == "1":  # virajlarda DRİFT tuşuna basan sürücü; film için kayış anlarını yazar
+					if p.kay_mod == 0 and absf(p.in_steer) > 0.22 and p.speed > 18.0:
+						p.kay_yon = signf(p.in_steer)
+						p.kay_mod = 2
+					if i % 30 == 0 and rad_to_deg(p.kay_aci) > 12.0:
+						print("KAYAN pist=%s %s t=%.1f aci=%.0f hiz=%.0f" % [p.track.layout["id"], ar, i / 60.0, rad_to_deg(p.kay_aci), p.speed * 3.6])
 				var kd := absf(p.kay_aci) > deg_to_rad(34.0)
 				if kd and (not asiri or i % 10 == 0) and iz < 60:  # 8.7: aşırı açı: neden açıldı
 					iz += 1
