@@ -58,6 +58,14 @@ const PAINTS := [
 	{"name": "Zeytin Yeşili", "color": Color("#4a5424")},
 	{"name": "Gümüş", "color": Color("#b9bfc7")},
 	{"name": "Turkuaz", "color": Color("#16727a")},
+	# 8.8: F-SPEED Chroma'dan
+	{"name": "Güneş Sarısı", "color": Color("#ffb509")},
+	{"name": "Orman Yeşili", "color": Color("#027047")},
+	{"name": "Kutup Grisi", "color": Color("#93a6bd")},
+	{"name": "Bakır Sedef", "color": Color("#b24522")},
+	{"name": "Safir", "color": Color("#175bdb")},
+	{"name": "Buz Mavisi", "color": Color("#55b1c6")},
+	{"name": "Obsidyen", "color": Color("#161925")},
 ]
 
 const RIVAL_NAMES := ["KARTAL", "GÖLGE", "FIRTINA", "TURBO", "ŞİMŞEK"]
@@ -103,6 +111,7 @@ var ai_level: int = 1
 var assist: int = 2
 ## 8.7: virajda arkadan kayış 0 AZ, 1 ORTA (örnek videolar), 2 ÇOK
 var kayma: int = 1
+var ideal_cizgi := false # 8.8: yolda ideal çizgi okları
 var ayna := true # 8.7: dikiz aynası (ORTA ve üstü kalitede)
 const STEER_SENS := [0.55, 0.7, 0.85]
 var _tilt_zero := 0.0
@@ -728,6 +737,10 @@ func assist_name() -> String:
 func kayma_name() -> String:
 	return ["AZ", "ORTA", "ÇOK"][clampi(kayma, 0, 2)]
 
+func toggle_cizgi() -> void:
+	ideal_cizgi = not ideal_cizgi
+	save_data()
+
 func toggle_ayna() -> void:
 	ayna = not ayna
 	save_data()
@@ -932,6 +945,7 @@ func load_data() -> void:
 	assist = int(cfg.get_value("settings", "assist", 2))
 	kayma = clampi(int(cfg.get_value("settings", "kayma", 1)), 0, 2)
 	ayna = bool(cfg.get_value("settings", "ayna", true))
+	ideal_cizgi = bool(cfg.get_value("settings", "ideal_cizgi", false))
 	tilt_invert = bool(cfg.get_value("settings", "tilt_invert", false))
 	weather = int(cfg.get_value("settings", "weather", WEATHER_CLEAR))
 	tod = int(cfg.get_value("settings", "tod", TOD_NIGHT))
@@ -992,6 +1006,7 @@ func save_data() -> void:
 	cfg.set_value("settings", "assist", assist)
 	cfg.set_value("settings", "kayma", kayma)
 	cfg.set_value("settings", "ayna", ayna)
+	cfg.set_value("settings", "ideal_cizgi", ideal_cizgi)
 	cfg.set_value("settings", "tilt_invert", tilt_invert)
 	cfg.set_value("settings", "weather", weather)
 	cfg.set_value("settings", "tod", tod)

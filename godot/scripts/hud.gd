@@ -29,6 +29,7 @@ var _best_label: Label
 var _board: VBoxContainer
 var _msg: Label
 var _sub_msg: Label
+var rehber_yazi: Label  # 8.8: bölüm süresi / hava koridoru
 var _pause_panel: Control
 var _result_panel: Control
 var _result_title: Label
@@ -102,6 +103,10 @@ func _ready() -> void:
 	_best_label = _label("EN İYİ  --:--.--", 22, CYAN, 700)
 	_best_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tc.add_child(_best_label)
+	rehber_yazi = _label("", 21, CYAN, 800)
+	rehber_yazi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rehber_yazi.visible = false
+	tc.add_child(rehber_yazi)
 
 	if DikizAynasi.acik():
 		ayna = DikizAynasi.new()
@@ -234,8 +239,14 @@ func _ready() -> void:
 	root.add_child(touch)
 
 	_pause_panel = _make_panel("DURAKLATILDI", [["DEVAM", func(): resume_pressed.emit()], ["FOTOĞRAF MODU", func(): photo_pressed.emit()], ["YENİDEN BAŞLA", func(): restart_pressed.emit()], ["ANA MENÜ", func(): menu_pressed.emit()]])
+	if RaceNet.phase == "loading":  # 8.8: çevrim içi yarış durmaz
+		_pause_panel.free()
+		_pause_panel = _make_panel("YARIŞ SÜRÜYOR", [["DEVAM", func(): resume_pressed.emit()], ["ODADAN ÇIK", func(): menu_pressed.emit()]])
 	root.add_child(_pause_panel)
 	_result_panel = _make_panel("YARIŞ BİTTİ", [["TEKRAR YARIŞ", func(): restart_pressed.emit()], ["TEKRARI İZLE", func(): replay_pressed.emit()], ["ANA MENÜ", func(): menu_pressed.emit()]])
+	if RaceNet.phase == "loading":
+		_result_panel.free()
+		_result_panel = _make_panel("FİNİŞ", [["ANA MENÜ", func(): menu_pressed.emit()]])
 	root.add_child(_result_panel)
 
 ## Yarı saydam koyu kart (sol kenarda renkli ince şerit): modern yarış HUD'u

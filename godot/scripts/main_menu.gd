@@ -13,6 +13,7 @@ var _ai_btn: Button
 var _assist_btn: Button
 var _kayma_btn: Button
 var _ayna_btn: Button
+var _cizgi_btn: Button
 var _laps_btn: Button
 var _rivals_btn: Button
 var _weather_btn: Button
@@ -267,6 +268,7 @@ func _build_showroom() -> void:
 	top.light_color = Color(1.0, 0.96, 0.9)
 	top.shadow_enabled = not GameState.low_gpu
 	_showroom.add_child(top)
+	_st_isik.clear()
 	# 8.6: önden beyaz stüdyo ışığı; boya kendi renginde görünür
 	for an: Array in [[Vector3(-5.0, 4.2, 6.5), 6.5], [Vector3(5.5, 2.6, 6.0), 3.2]]:
 		var key := SpotLight3D.new()
@@ -276,6 +278,7 @@ func _build_showroom() -> void:
 		key.spot_range = 18.0
 		key.spot_angle = 30.0
 		_showroom.add_child(key)
+		_st_isik.append(key)
 		key.basis = Basis.looking_at(Vector3(0, 0.6, 0) - an[0], Vector3.UP)
 	var rim := OmniLight3D.new()
 	rim.position = Vector3(0, 1.2, -6.0)
@@ -283,6 +286,8 @@ func _build_showroom() -> void:
 	rim.light_energy = 3.0
 	rim.omni_range = 10.0
 	_showroom.add_child(rim)
+	_st_isik.append(top)
+	_st_isik.append(rim)
 
 func _set_showroom(on: bool) -> void:
 	_showroom.visible = on
@@ -294,6 +299,23 @@ func _set_showroom(on: bool) -> void:
 		_gok_acik = _ortam.sky
 	_ortam.sky = FX.studyo_gok() if on else _gok_acik
 	_ortam.ambient_light_energy = 1.3 if on else 0.3
+
+var _st_isik: Array = []  # 8.8: stüdyo ışıkları [ana, yan, üst, kontur]
+var _inceleme: GarajInceleme
+var _serit := GarajSeridi.new()
+var _odalar: Node
+
+## 8.8: STÜDYO, BUZ, GÜN BATIMI ışığı (garaj incelemesi)
+func studyo_isigi(k: int) -> void:
+	if _st_isik.size() < 4:
+		return
+	var ana: Color = [Color(1.0, 0.985, 0.96), Color(0.76, 0.90, 1.0), Color(1.0, 0.76, 0.55)][k]
+	_st_isik[0].light_color = ana
+	_st_isik[1].light_color = ana
+	_st_isik[2].light_color = [Color(1.0, 0.96, 0.9), Color(0.80, 0.93, 1.0), Color(1.0, 0.80, 0.62)][k]
+	_st_isik[3].light_color = [Color(1.0, 0.15, 0.1), Color(0.25, 0.62, 1.0), Color(1.0, 0.42, 0.16)][k]
+	_st_isik[3].light_energy = [3.0, 4.6, 4.6][k]
+	_ortam.ambient_light_energy = [1.3, 1.15, 1.0][k]
 
 var _swap: Tween
 
@@ -361,6 +383,9 @@ func _rebuild_car() -> void:
 			mvis.add_child(w2)
 
 func _place_camera() -> void:
+	if _inceleme != null and _inceleme.acik:
+		_inceleme._yerlestir()
+		return
 	if _garage != null and _garage.visible:
 		# Garaj: araç sağ yarıda, daha yakın ve büyük
 		# 7.1: araç sol menü ile sağ sütun arasındaki boşluğun ortasında
@@ -389,14 +414,17 @@ func _process(delta: float) -> void:
 	_angle += delta
 	_idle_t += delta
 	# Ana sayfa ve garaj: sabit 3/4 duruş, hafif salınım; sürüklenince döner, bırakınca yavaşça geri gelir
+	var incele := _inceleme != null and _inceleme.acik
 	for dev in Input.get_connected_joypads():
+		if incele:
+			break
 		var ax := Input.get_joy_axis(dev, JOY_AXIS_RIGHT_X)
 		if absf(ax) > 0.2:
 			_drag_yaw += ax * delta * 2.2
 			_idle_t = 0.0
 	if _idle_t > 2.5:
 		_drag_yaw = lerpf(_drag_yaw, 0.0, 1.0 - exp(-delta * 1.2))
-	_car_root.rotation.y = (HOME_YAW if _home_active and not (_garage != null and _garage.visible) else MENU_YAW) + _drag_yaw + sin(_angle * 0.4) * 0.06
+	_car_root.rotation.y = _inceleme.donus(delta) if incele else (HOME_YAW if _home_active and not (_garage != null and _garage.visible) else MENU_YAW) + _drag_yaw + sin(_angle * 0.4) * 0.06
 	if _car_card:
 		var home := _menu_col.visible
 		_car_card.visible = home
@@ -824,6 +852,19 @@ func _build_home(root: Control) -> void:
 	_home_star.add_theme_constant_override("outline_size", 4)
 	_home_star.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_home_pic.add_child(_home_star)
+	# 8.8: arkadaşlarla çevrim içi yarış (F-SPEED Chroma'dan)
+	var cevrim := _g_btn("ÇEVRİM İÇİ   •   2–4", 30, Vector2(384, 82), Color("4ad4ff"))
+	cevrim.name = "CevrimIci"
+	cevrim.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	cevrim.offset_left = -440
+	cevrim.offset_right = -56
+	cevrim.offset_top = 40
+	cevrim.offset_bottom = 122
+	cevrim.pressed.connect(_cevrim_ici)
+	_home.add_child(cevrim)
+	for b: Button in _home_hits:
+		b.focus_neighbor_top = b.get_path_to(cevrim)
+	cevrim.focus_neighbor_bottom = cevrim.get_path_to(_play_btn)
 	_home.resized.connect(_fit_home_pic)
 	_fit_home_pic()
 	# Oyna görünümünde açılışa dönüş düğmesi
@@ -1178,6 +1219,7 @@ func _build_settings(root: Control) -> void:
 	_assist_btn = mk.call("ic_garage", func(): GameState.cycle_assist(); _refresh())
 	_kayma_btn = mk.call("ic_garage", func(): GameState.cycle_kayma(); _refresh())
 	_ayna_btn = mk.call("ic_car", func(): GameState.toggle_ayna(); _refresh())
+	_cizgi_btn = mk.call("ic_race", func(): GameState.toggle_cizgi(); _refresh())
 	_music_btn = mk.call("ic_star", func(): GameState.cycle_music(); _refresh())
 	_reset_btn = mk.call("ic_ach", func(): GameState.cycle_camera_default(); _refresh())
 	# Gamepad Plus is exclusively in Ayarlar; original home controls remain intact.
@@ -1305,6 +1347,7 @@ func _refresh() -> void:
 	_ai_btn.text = "RAKİPLER\n" + GameState.ai_name()
 	_assist_btn.text = "SÜRÜŞ YARDIMI\n" + GameState.assist_name()
 	_kayma_btn.text = "ARKADAN KAYIŞ\n" + GameState.kayma_name()
+	_cizgi_btn.text = "İDEAL ÇİZGİ\n" + ("AÇIK" if GameState.ideal_cizgi else "KAPALI")
 	_ayna_btn.text = "DİKİZ AYNASI\n" + ("AÇIK" if GameState.ayna else "KAPALI") + (" (ORTA+)" if GameState.quality < 1 else "")
 	_music_btn.text = "MÜZİK\n" + GameState.music_name()
 	_reset_btn.text = "KAMERA\n" + ChaseCamera.MODE_NAMES[clampi(GameState.camera_mode, 0, ChaseCamera.MODE_NAMES.size() - 1)]
@@ -1808,6 +1851,20 @@ func _build_garage(root: Control) -> void:
 	hint.offset_top = -74
 	hint.offset_bottom = -36
 	g.add_child(hint)
+	# 8.8: 360° inceleme
+	var inc := _g_btn("360°  İNCELE", 24, Vector2(230, 64), Color(0.55, 0.82, 1.0))
+	inc.name = "Incele360"
+	inc.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	inc.offset_left = -115
+	inc.offset_right = 115
+	inc.offset_top = 18
+	inc.offset_bottom = 82
+	g.add_child(inc)
+	_inceleme = GarajInceleme.new()
+	root.add_child(_inceleme)
+	_inceleme.kur(self, g)
+	inc.pressed.connect(func(): _serit.birak(); _inceleme.goster(true))
+	_serit.ui = self
 
 ## Garaj düğmesi: eğik neon çerçeve, ortalanmış italik yazı
 func _g_btn(text: String, px: int, sz: Vector2, accent: Color) -> Button:
@@ -1916,6 +1973,11 @@ func _g_focus_card() -> void:
 			_g_scroll.call_deferred("ensure_control_visible", c)
 
 func _close_garage() -> void:
+	_serit.birak()
+	if _inceleme.acik:
+		_inceleme.goster(false)
+	_inceleme.isik = 0
+	_inceleme.isik_uygula()
 	_garage.visible = false
 	_car_root.visible = true
 	if _swap != null:
@@ -1961,6 +2023,18 @@ func _diag_refresh() -> void:
 	_diag.text = GameState.GAME_NAME + " %s   |   KOL: %s   |   SON GİRİŞ: %s" % [GameState.VERSION_NAME, "bağlı değil" if pads.is_empty() else ", ".join(names), _diag_last]
 
 func _input(event: InputEvent) -> void:
+	if _garage != null and _garage.visible and not _inceleme.acik:
+		if _serit.olay(event):
+			get_viewport().set_input_as_handled()
+			return
+		# 8.8: garajda araç parmakla da döner
+		if not (_clist and _clist.visible) and (event is InputEventScreenDrag or (event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) and event.device != InputEvent.DEVICE_ID_EMULATION)):
+			var ek := get_viewport().get_visible_rect().size
+			if Rect2(ek * Vector2(0.20, 0.13), ek * Vector2(0.54, 0.50)).has_point(event.position):
+				_drag_yaw += event.relative.x * 0.008
+				_idle_t = 0.0
+				get_viewport().set_input_as_handled()
+				return
 	var t := ""
 	if event is InputEventJoypadButton and event.pressed:
 		t = "kol %d tuş %d" % [event.device, event.button_index]
@@ -1973,6 +2047,10 @@ func _input(event: InputEvent) -> void:
 		_diag_refresh()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _inceleme != null and _inceleme.acik and event.is_action_pressed("ui_cancel"):
+		_inceleme.goster(false)
+		get_viewport().set_input_as_handled()
+		return
 	if _menu_col.visible and event is InputEventJoypadButton and event.pressed:
 		if event.button_index == JOY_BUTTON_LEFT_SHOULDER or event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
 			_drag_yaw += 0.5 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else -0.5
@@ -2340,6 +2418,14 @@ func _start_event(i: int) -> void:
 	GameState.career_event = i
 	GameState.mode = {"drift": GameState.MODE_DRIFT, "elim": GameState.MODE_ELIM}.get(GameState.CAREER[i]["type"], GameState.MODE_RACE)
 	_go_race(GameState.event()["name"])
+
+## 8.8: çevrim içi oda ekranı
+func _cevrim_ici() -> void:
+	if is_instance_valid(_odalar):
+		return
+	_odalar = (load("res://scripts/online_lobby.gd") as GDScript).new()
+	_odalar.set("ui", self)
+	add_child(_odalar)
 
 func _start_local_gamepad() -> void:
 	GameState.career_event = -1

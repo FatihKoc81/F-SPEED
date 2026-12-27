@@ -13,6 +13,7 @@ config/features=PackedStringArray("4.3", "Mobile")
 
 [autoload]
 GameState="*res://scripts/game_state.gd"
+RaceNet="*res://scripts/race_net.gd"
 
 [display]
 window/size/viewport_width=1920

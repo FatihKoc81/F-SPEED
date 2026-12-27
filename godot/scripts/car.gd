@@ -73,6 +73,7 @@ var autopilot := false
 var manual := false
 var gear_sel := 1
 var draft := 0.0
+var hava_koridoru := false  # 8.8: öndeki aracın arkasında nitro dolar
 var wall_time := 0.0
 var car_touch_time := 0.0
 var wall_contacts := 0
@@ -680,9 +681,14 @@ func _physics_process(delta: float) -> void:
 		in_throttle = maxf(in_throttle, 1.0)
 	nitro_active = in_nitro and nitro > 0.02 and in_throttle > 0.1 and not is_finished
 	if nitro_active:
+		hava_koridoru = false
 		nitro = maxf(0.0, nitro - delta * 0.28 / nitro_tank)
 	else:
-		nitro = minf(1.0, nitro + delta * (0.035 + drift_amount * 0.22))
+		var cekim := 0.0
+		if role == "racer" and forward_speed > 18.0 and wall_time <= 0.0 and car_touch_time <= 0.0 and in_brake < 0.1 and not in_handbrake:
+			cekim = smoothstep(0.18, 0.75, draft) * 0.09
+		hava_koridoru = cekim > 0.03 and nitro < 0.99
+		nitro = minf(1.0, nitro + delta * (0.035 + drift_amount * 0.22 + cekim))
 	# Motor / fren / geri vites
 	# 4.0: güç sınırlı itiş. Düşük hızda lastik tutuşu, sonra güç/hız; vitesin başında tork düşük, ortasında tam.
 	var v := maxf(forward_speed, 0.0)

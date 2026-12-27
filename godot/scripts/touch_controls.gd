@@ -30,6 +30,7 @@ var _wheel_last_angle := 0.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 static func should_show() -> bool:
 	return OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("mobile") \
@@ -201,47 +202,42 @@ func _draw_wheel(u: float, font: Font) -> void:
 		var tt := "TELEFONU YATIR"
 		var ts0 := font.get_string_size(tt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs0)
 		draw_string(font, c + Vector2(-ts0.x * 0.5, -r * 1.18), tt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs0, Color(1, 1, 1, 0.5))
-	# Cam taban + ince dış halka
-	draw_circle(c, r * 1.08, Color(0.0, 0.0, 0.0, 0.22 if not active else 0.32))
-	draw_arc(c, r * 1.08, 0, TAU, 96, Color(1, 1, 1, 0.14), 2.0 * u, true)
-	var rot := _wheel_angle
-	# Dönüş miktarı yayı (merkezden sağa/sola)
-	var amt := clampf(rot / STEER_LOCK, -1.0, 1.0)
-	if absf(amt) > 0.02:
-		var a0 := -PI * 0.5
-		draw_arc(c, r * 1.08, minf(a0, a0 + amt * PI * 0.8), maxf(a0, a0 + amt * PI * 0.8), 48, Color(1.0, 0.45, 0.15, 0.95), 5.0 * u, true)
-	# Simit: koyu gövde + açık kenar
-	draw_arc(c, r * 0.84, 0, TAU, 96, Color(0.06, 0.07, 0.09, 0.82), r * 0.17, true)
-	draw_arc(c, r * 0.925, 0, TAU, 96, Color(1, 1, 1, 0.28 if not active else 0.5), 2.0 * u, true)
-	draw_arc(c, r * 0.755, 0, TAU, 96, Color(1, 1, 1, 0.12), 1.5 * u, true)
-	# Üst işaret
-	var top := rot - PI * 0.5
-	draw_arc(c, r * 0.84, top - 0.07, top + 0.07, 8, Color(1.0, 0.45, 0.15), r * 0.17, true)
-	# İnce kollar ve göbek
-	for a: float in [rot, rot + PI, rot + PI * 0.5]:
-		var d := Vector2(cos(a), sin(a))
-		draw_line(c + d * r * 0.22, c + d * r * 0.76, Color(0.08, 0.09, 0.11, 0.85), r * 0.1, true)
-		draw_line(c + d * r * 0.22, c + d * r * 0.76, Color(1, 1, 1, 0.16), 1.5 * u, true)
-	draw_circle(c, r * 0.24, Color(0.05, 0.06, 0.08, 0.9))
-	draw_arc(c, r * 0.24, 0, TAU, 48, Color(1, 1, 1, 0.3), 2.0 * u, true)
+	# 8.8: gerçek direksiyon resmi (F-SPEED Chroma'dan); dış yayda dönüş miktarı
+	var amt := clampf(_wheel_angle / STEER_LOCK, -1.0, 1.0)
+	var a0 := -PI * 0.5
+	draw_arc(c, r * 1.06, a0 - PI * 0.62, a0 + PI * 0.62, 72, Color(0, 0, 0, 0.32), 6.0 * u, true)
+	if absf(amt) > 0.01:
+		draw_arc(c, r * 1.06, minf(a0, a0 + amt * PI * 0.62), maxf(a0, a0 + amt * PI * 0.62), 48, Color(1.0, 0.45, 0.15, 0.95), 5.0 * u, true)
+	draw_set_transform(c, _wheel_angle)
+	var kare := Rect2(-Vector2.ONE * r, Vector2.ONE * r * 2.0)
+	draw_texture_rect(_simit(), Rect2(kare.position + Vector2(0, 5.0 * u), kare.size), false, Color(0, 0, 0, 0.34))
+	draw_texture_rect(_simit(), kare, false, Color(1, 1, 1, 1.0 if active else 0.92))
+	draw_set_transform(Vector2.ZERO)
 	if active:
 		# Sürükleme kılavuzu: dokunulan merkezden parmağa çubuk
 		var y0 := _wheel_start.y
 		var rng := STEER_DRAG * u
 		if not _wheel_rotary:
-			draw_line(Vector2(_wheel_start.x - rng, y0), Vector2(_wheel_start.x + rng, y0), Color(1, 1, 1, 0.18), 6.0 * u, true)
-			draw_line(Vector2(_wheel_start.x, y0), Vector2(_wheel_start.x + steer * rng, y0), Color(1.0, 0.45, 0.15, 0.9), 8.0 * u, true)
-			draw_circle(Vector2(_wheel_start.x + steer * rng, y0), 16.0 * u, Color(1.0, 0.45, 0.15, 0.9))
+			draw_line(Vector2(_wheel_start.x - rng, y0), Vector2(_wheel_start.x + rng, y0), Color(1, 1, 1, 0.22), 5.0 * u, true)
+			draw_line(Vector2(_wheel_start.x, y0), Vector2(_wheel_start.x + steer * rng, y0), Color(1.0, 0.45, 0.15, 0.9), 6.0 * u, true)
+			draw_circle(Vector2(_wheel_start.x + steer * rng, y0), 13.0 * u, Color(1.0, 0.45, 0.15, 0.9))
 	else:
 		var fs1 := int(20 * u)
 		var hint := "SİMİDİ ÇEVİR  ya da  SOLDA KAYDIR"
 		var hs := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1)
 		if GameState.control == GameState.CONTROL_WHEEL:
 			draw_string(font, c + Vector2(-hs.x * 0.5, -r * 1.2), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1, Color(1, 1, 1, 0.4))
-	var t := "F"
-	var fs := int(r * 0.26)
-	var ts := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-	draw_string(font, c + Vector2(-ts.x * 0.5, fs * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.45, 0.15))
+
+static var _simit_dokusu: ImageTexture
+## Küçülürken tırtıklanmasın: resim ara boylarıyla (mipmap) bir kez hazırlanır
+static func _simit() -> Texture2D:
+	if _simit_dokusu == null:
+		var im: Image = (load("res://assets/ui/direksiyon.png") as Texture2D).get_image()
+		if im.is_compressed():
+			im.decompress()
+		im.generate_mipmaps()
+		_simit_dokusu = ImageTexture.create_from_image(im)
+	return _simit_dokusu
 
 ## Modern yarı saydam pedal: cam gövde, basılınca alttan dolan renk, ok simgesi
 func _draw_pedal(id: String, label: String, acc: Color, u: float, font: Font) -> void:

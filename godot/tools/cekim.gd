@@ -49,6 +49,30 @@ func _run() -> void:
 				menu.call("_place_camera")
 				menu.call("_g_focus_card")
 				await _shot("garaj_" + id, 14)
+		if "incele" in parts and menu.get("_inceleme") != null:
+			var inc = menu.get("_inceleme")
+			menu.set("_view_idx", CarCatalog.index_of("stormline"))
+			menu.call("_garage_refresh")
+			menu.call("_rebuild_car")
+			inc.goster(true)
+			for k in 3:
+				inc.isik = k
+				inc.isik_uygula()
+				await _shot("incele_isik%d" % k, 30)
+			inc.isik = 0
+			inc.isik_uygula()
+			for k in 5:
+				inc._aci_degis()
+				await _shot("incele_aci%d" % (k + 1), 60)
+			inc._yakinlas(1.8)
+			for id in ["kaya", "goliath", "aerion", "fr1"]:
+				menu.set("_view_idx", CarCatalog.index_of(id))
+				menu.call("_rebuild_car")
+				inc.aci = -1
+				inc._aci_degis()
+				inc._yakinlas(1.0)
+				await _shot("incele_" + id, 60)
+			inc.goster(false)
 		if "liste" in parts:
 			menu.call("_open_car_list")
 			await _shot("liste", 12)
@@ -61,6 +85,21 @@ func _run() -> void:
 			menu.call("_close_garage")
 			menu.call("_open_settings")
 			await _shot("ayarlar", 12)
+		if "cevrim" in parts and menu.has_method("_cevrim_ici"):
+			menu.call("_close_settings")
+			menu.call("_cevrim_ici")
+			await _shot("cevrim_ici", 12)
+			var oda = menu.get("_odalar")
+			var net := root.get_node("RaceNet")
+			net.is_host = true
+			net.uid = "AAAAAAAAAAAA"
+			net.code = "K7M4PX2R"
+			net.phase = "lobby"
+			net.drivers = [["AAAAAAAAAAAA", 0, 0, 0, 0, 0, 0], ["BBBBBBBBBBBB", 2, 0, 0, 0, 0, 0]]
+			net.status = "Yarışa hazır."
+			await _shot("cevrim_oda", 30)
+			net.close_room()
+			oda.queue_free()
 		menu.queue_free()
 		await process_frame
 	if "giris" in parts:
@@ -92,6 +131,8 @@ func _run() -> void:
 			await process_frame
 	if "yaris" in parts:
 		gs.track_id = int(_env("PIST", "0"))
+		if "ideal_cizgi" in gs:
+			gs.ideal_cizgi = _env("CIZGI", "0") == "1"
 		gs.career_event = -1
 		if OS.get_environment("SAAT") != "":
 			gs.tod = int(OS.get_environment("SAAT"))

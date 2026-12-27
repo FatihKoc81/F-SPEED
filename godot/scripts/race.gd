@@ -13,6 +13,7 @@ var post_fx: PostFX
 var skid_marks: SkidMarks
 var rain: GPUParticles3D
 var hud: RaceHUD
+var rehber: ViraRehberi  # 8.8: ideal çizgi ve bölüm süreleri
 var audio: EngineAudio
 var env: WorldEnvironment
 var state := "intro" # intro, countdown, racing, finished
@@ -53,6 +54,8 @@ var replay: Replay
 var photo: PhotoMode
 
 func _ready() -> void:
+	net_mode = RaceNet.phase == "loading" and RaceNet.slot(RaceNet.uid) >= 0
+	skip_intro = skip_intro or net_mode
 	GameState.apply_quality(get_viewport())
 	_build_environment()
 	track = Track.new()
@@ -61,7 +64,10 @@ func _ready() -> void:
 	track.build(GameState.quality, GameState.race_track())
 	skid_marks = SkidMarks.new()
 	add_child(skid_marks)
-	_spawn_cars()
+	if net_mode:
+		_net_araclar()
+	else:
+		_spawn_cars()
 	camera = ChaseCamera.new()
 	camera.target = player
 	camera.mode = clampi(GameState.camera_mode, 0, ChaseCamera.MODES.size() - 1)
@@ -91,6 +97,10 @@ func _ready() -> void:
 	var lapped: bool = GameState.mode in [GameState.MODE_RACE, GameState.MODE_TIME, GameState.MODE_DRIFT]
 	var laps := GameState.race_laps() if lapped else 0
 	hud.bind(player, cars, track, maxi(laps, 1), GameState.MODE_RACE if lapped else GameState.MODE_FREE)
+	if not net_mode and GameState.mode in [GameState.MODE_RACE, GameState.MODE_TIME, GameState.MODE_FREE, GameState.MODE_ELIM]:
+		rehber = ViraRehberi.new()
+		add_child(rehber)
+		rehber.kur(track, player, hud.rehber_yazi, GameState.mode in [GameState.MODE_RACE, GameState.MODE_TIME])
 	if GameState.mode == GameState.MODE_CHASE:
 		hud.minimap.cars = [player] + police
 		siren = SirenAudio.new()
@@ -124,6 +134,9 @@ func _ready() -> void:
 	_timer = 0.0 if not skip_intro else 1.2
 	cine = Cinematic.new()
 	add_child(cine)
+	if net_mode:
+		_net_kur()
+		return
 	if not skip_intro and DisplayServer.get_name() != "headless":
 		# PS5 tarzı açılış: siyahtan açılış + üç planlık tanıtım, sonra geri sayım
 		state = "cinematic"
@@ -174,6 +187,8 @@ func _intro_texts() -> Array:
 
 ## Bitiş sinematiği: sürüş arayüzü gizlenir, araç çevresinde dönen kamera; yarışta kısa ağır çekim
 func _finish_cinematic(title: String, slow: bool) -> void:
+	if rehber:
+		rehber.hide()
 	if cine == null or skip_intro or DisplayServer.get_name() == "headless":
 		return
 	hud.visible = false
@@ -490,7 +505,16 @@ func _end_chase(escaped: bool) -> void:
 	get_tree().create_timer(2.4, true, false, true).timeout.connect(func(): _show_results("KAÇTIN!" if escaped else "YAKALANDIN!", "\n".join(lines)))
 
 func _process(delta: float) -> void:
-	_read_input()
+	if net_mode:
+		_net_tik()
+	if net_mode and hud.is_paused_panel():
+		player.in_throttle = 0.0
+		player.in_steer = 0.0
+		player.in_brake = 1.0
+		player.in_handbrake = false
+		player.in_nitro = false
+	else:
+		_read_input()
 	_kamera_onu()
 	if state == "racing":
 		GameState.adaptive_tick(get_viewport(), delta)
@@ -666,6 +690,8 @@ func _check_messages(delta: float) -> void:
 		pass
 
 func _on_lap(car: RaceCar, lap_time: float) -> void:
+	if car == player and rehber:
+		rehber.tur_bitti(lap_time)
 	var ghost_flash := false
 	if car == player and ghost:
 		ghost_flash = ghost.lap_done(lap_time)
@@ -703,6 +729,9 @@ func _on_lap(car: RaceCar, lap_time: float) -> void:
 		get_tree().create_timer(1.6).timeout.connect(func(): hud.flash("SON TUR!", Color(1.0, 0.4, 0.15), 1.4))
 
 func _player_finished() -> void:
+	if net_mode:
+		_net_bitir()
+		return
 	state = "finished"
 	var order := hud.standings()
 	var pos := order.find(player) + 1
@@ -714,6 +743,8 @@ func _player_finished() -> void:
 	_finish_cinematic(title, true)
 	get_tree().create_timer(2.8, true, false, true).timeout.connect(func():
 		var lines := ["Toplam süre  %s  ·  En iyi tur  %s" % [GameState.format_time(player.finish_time), GameState.format_time(player.best_lap)]]
+		if rehber and not rehber.ozet.is_empty():
+			lines.append(rehber.ozet)
 		var pts := points.total()
 		lines.append(_points_line(points.bank()))
 		if GameState.career_event >= 0:
@@ -760,7 +791,7 @@ func _kamera_onu() -> void:
 	var acik := state == "racing" and cam == camera
 	for grup: Array in [cars, police, traffic]:
 		for c in grup:
-			if c == player or not is_instance_valid(c) or not c is Node3D or c in eliminated:
+			if c == player or not is_instance_valid(c) or not c is Node3D or c in eliminated or (net_mode and c.driver_name == "AYRILDI"):
 				continue
 			var y: Vector3 = (c as Node3D).to_local(cam.global_position)
 			var pay := 0.0 if (c as Node3D).visible else 0.35
@@ -771,7 +802,10 @@ func _kamera_onu() -> void:
 func _physics_process(delta: float) -> void:
 	if player == null or state != "racing":
 		return
-	replay.tick(delta)
+	if not net_mode:
+		replay.tick(delta)
+	if rehber and not player.is_finished:
+		rehber.tik(delta)
 	if ghost and player.lap >= 1 and not player.is_finished:
 		ghost.tick(player, delta)
 		var d := ghost.delta_at(player.track_idx)
@@ -872,6 +906,8 @@ func _finish_time() -> void:
 	_finish_cinematic(title, _ghost_beaten)
 	var lines := ["En iyi tur  %s   ·   Pist rekoru  %s" % [GameState.format_time(player.best_lap), GameState.format_time(GameState.best_for(GameState.race_track())[0])]]
 	lines.append("Toplam  %s   ·   Hayalet  %s" % [GameState.format_time(player.finish_time), GameState.format_time(ghost.best_time) if ghost else "--"])
+	if rehber and not rehber.ozet.is_empty():
+		lines.append(rehber.ozet)
 	lines.append(_points_line(points.bank()))
 	lines.append("Ödül  +%s ₺   (Toplam %s ₺)" % [GameState.format_money(reward), GameState.format_money(GameState.money)])
 	lines.append_array(_achievement_lines())
@@ -1001,6 +1037,8 @@ func _points_line(res: Array) -> String:
 func _open_photo() -> void:
 	if not get_tree().paused:
 		return
+	if rehber:
+		rehber.hide()
 	hud.show_pause(false)
 	hud.visible = false
 	if post_fx:
@@ -1015,6 +1053,10 @@ func _close_photo() -> void:
 	hud.show_pause(true)
 
 func _toggle_pause() -> void:
+	if net_mode:  # çevrim içi yarış durmaz; yalnız panel açılır
+		if state != "finished":
+			hud.show_pause(not hud.is_paused_panel())
+		return
 	if state == "finished" or (photo and photo.active):
 		return
 	var p := not get_tree().paused
@@ -1027,6 +1069,9 @@ func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 
 func _restart() -> void:
+	if net_mode:
+		_to_menu()
+		return
 	Engine.time_scale = 1.0
 	get_tree().paused = false
 	if points and GameState.mode == GameState.MODE_FREE:
@@ -1034,8 +1079,111 @@ func _restart() -> void:
 	get_tree().reload_current_scene()
 
 func _to_menu() -> void:
+	if net_mode:
+		RaceNet.close_room()
 	Engine.time_scale = 1.0
 	get_tree().paused = false
 	if points and GameState.mode == GameState.MODE_FREE:
 		points.bank()
 	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
+
+# ---- 8.8: çevrim içi yarış (F-SPEED Chroma 9.6.0'dan). Her cihaz kendi aracını sürer; öbürleri temassız gösterilir. --------
+
+var net_mode := false
+var net_rakip := {}
+var net_yazi: Label
+var net_kesildi := false
+var _net_sonuc_an := 0
+var _net_tablo := ""
+
+func _net_araclar() -> void:
+	for i in RaceNet.drivers.size():
+		var d: Array = RaceNet.drivers[i]
+		var ben: bool = d[0] == RaceNet.uid
+		var spec: Dictionary = CarCatalog.CARS[int(d[1])]
+		var style := {"rim": CarCatalog.RIMS[int(d[3])]["color"], "wing": int(d[4]), "livery": int(d[5]), "lcolor": CarCatalog.LIVERY_COLORS[int(d[6])]["color"]}
+		var car := RaceCar.new()
+		car.setup(track, GameState.PAINTS[int(d[2])]["color"], not ben, "SEN" if ben else "SÜRÜCÜ %d" % (i + 1), spec, spec["stats"], style)
+		car.name = "Player" if ben else "Uzak%d" % i
+		if ben:
+			car.manual = GameState.gearbox == GameState.GEARBOX_MANUAL
+			player = car
+			car.add_to_group("player")
+		else:
+			car.freeze = true
+			car.collision_layer = 0
+			car.collision_mask = 0
+			net_rakip[str(d[0])] = car
+		add_child(car)
+		car.track_idx = track.widx(-6)
+		car.global_transform = track.transform_at(car.track_idx, (i - (RaceNet.drivers.size() - 1) * 0.5) * 3.3, 0.55)
+		if ben:
+			car.lap_completed.connect(_on_lap)
+			car.skid = skid_marks
+		else:
+			car.set_physics_process(false)
+			for w in car.wheels:  # süspansiyonu karşı cihaz hesaplar; burada dingil sabit
+				w.position.y = 0.27
+		cars.append(car)
+
+func _net_kur() -> void:
+	state = "esitle"
+	net_yazi = Label.new()
+	net_yazi.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	net_yazi.offset_left = -420
+	net_yazi.offset_right = 420
+	net_yazi.offset_top = 168
+	net_yazi.offset_bottom = 226
+	net_yazi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	net_yazi.add_theme_font_size_override("font_size", 30)
+	net_yazi.add_theme_color_override("font_color", Color("71dffe"))
+	net_yazi.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	net_yazi.add_theme_constant_override("outline_size", 8)
+	net_yazi.add_theme_font_override("font", GameState.ui_font(800))
+	net_yazi.text = "SÜRÜCÜLER BEKLENİYOR"
+	hud.add_child(net_yazi)
+	RaceNet.lost.connect(_net_koptu)
+	RaceNet.ready_to_race()
+
+func _net_koptu(_neden: String) -> void:
+	if _net_sonuc_an == 0:
+		get_tree().call_deferred("change_scene_to_file", "res://scenes/MainMenu.tscn")
+	else:
+		RaceNet.error_info = ""
+		net_kesildi = true
+
+func _net_tik() -> void:
+	if net_kesildi or RaceNet.link == null:
+		return
+	if RaceNet.phase == "race" and state == "esitle":
+		var kalan := ceili(-RaceNet.elapsed() / 1000.0)
+		net_yazi.text = "ÇEVRİM İÇİ   •   %d SÜRÜCÜ" % cars.size()
+		if kalan <= 3 and kalan != _last_count:
+			_last_count = kalan
+			hud.set_countdown(maxi(0, kalan))
+		if kalan <= 0:
+			_start_race()
+			net_yazi.text = ""
+	if state == "racing":
+		RaceNet.send_drive(player)
+	for id: String in net_rakip:
+		RaceNet.draw_remote(net_rakip[id], id)
+	if state == "finished" and _net_sonuc_an > 0:
+		var l := PackedStringArray()
+		var sira := hud.standings()
+		for i in sira.size():
+			var c: RaceCar = sira[i]
+			l.append("%d.   %s      %s" % [i + 1, c.driver_name, GameState.format_time(c.finish_time) if c.is_finished else ("—" if c.driver_name == "AYRILDI" else "PİSTTE")])
+		var tablo := "\n".join(l)
+		if tablo != _net_tablo:
+			hud.show_results("FİNİŞ", tablo)
+			_net_tablo = tablo
+
+func _net_bitir() -> void:
+	RaceNet.finish()
+	state = "finished"
+	player.finish_time = float(RaceNet.done[RaceNet.uid]) * 0.001
+	player.autopilot = true
+	_net_sonuc_an = Time.get_ticks_msec()
+	hud.show_pause(false)
+	_net_tik()
