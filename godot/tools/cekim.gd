@@ -112,10 +112,16 @@ func _run() -> void:
 		player.sanal_oyuncu = _env("SANAL", "0") == "1"  # 8.7: oyuncu fiziğiyle (arkadan kayış) sürer
 		var film := int(_env("FILM", "0")) # >0: bu kadar kare art arda kaydet (30 kare/sn)
 		var t := 0
+		var kaydir := _env("KAYDIR", "0") == "1"  # sürücü virajlarda DRİFT tuşuna basar
+		var bas := func() -> void:
+			if kaydir and player.kay_mod == 0 and absf(player.in_steer) > 0.22 and player.speed > 18.0:
+				player.kay_yon = signf(player.in_steer)
+				player.kay_mod = 2
 		for sn in _env("ANLAR", "13").split(","):
 			RenderingServer.render_loop_enabled = false
 			var hedef := int(float(sn) * 60.0)
 			while t < hedef:
+				bas.call()
 				await process_frame
 				t += 1
 			RenderingServer.render_loop_enabled = true
@@ -148,14 +154,21 @@ func _run() -> void:
 			print("SURE ", (Time.get_ticks_usec() - t0) / 10000.0, " ms/kare")
 			if OS.get_environment("KIRILIM") == sn:
 				t += await _kirilim(race)
-		var kaydir := _env("KAYDIR", "0") == "1"  # filmde sürücü virajlarda DRİFT tuşuna basar
+		if film > 0 and kaydir:  # film arka açılmaya başlayınca başlar (en çok 15 sn bekler)
+			RenderingServer.render_loop_enabled = false
+			for i in 900:
+				bas.call()
+				await process_frame
+				if absf(rad_to_deg(player.kay_aci)) > 5.0:
+					print("FILM BASLADI +%.1f sn" % (i / 60.0))
+					break
+			RenderingServer.render_loop_enabled = true
 		for i in film:
 			RenderingServer.render_loop_enabled = false
+			bas.call()
 			await process_frame
 			RenderingServer.render_loop_enabled = true
-			if kaydir and player.kay_mod == 0 and absf(player.in_steer) > 0.22 and player.speed > 18.0:
-				player.kay_yon = signf(player.in_steer)
-				player.kay_mod = 2
+			bas.call()
 			await process_frame
 			if kaydir and i % 15 == 0:
 				print("FILM %d hiz=%.0f aci=%.0f dir=%.2f mod=%d" % [i, player.speed * 3.6, rad_to_deg(player.kay_aci), player.in_steer, player.kay_mod])
