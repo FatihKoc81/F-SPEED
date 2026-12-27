@@ -1,0 +1,29 @@
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+SCRIPT ERROR: Compile Error: Identifier not found: GameState
+          at: GDScript::reload (res://scripts/post_fx.gd:21)
+SCRIPT ERROR: Compile Error: 
+          at: GDScript::reload (res://tools/cekim.gd:-1)
+ERROR: Failed to load script "res://tools/cekim.gd" with error "Compilation failed".
+   at: load (modules/gdscript/gdscript.cpp:2936)
+CEKIM yaris_39.5
+DURUM t=39.5 hiz=151 idx=763 fov=58.0 y=65.7 cizim=1525 ucgen=731061 nesne=1525 doku=112MB
+GORUNUM root cizim/ucgen gorunen, golge, 2B: 439/328236 154/382795 932/20030
+GORUNUM @SubViewport@1828 cizim/ucgen gorunen, golge, 2B: 59/103367 33/166871 0/0
+SURE 2286.4852 ms/kare
+FILM BASLADI +0.0 sn
+FILM 0 hiz=150 aci=9 dir=-0.42 mod=2
+FILM 15 hiz=147 aci=12 dir=-0.49 mod=2
+FILM 30 hiz=146 aci=13 dir=-0.50 mod=2
+FILM 45 hiz=145 aci=12 dir=-0.54 mod=2
+FILM 60 hiz=143 aci=12 dir=-0.40 mod=2
+FILM 75 hiz=143 aci=9 dir=-0.33 mod=2
+FILM 90 hiz=144 aci=4 dir=-0.28 mod=2
+FILM 105 hiz=146 aci=0 dir=-0.16 mod=2
+FILM 120 hiz=149 aci=0 dir=0.05 mod=0
+FILM 135 hiz=151 aci=0 dir=0.16 mod=0
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2284)
+ERROR: 10 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:604)
