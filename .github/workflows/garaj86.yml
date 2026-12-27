@@ -65,10 +65,12 @@ jobs:
             chroma2) for p in 5 1 0; do eval "KALITE=2 KIRILIM= TEMIZ= PIST=$p timeout 1100 $V --fixed-fps 60 --script res://tools/cekim.gd" >> out/cekim.txt 2>&1 || true; for f in out/yaris_*.jpg; do mv $f out/p${p}_$(basename $f); done; done;;
             menu) eval "KALITE=2 BOLUM=menu,garaj,liste,ayar,ortam ARABA=$GARAJ timeout 2200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             mini) eval "KALITE=2 BOLUM=menu,garaj,incele,ayar,cevrim ARABA=kaya,stormline timeout 2200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
-            net) export FSPEED_TEST_LAN=1 ODA=/tmp/oda.txt PIST=${NET_PIST:-0}
-              (ROL=kur timeout 500 godot --headless --path godot --script res://tools/net_testi.gd > out/kurucu.txt 2>&1 || true) &
-              (sleep 4; HOME=/tmp/ev2 ROL=katil timeout 500 godot --headless --path godot --script res://tools/net_testi.gd > out/katilan.txt 2>&1 || true) & wait
-              cat out/kurucu.txt out/katilan.txt | grep -v "^ *at:" > out/cekim.txt;;
+            net) export FSPEED_TEST_LAN=1 PIST=${NET_PIST:-0}
+              for yol in 0 1; do export INTERNET=$yol ODA=/tmp/oda$yol.txt
+                (ROL=kur timeout 400 godot --headless --path godot --script res://tools/net_testi.gd > out/kurucu$yol.txt 2>&1 || true) &
+                (sleep 4; HOME=/tmp/ev2 ROL=katil timeout 400 godot --headless --path godot --script res://tools/net_testi.gd > out/katilan$yol.txt 2>&1 || true) & wait
+              done
+              cat out/kurucu?.txt out/katilan?.txt | grep -v "^ *at:" > out/cekim.txt;;
             giris) eval "PIST=0,5 BOLUM=giris timeout 1500 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             arac) eval "ARABA=$ARACLAR timeout 1500 $V --script res://tools/arac_resim.gd" > out/cekim.txt 2>&1 || true;;
             film*) export SANAL=1 KAYDIR=1 PIST=$(echo ${{ matrix.tur }} | tr -d film); for p in ${FILM_AN//,/ }; do if [ "${p%%:*}" = "$PIST" ]; then IFS=: read -r _ ANLAR SURX <<< "$p"; export ANLAR SUR=${SURX:-$SUR}; fi; done

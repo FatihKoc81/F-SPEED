@@ -565,11 +565,11 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 		for sx: float in [-0.6, 0.6]:
 			var sl := SpotLight3D.new()
 			sl.light_color = Color(0.9, 0.95, 1.0)
-			sl.light_energy = 9.0
-			sl.spot_range = 60.0
-			sl.spot_angle = 26.0
+			sl.light_energy = 16.0
+			sl.spot_range = 85.0
+			sl.spot_angle = 30.0
 			sl.spot_attenuation = 0.8
-			sl.shadow_enabled = _q() >= 2
+			sl.shadow_enabled = false  # 8.8: ışık gövdenin içinde kalıp kendi gölgesinde sönüyordu
 			sl.position = Vector3(sx, 0.5, aabb.end.z - 0.05)
 			sl.rotation = Vector3(deg_to_rad(-4), PI, 0)
 			root.add_child(sl)
@@ -929,11 +929,11 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		for sx: float in [-0.6, 0.6]:
 			var sl := SpotLight3D.new()
 			sl.light_color = Color(0.9, 0.95, 1.0)
-			sl.light_energy = 9.0
-			sl.spot_range = 60.0
-			sl.spot_angle = 26.0
+			sl.light_energy = 16.0
+			sl.spot_range = 85.0
+			sl.spot_angle = 30.0
 			sl.spot_attenuation = 0.8
-			sl.shadow_enabled = _q() >= 2
+			sl.shadow_enabled = false  # 8.8: ışık gövdenin içinde kalıp kendi gölgesinde sönüyordu
 			sl.position = Vector3(sx, 0.5, 2.25)
 			sl.rotation = Vector3(deg_to_rad(-4), PI, 0)
 			root.add_child(sl)

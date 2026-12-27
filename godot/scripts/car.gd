@@ -328,6 +328,7 @@ func _build_fx() -> void:
 		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		sm.vertex_color_use_as_albedo = true
 		sm.albedo_texture = FX.mist_texture()
+		sm.albedo_color = [Color(0.16, 0.17, 0.21), Color(0.95, 0.80, 0.68), Color.WHITE][GameState.race_tod()]  # 8.8: duman gecede parlamasın
 		qm.material = sm
 		s.mesh = qm
 		if GameState.quality >= 2:

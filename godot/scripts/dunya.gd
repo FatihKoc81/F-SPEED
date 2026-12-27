@@ -169,6 +169,46 @@ static func kur(t: Track, q: int) -> void:
 	_agaclar(t, id, q, sahne)
 	_kayalar(t, id, q)
 	_kenar(t, id, q)
+	if GameState.race_tod() == GameState.TOD_NIGHT:
+		_lamba_isigi(t, id)
+
+## 8.8 gece: direklerin altına sıcak ışık halkası (araclar/dunya/pistler.py lambalar ile aynı yerler). Tek çizim, gerçek ışık yok.
+const LAMBALAR := {"merkez": [[1, 6, -6, 17, 0.9], [-1, 13, -6, 17, 0.9]], "kiyi": [[-1, 20, 300, 16, 0.9]], "akcakoca": [[-1, 20, 270, 16, 0.9]],
+	"otoban": [[-1, 40, -20, 24, 1.0], [1, 30, -20, 24, 1.0]]}
+static func _lamba_isigi(t: Track, id: String) -> void:
+	var yer: Array[Transform3D] = []
+	var n := t.count()
+	for l: Array in LAMBALAR.get(id, []):
+		var son: int = l[2] if l[2] > 0 else n + int(l[2])
+		for i in range(int(l[1]), son, int(l[3])):
+			var yan := float(l[0]) * (t.wall_at(i, float(l[0])) + float(l[4]) - 4.6)
+			var z := -t.tangents[i]
+			var x := t.rights[i]
+			yer.append(Transform3D(Basis(x * 13.0, z.cross(x).normalized(), z * 17.0), t.points[i] + x * yan + Vector3.UP * 0.05))
+	if yer.is_empty():
+		return
+	var pm := PlaneMesh.new()
+	pm.size = Vector2.ONE
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_texture = FX.soft_texture()
+	m.albedo_color = Color(0.20, 0.145, 0.080)
+	m.disable_fog = true
+	pm.material = m
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = pm
+	mm.instance_count = yer.size()
+	for i in yer.size():
+		mm.set_instance_transform(i, yer[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.name = "LambaIsigi"
+	mi.multimesh = mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.sorting_offset = 6.0
+	t.add_child(mi)
 
 static func _duvar(t: Track, p: PackedVector3Array, ad: String) -> void:
 	var f := PackedVector3Array()
@@ -427,6 +467,10 @@ static func ortam(ana: Node) -> WorldEnvironment:
 		e.fog_sun_scatter = 0.35 if saat == GameState.TOD_DUSK else 0.0
 		e.glow_intensity = 0.8
 		e.adjustment_contrast = 1.08
+	if saat == GameState.TOD_NIGHT:
+		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		e.ambient_light_color = Color(0.34, 0.42, 0.62)
+		e.ambient_light_energy = 0.62
 	var w := WorldEnvironment.new()
 	w.environment = e
 	ana.add_child(w)
@@ -445,6 +489,8 @@ static func ortam(ana: Node) -> WorldEnvironment:
 	s.directional_shadow_max_distance = golge_uzakligi()
 	s.directional_shadow_fade_start = 0.75
 	s.shadow_blur = 0.9
+	if saat == GameState.TOD_NIGHT:
+		s.shadow_opacity = 0.6
 	s.shadow_normal_bias = 1.2
 	s.shadow_bias = 0.06
 	ana.add_child(s)
@@ -459,7 +505,7 @@ static func saat_ayari(gun: Dictionary, saat: int) -> Dictionary:
 		o.merge({"gunes_renk": Vector3(1.0, 0.66, 0.34), "gunes_renk_isik": Color(1.0, 0.60, 0.32), "gunes": 3.3, "ortam": 0.92, "poz": 1.0,
 			"yer": Vector3(0.10, 0.08, 0.07), "pus_renk": Color(0.72, 0.46, 0.34), "pus": float(gun["pus"]) * 1.5}, true)
 	else:
-		o.merge({"gunes_renk": Vector3(0.80, 0.88, 1.0), "gunes_renk_isik": Color(0.55, 0.68, 1.0), "gunes": 0.42, "ortam": 2.3, "poz": 1.12,
+		o.merge({"gunes_renk": Vector3(0.80, 0.88, 1.0), "gunes_renk_isik": Color(0.55, 0.68, 1.0), "gunes": 0.75, "ortam": 1.0, "poz": 1.15,
 			"yer": Vector3(0.010, 0.012, 0.018), "pus_renk": Color(0.035, 0.045, 0.080), "pus": float(gun["pus"]) * 1.6}, true)
 	return o
 
