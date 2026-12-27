@@ -148,11 +148,17 @@ func _run() -> void:
 			print("SURE ", (Time.get_ticks_usec() - t0) / 10000.0, " ms/kare")
 			if OS.get_environment("KIRILIM") == sn:
 				t += await _kirilim(race)
+		var kaydir := _env("KAYDIR", "0") == "1"  # filmde sürücü virajlarda DRİFT tuşuna basar
 		for i in film:
 			RenderingServer.render_loop_enabled = false
 			await process_frame
 			RenderingServer.render_loop_enabled = true
+			if kaydir and player.kay_mod == 0 and absf(player.in_steer) > 0.22 and player.speed > 18.0:
+				player.kay_yon = signf(player.in_steer)
+				player.kay_mod = 2
 			await process_frame
+			if kaydir and i % 15 == 0:
+				print("FILM %d hiz=%.0f aci=%.0f dir=%.2f mod=%d" % [i, player.speed * 3.6, rad_to_deg(player.kay_aci), player.in_steer, player.kay_mod])
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_jpg(out + "/f_%05d.jpg" % i, 0.9)
 	quit()
