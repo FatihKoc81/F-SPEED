@@ -19,7 +19,7 @@ jobs:
           ILETI: ${{ github.event.head_commit.message }}
         run: |
           . araclar/dunya/cekim.env; l=""
-          for t in eski tur menu arac giris kay kol; do case "$ILETI" in *"[$t]"*) l="$l,\"$t\"";; esac; done
+          for t in eski tur menu arac giris kay kol chroma1 chroma2; do case "$ILETI" in *"[$t]"*) l="$l,\"$t\"";; esac; done
           case "$ILETI" in *"[gor]"*) for p in ${PIST//,/ }; do l="$l,\"gor$p\""; done;; esac
           case "$ILETI" in *"[film]"*) for p in ${FILM_AN//,/ }; do l="$l,\"film${p%%:*}\""; done;; esac
           echo "tur=[${l#,}]" >> "$GITHUB_OUTPUT"
@@ -40,9 +40,11 @@ jobs:
         run: |
           mkdir -p out; . araclar/dunya/cekim.env
           if [ "${{ matrix.tur }}" = eski ]; then cp godot/tools/cekim.gd /tmp/; cp araclar/dunya/cekim.env /tmp/; git checkout -q 1252e7f; mkdir -p godot/tools araclar/dunya; cp /tmp/cekim.gd godot/tools/; cp /tmp/cekim.env araclar/dunya/; fi
+          case ${{ matrix.tur }} in chroma*) curl -fsSL "https://github.com/${{ github.repository }}/releases/download/chroma-9.6.0/F-SPEED-Chroma-9.6.0.apk" -o /tmp/c.apk; mkdir /tmp/c; unzip -oq /tmp/c.apk 'assets/*' -d /tmp/c; cp godot/tools/cekim.gd /tmp/; rm -rf godot; mv /tmp/c/assets godot; mkdir -p godot/tools; cp /tmp/cekim.gd godot/tools/;; esac
           (curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip; unzip -oq /tmp/g.zip -d /tmp/g; sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot) &
           (sudo apt-get update -qq; sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri libglx-mesa0 ffmpeg) > /dev/null 2>&1 &
           wait
+          case ${{ matrix.tur }} in chroma*) exit 0;; esac
           timeout 900 godot --headless --editor --path godot --import > out/iceaktar.txt 2>&1 || true
           grep -E "ERROR|error" out/iceaktar.txt | sort | uniq -c | head -20 || true
       - name: Çalıştır
@@ -56,7 +58,9 @@ jobs:
             kay) timeout 300 godot --headless --fixed-fps 60 --path godot --script res://tools/kalkis_testi.gd > out/kalkis.txt 2>&1 || true; ARABA=${KAY_ARABA:-stormline,bozkir} timeout 900 godot --headless --fixed-fps 60 --path godot --script res://tools/kayis_testi.gd > out/kayis.txt 2>&1 || true
               SANAL=1 ARABA=${KAY_ARABA:-stormline,bozkir} PIST=${KAY_PIST:-5,6} SURE=${KAY_SURE:-120} timeout 1200 godot --headless --fixed-fps 60 --path godot --script res://tools/tur_testi.gd > out/cekim.txt 2>&1 || true; grep -E "KAYIS|SCRIPT|ERROR" out/kayis.txt | head -80;;
             kol) for t in gamepad_menu_test local_gamepad_test; do timeout 600 godot --headless --path godot --script res://tools/$t.gd > out/$t.txt 2>&1; echo "$t cikis=$?" >> out/cekim.txt; tail -15 out/$t.txt >> out/cekim.txt; done;;
-            menu) eval "KALITE=1 BOLUM=menu,garaj,liste,ayar ARABA=stormline,goliath,pasa,norvexe,bozkir,zevran,kaya,riva58 timeout 1200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
+            chroma1) eval "KALITE=2 BOLUM=menu,garaj,liste,ayar,ortam ARABA=$GARAJ timeout 2200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
+            chroma2) for p in 5 1 0; do eval "KALITE=2 KIRILIM= TEMIZ= PIST=$p timeout 1100 $V --fixed-fps 60 --script res://tools/cekim.gd" >> out/cekim.txt 2>&1 || true; for f in out/yaris_*.jpg; do mv $f out/p${p}_$(basename $f); done; done;;
+            menu) eval "KALITE=2 BOLUM=menu,garaj,liste,ayar,ortam ARABA=$GARAJ timeout 2200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             giris) eval "PIST=0,5 BOLUM=giris timeout 1500 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             arac) eval "ARABA=$ARACLAR timeout 1500 $V --script res://tools/arac_resim.gd" > out/cekim.txt 2>&1 || true;;
             film*) export SANAL=1 KAYDIR=1 PIST=$(echo ${{ matrix.tur }} | tr -d film); for p in ${FILM_AN//,/ }; do if [ "${p%%:*}" = "$PIST" ]; then IFS=: read -r _ ANLAR SURX <<< "$p"; export ANLAR SUR=${SURX:-$SUR}; fi; done

@@ -109,7 +109,8 @@ func _run() -> void:
 		if OS.get_environment("KAMERA") != "":
 			race.get("camera").mode = int(OS.get_environment("KAMERA"))
 		player.autopilot = true
-		player.sanal_oyuncu = _env("SANAL", "0") == "1"  # 8.7: oyuncu fiziğiyle (arkadan kayış) sürer
+		if "sanal_oyuncu" in player:
+			player.sanal_oyuncu = _env("SANAL", "0") == "1"  # 8.7: oyuncu fiziğiyle (arkadan kayış) sürer
 		var film := int(_env("FILM", "0")) # >0: bu kadar kare art arda kaydet (30 kare/sn)
 		var t := 0
 		var kaydir := _env("KAYDIR", "0") == "1"  # sürücü virajlarda DRİFT tuşuna basar
