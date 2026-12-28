@@ -21,6 +21,13 @@ with zipfile.ZipFile(template) as archive:
             raise SystemExit("Unsafe path in export template")
     archive.extractall(build)
 (build / ".gdignore").write_text("")
+# Match original 8.8 phone APK: compressed native libs, Android extracts them.
+# Avoid the Gradle template's uncompressed .so size increase and installer-mode change.
+gradle_files = [p for p in build.rglob("build.gradle") if "useLegacyPackaging shouldUseLegacyPackaging()" in p.read_text()]
+if len(gradle_files) != 1:
+    raise SystemExit("Expected exact Godot 4.3 native packaging option")
+gp = gradle_files[0]
+gp.write_text(gp.read_text().replace("useLegacyPackaging shouldUseLegacyPackaging()", "useLegacyPackaging true"))
 wrapper = build / "gradlew"
 wrapper.chmod(wrapper.stat().st_mode | 0o111)
 

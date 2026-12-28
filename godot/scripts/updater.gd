@@ -81,7 +81,7 @@ func _on_releases(result: int, code: int, _h: PackedStringArray, body: PackedByt
 		if not rel is Dictionary or rel.get("draft", false):
 			continue
 		# Ayrı kurulan F-SPEED 8 yalnız kendi sürümlerine bakar (Play ve başka denemelerin APK'sını önermez)
-		var marker := "fspeed-gamepadtest-code=(\\d+)" if OS.has_feature("gamepadtest") else ("fspeed8-kod=(\\d+)" if OS.has_feature("sekiz") else "versionCode=(\\d+)")
+		var marker := "fspeed8-gamepadtest-code=(\\d+)" if OS.has_feature("sekiz_gamepadtest") else ("fspeed-gamepadtest-code=(\\d+)" if OS.has_feature("gamepadtest") else ("fspeed8-kod=(\\d+)" if OS.has_feature("sekiz") else "versionCode=(\\d+)"))
 		if OS.has_feature("gamepadtest") and not str(rel.get("tag_name", "")).begins_with("fspeed-gamepadtest-v"):
 			continue
 		var m := RegEx.create_from_string(marker).search(str(rel.get("body", "")))
@@ -92,6 +92,8 @@ func _on_releases(result: int, code: int, _h: PackedStringArray, body: PackedByt
 			continue
 		for a in rel.get("assets", []):
 			var asset_name := str(a.get("name", "")).to_lower()
+			if OS.has_feature("sekiz_gamepadtest") and not asset_name.begins_with("f-speed-8-gamepad-test-"):
+				continue
 			if OS.has_feature("gamepadtest") and not asset_name.begins_with("f-speed-gamepad-test-"):
 				continue
 			if asset_name.ends_with(".apk"):

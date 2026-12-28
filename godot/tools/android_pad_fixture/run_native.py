@@ -2,7 +2,7 @@
 """Disposable Android emulator only. Real HID buttons + hybrid-source Android input."""
 import pathlib,re,subprocess,sys,time,unicodedata,os
 from PIL import Image, ImageOps
-PKG="com.fatihkoc.fspeed.sekiz"
+PKG="com.fatihkoc.fspeed.sekiz.gamepadtest"
 EV=pathlib.Path(sys.argv[1]); EV.mkdir(parents=True,exist_ok=True)
 def run(*args,timeout=90,check=True):
     return subprocess.run(args,check=check,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=timeout)
