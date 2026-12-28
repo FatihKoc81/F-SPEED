@@ -54,6 +54,9 @@ jobs:
           sudo chmod a+rw /dev/kvm
           sudo apt-get update -qq
           sudo apt-get install -y -qq tesseract-ocr
+          python3 -m pip install --disable-pip-version-check pillow==11.3.0
+          python3 -c 'from PIL import Image, ImageOps'
+          python3 -m py_compile godot/tools/android_pad_fixture/run_native.py godot/tools/android_pad_fixture/run_direct.py
           # Free unused software on this disposable CI runner.
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
       - uses: reactivecircus/android-emulator-runner@v2
