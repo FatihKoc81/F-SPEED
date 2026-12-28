@@ -23,6 +23,7 @@ static void sync_event(int fd) { emit(fd, EV_SYN, SYN_REPORT, 0); }
 
 int main(int argc, char **argv) {
     const int digital = argc > 1 && !strcmp(argv[1], "digital");
+    const int standard = argc > 1 && !strcmp(argv[1], "standard");
     int fd = open("/dev/uinput", O_WRONLY | O_NONBLOCK);
     if (fd < 0) fd = open("/dev/input/uinput", O_WRONLY | O_NONBLOCK);
     require(fd, "open /dev/uinput");
@@ -34,21 +35,28 @@ int main(int argc, char **argv) {
         BTN_THUMBR, BTN_DPAD_UP, BTN_DPAD_DOWN, BTN_DPAD_LEFT, BTN_DPAD_RIGHT };
     for (unsigned int i=0;i<sizeof(buttons)/sizeof(buttons[0]);i++)
         require(ioctl(fd, UI_SET_KEYBIT, buttons[i]), "set gamepad key");
-    int axes[] = { ABS_X, ABS_Y, ABS_RX, ABS_RY, ABS_Z, ABS_RZ, ABS_HAT0X, ABS_HAT0Y };
+    if (digital) {
+        int dirs[] = { KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT };
+        for (unsigned int i=0;i<sizeof(dirs)/sizeof(dirs[0]);i++)
+            require(ioctl(fd, UI_SET_KEYBIT, dirs[i]), "set canonical Linux direction key");
+    }
+    int axes[] = { ABS_X, ABS_Y, ABS_RX, ABS_RY, ABS_Z, ABS_RZ, ABS_HAT0X, ABS_HAT0Y, ABS_BRAKE, ABS_GAS };
     struct uinput_user_dev d;
     memset(&d, 0, sizeof(d));
     snprintf(d.name, sizeof(d.name), "FSPEED QA USB Controller");
     d.id.bustype = BUS_USB;
-    d.id.vendor = 0x045e;
-    d.id.product = 0x028e;
+    d.id.vendor = (digital || standard) ? 0x1209 : 0x045e;
+    d.id.product = (digital || standard) ? 0xf5ed : 0x028e;
     d.id.version = 0x0110;
     for (unsigned int i=0;i<sizeof(axes)/sizeof(axes[0]);i++) {
         int a = axes[i];
-        if (digital && (a == ABS_HAT0X || a == ABS_HAT0Y || a == ABS_Z || a == ABS_RZ)) continue;
+        if (digital && (a == ABS_HAT0X || a == ABS_HAT0Y || a == ABS_Z || a == ABS_RZ || a == ABS_BRAKE || a == ABS_GAS)) continue;
+        if (standard && (a == ABS_Z || a == ABS_RZ)) continue;
+        if (!standard && (a == ABS_BRAKE || a == ABS_GAS)) continue;
         require(ioctl(fd, UI_SET_ABSBIT, a), "set gamepad axis");
         if (a == ABS_HAT0X || a == ABS_HAT0Y) {
             d.absmin[a] = -1; d.absmax[a] = 1;
-        } else if (a == ABS_Z || a == ABS_RZ) {
+        } else if (a == ABS_Z || a == ABS_RZ || a == ABS_BRAKE || a == ABS_GAS) {
             d.absmin[a] = 0; d.absmax[a] = 255;
         } else {
             d.absmin[a] = -32768; d.absmax[a] = 32767; d.absflat[a] = 128;

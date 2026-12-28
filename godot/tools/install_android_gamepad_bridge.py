@@ -63,18 +63,148 @@ body = r'''
         }
     }
 
+    // Exact Godot 4.3 private raw-axis cache. Mark only explicitly identified
+    // Android trigger aliases as already observed before forwarding the real
+    // MotionEvent; this suppresses their lossy SDL remap without changing axis
+    // slots or the processing of either stick, HAT, or other motion axes.
+    private static java.lang.reflect.Field joystickDevicesField;
+    private static java.lang.reflect.Field joystickAxisValuesField;
+    @SuppressWarnings("unchecked")
+    private static android.util.SparseArray<Float> axisCache(
+        org.godotengine.godot.input.GodotInputHandler handler, int deviceId) {
+        try {
+            if (joystickDevicesField == null) {
+                joystickDevicesField = org.godotengine.godot.input.GodotInputHandler.class.getDeclaredField("mJoysticksDevices");
+                joystickDevicesField.setAccessible(true);
+            }
+            android.util.SparseArray<?> joysticks = (android.util.SparseArray<?>) joystickDevicesField.get(handler);
+            Object joystick = joysticks.get(deviceId);
+            if (joystick == null) return null;
+            if (joystickAxisValuesField == null) {
+                joystickAxisValuesField = joystick.getClass().getDeclaredField("axesValues");
+                joystickAxisValuesField.setAccessible(true);
+            }
+            return (android.util.SparseArray<Float>) joystickAxisValuesField.get(joystick);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            android.util.Log.w("FSpeedPadRoute", "Pinned raw-axis cache unavailable; using stock motion route", e);
+            return null;
+        }
+    }
+
+    private static android.view.InputDevice.MotionRange checkedTriggerRange(
+        android.view.InputDevice d, int axis) {
+        android.view.InputDevice.MotionRange r = d.getMotionRange(axis, android.view.InputDevice.SOURCE_JOYSTICK);
+        if (r == null) r = d.getMotionRange(axis);
+        if (r == null || (!(r.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK))
+                        && !(r.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD)))) return null;
+        final float lo = r.getMin(), hi = r.getMax();
+        if (Float.isNaN(lo) || Float.isNaN(hi) || Float.isInfinite(lo) || Float.isInfinite(hi) || hi <= lo) return null;
+        return r;
+    }
+
+    private static final class TriggerState {
+        final String descriptor;
+        float left = Float.NaN, right = Float.NaN;
+        TriggerState(String descriptor) { this.descriptor = descriptor; }
+    }
+    private final android.util.SparseArray<TriggerState> triggerStates = new android.util.SparseArray<>();
+    private android.hardware.input.InputManager triggerInputManager;
+    private final android.hardware.input.InputManager.InputDeviceListener triggerDeviceListener =
+        new android.hardware.input.InputManager.InputDeviceListener() {
+            @Override public void onInputDeviceAdded(int id) { triggerStates.remove(id); }
+            @Override public void onInputDeviceRemoved(int id) { triggerStates.remove(id); }
+            @Override public void onInputDeviceChanged(int id) { triggerStates.remove(id); }
+        };
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!focused) triggerStates.clear();
+    }
+    @Override public void onDestroy() {
+        if (triggerInputManager != null) triggerInputManager.unregisterInputDeviceListener(triggerDeviceListener);
+        triggerStates.clear();
+        super.onDestroy();
+    }
+    private boolean canonicalTrigger(android.view.MotionEvent event, android.view.InputDevice device,
+        android.util.SparseArray<Float> cache, FSpeedPadPlugin bridge, TriggerState state,
+        int godotId, int primary, int alias, int godotAxis) {
+        android.view.InputDevice.MotionRange range = checkedTriggerRange(device, primary);
+        android.view.InputDevice.MotionRange other = checkedTriggerRange(device, alias);
+        if (range == null) range = other;
+        if (range == null) return false;
+        final float raw = event.getAxisValue(range.getAxis());
+        if (Float.isNaN(raw) || Float.isInfinite(raw)) return false;
+        final float value = Math.max(0f, Math.min(1f, (raw - range.getMin()) / (range.getMax() - range.getMin())));
+        final float last = godotAxis == 4 ? state.left : state.right;
+        if (Float.isNaN(last) || value != last) {
+            if (!bridge.emitCanonicalAxis(godotId, godotAxis, value)) return false;
+            if (godotAxis == 4) state.left = value; else state.right = value;
+            if (new java.io.File(getFilesDir(), "fspeed_native_input_audit.enabled").isFile())
+                android.util.Log.d("FSpeedPadRoute", "canonicalAxisDevice=" + godotId + " axis=" + godotAxis
+                    + " actualNativeAxis=" + range.getAxis() + " raw=" + raw + " min=" + range.getMin()
+                    + " max=" + range.getMax() + " normalized=" + value);
+        }
+        // Android commonly duplicates LTRIGGER as BRAKE and RTRIGGER as GAS.
+        // Consume only the explicitly reported matching aliases, not Z/RZ
+        // (which might be the right stick) or any other axes.
+        if (checkedTriggerRange(device, primary) != null) cache.put(primary, event.getAxisValue(primary));
+        if (other != null) cache.put(alias, event.getAxisValue(alias));
+        return true;
+    }
+
+    @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent event) {
+        final android.view.InputDevice device = event.getDevice();
+        final FSpeedPadPlugin bridge = padPlugin;
+        if (device == null || bridge == null || !bridge.ready
+            || event.getActionMasked() != android.view.MotionEvent.ACTION_MOVE
+            || !event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK)
+            || !(device.supportsSource(android.view.InputDevice.SOURCE_GAMEPAD)
+              || device.supportsSource(android.view.InputDevice.SOURCE_JOYSTICK))) {
+            return super.dispatchGenericMotionEvent(event);
+        }
+        final org.godotengine.godot.Godot godot = getGodot();
+        if (godot == null || godot.getRenderView() == null || godot.getRenderView().getInputHandler() == null)
+            return super.dispatchGenericMotionEvent(event);
+        final org.godotengine.godot.input.GodotInputHandler input = godot.getRenderView().getInputHandler();
+        input.onInputDeviceAdded(event.getDeviceId());
+        final int godotId = registeredGodotId(input, event.getDeviceId());
+        final android.util.SparseArray<Float> cache = axisCache(input, event.getDeviceId());
+        if (godotId < 0 || cache == null) return super.dispatchGenericMotionEvent(event);
+        TriggerState state = triggerStates.get(event.getDeviceId());
+        if (state == null || !state.descriptor.equals(device.getDescriptor())) {
+            state = new TriggerState(device.getDescriptor());
+            triggerStates.put(event.getDeviceId(), state);
+        }
+        boolean left = canonicalTrigger(event, device, cache, bridge, state, godotId,
+            android.view.MotionEvent.AXIS_LTRIGGER, android.view.MotionEvent.AXIS_BRAKE, 4);
+        boolean right = canonicalTrigger(event, device, cache, bridge, state, godotId,
+            android.view.MotionEvent.AXIS_RTRIGGER, android.view.MotionEvent.AXIS_GAS, 5);
+        if (!left && !right) return super.dispatchGenericMotionEvent(event);
+        return input.onGenericMotionEvent(event);
+    }
+
     public static final class FSpeedPadPlugin extends org.godotengine.godot.plugin.GodotPlugin {
         private volatile boolean ready;
         private static final org.godotengine.godot.plugin.SignalInfo PAD =
             new org.godotengine.godot.plugin.SignalInfo("nativePadControl",
                 Integer.class, Integer.class, Boolean.class);
+        private static final org.godotengine.godot.plugin.SignalInfo AXIS =
+            new org.godotengine.godot.plugin.SignalInfo("nativePadAxis",
+                Integer.class, Integer.class, Float.class);
         public FSpeedPadPlugin(org.godotengine.godot.Godot engine) { super(engine); }
         @Override public String getPluginName() { return "FSpeedPadBridge"; }
         @Override public java.util.Set<org.godotengine.godot.plugin.SignalInfo> getPluginSignals() {
-            return java.util.Collections.singleton(PAD);
+            java.util.Set<org.godotengine.godot.plugin.SignalInfo> signals = new java.util.HashSet<>();
+            signals.add(PAD);
+            signals.add(AXIS);
+            return signals;
         }
         @org.godotengine.godot.plugin.UsedByGodot public void enableNativePadBridge() { ready = true; }
         @Override public void onMainDestroy() { ready = false; }
+        boolean emitCanonicalAxis(int device, int axis, float value) {
+            if (!ready) return false;
+            emitSignal("nativePadAxis", device, axis, value);
+            return true;
+        }
         boolean emitCanonical(int device, int button, boolean pressed) {
             if (!ready) return false;
             emitSignal("nativePadControl", device, button, pressed);
@@ -179,5 +309,9 @@ body = r'''
         return input.onKeyUp(code, normalized);
     }
 '''
+source = source.replace("super.onCreate(savedInstanceState);",
+    "super.onCreate(savedInstanceState);\n"
+    "        triggerInputManager = (android.hardware.input.InputManager)getSystemService(android.content.Context.INPUT_SERVICE);\n"
+    "        if (triggerInputManager != null) triggerInputManager.registerInputDeviceListener(triggerDeviceListener, new android.os.Handler(android.os.Looper.getMainLooper()));")
 app.write_text(source.replace(marker, marker + "\n" + body))
 print("F-SPEED stock Godot 4.3 native gamepad bridge installed:", app.relative_to(project))

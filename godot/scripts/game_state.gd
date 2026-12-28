@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 93
-const VERSION_NAME := "8.6.7-Test"
+const VERSION_CODE := 94
+const VERSION_NAME := "8.6.8-Test"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -502,6 +502,7 @@ func finish_career(position: int, points: int, best: float) -> Array:
 var pad_active := false
 var _native_pad_audit := false
 var _bridge_pad_pressed: Dictionary = {}
+var _bridge_pad_axis: Dictionary = {}
 signal input_mode_changed(pad: bool)
 
 func _ready() -> void:
@@ -511,6 +512,7 @@ func _ready() -> void:
 	if OS.has_feature("android") and Engine.has_singleton("FSpeedPadBridge"):
 		var bridge := Engine.get_singleton("FSpeedPadBridge")
 		bridge.connect("nativePadControl", _native_pad_control)
+		bridge.connect("nativePadAxis", _native_pad_axis)
 		bridge.enableNativePadBridge()
 	load_data()
 	unlock_all_cars()
@@ -547,10 +549,28 @@ func _native_pad_control(device: int, button: int, pressed: bool) -> void:
 	event.pressure = 1.0 if pressed else 0.0
 	Input.parse_input_event(event)
 
+func _native_pad_axis(device: int, axis: int, value: float) -> void:
+	if device < 0 or axis not in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT] or not is_finite(value):
+		return
+	value = clampf(value, 0.0, 1.0)
+	var key := Vector2i(device, axis)
+	if value > 0.0:
+		_bridge_pad_axis[key] = value
+	else:
+		_bridge_pad_axis.erase(key)
+	var event := InputEventJoypadMotion.new()
+	event.device = device
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)
+
 func _release_bridge_pad(device: int = -1) -> void:
 	for key in _bridge_pad_pressed.keys():
 		if device < 0 or key.x == device:
 			_native_pad_control(key.x, key.y, false)
+	for key in _bridge_pad_axis.keys():
+		if device < 0 or key.x == device:
+			_native_pad_axis(key.x, key.y, 0.0)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -589,6 +609,8 @@ func _input(event: InputEvent) -> void:
 		pad_event = absf(motion.axis_value) > 0.5
 		if _native_pad_audit and motion.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
 			print("FSPEED_NATIVE_AXIS device=%d axis=%d value=%f nitro=%d handbrake=%d" % [motion.device, motion.axis, motion.axis_value, int(Input.is_action_pressed("nitro")), int(Input.is_action_pressed("handbrake"))])
+		elif _native_pad_audit and motion.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]:
+			print("FSPEED_NATIVE_STICK device=%d axis=%d value=%f" % [motion.device, motion.axis, motion.axis_value])
 	if pad_event:
 		_set_pad(true)
 	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
