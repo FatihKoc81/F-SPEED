@@ -63,8 +63,8 @@ adb("shell","chown",uidgid,base+"/files",base+"/files/fspeed_native_input_audit.
 adb("shell","chmod","700",base+"/files")
 adb("shell","chmod","600",base+"/files/fspeed_native_input_audit.enabled")
 adb("shell","restorecon",base+"/files",base+"/files/fspeed_native_input_audit.enabled",check=False)
-adb("shell","wm","size","720x1600")
-adb("shell","wm","density","240")
+adb("shell","wm","size","360x800")
+adb("shell","wm","density","160")
 adb("shell","settings","put","secure","immersive_mode_confirmations","confirmed",check=False)
 adb("shell","settings","put","system","accelerometer_rotation","0")
 adb("shell","settings","put","system","user_rotation","0")
@@ -105,7 +105,7 @@ try:
     for code in [311,310,307,305,312,313,308,314,315]: tap(code,1.2)
     if mode in ("hat","standard"):
         for code,value in [(16,-1),(16,1),(17,-1),(17,1)]:
-            axis(code,value);axis(code,0)
+            axis(code,value,1.8);axis(code,0,1.8)
         # Stock analog trigger MotionEvent paths must also still reach Godot.
         for axis_code in ([2,5] if mode=='hat' else [10,9]):
             axis(axis_code,255,1.2);axis(axis_code,0,1.2)
@@ -128,34 +128,65 @@ try:
     for axis_index in [0,2]:
         values=[float(m.group(1)) for m in re.finditer(r"FSPEED_NATIVE_STICK device=0 axis="+str(axis_index)+r" value=([-\d.]+)",physical)]
         assert values and min(values)<-.8 and max(values)>.8 and any(abs(v)<.01 for v in values), "stock stick axis not preserved "+str(axis_index)
+    if mode == 'digital':
+        for button,action in [(15,'handbrake'),(16,'nitro')]:
+            for state in [0,1]:
+                assert any('button='+str(button)+' down='+str(state) in l and action+':'+str(state) in l for l in physical.splitlines()), 'missing physical digital trigger '+action+'/'+str(state)
     if mode in ("hat","standard"):
         for axis_index in [4,5]:
             routes=[line for line in physical.splitlines() if "canonicalAxisDevice=0 axis="+str(axis_index)+" " in line]
             assert any("normalized=1.0" in l for l in routes) and any("normalized=0.0" in l for l in routes),"raw range normalization not proved "+str(axis_index)
-        # Hold both explicit analog triggers, then physically unplug. The
-        # controller-seat-specific GDScript disconnect cleanup must release.
+        # Confirm a newly held state, unplug immediately without clearing logcat,
+        # and verify both actions are neutral by actual Android device removal.
+        base_log=logs("native-before-hold.log")
         for code in ([2,5] if mode=="hat" else [10,9]):
-            axis(code,255,1.2)
-        time.sleep(8)
-        held=logs("native-held-before-disconnect.log")
-        for axis_index,action in [(4,"handbrake"),(5,"nitro")]:
-            assert any("FSPEED_NATIVE_AXIS" in l and "axis="+str(axis_index)+" " in l and "value=1.000000" in l and action+"=1" in l for l in held.splitlines()),"missing held analog action "+action
-        adb("logcat","-c")
+            axis(code,255,.3)
+        end=time.monotonic()+20
+        while True:
+            held=logs("native-held-before-disconnect.log")
+            new=held.splitlines()[len(base_log.splitlines()):]
+            if all(any("FSPEED_NATIVE_AXIS" in l and "axis="+str(i)+" " in l and "value=1.000000" in l and a+"=1" in l for l in new) for i,a in [(4,"handbrake"),(5,"nitro")]): break
+            assert time.monotonic()<end, "held analog action not confirmed"
+            time.sleep(.5)
         pad.stdin.write("quit\n");pad.stdin.flush();pad.wait(timeout=8)
-        time.sleep(12)
-        disconnected=logs("native-disconnect.log")
-        for axis_index,action in [(4,"handbrake"),(5,"nitro")]:
-            assert any("FSPEED_NATIVE_AXIS" in l and "axis="+str(axis_index)+" " in l and "value=0.000000" in l and action+"=0" in l for l in disconnected.splitlines()),"missing per-device axis release on unplug "+action
+        end=time.monotonic()+30
+        while True:
+            devices=adb("shell","dumpsys","input").stdout.decode("utf-8","replace")
+            disconnected=logs("native-disconnect.log")
+            new=disconnected.splitlines()[len(base_log.splitlines()):]
+            def release_after(axis_index,action):
+                seq=[l for l in new if "FSPEED_NATIVE_AXIS" in l and "axis="+str(axis_index)+" " in l]
+                down=[j for j,l in enumerate(seq) if "value=1.000000" in l and action+"=1" in l]
+                return bool(down and any("value=0.000000" in l and action+"=0" in l for l in seq[down[-1]+1:]))
+            removed=not re.search(r"Device \d+: FSPEED QA USB Controller",devices)
+            if removed and all(release_after(i,a) for i,a in [(4,"handbrake"),(5,"nitro")]): break
+            assert time.monotonic()<end, "held analog action did not release by actual Android device removal"
+            time.sleep(1)
+        (EV/"android-input-after-removal.txt").write_text(devices)
     else:
-        command("key 103 1",1.8)
-        time.sleep(8)
-        held=logs("native-held-before-disconnect.log")
-        assert any("button=11 down=1" in l and "shift_up:1" in l for l in held.splitlines())
-        adb("logcat","-c")
+        base_log=logs("native-before-hold.log")
+        command("key 103 1",.3)
+        end=time.monotonic()+20
+        while True:
+            held=logs("native-held-before-disconnect.log")
+            new=held.splitlines()[len(base_log.splitlines()):]
+            if any("button=11 down=1" in l and "shift_up:1" in l for l in new): break
+            assert time.monotonic()<end, "held digital direction not confirmed"
+            time.sleep(.5)
         pad.stdin.write("quit\n");pad.stdin.flush();pad.wait(timeout=8)
-        time.sleep(12)
-        disconnected=logs("native-disconnect.log")
-        assert any("button=11 down=0" in l and "shift_up:0" in l for l in disconnected.splitlines()),"missing per-device button release on unplug"
+        end=time.monotonic()+30
+        while True:
+            devices=adb("shell","dumpsys","input").stdout.decode("utf-8","replace")
+            disconnected=logs("native-disconnect.log")
+            new=disconnected.splitlines()[len(base_log.splitlines()):]
+            seq=[l for l in new if "button=11 down=" in l]
+            presses=[j for j,l in enumerate(seq) if "button=11 down=1" in l and "shift_up:1" in l]
+            release=bool(presses and any("button=11 down=0" in l and "shift_up:0" in l for l in seq[presses[-1]+1:]))
+            removed=not re.search(r"Device \d+: FSPEED QA USB Controller",devices)
+            if removed and release: break
+            assert time.monotonic()<end, "held digital direction did not release by actual Android device removal"
+            time.sleep(1)
+        (EV/"android-input-after-removal.txt").write_text(devices)
     print("FSPEED ANDROID PHYSICAL "+mode+" BUTTONS, STICKS, TRIGGERS AND DISCONNECT PASS",flush=True)
 finally:
     try: logs("native-final-log.txt")
