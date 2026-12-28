@@ -28,18 +28,20 @@ echo "Godot: $GODOT_VERSION"
 VERSION_DIR="$(echo "$GODOT_VERSION" | sed 's/\.official.*//')"
 TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/$VERSION_DIR"
 mkdir -p "$TEMPLATE_DIR"
-if [[ ! -s "$TEMPLATE_DIR/android_debug.apk" || ! -s "$TEMPLATE_DIR/android_release.apk" ]]; then
+if [[ ! -s "$TEMPLATE_DIR/android_debug.apk" || ! -s "$TEMPLATE_DIR/android_release.apk" || ! -s "$TEMPLATE_DIR/android_source.zip" ]]; then
   TEMPLATE_ZIP="$RUNNER_TEMP/godot-templates.tpz"
   python3 -c 'import urllib.request,sys; urllib.request.urlretrieve("https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz", sys.argv[1])' "$TEMPLATE_ZIP"
   unzip -oq "$TEMPLATE_ZIP" -d "$RUNNER_TEMP/godot-templates"
   cp "$RUNNER_TEMP/godot-templates/templates/"* "$TEMPLATE_DIR/"
 fi
 
-# 8.8: açılışta geç değişen telefon ayarı (yazı boyutu, dil...) etkinliği yeniden kurdurup oyunu kapatıyordu
-for t in android_debug android_release; do
-  python3 "$ROOT_DIR/araclar/ekran_ayari.py" "$TEMPLATE_DIR/$t.apk" "$RUNNER_TEMP/$t.yama.apk"
-  mv "$RUNNER_TEMP/$t.yama.apk" "$TEMPLATE_DIR/$t.apk"
-done
+# 8.8.1: use the exact pinned stock Gradle template with native gamepad bridge.
+# Only generated Android source is created; never overwrite an existing customized tree.
+if [[ ! -d "$GODOT_PROJECT/android/build" ]]; then
+  python3 "$GODOT_PROJECT/tools/install_android_gamepad_bridge.py" "$GODOT_PROJECT" "$TEMPLATE_DIR/android_source.zip"
+else
+  grep -Rqs FSpeedPadBridge "$GODOT_PROJECT/android/build/src" || { echo "Existing Android source does not contain the required F-SPEED bridge; use a clean generated build directory." >&2; exit 2; }
+fi
 
 CONFIG_DIR="$HOME/.config/godot"
 mkdir -p "$CONFIG_DIR"
@@ -67,6 +69,15 @@ test -s "$OUTPUT_APK"
 # Yalnız Android telefon APK'sı üretilir; TV manifest/launcher yaması uygulanmaz.
 APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
 [[ -n "$APKSIGNER" ]] || { echo "apksigner missing" >&2; exit 2; }
+# Keep exact 8.8 broad configChanges protection after custom Gradle export.
+# Do not generate or select another key here: re-sign with the already supplied build key only.
+ZIPALIGN="$(dirname "$APKSIGNER")/zipalign"
+PATCHED="$RUNNER_TEMP/fspeed-config-patched.apk"
+ALIGNED="$RUNNER_TEMP/fspeed-config-aligned.apk"
+python3 "$ROOT_DIR/araclar/ekran_ayari.py" "$OUTPUT_APK" "$PATCHED"
+"$ZIPALIGN" -f -p 4 "$PATCHED" "$ALIGNED"
+"$APKSIGNER" sign --ks "$KEYSTORE" --ks-key-alias fspeeddebug --ks-pass pass:fspeed-ci-debug --key-pass pass:fspeed-ci-debug --out "$OUTPUT_APK" "$ALIGNED"
+rm -f "$PATCHED" "$ALIGNED"
 "$APKSIGNER" verify --verbose "$OUTPUT_APK"
 "$APKSIGNER" verify --print-certs "$OUTPUT_APK"
 AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"

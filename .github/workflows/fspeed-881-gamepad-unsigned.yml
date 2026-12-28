@@ -1,0 +1,264 @@
+name: F-SPEED 8.8.1 exact Sekiz phone gamepad unsigned validation
+on:
+  push:
+    branches: ["test/fspeed-881-phone-gamepad"]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, fetch-depth: 5 }
+      - name: Exact source asset guard and pinned Godot 4.3 toolchain
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor 586dafde3627ed7dc00e1b379563b7f3e5351469 HEAD
+          # The branch is based on exact immutable source; no visual assets modified.
+          ! git diff --name-only 586dafde3627ed7dc00e1b379563b7f3e5351469 HEAD | grep -E '^godot/assets/'
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -oq /tmp/g.zip -d /tmp/g
+          sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o /tmp/templates.tpz
+          unzip -oq /tmp/templates.tpz -d /tmp
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          cp /tmp/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 11076708
+          accept-android-sdk-licenses: true
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+      - name: Exact actual two-player race control and menu regressions
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path godot --import --quit
+          timeout 350 godot --headless --fixed-fps 60 --path godot --script res://tools/local_gamepad_test.gd | tee local-test.log
+          grep -q 'GAMEPAD PLUS VALIDATION OK' local-test.log
+          timeout 300 godot --headless --fixed-fps 60 --path godot --script res://tools/gamepad_menu_test.gd | tee menu-test.log
+          grep -q 'MENU VALIDATION OK' menu-test.log
+      - name: Actual settings UI default Low and existing explicit Low Medium High preference preservation
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/graphics-profile"
+          export FSPEED_LOW_GPU=1
+          for mode in fresh restart_medium restart_high legacy restart_low; do
+            FSPEED_GRAPHICS_CASE="$mode" timeout 300 godot --headless --fixed-fps 60 --path godot --script res://tools/graphics_default_test.gd 2>&1 | tee "graphics-$mode.log"
+            grep -F "FSPEED GRAPHICS VALIDATION OK: $mode" "graphics-$mode.log"
+            ! grep -E 'SCRIPT ERROR|Parse Error|FAIL:' "graphics-$mode.log"
+          done
+      - name: Build exact original ARM phone package unsigned with native bridge and original rotation/config protection
+        run: |
+          set -euo pipefail
+          python3 godot/tools/install_android_gamepad_bridge.py godot "$HOME/.local/share/godot/export_templates/4.3.stable/android_source.zip"
+          mkdir -p ~/.config/godot out
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.tres
+          sed -i 's|^package/signed=.*|package/signed=false|' godot/export_presets.cfg
+          godot --headless --path godot --export-release Android "$PWD/out/raw.apk"
+          python3 araclar/ekran_ayari.py out/raw.apk out/config-protected.apk
+          bt="$ANDROID_HOME/build-tools/34.0.0"
+          "$bt/zipalign" -f -p 4 out/config-protected.apk out/F-SPEED-8.8.1-unsigned.apk
+          rm out/raw.apk out/config-protected.apk
+          "$bt/zipalign" -c -p 4 out/F-SPEED-8.8.1-unsigned.apk
+          "$bt/aapt" dump xmltree out/F-SPEED-8.8.1-unsigned.apk AndroidManifest.xml > out/manifest.txt
+          grep -F 'com.fatihkoc.fspeed.sekiz' out/manifest.txt
+          grep -F '0x66' out/manifest.txt
+          grep -F '8.8.1' out/manifest.txt
+          grep -F '0xd000ffff' out/manifest.txt
+          grep -F 'android:screenOrientation(0x0101001e)=(type 0x10)0xb' out/manifest.txt
+          grep -F 'android.intent.category.LAUNCHER' out/manifest.txt
+          ! grep -q 'android.intent.category.LEANBACK_LAUNCHER' out/manifest.txt
+          python3 -c 'import zipfile; z=zipfile.ZipFile("out/F-SPEED-8.8.1-unsigned.apk"); assert any(b"FSpeedPadBridge" in z.read(n) and b"nativePadAxis" in z.read(n) and b"standardizedDrivingOrDirectional" in z.read(n) for n in z.namelist() if n.startswith("classes") and n.endswith(".dex")); assert any(n.startswith("lib/arm64-v8a/") for n in z.namelist()); assert any(n.startswith("lib/armeabi-v7a/") for n in z.namelist())'
+          unzip -tq out/F-SPEED-8.8.1-unsigned.apk
+          if "$bt/apksigner" verify out/F-SPEED-8.8.1-unsigned.apk; then echo "Unexpected signed release candidate"; exit 1; fi
+          sha256sum out/F-SPEED-8.8.1-unsigned.apk | tee out/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fspeed-881-sekiz-unsigned
+          path: |
+            out/
+            local-test.log
+            menu-test.log
+            graphics-*.log
+
+  native_exact_arm:
+    needs: candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        fixture: [hat, standard, digital, hybrid]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with:
+          name: fspeed-881-sekiz-unsigned
+          path: qa-in
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 11076708
+          accept-android-sdk-licenses: true
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0 ndk;29.0.14206865"
+      - name: Sign disposable internal emulator QA only from exact unsigned candidate
+        run: |
+          set -euo pipefail
+          (cd qa-in && sha256sum -c out/sha256.txt)
+          mkdir -p qa evidence "$RUNNER_TEMP/fixture/classes" "$RUNNER_TEMP/fixture/dex"
+          f="$RUNNER_TEMP/fixture"
+          sdk="$ANDROID_HOME/build-tools/34.0.0"
+          android="$ANDROID_HOME/platforms/android-34/android.jar"
+          ndk="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          # New temporary QA signer exists only in this disposable test job.
+          keytool -genkeypair -keystore "$f/qa.jks" -storepass android -keypass android -alias qa -dname "CN=Disposable QA Only" -keyalg RSA -keysize 2048 -validity 2
+          "$sdk/apksigner" sign --ks "$f/qa.jks" --ks-pass pass:android --key-pass pass:android --out qa/F-SPEED-QA.apk qa-in/out/F-SPEED-8.8.1-unsigned.apk
+          "$sdk/apksigner" verify qa/F-SPEED-QA.apk
+          "$ndk/x86_64-linux-android26-clang" -O2 -Wall -Wextra godot/tools/android_pad_fixture/virtual_pad.c -o qa/fspeed-virtual-pad
+          javac -source 8 -target 8 -classpath "$android" -d "$f/classes" godot/tools/android_pad_fixture/FsPadInstrumentation.java
+          "$sdk/d8" --lib "$android" --output "$f/dex" $(find "$f/classes" -name '*.class')
+          "$sdk/aapt" package -f -M godot/tools/android_pad_fixture/AndroidManifest.xml -I "$android" -F "$f/unsigned.apk"
+          zip -j "$f/unsigned.apk" "$f/dex/classes.dex"
+          "$sdk/zipalign" -f -p 4 "$f/unsigned.apk" "$f/aligned.apk"
+          "$sdk/apksigner" sign --ks "$f/qa.jks" --ks-pass pass:android --key-pass pass:android --out qa/fspeed-pad-fixture.apk "$f/aligned.apk"
+          "$sdk/apksigner" verify qa/fspeed-pad-fixture.apk
+          sudo chmod a+rw /dev/kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr
+          python3 -m pip install --disable-pip-version-check pillow==11.3.0
+          python3 -m py_compile godot/tools/android_pad_fixture/run_native.py godot/tools/android_pad_fixture/run_direct.py godot/tools/android_pad_fixture/run_race.py
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disk-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: >-
+            if [ "${{ matrix.fixture }}" = hybrid ]; then python3 godot/tools/android_pad_fixture/run_direct.py evidence; else FSPEED_FIXTURE_MODE="${{ matrix.fixture }}" python3 godot/tools/android_pad_fixture/run_native.py evidence; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fspeed-881-native-arm-${{ matrix.fixture }}
+          path: evidence/
+
+  race_x86_qa_build:
+    needs: candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with:
+          name: fspeed-881-sekiz-unsigned
+          path: qa-in
+      - name: Exact pinned Godot Android tools for native x86 gameplay QA
+        run: |
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -oq /tmp/g.zip -d /tmp/g
+          sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o /tmp/templates.tpz
+          unzip -oq /tmp/templates.tpz -d /tmp
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          cp /tmp/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 11076708
+          accept-android-sdk-licenses: true
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+      - name: Same source and script bytes, x86_64-only disposable native race QA variant
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path godot --import --quit
+          python3 godot/tools/install_android_gamepad_bridge.py godot "$HOME/.local/share/godot/export_templates/4.3.stable/android_source.zip"
+          mkdir -p ~/.config/godot qa-out
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.tres
+          sed -i 's|^package/signed=.*|package/signed=false|; s|^architectures/armeabi-v7a=.*|architectures/armeabi-v7a=false|; s|^architectures/arm64-v8a=.*|architectures/arm64-v8a=false|; s|^architectures/x86_64=.*|architectures/x86_64=true|' godot/export_presets.cfg
+          godot --headless --path godot --export-release Android "$PWD/qa-out/raw.apk"
+          python3 araclar/ekran_ayari.py qa-out/raw.apk qa-out/config.apk
+          "$ANDROID_HOME/build-tools/34.0.0/zipalign" -f -p 4 qa-out/config.apk qa-out/F-SPEED-X86-QA-unsigned.apk
+          rm qa-out/raw.apk qa-out/config.apk
+          python3 - <<'PY'
+          import hashlib,zipfile
+          a=zipfile.ZipFile("qa-in/out/F-SPEED-8.8.1-unsigned.apk")
+          b=zipfile.ZipFile("qa-out/F-SPEED-X86-QA-unsigned.apk")
+          names=[n for n in a.namelist() if n.startswith("assets/scripts/") and n.endswith(".gdc")]
+          assert names and set(names)=={n for n in b.namelist() if n.startswith("assets/scripts/") and n.endswith(".gdc")}
+          for n in names: assert hashlib.sha256(a.read(n)).digest()==hashlib.sha256(b.read(n)).digest(), n
+          print("PASS all",len(names),"compiled gameplay scripts byte-identical ARM vs x86 QA")
+          PY
+          sha256sum qa-out/F-SPEED-X86-QA-unsigned.apk > qa-out/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fspeed-881-x86-native-race-qa-unsigned
+          path: qa-out/
+
+  native_actual_race:
+    needs: race_x86_qa_build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        fixture: [physical, hybrid]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with:
+          name: fspeed-881-x86-native-race-qa-unsigned
+          path: qa-in
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 11076708
+          accept-android-sdk-licenses: true
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0 ndk;29.0.14206865"
+      - name: Disposable x86 native race QA signing and real controller fixture
+        run: |
+          set -euo pipefail
+          sed 's|qa-out/||' qa-in/sha256.txt | (cd qa-in && sha256sum -c -)
+          mkdir -p qa evidence "$RUNNER_TEMP/fixture/classes" "$RUNNER_TEMP/fixture/dex"
+          f="$RUNNER_TEMP/fixture"
+          sdk="$ANDROID_HOME/build-tools/34.0.0"
+          android="$ANDROID_HOME/platforms/android-34/android.jar"
+          ndk="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          keytool -genkeypair -keystore "$f/qa.jks" -storepass android -keypass android -alias qa -dname "CN=Disposable Race QA Only" -keyalg RSA -keysize 2048 -validity 2
+          "$sdk/apksigner" sign --ks "$f/qa.jks" --ks-pass pass:android --key-pass pass:android --out qa/F-SPEED-QA.apk qa-in/F-SPEED-X86-QA-unsigned.apk
+          "$sdk/apksigner" verify qa/F-SPEED-QA.apk
+          "$ndk/x86_64-linux-android26-clang" -O2 -Wall -Wextra godot/tools/android_pad_fixture/virtual_pad.c -o qa/fspeed-virtual-pad
+          javac -source 8 -target 8 -classpath "$android" -d "$f/classes" godot/tools/android_pad_fixture/FsPadInstrumentation.java
+          "$sdk/d8" --lib "$android" --output "$f/dex" $(find "$f/classes" -name '*.class')
+          "$sdk/aapt" package -f -M godot/tools/android_pad_fixture/AndroidManifest.xml -I "$android" -F "$f/unsigned.apk"
+          zip -j "$f/unsigned.apk" "$f/dex/classes.dex"
+          "$sdk/zipalign" -f -p 4 "$f/unsigned.apk" "$f/aligned.apk"
+          "$sdk/apksigner" sign --ks "$f/qa.jks" --ks-pass pass:android --key-pass pass:android --out qa/fspeed-pad-fixture.apk "$f/aligned.apk"
+          "$sdk/apksigner" verify qa/fspeed-pad-fixture.apk
+          sudo chmod a+rw /dev/kvm
+          python3 -m pip install --disable-pip-version-check pillow==11.3.0
+          python3 -m py_compile godot/tools/android_pad_fixture/run_race.py
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disk-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -memory 6144 -cores 4 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: FSPEED_RACE_FIXTURE="${{ matrix.fixture }}" python3 godot/tools/android_pad_fixture/run_race.py evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fspeed-881-native-actual-race-${{ matrix.fixture }}
+          path: evidence/
