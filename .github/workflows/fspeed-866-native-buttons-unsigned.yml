@@ -1,7 +1,7 @@
-name: F-SPEED 8.6.6 Android native button support unsigned validation
+name: F-SPEED 8.6.7 Android native button support unsigned validation
 on:
   push:
-    branches: ["test/fspeed-866-native-buttons"]
+    branches: ["test/fspeed-867-canonical-buttons"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -62,16 +62,16 @@ jobs:
           grep -F 'com.fatihkoc.fspeed.gamepadtest' out/manifest.txt
           grep -F 'android.intent.action.MAIN' out/manifest.txt
           grep -F 'android.intent.category.LAUNCHER' out/manifest.txt
-          grep -F '0x5c' out/manifest.txt
-          grep -F '8.6.6-Test' out/manifest.txt
-          python3 -c 'import zipfile; z=zipfile.ZipFile("out/F-SPEED-GamepadPlus-unsigned.apk"); assert any(b"canonicalPadKey" in z.read(n) for n in z.namelist() if n.startswith("classes") and n.endswith(".dex")), "native bridge absent from APK"'
+          grep -F '0x5d' out/manifest.txt
+          grep -F '8.6.7-Test' out/manifest.txt
+          python3 -c 'import zipfile; z=zipfile.ZipFile("out/F-SPEED-GamepadPlus-unsigned.apk"); assert any(b"FSpeedPadBridge" in z.read(n) for n in z.namelist() if n.startswith("classes") and n.endswith(".dex")), "canonical bridge absent from APK"'
           unzip -tq out/F-SPEED-GamepadPlus-unsigned.apk
           unzip -l out/F-SPEED-GamepadPlus-unsigned.apk | grep -F 'lib/arm64-v8a/libgodot_android.so'
           if "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify out/F-SPEED-GamepadPlus-unsigned.apk; then echo "Unexpected signed APK"; exit 1; fi
           sha256sum out/F-SPEED-GamepadPlus-unsigned.apk | tee out/sha256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: fspeed-866-native-buttons-unsigned
+          name: fspeed-867-canonical-buttons-unsigned
           path: |
             out/
             local-test.log
@@ -82,13 +82,17 @@ jobs:
 
   native:
     needs: candidate
+    strategy:
+      fail-fast: false
+      matrix:
+        fixture: [hat, digital, hybrid]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: fspeed-866-native-buttons-unsigned
+          name: fspeed-867-canonical-buttons-unsigned
           path: qa-in
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
@@ -132,9 +136,14 @@ jobs:
           disk-size: 2048M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: python3 godot/tools/android_pad_fixture/run_native.py evidence
+          script: |
+            if [ "${{ matrix.fixture }}" = hybrid ]; then
+              python3 godot/tools/android_pad_fixture/run_direct.py evidence
+            else
+              FSPEED_FIXTURE_MODE="${{ matrix.fixture }}" python3 godot/tools/android_pad_fixture/run_native.py evidence
+            fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fspeed-866-native-button-evidence
+          name: fspeed-867-native-button-evidence-${{ matrix.fixture }}
           path: evidence/

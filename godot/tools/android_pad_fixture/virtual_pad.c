@@ -21,7 +21,8 @@ static void emit(int fd, unsigned short type, unsigned short code, int value) {
 }
 static void sync_event(int fd) { emit(fd, EV_SYN, SYN_REPORT, 0); }
 
-int main(void) {
+int main(int argc, char **argv) {
+    const int digital = argc > 1 && !strcmp(argv[1], "digital");
     int fd = open("/dev/uinput", O_WRONLY | O_NONBLOCK);
     if (fd < 0) fd = open("/dev/input/uinput", O_WRONLY | O_NONBLOCK);
     require(fd, "open /dev/uinput");
@@ -43,6 +44,7 @@ int main(void) {
     d.id.version = 0x0110;
     for (unsigned int i=0;i<sizeof(axes)/sizeof(axes[0]);i++) {
         int a = axes[i];
+        if (digital && (a == ABS_HAT0X || a == ABS_HAT0Y || a == ABS_Z || a == ABS_RZ)) continue;
         require(ioctl(fd, UI_SET_ABSBIT, a), "set gamepad axis");
         if (a == ABS_HAT0X || a == ABS_HAT0Y) {
             d.absmin[a] = -1; d.absmax[a] = 1;

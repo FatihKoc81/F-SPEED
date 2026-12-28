@@ -1,13 +1,25 @@
 package com.fspeed.padfixture;
+
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
 
-/** Native Android InputManager test with the same real uinput controller
- * identity, but keyboard-stamped canonical BUTTON codes as hybrid devices do. */
+/**
+ * Android InputDispatcher deliberately rewrites injected event device IDs to
+ * VIRTUAL_KEYBOARD_ID. Our physical uinput test already verifies that real OS
+ * path. This separate, same-test-signed fixture exercises the actual game's
+ * Activity.dispatchKeyEvent and native router on the main UI thread using
+ * the real registered uinput controller's device ID and a KEYBOARD source.
+ * It is never packaged into the game or distributed as an APK.
+ */
 public final class FsPadInstrumentation extends Instrumentation {
     private Bundle args;
     @Override public void onCreate(Bundle arguments) {
@@ -15,39 +27,77 @@ public final class FsPadInstrumentation extends Instrumentation {
         args = arguments;
         start();
     }
+    static void write(File f, String value) throws Exception {
+        try (FileOutputStream out = new FileOutputStream(f)) {
+            out.write(value.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+    static String read(File f) throws Exception {
+        try (FileInputStream in = new FileInputStream(f)) {
+            byte[] buffer = new byte[(int)f.length()];
+            int n = in.read(buffer);
+            return new String(buffer, 0, Math.max(n, 0), StandardCharsets.UTF_8);
+        }
+    }
     @Override public void onStart() {
         Bundle result = new Bundle();
-        InputDevice device = null;
-        for (int id : InputDevice.getDeviceIds()) {
-            InputDevice candidate = InputDevice.getDevice(id);
-            if (candidate != null && candidate.getName().contains("FSPEED QA USB Controller")) {
-                device = candidate; break;
+        try {
+            InputDevice device = null;
+            for (int id : InputDevice.getDeviceIds()) {
+                InputDevice candidate = InputDevice.getDevice(id);
+                if (candidate != null && candidate.getName().contains("FSPEED QA USB Controller")) {
+                    device = candidate; break;
+                }
             }
+            if (device == null || (!device.supportsSource(InputDevice.SOURCE_GAMEPAD)
+                && !device.supportsSource(InputDevice.SOURCE_JOYSTICK)))
+                throw new IllegalStateException("real registered Android HID missing");
+            final int id = device.getId();
+            final File root = getTargetContext().getFilesDir();
+            File ready = new File(root, "fspeed_direct_ready.txt");
+            File command = new File(root, "fspeed_direct_command.txt");
+            File ack = new File(root, "fspeed_direct_ack.txt");
+            ready.delete(); command.delete(); ack.delete();
+            String activityClass = args.getString("activity", "com.godot.game.GodotApp");
+            Intent launch = new Intent(Intent.ACTION_MAIN)
+                .setClassName(getTargetContext().getPackageName(), activityClass)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            final Activity activity = startActivitySync(launch);
+            write(ready, "device=" + id + " source=" + InputDevice.SOURCE_KEYBOARD);
+            long deadline = SystemClock.uptimeMillis() + 8 * 60_000L;
+            while (SystemClock.uptimeMillis() < deadline) {
+                if (!command.exists()) {
+                    SystemClock.sleep(120);
+                    continue;
+                }
+                String request = read(command).trim();
+                command.delete();
+                if ("quit".equals(request)) {
+                    result.putString("stream", "PASS direct Android Activity dispatch fixture finished\n");
+                    finish(Activity.RESULT_OK, result); return;
+                }
+                String[] split = request.split(":",2);
+                StringBuilder response = new StringBuilder(split[0]);
+                for (String p : split[1].split(",")) {
+                    int key = Integer.parseInt(p);
+                    final long downTime = SystemClock.uptimeMillis();
+                    final KeyEvent down = new KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, key, 0, 0,
+                        id, 0, 0, InputDevice.SOURCE_KEYBOARD);
+                    final boolean[] accepted = new boolean[2];
+                    runOnMainSync(() -> accepted[0] = activity.dispatchKeyEvent(down));
+                    SystemClock.sleep(180);
+                    final KeyEvent up = new KeyEvent(downTime, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, key, 0, 0,
+                        id, 0, 0, InputDevice.SOURCE_KEYBOARD);
+                    runOnMainSync(() -> accepted[1] = activity.dispatchKeyEvent(up));
+                    response.append(" key=").append(key).append(" down=").append(accepted[0]).append(" up=").append(accepted[1]);
+                    SystemClock.sleep(350);
+                }
+                write(ack, response.toString());
+            }
+            throw new IllegalStateException("direct fixture command timeout");
+        } catch (Throwable t) {
+            result.putString("stream","FAIL direct Android dispatch: " + t + "\n");
+            finish(Activity.RESULT_CANCELED, result);
         }
-        if (device == null || (!device.supportsSource(InputDevice.SOURCE_GAMEPAD)
-            && !device.supportsSource(InputDevice.SOURCE_JOYSTICK))) {
-            result.putString("stream", "FAIL missing real Android HID device\n");
-            finish(Activity.RESULT_CANCELED, result); return;
-        }
-        int src = "gamepad".equals(args.getString("source")) ? InputDevice.SOURCE_GAMEPAD : InputDevice.SOURCE_KEYBOARD;
-        String raw = args.getString("keys");
-        boolean success = true;
-        StringBuilder out = new StringBuilder("device=").append(device.getId()).append(" injectedSource=").append(src).append("\n");
-        for (String p : raw.split(",")) {
-            int key = Integer.parseInt(p);
-            long down = SystemClock.uptimeMillis();
-            KeyEvent pressed = new KeyEvent(down, down, KeyEvent.ACTION_DOWN, key, 0, 0,
-                device.getId(), 0, 0, src);
-            boolean pd = getUiAutomation().injectInputEvent(pressed, true);
-            SystemClock.sleep(140);
-            KeyEvent released = new KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, key, 0, 0,
-                device.getId(), 0, 0, src);
-            boolean pu = getUiAutomation().injectInputEvent(released, true);
-            out.append("key=").append(key).append(" down=").append(pd).append(" up=").append(pu).append("\n");
-            success &= pd && pu;
-            SystemClock.sleep(250);
-        }
-        result.putString("stream", out.toString());
-        finish(success ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
     }
 }

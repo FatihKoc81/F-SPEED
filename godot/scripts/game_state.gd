@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 92
-const VERSION_NAME := "8.6.6-Test"
+const VERSION_CODE := 93
+const VERSION_NAME := "8.6.7-Test"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -501,12 +501,17 @@ func finish_career(position: int, points: int, best: float) -> Array:
 ## Oyun kolu kullanılıyor mu (son girdi koldan geldiyse true; dokunuş gelince false)
 var pad_active := false
 var _native_pad_audit := false
+var _bridge_pad_pressed: Dictionary = {}
 signal input_mode_changed(pad: bool)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_native_pad_audit = OS.has_feature("android") and OS.has_feature("gamepadtest") and FileAccess.file_exists("user://fspeed_native_input_audit.enabled")
 	_setup_input()
+	if OS.has_feature("android") and Engine.has_singleton("FSpeedPadBridge"):
+		var bridge := Engine.get_singleton("FSpeedPadBridge")
+		bridge.connect("nativePadControl", _native_pad_control)
+		bridge.enableNativePadBridge()
 	load_data()
 	unlock_all_cars()
 	apply_deadzone()
@@ -522,7 +527,38 @@ func _ready() -> void:
 	pad_active = Input.get_connected_joypads().size() > 0
 	Input.joy_connection_changed.connect(_on_joy_changed)
 
+# Canonical directional/digital trigger keys bypass the raw Android SDL mapping,
+# retaining exact engine seat identity from the stock Android registration map.
+func _native_pad_control(device: int, button: int, pressed: bool) -> void:
+	if device < 0 or button not in [11, 12, 13, 14, 15, 16]:
+		return
+	var key := Vector2i(device, button)
+	if pressed:
+		if _bridge_pad_pressed.has(key):
+			return
+		_bridge_pad_pressed[key] = true
+	else:
+		if not _bridge_pad_pressed.erase(key):
+			return
+	var event := InputEventJoypadButton.new()
+	event.device = device
+	event.button_index = button
+	event.pressed = pressed
+	event.pressure = 1.0 if pressed else 0.0
+	Input.parse_input_event(event)
+
+func _release_bridge_pad(device: int = -1) -> void:
+	for key in _bridge_pad_pressed.keys():
+		if device < 0 or key.x == device:
+			_native_pad_control(key.x, key.y, false)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_release_bridge_pad()
+
 func _on_joy_changed(_device: int, connected: bool) -> void:
+	if not connected:
+		_release_bridge_pad(_device)
 	var any_pad := connected or Input.get_connected_joypads().size() > 0
 	_set_pad(any_pad)
 	if not any_pad and control == CONTROL_PAD:
@@ -545,11 +581,14 @@ func _input(event: InputEvent) -> void:
 			var matches: PackedStringArray = []
 			for name in ["throttle", "brake", "steer_left", "steer_right", "nitro", "handbrake", "reset_car", "pause", "camera", "shift_up", "shift_down", "ui_accept", "ui_cancel", "ui_select", "ui_left", "ui_right", "ui_up", "ui_down"]:
 				if event.is_action(name):
-					matches.append("%s:%d" % [name, int(b.pressed)])
+					matches.append("%s:%d" % [name, int(Input.is_action_pressed(name))])
 			var scene := get_tree().current_scene
 			print("FSPEED_NATIVE_PAD scene=%s device=%d button=%d down=%d actions=%s" % [scene.scene_file_path if scene else "-", b.device, b.button_index, int(b.pressed), ",".join(matches)])
 	elif event is InputEventJoypadMotion:
-		pad_event = absf((event as InputEventJoypadMotion).axis_value) > 0.5
+		var motion := event as InputEventJoypadMotion
+		pad_event = absf(motion.axis_value) > 0.5
+		if _native_pad_audit and motion.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+			print("FSPEED_NATIVE_AXIS device=%d axis=%d value=%f nitro=%d handbrake=%d" % [motion.device, motion.axis, motion.axis_value, int(Input.is_action_pressed("nitro")), int(Input.is_action_pressed("handbrake"))])
 	if pad_event:
 		_set_pad(true)
 	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
