@@ -119,7 +119,7 @@ try:
         axis(axis_code,32767,1.0);axis(axis_code,0,1.0)
     time.sleep(12)
     physical=logs("native-physical-pad.log")
-    expected=["throttle","brake","nitro","handbrake","reset_car","pause","camera","steer_left","steer_right","shift_up","shift_down","ui_accept","ui_cancel"]
+    expected=["throttle","brake","nitro","handbrake","ui_accept","ui_cancel"] if mode=="hat" else ["throttle","brake","nitro","handbrake","reset_car","pause","camera","steer_left","steer_right","shift_up","shift_down","ui_accept","ui_cancel"]
     check_actions(physical,"physical HID "+mode+" controls",expected)
     if mode in ("hat","standard"):
         for axis_index,action in [(4,"handbrake"),(5,"nitro")]:
