@@ -37,6 +37,11 @@ env=dict(os.environ,FSPEED_FIXTURE_MODE="digital")
 # This script installs only the different NEW package from disposable QA-signed evidence.
 subprocess.run([sys.executable,"godot/tools/android_pad_fixture/run_native.py",str(E)],env=env,check=True,timeout=800)
 newid=package(NEW,102)
+newbase=[x.removeprefix("package:") for x in adb("shell","pm","path",NEW).strip().splitlines() if x.endswith("/base.apk")]
+assert len(newbase)==1
+newhash=adb("shell","sha256sum",newbase[0]).split()[0]
+assert newhash=="39ef4af5d1e7a66eb26f210efe296308d952652b4aef1d2cc12db9b6663fd56c","Android installed separate owner-signed APK does not match approved exact SHA"
+(E/"new-installed-signed-sha.txt").write_text(newhash+"\n")
 assert newid!=oldid and package(OLD,101)==oldid
 assert old_hash()=="4ed176606dcf9bf12f6e287f5cd944630e281fe367eed9bd5d2f3b9cbdc2794e"
 assert adb("shell","cat",marker)=="original-package-stays"

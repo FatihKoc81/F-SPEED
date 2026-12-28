@@ -1,0 +1,75 @@
+name: F-SPEED 8.8.1 exact owner-signed separate Test draft coexistence
+on:
+  push:
+    branches: ["test/fspeed-881-side-signed-smoke"]
+permissions:
+  # Draft release GET/download needs repository push-capable token.
+  # Workflow performs no release/ref write, only authenticated GET and native testing.
+  contents: write
+jobs:
+  signed_native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 11076708
+          accept-android-sdk-licenses: true
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0 ndk;29.0.14206865"
+      - name: Verify exact owner-signed separate draft and original untouched 8.8.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = FatihKoc81/F-SPEED
+          mkdir -p qa evidence
+          gh release download fspeed8-v8.8.0-claude-original-temp --repo "$GITHUB_REPOSITORY" --pattern F-SPEED-8.8.0_.apk --dir qa
+          echo '4ed176606dcf9bf12f6e287f5cd944630e281fe367eed9bd5d2f3b9cbdc2794e  qa/F-SPEED-8.8.0_.apk' | sha256sum -c -
+          name=F-SPEED-8-Gamepad-Test-8.8.1.apk
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[]|select(.draft==true and .tag_name=="fspeed8-gamepadtest-v8.8.1")' | jq -es 'if length==1 then .[0] else error("exact separate approved draft missing or ambiguous") end' > /tmp/fspeed8-test-draft.json
+          jq -e '.draft==true and .prerelease==true and (.target_commitish=="test/fspeed-881-sekiz-side-by-side" or .target_commitish=="7085106698fa7438a04fe130256816b002c5d91d") and ((.body // "")|contains("fspeed8-gamepadtest-code=102"))' /tmp/fspeed8-test-draft.json
+          asset=$(jq -er --arg n "$name" '[.assets[]|select(.name==$n and .size==242594635 and .state=="uploaded")]|if length==1 then .[0].id else error("exact approved asset missing or ambiguous") end' /tmp/fspeed8-test-draft.json)
+          jq --arg n "$name" '{id,tag_name,target_commitish,draft,prerelease,asset:[.assets[]|select(.name==$n)|{id,name,size,state}]}' /tmp/fspeed8-test-draft.json > evidence/draft-metadata.json
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > qa/F-SPEED-QA.apk
+          rm /tmp/fspeed8-test-draft.json
+          echo '39ef4af5d1e7a66eb26f210efe296308d952652b4aef1d2cc12db9b6663fd56c  qa/F-SPEED-QA.apk' | sha256sum -c -
+          bt="$ANDROID_HOME/build-tools/34.0.0"
+          "$bt/apksigner" verify --verbose --print-certs qa/F-SPEED-QA.apk > evidence/signed-new-cert.txt
+          grep -F '4554ea27385a3d1a52044f9080c43ea31583b5a5df3f6eb95b74508f6c2a5f6d' evidence/signed-new-cert.txt
+          for v in 1 2 3; do grep -E "Verified using v$v scheme.*: true" evidence/signed-new-cert.txt; done
+          "$bt/apksigner" verify --print-certs qa/F-SPEED-8.8.0_.apk > evidence/original-cert.txt
+          grep -F 'dd01bef670a56d86371fdd38a5d4f4d0fb7174c4a9642f585e08c7513016d859' evidence/original-cert.txt
+          "$bt/aapt" dump xmltree qa/F-SPEED-QA.apk AndroidManifest.xml > evidence/signed-new-manifest.txt
+          grep -F 'com.fatihkoc.fspeed.sekiz.gamepadtest' evidence/signed-new-manifest.txt
+          grep -F '0x66' evidence/signed-new-manifest.txt
+          grep -F '8.8.1' evidence/signed-new-manifest.txt
+          grep -F 'android:minSdkVersion(0x0101020c)=(type 0x10)0x15' evidence/signed-new-manifest.txt
+          grep -F 'android:extractNativeLibs(0x010104ea)=(type 0x12)0xffffffff' evidence/signed-new-manifest.txt
+          grep -F '0xd000ffff' evidence/signed-new-manifest.txt
+          sha256sum qa/F-SPEED-QA.apk qa/F-SPEED-8.8.0_.apk > evidence/exact-apk-hashes.txt
+          ndk="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          "$ndk/x86_64-linux-android26-clang" -O2 -Wall -Wextra godot/tools/android_pad_fixture/virtual_pad.c -o qa/fspeed-virtual-pad
+          sudo chmod a+rw /dev/kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr
+          python3 -m pip install --disable-pip-version-check pillow==11.3.0
+          python3 -m py_compile godot/tools/android_pad_fixture/run_native.py godot/tools/android_pad_fixture/run_side_smoke.py
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 godot/tools/android_pad_fixture/run_side_smoke.py evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fspeed-881-side-signed-coexistence-evidence
+          path: evidence/
