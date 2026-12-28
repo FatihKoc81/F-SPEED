@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Disposable Android emulator only. Real HID buttons + hybrid-source Android input."""
 import pathlib,re,subprocess,sys,time,unicodedata,os
+from PIL import Image, ImageOps
 PKG="com.fatihkoc.fspeed.gamepadtest"
 EV=pathlib.Path(sys.argv[1]); EV.mkdir(parents=True,exist_ok=True)
 def run(*args,timeout=90,check=True):
@@ -8,7 +9,16 @@ def run(*args,timeout=90,check=True):
 def adb(*args,timeout=90,check=True): return run("adb",*args,timeout=timeout,check=check)
 def capture(name):
     p=EV/(name+".png"); p.write_bytes(adb("exec-out","screencap","-p",timeout=30).stdout)
-    raw=run("tesseract",str(p),"stdout","--psm","11",timeout=45).stdout.decode("utf-8","replace")
+    im=Image.open(p).convert("RGB")
+    w,h=im.size
+    full=EV/(name+"-upscaled.png")
+    factor=max(1, int(1600/w)+1) if w<1600 else 1
+    im.resize((w*factor,h*factor),Image.Resampling.LANCZOS).save(full)
+    bottom=EV/(name+"-homecrop.png")
+    roi=ImageOps.grayscale(im.crop((int(w*.10),int(h*.69),int(w*.91),int(h*.90))))
+    roi.resize((roi.width*3,roi.height*3),Image.Resampling.LANCZOS).save(bottom)
+    raw=run("tesseract",str(full),"stdout","--psm","11",timeout=45).stdout.decode("utf-8","replace")
+    raw+="\n"+run("tesseract",str(bottom),"stdout","--psm","6",timeout=45).stdout.decode("utf-8","replace")
     n="".join(c for c in unicodedata.normalize("NFD",raw.upper()) if unicodedata.category(c)!="Mn")
     (EV/(name+"-ocr.txt")).write_text(n); return n
 def wait_screen(name,wanted,timeout=60,exclude=None):
@@ -38,8 +48,17 @@ adb("wait-for-device")
 assert "uid=0" in adb("shell","id").stdout.decode()
 adb("install","-r","-g","qa/F-SPEED-QA.apk",timeout=180)
 adb("install","-r","qa/fspeed-pad-fixture.apk",timeout=90)
-adb("shell","mkdir","-p",f"/data/user/0/{PKG}/files")
-adb("shell","touch",f"/data/user/0/{PKG}/files/fspeed_native_input_audit.enabled")
+base=f"/data/user/0/{PKG}"
+uidgid=adb("shell","stat","-c","%u:%g",base).stdout.decode().strip()
+assert re.fullmatch(r"\d+:\d+",uidgid),"unknown app-data owner"
+adb("shell","mkdir","-p",base+"/files")
+adb("shell","touch",base+"/files/fspeed_native_input_audit.enabled")
+adb("shell","chown",uidgid,base+"/files",base+"/files/fspeed_native_input_audit.enabled")
+adb("shell","chmod","700",base+"/files")
+adb("shell","chmod","600",base+"/files/fspeed_native_input_audit.enabled")
+adb("shell","restorecon",base+"/files",base+"/files/fspeed_native_input_audit.enabled",check=False)
+adb("shell","wm","size","720x1600")
+adb("shell","wm","density","240")
 adb("shell","settings","put","secure","immersive_mode_confirmations","confirmed",check=False)
 adb("shell","settings","put","system","accelerometer_rotation","0")
 adb("shell","settings","put","system","user_rotation","0")
@@ -63,14 +82,14 @@ try:
     def axis(code,value,delay=.6): command(f"axis {code} {value}",delay)
     adb("logcat","-c")
     adb("shell","am","start","-W","-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER","-p",PKG,timeout=120)
-    assert wait_screen("home",r"GARAJ|KARIYER|OYNA|FSPEED|F.SPEED",timeout=120),"actual home failed"
+    assert wait_screen("home",r"GARA[J5S]|KARIYER|OYNA|AYARLAR|FSPEED|F.SPEED",timeout=120),"actual home failed"
     time.sleep(5)
     # Home opens actual mode list via physical A; B returns to home.
     menu=r"HIZLI\s+YARI|YARI.A\s+BA.LA|KOVALAMACA"
     tap(304)
     assert wait_screen("physical-a-modes",menu,timeout=60),"physical A failed to open game modes"
     tap(305)
-    assert wait_screen("physical-b-home",r"GARAJ|OYNA|KARIYER",timeout=40,exclude=menu),"physical B failed to return home"
+    assert wait_screen("physical-b-home",r"GARA[J5S]|OYNA|KARIYER|AYARLAR",timeout=40,exclude=menu),"physical B failed to return home"
     tap(304)
     assert wait_screen("physical-a-modes2",menu,timeout=40),"physical A failed on repeat"
     # Mode selection starts focused on Kariyer. Physical hat-down goes to Hızlı Yarış.
