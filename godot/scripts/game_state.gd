@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 90
-const VERSION_NAME := "8.6.4-Test"
+const VERSION_CODE := 91
+const VERSION_NAME := "8.6.5-Test"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -73,7 +73,8 @@ var money: int = START_MONEY
 var car_id: String = "meridian"
 var garage := {}
 var _tv_tuned := false
-var quality: int = 2 # 0 düşük, 1 orta, 2 yüksek, 3 ultra
+const DEFAULT_QUALITY := 0 # New installs always use DÜŞÜK.
+var quality: int = DEFAULT_QUALITY # 0 düşük, 1 orta, 2 yüksek, 3 ultra
 ## Hava (2. aşama)
 const WEATHER_CLEAR := 0
 const WEATHER_RAIN := 1
@@ -511,11 +512,10 @@ func _ready() -> void:
 	if low_gpu:
 		# Compatibility/GLES cihazlarda ilk açılışta en güvenli profili seç; sonraki açılışlarda
 		# kullanıcının DÜŞÜK/ORTA tercihini koru. Böylece TV'de her açılışta ayar sıfırlanmaz.
-		if not _tv_tuned:
-			quality = 0
-			_tv_tuned = true
-		else:
-			quality = mini(quality, 1)
+		# Fresh defaults are already Low; do not reset a previously saved Medium.
+		# Retain the existing GLES safety cap (higher profiles are Vulkan-only).
+		quality = mini(quality, 1)
+		_tv_tuned = true
 		save_data()
 	pad_active = Input.get_connected_joypads().size() > 0
 	Input.joy_connection_changed.connect(_on_joy_changed)
@@ -905,7 +905,7 @@ func load_data() -> void:
 	if cfg.load(SAVE_PATH) != OK:
 		return
 	paint_index = int(cfg.get_value("car", "paint", 0))
-	quality = int(cfg.get_value("settings", "quality", 2))
+	quality = clampi(int(cfg.get_value("settings", "quality", DEFAULT_QUALITY)), 0, 4)
 	best_lap = float(cfg.get_value("records", "best_lap", 0.0))
 	best_race = float(cfg.get_value("records", "best_race", 0.0))
 	wins = int(cfg.get_value("records", "wins", 0))
