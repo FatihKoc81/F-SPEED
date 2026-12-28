@@ -60,6 +60,26 @@ func _run() -> void:
 	if not _check(not paused and r.state == "countdown", "disconnect during paused countdown resumes countdown"): return
 	for f in 200: await process_frame
 	if not _check(r.state == "racing", "countdown"): return
+	# Each actual button is routed through Input.parse_input_event on a separate device.
+	# Digital Android trigger indices 15 and 16 must also work, not only axes.
+	for binding in [[JOY_BUTTON_A, "in_throttle"], [JOY_BUTTON_LEFT_SHOULDER, "in_brake"], [JOY_BUTTON_X, "in_nitro"], [JOY_BUTTON_B, "in_handbrake"], [15, "in_handbrake"], [16, "in_nitro"]]:
+		var code: int = binding[0]
+		var field: String = binding[1]
+		await _button(r, 3, code)
+		await physics_frame
+		await physics_frame
+		if not _check(bool(r.cars[0].get(field)) and not bool(r.cars[1].get(field)), "isolated actual button %d controls %s" % [code, field]): return
+		await _button(r, 3, code, false)
+		await physics_frame
+		await physics_frame
+		if not _check(not bool(r.cars[0].get(field)), "button %d release neutralizes %s" % [code, field]): return
+	await _button(r, 7, JOY_BUTTON_DPAD_LEFT)
+	await physics_frame
+	await physics_frame
+	if not _check(r.cars[1].in_steer < -0.9 and absf(r.cars[0].in_steer) < 0.01, "D-pad left isolated to second controller"): return
+	await _button(r, 7, JOY_BUTTON_DPAD_LEFT, false)
+	await physics_frame
+	await physics_frame
 	await _button(r, 7, JOY_BUTTON_RIGHT_STICK, false)
 	await _button(r, 7, JOY_BUTTON_RIGHT_STICK)
 	await physics_frame
