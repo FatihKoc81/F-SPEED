@@ -1,0 +1,71 @@
+name: F-SPEED 8.8.1 exact QA physical real race final
+on:
+  push:
+    branches: ["test/fspeed-881-physical-race-final"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native_actual_race:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        fixture: [physical]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with:
+          name: fspeed-881-x86-identical-script-race-qa-unsigned
+          path: qa-in
+          run-id: 52334468460
+          github-token: ${{ github.token }}
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 11076708
+          accept-android-sdk-licenses: true
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0 ndk;29.0.14206865"
+      - name: Disposable x86 native race QA signing and real controller fixture
+        run: |
+          set -euo pipefail
+          sed 's|qa-out/||' qa-in/sha256.txt | (cd qa-in && sha256sum -c -)
+          mkdir -p qa evidence "$RUNNER_TEMP/fixture/classes" "$RUNNER_TEMP/fixture/dex"
+          f="$RUNNER_TEMP/fixture"
+          sdk="$ANDROID_HOME/build-tools/34.0.0"
+          android="$ANDROID_HOME/platforms/android-34/android.jar"
+          ndk="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          keytool -genkeypair -keystore "$f/qa.jks" -storepass android -keypass android -alias qa -dname "CN=Disposable Race QA Only" -keyalg RSA -keysize 2048 -validity 2
+          "$sdk/apksigner" sign --ks "$f/qa.jks" --ks-pass pass:android --key-pass pass:android --out qa/F-SPEED-QA.apk qa-in/F-SPEED-X86-QA-unsigned.apk
+          "$sdk/apksigner" verify qa/F-SPEED-QA.apk
+          "$ndk/x86_64-linux-android26-clang" -O2 -Wall -Wextra godot/tools/android_pad_fixture/virtual_pad.c -o qa/fspeed-virtual-pad
+          javac -source 8 -target 8 -classpath "$android" -d "$f/classes" godot/tools/android_pad_fixture/FsPadInstrumentation.java
+          "$sdk/d8" --lib "$android" --output "$f/dex" $(find "$f/classes" -name '*.class')
+          "$sdk/aapt" package -f -M godot/tools/android_pad_fixture/AndroidManifest.xml -I "$android" -F "$f/unsigned.apk"
+          zip -j "$f/unsigned.apk" "$f/dex/classes.dex"
+          "$sdk/zipalign" -f -p 4 "$f/unsigned.apk" "$f/aligned.apk"
+          "$sdk/apksigner" sign --ks "$f/qa.jks" --ks-pass pass:android --key-pass pass:android --out qa/fspeed-pad-fixture.apk "$f/aligned.apk"
+          "$sdk/apksigner" verify qa/fspeed-pad-fixture.apk
+          sudo chmod a+rw /dev/kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr
+          python3 -m pip install --disable-pip-version-check pillow==11.3.0
+          python3 -m py_compile godot/tools/android_pad_fixture/run_race.py
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disk-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -memory 6144 -cores 4 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: FSPEED_RACE_FIXTURE="${{ matrix.fixture }}" python3 godot/tools/android_pad_fixture/run_race.py evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fspeed-881-native-actual-race-physical-final
+          path: evidence/

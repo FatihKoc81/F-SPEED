@@ -3,7 +3,7 @@
 The QA x86_64 build has identical gameplay script payload and pinned native bridge;
 it is disposable and never distributed or used to update user packages."""
 import os,pathlib,re,subprocess,sys,time
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageStat, ImageOps
 PKG="com.fatihkoc.fspeed.sekiz"
 E=pathlib.Path(sys.argv[1]);E.mkdir(parents=True,exist_ok=True)
 MODE=os.environ.get("FSPEED_RACE_FIXTURE","physical")
@@ -107,11 +107,28 @@ try:
     # the ordinary environment picker. No scene shortcut/test-only launch.
     tap_screen(modes,.08,.54)
     env=wait_image("real-free-environment",lambda im:delta(im,modes)>15,timeout=45)
-    tap_screen(env,.18,.28)  # first KORU circuit, uncomplicated actual track
-    time.sleep(2)
-    env=shot("real-selected-track")
+    # Prove the ordinary visible KORU choice actually changed before starting.
+    # The prior physical fixture tapped during a slow frame and retained MERKEZ.
+    chosen=False
+    for attempt in range(5):
+        w,h=env.size
+        adb("shell","input","swipe",int(.18*w),int(.28*h),int(.18*w),int(.28*h),220)
+        mark=time.monotonic()+15
+        while time.monotonic()<mark:
+            img=shot("real-selected-track")
+            w,h=img.size
+            roi=ImageOps.autocontrast(ImageOps.grayscale(img.crop((int(w*.11),int(h*.72),int(w*.40),int(h*.80)))))
+            roi.resize((roi.width*6,roi.height*6),Image.Resampling.LANCZOS).save(E/"selected-track-ocr.png")
+            label=txt(run("tesseract",E/"selected-track-ocr.png","stdout","--psm","7",check=False))
+            (E/"selected-track-ocr.txt").write_text(label)
+            if "KORU" in label.upper():
+                chosen=True;env=img;break
+            time.sleep(2)
+        if chosen:break
+    assert chosen,"visible ordinary KORU track selection not confirmed"
+    print("PASS visible ordinary KORU circuit selected before real race launch",flush=True)
     tap_screen(env,.77,.9)   # visible YARIŞA BAŞLA
-    end=time.monotonic()+420
+    end=time.monotonic()+660
     while True:
         s=logs("real-race-entry.log")
         if race_lines(s):break
@@ -137,7 +154,13 @@ try:
         pressed=wait_control(label+"-pressed.log",baseline,want,timeout=35)
         if MODE=="hybrid":ack(n,timeout=55)
         else:
-            time.sleep(ms/1000.0)
+            if label=="r1":
+                stop=time.monotonic()+30
+                while time.monotonic()<stop:
+                    elapsed=race_lines(logs("r1-motion-sample.log"))[baseline:]
+                    if elapsed and max(v[4] for v in elapsed)>max(.2,prior[-1][4]+.1):break
+                    time.sleep(1)
+            else:time.sleep(ms/1000.0)
             if button is not None:physical("key "+str(button)+" 0",.15)
             else:physical("axis "+str(axis)+" 0",.15)
         # Ensure a neutral state occurs AFTER this specific pressed state.
