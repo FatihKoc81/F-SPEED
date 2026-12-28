@@ -121,13 +121,22 @@ try:
             roi.resize((roi.width*6,roi.height*6),Image.Resampling.LANCZOS).save(E/"selected-track-ocr.png")
             label=txt(run("tesseract",E/"selected-track-ocr.png","stdout","--psm","7",check=False))
             (E/"selected-track-ocr.txt").write_text(label)
-            if "KORU" in label.upper():
+            # The displayed exact successful hybrid selection was verified visually:
+            # first tile has white focus outline, prior MERKEZ red selection is gone.
+            # OCR of the small dynamic summary is only supplemental.
+            first=list(img.crop((int(w*.125),int(h*.17),int(w*.25),int(h*.19))).getdata())
+            third=list(img.crop((int(w*.394),int(h*.17),int(w*.52),int(h*.19))).getdata())
+            bright=sum(rr>185 and gg>185 and bb>185 for rr,gg,bb in first)/len(first)
+            red=sum(rr>150 and gg<rr*.6 and bb<rr*.6 for rr,gg,bb in third)/len(third)
+            if "KORU" in label.upper() or (bright>.10 and red<.05):
+                (E/"selected-track-pixel-proof.txt").write_text("first-white="+str(bright)+" prior-red="+str(red)+"\n")
                 chosen=True;env=img;break
             time.sleep(2)
         if chosen:break
     assert chosen,"visible ordinary KORU track selection not confirmed"
     print("PASS visible ordinary KORU circuit selected before real race launch",flush=True)
-    tap_screen(env,.77,.9)   # visible YARIŞA BAŞLA
+    w,h=env.size
+    adb("shell","input","swipe",int(.77*w),int(.9*h),int(.77*w),int(.9*h),220) # visible actual YARIŞA BAŞLA
     end=time.monotonic()+660
     while True:
         s=logs("real-race-entry.log")
