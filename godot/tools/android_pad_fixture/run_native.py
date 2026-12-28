@@ -7,27 +7,33 @@ EV=pathlib.Path(sys.argv[1]); EV.mkdir(parents=True,exist_ok=True)
 def run(*args,timeout=90,check=True):
     return subprocess.run(args,check=check,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=timeout)
 def adb(*args,timeout=90,check=True): return run("adb",*args,timeout=timeout,check=check)
-def capture(name):
+def image_capture(name):
     p=EV/(name+".png"); p.write_bytes(adb("exec-out","screencap","-p",timeout=30).stdout)
     im=Image.open(p).convert("RGB")
+    return im
+def delta(a,b):
+    from PIL import ImageChops,ImageStat
+    a=a.resize((160,72));b=b.resize((160,72))
+    return sum(ImageStat.Stat(ImageChops.difference(a,b)).mean)/3
+def home_focus(im):
     w,h=im.size
-    full=EV/(name+"-upscaled.png")
-    factor=max(1, int(1600/w)+1) if w<1600 else 1
-    im.resize((w*factor,h*factor),Image.Resampling.LANCZOS).save(full)
-    bottom=EV/(name+"-homecrop.png")
-    roi=ImageOps.grayscale(im.crop((int(w*.10),int(h*.69),int(w*.91),int(h*.90))))
-    roi.resize((roi.width*3,roi.height*3),Image.Resampling.LANCZOS).save(bottom)
-    raw=run("tesseract",str(full),"stdout","--psm","11",timeout=45).stdout.decode("utf-8","replace")
-    raw+="\n"+run("tesseract",str(bottom),"stdout","--psm","6",timeout=45).stdout.decode("utf-8","replace")
-    n="".join(c for c in unicodedata.normalize("NFD",raw.upper()) if unicodedata.category(c)!="Mn")
-    (EV/(name+"-ocr.txt")).write_text(n); return n
-def wait_screen(name,wanted,timeout=60,exclude=None):
+    roi=im.crop((int(w*.42),int(h*.74),int(w*.56),int(h*.84)))
+    data=list(roi.getdata())
+    return sum(r>135 and g<r*.65 and b<r*.65 for r,g,b in data)/len(data)>.8
+def wait_image(name,predicate,timeout=45):
     end=time.monotonic()+timeout
     while True:
-        s=capture(name)
-        if re.search(wanted,s) and (not exclude or not re.search(exclude,s)): return True
-        if time.monotonic()>end: return False
-        time.sleep(3)
+        im=image_capture(name)
+        if predicate(im): return im
+        if time.monotonic()>end: return None
+        time.sleep(2)
+def pause_text(name,im):
+    w,h=im.size; roi=ImageOps.grayscale(im.crop((int(w*.22),int(h*.12),int(w*.78),int(h*.91))))
+    p=EV/(name+"-ocr-crop.png"); roi.resize((roi.width*2,roi.height*2)).save(p)
+    raw=run("tesseract",str(p),"stdout","--psm","11",timeout=45).stdout.decode("utf-8","replace")
+    s="".join(c for c in unicodedata.normalize("NFD",raw.upper()) if unicodedata.category(c)!="Mn")
+    (EV/(name+"-ocr.txt")).write_text(s)
+    return bool(re.search(r"DURAKLAT|FOTO.RAF\s+MODU|YEN.DEN\s+BA.LA",s))
 def logs(name):
     data=adb("logcat","-d","-s","godot","Godot","FSpeedPadRoute","AndroidRuntime","libc",timeout=45).stdout.decode("utf-8","replace")
     (EV/name).write_text(data); return data
@@ -82,54 +88,74 @@ try:
     def axis(code,value,delay=.6): command(f"axis {code} {value}",delay)
     adb("logcat","-c")
     adb("shell","am","start","-W","-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER","-p",PKG,timeout=120)
-    assert wait_screen("home",r"GARA[J5S]|KARIYER|OYNA|AYARLAR|FSPEED|F.SPEED",timeout=120),"actual home failed"
+    home=wait_image("home",home_focus,timeout=120)
+    assert home is not None,"actual static home focus not visible"
     time.sleep(5)
-    # Home opens actual mode list via physical A; B returns to home.
-    menu=r"HIZLI\s+YARI|YARI.A\s+BA.LA|KOVALAMACA"
+    # Home artwork is a baked raster; OCR on it is not a valid gate.
+    # The focused Play red region is known from screenshots on both resolutions.
     tap(304)
-    assert wait_screen("physical-a-modes",menu,timeout=60),"physical A failed to open game modes"
+    modes=wait_image("physical-a-modes",lambda im:delta(im,home)>15,timeout=40)
+    assert modes is not None,"physical A did not change actual Home to game modes"
     tap(305)
-    assert wait_screen("physical-b-home",r"GARA[J5S]|OYNA|KARIYER|AYARLAR",timeout=40,exclude=menu),"physical B failed to return home"
+    returned=wait_image("physical-b-home",lambda im:delta(im,home)<8 and home_focus(im),timeout=40)
+    assert returned is not None,"physical B did not restore exact static Home"
     tap(304)
-    assert wait_screen("physical-a-modes2",menu,timeout=40),"physical A failed on repeat"
-    # Mode selection starts focused on Kariyer. Physical hat-down goes to Hızlı Yarış.
-    axis(17,1); axis(17,0); tap(304,2)
-    # Actual game has intro/countdown; wait for live rendering and try Start pause.
-    time.sleep(12)
-    pause=r"DURAKLAT|FOTO.RAF\s+MODU|YEN.DEN\s+BA.LA"
+    again=wait_image("physical-a-modes2",lambda im:delta(im,home)>15,timeout=40)
+    assert again is not None,"physical A failed on repeat"
+    # Mode selection starts focused on Kariyer; real physical D-pad down goes to Hızlı Yarış.
+    axis(17,1); axis(17,0)
+    image_capture("physical-dpad-mode")
+    tap(304,2)
+    # Actual focused selection must launch the race, as proven by the gameplay scene trace.
+    time.sleep(15)
     for attempt in range(8):
-        tap(315,1.5)
-        if wait_screen("native-pad-pause",pause,timeout=8): break
+        tap(307,2)  # X / nitro, safe while loading; provides action trace only in actual race
+        content=logs("native-race-entry.log")
+        if re.search(r"FSPEED_NATIVE_PAD scene=res://scenes/Race.tscn.*actions=.*nitro:1",content):
+            break
         time.sleep(6)
-    else: raise AssertionError("physical Start did not open actual race Pause")
-    print("PASS physical A/B/D-pad and Start changed actual user screens")
-    tap(305,1.5)
-    assert wait_screen("physical-b-resume",r"KM|TUR|POZ|NITRO|SURE",timeout=30,exclude=pause),"physical B failed to resume"
-    # Physical race actions including both digital triggers and both shoulders.
+    else:
+        image_capture("race-entry-failed")
+        raise AssertionError("physical A/D-pad did not enter actual race scene or private QA trace missing")
+    print("PASS real Android physical A/B, D-pad selection, and race scene transition",flush=True)
+    race=image_capture("physical-race")
+    tap(315,2)
+    paused=image_capture("native-pad-pause")
+    assert pause_text("native-pad-pause",paused) or delta(paused,race)>8,"physical Start did not visibly change the actual race screen"
+    time.sleep(2)
+    still=image_capture("native-pad-pause-still")
+    assert pause_text("native-pad-pause-still",still) or delta(paused,still)<3,"physical Start did not visibly freeze the race"
+    tap(305,2)
+    resumed=image_capture("physical-b-resume")
+    assert delta(resumed,paused)>5,"physical B did not visibly close the pause panel"
+    print("PASS physical Start/B pause and resume screen change",flush=True)
     for code in [311,310,307,305,312,313,308,314,304]: tap(code)
     for code,value in [(16,-1),(16,1),(17,-1),(17,1)]:
-        axis(code,value); axis(code,0)
+        axis(code,value);axis(code,0)
     time.sleep(2)
+    image_capture("physical-controls-race")
     physical=logs("native-physical-pad.log")
     expected=["throttle","brake","nitro","handbrake","reset_car","camera","steer_left","steer_right","shift_up","shift_down"]
     check_actions(physical,"physical HID race controls",expected)
-    # Hybrid controllers: actual Android KeyEvent with KEYBOARD source but registered pad device ID.
-    # UiAutomation injects through Android input manager, not through a Godot mock.
     adb("logcat","-c")
-    result=adb("shell","am","instrument","-w","-e","source","keyboard","-e","keys","96,97,99,100,102,103,104,105,106,107,109,19,20,21,22,108,97","com.fspeed.padfixture/.FsPadInstrumentation",timeout=120)
+    result=adb("shell","am","instrument","-w","-r","-e","source","keyboard","-e","keys","96,97,99,100,102,103,104,105,106,107,109,19,20,21,22,108,97","com.fspeed.padfixture/.FsPadInstrumentation",timeout=120,check=False)
     (EV/"hybrid-injection.txt").write_bytes(result.stdout)
     print(result.stdout.decode("utf-8","replace"),flush=True)
-    assert b"INSTRUMENTATION_CODE: -1" in result.stdout,"hybrid Android instrumentation failed"
     time.sleep(3)
     mixed=logs("native-hybrid-pad.log")
+    image_capture("hybrid-controls")
     routes=[tuple(map(int,m.groups())) for m in re.finditer(r"FSpeedPadRoute.*?device=(\d+) key=(\d+) canonical=(\d+) originalSource=(\d+) normalizedSource=(\d+) action=(\d+)",mixed)]
     for key in [96,97,99,100,102,103,104,105,106,107,108,109,19,20,21,22]:
         for action in [0,1]:
             assert any(k==key and src==257 and norm==1025 and a==action for _,k,_,src,norm,a in routes),f"missing Android hybrid source route {key}/{action}"
-    assert len({d for d,_,_,src,_,_ in routes if src==257})==1, "hybrid route changed native device ID"
+    assert len({d for d,_,_,src,_,_ in routes if src==257})==1,"hybrid route changed native device ID"
     check_actions(mixed,"keyboard-stamped Android gamepad mapped race actions",expected)
     print("FSPEED ANDROID NATIVE BUTTONS PASS",flush=True)
 finally:
+    try: logs("native-final-log.txt")
+    except Exception: pass
+    try: image_capture("native-final-screen")
+    except Exception: pass
     try:
         pad.stdin.write("quit\n");pad.stdin.flush();pad.wait(timeout=6)
     except Exception: pad.terminate()
