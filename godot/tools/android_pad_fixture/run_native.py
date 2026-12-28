@@ -111,7 +111,7 @@ try:
             axis(axis_code,255,1.2);axis(axis_code,0,1.2)
     else:
         # Real key-only D-pad on a device with no Android HAT/trigger ranges.
-        for code in [544,545,546,547]:
+        for code in [103,108,105,106]:
             tap(code,1.2)
     time.sleep(10)
     physical=logs("native-physical-pad.log")

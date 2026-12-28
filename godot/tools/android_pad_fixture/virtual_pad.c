@@ -34,6 +34,11 @@ int main(int argc, char **argv) {
         BTN_THUMBR, BTN_DPAD_UP, BTN_DPAD_DOWN, BTN_DPAD_LEFT, BTN_DPAD_RIGHT };
     for (unsigned int i=0;i<sizeof(buttons)/sizeof(buttons[0]);i++)
         require(ioctl(fd, UI_SET_KEYBIT, buttons[i]), "set gamepad key");
+    if (digital) {
+        int dirs[] = { KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT };
+        for (unsigned int i=0;i<sizeof(dirs)/sizeof(dirs[0]);i++)
+            require(ioctl(fd, UI_SET_KEYBIT, dirs[i]), "set canonical Linux direction key");
+    }
     int axes[] = { ABS_X, ABS_Y, ABS_RX, ABS_RY, ABS_Z, ABS_RZ, ABS_HAT0X, ABS_HAT0Y };
     struct uinput_user_dev d;
     memset(&d, 0, sizeof(d));
