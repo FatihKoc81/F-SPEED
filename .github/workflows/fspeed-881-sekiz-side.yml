@@ -75,6 +75,8 @@ jobs:
           grep -F 'com.fatihkoc.fspeed.sekiz.gamepadtest' out/manifest.txt
           grep -F '0x66' out/manifest.txt
           grep -F '8.8.1' out/manifest.txt
+          grep -F 'android:minSdkVersion(0x0101020c)=(type 0x10)0x15' out/manifest.txt
+          grep -F 'android:targetSdkVersion(0x01010270)=(type 0x10)0x22' out/manifest.txt
           grep -F '0xd000ffff' out/manifest.txt
           grep -F 'android:screenOrientation(0x0101001e)=(type 0x10)0xb' out/manifest.txt
           grep -F 'android:extractNativeLibs(0x010104ea)=(type 0x12)0xffffffff' out/manifest.txt

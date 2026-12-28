@@ -53,7 +53,6 @@ adb("root",check=False)
 adb("wait-for-device")
 assert "uid=0" in adb("shell","id").stdout.decode()
 adb("install","-r","-g","qa/F-SPEED-QA.apk",timeout=180)
-adb("install","-r","qa/fspeed-pad-fixture.apk",timeout=90)
 base=f"/data/user/0/{PKG}"
 uidgid=adb("shell","stat","-c","%u:%g",base).stdout.decode().strip()
 assert re.fullmatch(r"\d+:\d+",uidgid),"unknown app-data owner"
