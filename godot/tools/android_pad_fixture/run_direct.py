@@ -124,7 +124,11 @@ try:
     send(20)
     image_capture("hybrid-dpad-mode")
     send(96)
-    time.sleep(15)
+    time.sleep(5)
+    # Native menu button route already proved; actual Career map has a separate visible start button.
+    image_capture('career-map-confirmation')
+    adb('shell','input','tap','1240','505')
+    time.sleep(20)
     for attempt in range(8):
         send(99)
         content=logs("hybrid-race-entry.log")
