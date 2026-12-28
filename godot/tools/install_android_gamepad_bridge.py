@@ -96,6 +96,11 @@ body = r'''
             event.getDownTime(), event.getEventTime(), action, code,
             event.getRepeatCount(), event.getMetaState(), event.getDeviceId(),
             event.getScanCode(), event.getFlags(), android.view.InputDevice.SOURCE_GAMEPAD);
+        // Device-local Test-build diagnostic, restricted to canonical pad keys.
+        if (new java.io.File(getFilesDir(), "fspeed_native_input_audit.enabled").isFile()) android.util.Log.d("FSpeedPadRoute", "device=" + event.getDeviceId()
+            + " key=" + event.getKeyCode() + " canonical=" + code
+            + " originalSource=" + event.getSource()
+            + " normalizedSource=" + normalized.getSource() + " action=" + action);
         // Direct once: returning consumed prevents a second dispatch through
         // Activity/view. Stock Godot suppresses key repeat for gamepad buttons.
         if (action == android.view.KeyEvent.ACTION_DOWN) {

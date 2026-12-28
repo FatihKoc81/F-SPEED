@@ -500,10 +500,12 @@ func finish_career(position: int, points: int, best: float) -> Array:
 
 ## Oyun kolu kullanılıyor mu (son girdi koldan geldiyse true; dokunuş gelince false)
 var pad_active := false
+var _native_pad_audit := false
 signal input_mode_changed(pad: bool)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_native_pad_audit = OS.has_feature("android") and OS.has_feature("gamepadtest") and FileAccess.file_exists("user://fspeed_native_input_audit.enabled")
 	_setup_input()
 	load_data()
 	unlock_all_cars()
@@ -536,6 +538,16 @@ func _input(event: InputEvent) -> void:
 	var pad_event: bool = false
 	if event is InputEventJoypadButton:
 		pad_event = (event as InputEventJoypadButton).pressed
+		# Permanent Test flavour, device-local only: trace canonical pad actions (not typed text).
+		# This makes Android controller regression evidence possible without exporting test scenes.
+		if _native_pad_audit:
+			var b := event as InputEventJoypadButton
+			var matches: PackedStringArray = []
+			for name in ["throttle", "brake", "steer_left", "steer_right", "nitro", "handbrake", "reset_car", "pause", "camera", "shift_up", "shift_down", "ui_accept", "ui_cancel", "ui_select", "ui_left", "ui_right", "ui_up", "ui_down"]:
+				if event.is_action(name):
+					matches.append("%s:%d" % [name, int(b.pressed)])
+			var scene := get_tree().current_scene
+			print("FSPEED_NATIVE_PAD scene=%s device=%d button=%d down=%d actions=%s" % [scene.scene_file_path if scene else "-", b.device, b.button_index, int(b.pressed), ",".join(matches)])
 	elif event is InputEventJoypadMotion:
 		pad_event = absf((event as InputEventJoypadMotion).axis_value) > 0.5
 	if pad_event:
