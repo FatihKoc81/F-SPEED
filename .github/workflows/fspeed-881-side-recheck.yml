@@ -1,0 +1,64 @@
+name: F-SPEED 8.8.1 optional exact side-by-side native coexistence recheck
+on:
+  push:
+    branches: ["test/fspeed-881-side-native-recheck"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  side_native_smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with:
+          name: fspeed-881-side-by-side-unsigned
+          path: qa-in
+          run-id: 52337903820
+          github-token: ${{ github.token }}
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 11076708
+          accept-android-sdk-licenses: true
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0 ndk;29.0.14206865"
+      - name: Exact original owner-provided APK plus disposable new side test on emulator
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo '2c30384df0d99733e05ec755ec502b0c20baa28c35eaaae733d32db489693233  qa-in/F-SPEED-8-Gamepad-Test-8.8.1-unsigned.apk' | sha256sum -c -
+          sed 's|out/||' qa-in/sha256.txt | (cd qa-in && sha256sum -c -)
+          mkdir -p qa evidence "$RUNNER_TEMP/fixture"
+          f="$RUNNER_TEMP/fixture"
+          sdk="$ANDROID_HOME/build-tools/34.0.0"
+          ndk="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          gh release download fspeed8-v8.8.0-claude-original-temp --repo "$GITHUB_REPOSITORY" --pattern F-SPEED-8.8.0_.apk --dir qa
+          echo '4ed176606dcf9bf12f6e287f5cd944630e281fe367eed9bd5d2f3b9cbdc2794e  qa/F-SPEED-8.8.0_.apk' | sha256sum -c -
+          "$sdk/apksigner" verify --print-certs qa/F-SPEED-8.8.0_.apk | grep -F dd01bef670a56d86371fdd38a5d4f4d0fb7174c4a9642f585e08c7513016d859
+          keytool -genkeypair -keystore "$f/qa.jks" -storepass android -keypass android -alias qa -dname "CN=Disposable Side QA Only" -keyalg RSA -keysize 2048 -validity 2
+          "$sdk/apksigner" sign --ks "$f/qa.jks" --ks-pass pass:android --key-pass pass:android --out qa/F-SPEED-QA.apk qa-in/F-SPEED-8-Gamepad-Test-8.8.1-unsigned.apk
+          "$sdk/apksigner" verify qa/F-SPEED-QA.apk
+          "$ndk/x86_64-linux-android26-clang" -O2 -Wall -Wextra godot/tools/android_pad_fixture/virtual_pad.c -o qa/fspeed-virtual-pad
+          sudo chmod a+rw /dev/kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr
+          python3 -m pip install --disable-pip-version-check pillow==11.3.0
+          python3 -m py_compile godot/tools/android_pad_fixture/run_native.py godot/tools/android_pad_fixture/run_side_smoke.py
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 godot/tools/android_pad_fixture/run_side_smoke.py evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fspeed-881-side-native-smoke-recheck
+          path: evidence/

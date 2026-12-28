@@ -10,9 +10,12 @@ def adb(*a,timeout=90):
 def package(pkg,version):
     data=adb("shell","dumpsys","package",pkg)
     assert re.search(r"\bversionCode="+str(version)+r"\b",data),"package missing or wrong code "+pkg
-    m=re.search(r"(?m)^\s*userId=(\d+)\s*$",data)
-    assert m
-    return m.group(1)
+    listed=adb("shell","cmd","package","list","packages","-U",pkg)
+    m=re.search(r"(?m)^package:"+re.escape(pkg)+r"\s+uid:(\d+)\b",listed)
+    actual=adb("shell","stat","-c","%u","/data/user/0/"+pkg).strip()
+    assert m and actual==m.group(1),"actual PackageManager UID and private data ownership not matched "+pkg
+    (E/(pkg+"-uid.txt")).write_text("PackageManager="+m.group(1)+" dataOwner="+actual+"\n")
+    return actual
 def old_hash():
     p=adb("shell","pm","path",OLD).strip().splitlines()
     base=[x.removeprefix("package:") for x in p if x.endswith("/base.apk")]
