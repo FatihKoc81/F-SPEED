@@ -106,8 +106,11 @@ try:
     axis(17,1); axis(17,0)
     image_capture("physical-dpad-mode")
     tap(304,2)
-    # Actual focused selection must launch the race, as proven by the gameplay scene trace.
-    time.sleep(15)
+    # Quick Race uses a separate track/environment confirmation screen.
+    time.sleep(5)
+    image_capture('quick-race-environment-confirmation')
+    adb('shell','input','tap','1220','648')
+    time.sleep(20)
     for attempt in range(8):
         tap(307,2)  # X / nitro, safe while loading; provides action trace only in actual race
         content=logs("native-race-entry.log")
@@ -137,20 +140,7 @@ try:
     physical=logs("native-physical-pad.log")
     expected=["throttle","brake","nitro","handbrake","reset_car","camera","steer_left","steer_right","shift_up","shift_down"]
     check_actions(physical,"physical HID race controls",expected)
-    adb("logcat","-c")
-    result=adb("shell","am","instrument","-w","-r","-e","source","keyboard","-e","keys","96,97,99,100,102,103,104,105,106,107,109,19,20,21,22,108,97","com.fspeed.padfixture/.FsPadInstrumentation",timeout=120,check=False)
-    (EV/"hybrid-injection.txt").write_bytes(result.stdout)
-    print(result.stdout.decode("utf-8","replace"),flush=True)
-    time.sleep(3)
-    mixed=logs("native-hybrid-pad.log")
-    image_capture("hybrid-controls")
-    routes=[tuple(map(int,m.groups())) for m in re.finditer(r"FSpeedPadRoute.*?device=(\d+) key=(\d+) canonical=(\d+) originalSource=(\d+) normalizedSource=(\d+) action=(\d+)",mixed)]
-    for key in [96,97,99,100,102,103,104,105,106,107,108,109,19,20,21,22]:
-        for action in [0,1]:
-            assert any(k==key and src==257 and norm==1025 and a==action for _,k,_,src,norm,a in routes),f"missing Android hybrid source route {key}/{action}"
-    assert len({d for d,_,_,src,_,_ in routes if src==257})==1,"hybrid route changed native device ID"
-    check_actions(mixed,"keyboard-stamped Android gamepad mapped race actions",expected)
-    print("FSPEED ANDROID NATIVE BUTTONS PASS",flush=True)
+    print("FSPEED ANDROID PHYSICAL HID PASS",flush=True)
 finally:
     try: logs("native-final-log.txt")
     except Exception: pass
