@@ -5,43 +5,50 @@ import sys,json,os,glob
 import numpy as np, glt, hiper, arka
 from arac import Arac,don
 KOK=os.environ.get('MODEL_KOK','/home/user/w/ara/m'); AT=None
+def _sec(*k):
+    """k: (ad, koşul) çiftleri, sondaki tek ad varsayılan"""
+    def f(t):
+        x,y,z=np.abs(t[:,0]),t[:,1],t[:,2]; o=np.full(len(t),k[-1],dtype=object)
+        for ad,ks in k[-2::-1]: o[ks(x,y,z)]=ad
+        return o
+    return f
 def yon(z,on,ar): return lambda c: np.where(c[:,2]>z,0,1),(on,ar)
 SH=KOK+'/showroom/client/public/3d'
 C=dict(
  heritage72=dict(yol=KOK+'/must67/models/mustang/scene.gltf',boy=4.70,teker=('SideWall','Tread'),at=('Wheel','BrakeCaliber','BrakeDisc','BrakeDiscInner','SideWall','Tread','GlassYellow','GlassBlue'),
   m={'Paint':'paint','Interior':'interior','Chrome':'chrome','BlackPolished':'black','Material.005':'housing','GlassHeadlight':'clear','Emissive01':'led','Rubber':'trim','Glass':'glass','Glass_TailLight':'tail','ChromeFlat':'satin','NumberPlate':'plate','Mesh':'mesh','Material.004':'black','Material':'chrome','TailLightInsideDark':'lens','TailLightInside':'lens','Mirror':'chrome','Material.001':'tail','EmissiveRed':'tail','Material.002':'lens'},
-  butce=dict(paint=30000,interior=9000,chrome=9000),ex=[(.42,.24,-2.16),(-.42,.24,-2.16)],eye=(.36,1.10,-.12),kanat=(.98,-2.02,.72)),
+  butce=dict(paint=64000,interior=9000,chrome=12000),ex=[(.42,.24,-2.16),(-.42,.24,-2.16)],eye=(.36,1.10,-.12),kanat=(.98,-2.02,.72)),
  norvex=dict(yol=KOK+'/c7/public/models/corvette_c7/scene.gltf',boy=4.50,teker=('TireMaterial',),at=('TireMaterial','Brake_Caliper','Brake_Disc','material','Lug_Nuts','CorvetteWingEmblem','Blinker_Glass_Cover','License_Plate'),
   m={'Car_Paint':'paint','Car_Paint_2':'black','Glossy_Plastic':'black','Plastic':'trim','Reflectors':'chrome','Mesh':'mesh','Exhaust':'chrome','Chrome':'chrome','Interior':'interior','Tail_Lights_Red_Cover':'tail','Wipers':'trim','Exhaust_Housing':'black','Rubber':'trim','Windows':'glass','Side_Reflectors_Cover':'lens','WindowBorder':'black','Main_Headlight_Lens':'led','Headlight_Cover':'clear','Undercarriage':'under','Tail_Lights_White_Cover':'lens','Daylight_Cover':'drl','Spoiler_Light_Cover':'tail','Side_Mirrors':'chrome','Tail_Lights_Red_Cover_2':'tail','Shadow':'black','LicensePlate_Frame':'black'},
   sil=[(('chrome','black','satin'),.30,.66,.84,-2.6,-2.02)],
-  butce=dict(paint=26000,black=6500,trim=4500,chrome=2500,interior=5000,mesh=2500,tail=2500,lens=1800,led=2500,drl=1500,glass=3000,clear=1200,under=3000),ex=[(.09,.33,-2.20),(-.09,.33,-2.20),(.21,.33,-2.20),(-.21,.33,-2.20)],eye=(.36,1.02,-.30),kanat=(1.20,-2.02,.84)),
+  butce=dict(paint=60000,black=10000,trim=7000,chrome=4000,interior=5000,mesh=2500,tail=2500,lens=1800,led=2500,drl=1500,glass=3000,clear=1200,under=3000),ex=[(.09,.33,-2.20),(-.09,.33,-2.20),(.21,.33,-2.20),(-.21,.33,-2.20)],eye=(.36,1.02,-.30),kanat=(1.20,-2.02,.84)),
  zevran=dict(yol=KOK+'/sinnik/public/3d-assets/1989_lamborghini_countach/scene.gltf',boy=4.35,teker=('Tires',),at=('WheelMetal','Tires','Logo'),ymax=140,
   m={'BodyMetal':'paint','Black':'black','Interior':'accent','Seating':'seat','Undermetal':'under','Lights':(0,'led','tail'),'SteeringWheel':'interior','Handles':'trim','Windows':'glass','SignalLights':(0,'amber','tail'),'HeadlightMetal':'chrome','Metal':'satin','HoodInterior':'black','HeadlightGlass':'clear','Mirrors':'chrome','DashControls':'interior'},
   butce={},ex=[(.42,.26,-2.24),(-.42,.26,-2.24),(.32,.26,-2.24),(-.32,.26,-2.24)],eye=(.36,.92,.05),kanat=None),
  fr1=dict(yol=glob.glob(KOK+'/ferzor/public/models/lamb*')[0]+'/scene.gltf' if glob.glob(KOK+'/ferzor/public/models/lamb*') else '',don=-90,boy=4.55,tekerler=True,at=('glass_wheel','logo','logo.001','material','tore'),
   m={'wire_000000000':'paint','Strips':'drl','glass':'glass','metal':'black','back':(0,'drl','tail'),'redlight':'tail','Material.011':'drl'},
   ada=[(-.06,.06,.25,.38,2.1,2.35),(-.15,.15,.64,.69,-2.3,-2.15)],
-  butce=dict(paint=42000),ex=[],eye=(.33,.92,.30),kanat=(1.12,-2.15,.86)),
+  butce=dict(paint=80000),ex=[],eye=(.33,.92,.30),kanat=(1.12,-2.15,.86)),
  grandtour=dict(yol=SH+'/rollsroyce_ghost/scene.gltf',boy=5.45,teker=('caw_tyre',),at=('caw_tyre','logo','weel_r','car_brakee','srew_brake','brake_small','interior_clock','interior_car_steaing_suporter','under_car_wwe'),
   m={'Car_Paint':'paint','Stainless_Steel':'chrome','seat':'seat','car_side_window_black':'black','interior_back_window_black':'black','car_bottom':'under','light':(0,'led','tail'),'phong82':'black','car_front_small_wind_grill':'mesh','car_glass':'glass','car_body333':'chrome','interior_glass_rim':'black','outterior_metal':'chrome','front_small_blacks':'black','grill':'mesh','mirror_12':'chrome','under_the_car_2_box':'under','interior_cover_grill':'mesh','interior_box_white':'seat','interior_car_side_wall':'seat','interior_white_dash_board':'seat'},diger='interior',
   sil=[(('chrome','satin','plate','black'),.14,.93,1.4,2.15,2.75)],
-  butce=dict(paint=26000,chrome=12000,seat=6000,interior=6000,black=5000,led=2500,tail=1500,under=1500,mesh=2500,glass=2000),ex=[(.62,.27,-2.62),(-.62,.27,-2.62)],eye=(.40,1.20,.18),kanat=(1.10,-2.42,.80)),
+  butce=dict(paint=64000,chrome=16000,seat=6000,interior=6000,black=5000,led=2500,tail=1500,under=1500,mesh=2500,glass=2000),ex=[(.62,.27,-2.62),(-.62,.27,-2.62)],eye=(.40,1.20,.18),kanat=(1.10,-2.42,.80)),
  regents=dict(yol=KOK+'/aster2/game/assets/vendor/mikepan/bmw_1m.glb',don=180,boy=4.38,teker=('CoastRubber',),at=('CoastRubber','CoastAlloy','CoastBrake','BMWWhite.001','BMWBlue.001'),
   m={'CoastPaint':'paint','CoastChrome':'chrome','CoastTrim':'trim','CoastHeadlamp':'led','CoastGlass':'glass','CoastLens':'clear','CoastTaillamp':'tail','CoastPlate':'plate'},
   sil=[(('chrome','trim'),.075,.74,1.02,1.75,2.2),(('chrome','trim'),.085,.86,1.06,-2.4,-1.7)],
   butce=dict(chrome=9000,trim=9000),ex=[(.46,.29,-2.12),(-.46,.29,-2.12),(.56,.29,-2.12),(-.56,.29,-2.12)],eye=(.36,1.10,-.05),kanat=(1.20,-1.98,.78)),
  norvexe=dict(yol='/mnt/project-files/f-speed/devam/model-adaylari/khronos-carconcept/car.glb',boy=4.62,jteker=1,xs=.86,teker=('Tireside','Tiretread'),at=('Rim1','Rim2','Brake','Disc','Tireside','Tiretread','License'),
   m={'Paint 1 Carmine':'paint','Paint 2 Carmine':'carbon','M2':'black','Glass':'glass','Interior 1':'interior','Interior 3 Carmine':'accent','Panel Sides':'interior','Hardware':'housing','Mechanical':'under','Interior 2':'seat','Floormat':'interior','Mirror':'chrome','Headlight':'led','Brakelight':'tail','Dashboard':'screen','Signallight':'amber'},
-  butce=dict(paint=30000,carbon=12000,black=9000,interior=5000,glass=3000),ex=[(.30,.30,-2.10),(-.30,.30,-2.10)],eye=(.36,.98,.10),kanat=(1.22,-2.02,.86)),
+  butce=dict(paint=60000,carbon=20000,black=12000,interior=5000,glass=3000),ex=[(.30,.30,-2.10),(-.30,.30,-2.10)],eye=(.36,.98,.10),kanat=(1.22,-2.02,.86)),
  atmaca=dict(yol=KOK+'/rrbk/autoaid/autoaid/static/models/suv/scene.gltf',boy=4.88,teker=('Tire_No_Sidewall',),at=('Tire_No_Sidewall','Brake_Hub','Brake_Disc','Material.009','Material.015','Brake_Light_Cover','Material.016'),
   m={'Glossy_Black':'black','None':'interior','Car_Paint':'paint','Chrome':'chrome','hamna':'tail','Material.008':'housing','Material.007':'led','Diff_Plastic':'trim','Blurry_Chrome':'satin','TailLights':'tail','Mat.4':'tail','Material.010':'lens','Plastic':'trim','Windows':'glass','X_Blurry_Chrome':'satin','Material.005':'black','Light_Clear_Glass':'clear','Blocker':'black','Rubber_-_Black':'trim','Darker_Clear_Glass':'lens','Material.004':'chrome','Front_Bumper_DRLs':'drl','Front_LED':'led','TailLight_LEDs':'tail','Mat.001':'satin','Red_Taillights_Bump_Glass':'tail','Front_Sig_Ligh':'amber','Mirror':'chrome'},
   ada=[(-.65,-.30,.9,1.2,-2.6,-2.),(.30,.65,.9,1.2,-2.6,-2.),(-.4,.4,.85,1.15,2.0,2.7)],
-  butce=dict(paint=24000,black=14000,chrome=5000,interior=5000,trim=5000,tail=2500,led=1500,housing=1200,satin=1500,glass=2000),ex=[(.55,.30,-2.36),(-.55,.30,-2.36)],eye=(.40,1.42,.12),kanat=None),
+  butce=dict(paint=60000,black=24000,chrome=5000,interior=4000,trim=7000,tail=2500,led=1500,housing=1200,satin=1500,glass=2000),ex=[(.55,.30,-2.36),(-.55,.30,-2.36)],eye=(.40,1.42,.12),kanat=None),
  asteron9r=dict(jteker=1,yol=KOK+'/p930b/911Turbo/scene.gltf',boy=4.36,teker=('930_tire',),at=('930_tire','930_rim','coat','930_wunderbaum','930_stickers','930_lights_refraction','material_0'),ymaxm=1.42,
   m={'930_plastics':'trim','paint':'paint','930_chromes':'black','930_lights':(0,'clear','tail'),'black':'black','glass':'glass','plate':'plate'},
   sil=[(('black','trim'),.16,.66,.90,-2.2,-1.75),(('black','trim'),.95,1.13,2.,.35,1.4)],fard=True,
   ada=[(-.2,.2,.6,.95,-2.2,-1.7),(-.08,.08,.5,.95,1.5,2.2),(-.85,-.6,.8,2.2,.6,1.0),(.6,.85,.8,2.2,.6,1.0)],
-  butce=dict(paint=30000,trim=14000,black=8000,glass=2500),ex=[(.44,.27,-2.02),(-.44,.27,-2.02)],eye=(.36,1.06,-.02),kanat=None),
+  butce=dict(paint=64000,trim=18000,black=9000,glass=2500),ex=[(.44,.27,-2.02),(-.44,.27,-2.02)],eye=(.36,1.06,-.02),kanat=None),
 )
 def _m65(q,t):
     r,g,b=q.T; o=np.full(len(q),'trim',dtype=object); o[(b>.16)&(b>r*2.2)&(b>g*1.5)]='paint'; o[(r>.42)&(r>b*1.25)]='krem'; o[(np.abs(r-b)<.10)&(r>.30)]='chrome'; o[(r<.05)&(g<.06)&(b<.08)]='trim'; o[(np.abs(r-.13)<.05)&(np.abs(b-.21)<.05)&(g>.12)]='tonneau'
@@ -50,7 +57,7 @@ def _m65l(q,t):
     r,g,b=q.T; o=np.full(len(q),'chrome',dtype=object); o[(r>.4)&(g<.25)]='tail'; o[(r>.6)&(g>.25)&(b<.25)]='amber'; o[(np.abs(t[:,0])<5.5)&(t[:,1]<9)]='plate'; return o
 C['riva58']=dict(yol=KOK+'/must65/data/art/traffic/mustang65-05f2a294/scene.gltf',boy=4.61,merkez=((29.6,5.42),(-21.32,5.40),5.45,12.6,16.4),at=(),doku={'surfaceShader9SG':_m65,'surfaceShader10SG':_m65l},
   m={**{'surfaceShader9SG:'+k:k for k in ('trim','paint','krem','chrome','tonneau')},**{'surfaceShader10SG:'+k:k for k in ('chrome','tail','amber','plate')},'surfaceShader11SG':'glass','surfaceShader12SG':'led'},
-  butce=dict(paint=26000,krem=16000,chrome=14000,trim=9000),ada=[(-.45,.45,.655,.98,1.6,2.4),(-.25,.25,.5,.8,2.0,2.5)],ex=[(.46,.24,-2.14),(-.46,.24,-2.14)],eye=(.36,1.08,-.18),kanat=None)
+  butce=dict(paint=60000,krem=16000,chrome=14000,trim=9000),ada=[(-.45,.45,.655,.98,1.6,2.4),(-.25,.25,.5,.8,2.0,2.5)],ex=[(.46,.24,-2.14),(-.46,.24,-2.14)],eye=(.36,1.08,-.18),kanat=None)
 # --- HÜNKÂR: Ghost gövdesinden biçim değiştirme ile yüksek, dik arkalı lüks SUV
 def _suv(P,N,yer):
     """yükselt, tavanı arkaya uzat, arka camı dikleştir (N sonradan üçgenlerden hesaplanır)"""
@@ -66,17 +73,21 @@ C['kaya']=dict(yol=KOK+'/defender/static/models/LandRover/scene.gltf',boy=4.42,w
   butce=dict(paint=20000,trim=9000,chrome=4000,glass=3000),ex=[(.80,.32,-.60),(-.80,.32,-.60)],eye=(.40,1.55,-.10),kanat=None)
 C['trailforge']=dict(ada=[(-1.2,-.80,.95,1.35,.2,1.3),(.80,1.2,.95,1.35,.2,1.3),(-.9,.9,.98,1.4,-2.8,-2.2),(-.46,.46,.80,1.2,1.9,2.8)],yol=KOK+'/landc/resources/Models/toyota/scene.gltf',boy=4.95,zyukari=True,teker=('tire',),tz=(-175,205,55),at=('material','Material__1','Material__2','Material__3','Material__4','orange','yellow'),
   m={'carpaint':'paint','black':'trim','chrome':'chrome','orangeglass':'amber','clearglass':'clear','interior':'interior','windowglass':'glass','redglass':'tail','mirror':'chrome','tire':'trim'},
-  butce=dict(paint=26000,trim=16000,chrome=14000,interior=5000,amber=1200,clear=1500,glass=2000,tail=800),ex=[(-.55,.40,-2.42)],eye=(.40,1.55,.10),kanat=None)
+  butce=dict(paint=60000,trim=20000,chrome=18000,interior=5000,amber=1200,clear=1500,glass=2000,tail=800),ex=[(-.55,.40,-2.42)],eye=(.40,1.55,.10),kanat=None)
 def _bukum(P,k,d):
     """dikey/boyuna büküm: k: (y kaynak, y hedef) kırık çizgisi; d: arka çizgi (yükseklik oranı, z kaynak, z hedef), bel, tavan, z0, kuyruk (kaynak, hedef)"""
     Q=P.copy(); y,z=P[:,1],P[:,2]; h=np.clip((y-d['bel'])/(d['tav']-d['bel']),0,1); a=np.array(d['arka']); zw=np.interp(h,a[:,0],a[:,1]); zn=np.interp(h,a[:,0],a[:,2]); z0=d['z0']; zs,zt=d['kuyruk']
     ust=np.where(z>zw,z0+(z-z0)*(zn-z0)/(zw-z0),zn+(z-zw)*(zt-zn)/(zs-zw)); alt=z0+(z-z0)*(zt-z0)/(zs-z0); g=np.clip((y-d['bel']+.18)/.18,0,1); g=g*g*(3-2*g); Q[:,2]=np.where(z<z0,alt+(ust-alt)*g,z); Q[:,1]=np.interp(y,k[0],k[1]); return Q
-C['pasa']={**C['atmaca'],'xs':.94,'ada':[(-.72,.72,.98,1.35,-2.9,-2.3),(-.4,.4,.9,1.3,2.0,2.8)],'boy':5.40,'wsk':1.02,'bicim':lambda P,N,_: _bukum(P,((0,.35,.98,1.20,1.80,2.2),(0,.37,1.06,1.30,1.92,2.32)),dict(bel=1.12,tav=1.72,arka=((0,-2.02,-2.50),(.5,-1.90,-2.44),(1,-1.72,-2.36)),z0=-.20,kuyruk=(-2.40,-2.62))),'eye':(.40,1.52,.12)}
-C['kale']=dict(yol=KOK+'/suvfut/public/models/cars/SUV/scene.gltf',boy=5.05,teker=('tire',),at=('tire','metal_rough_dark','metal_rough','metal_rough_plus','metal_brush_cirular','plate','intD'),
-  m={'plastic_rough_black':'trim','leather_grey':'interior','carpaint_metalic_green':'paint','plastic_shiny_black':'black','chrome':'chrome','chromerough':'satin','glass_clear':'glass','glass_red':'tail','plastic_rough_black_plus':'trim','metal_black':'black','glass_red_bumpB':'tail','glass_bumpG':'led','material':'interior','seats':'seat','glass_bumpA':'amber','material_22':'housing','glass_bumpL':'led','red_illum':'tail','chromeBumpA':'chrome','red_illumB':'tail','reflectBumpG':'tail'},
-  butce=dict(paint=26000,trim=12000,black=9000,interior=6000,chrome=5000,satin=3000,glass=3000,tail=3000),ex=[],eye=(.40,1.50,.10),kanat=None,
-  bicim=lambda P,N,_: _bukum(P,((0,.40,1.05,1.22,1.76,2.2),(0,.45,1.22,1.42,2.02,2.45)),dict(bel=1.10,tav=1.66,arka=((0,-2.05,-2.36),(.5,-1.72,-2.30),(1,-1.20,-2.18)),z0=-.15,kuyruk=(-2.42,-2.55))),wsk=1.10)
-C['bozkir']={**C['atmaca'],'boy':4.98,'xs':1.07,'wsk':1.16,'ada':[(-.8,.8,1.0,1.35,-2.9,-2.2),(-.4,.4,.9,1.3,2.0,2.8)],'bicim':lambda P,N,_: _bukum(P,((0,.35,.98,1.15,1.80,2.2),(0,.44,1.16,1.33,1.90,2.30)),dict(bel=1.12,tav=1.72,arka=((0,-2.02,-2.34),(.5,-1.90,-2.32),(1,-1.72,-2.28)),z0=-.20,kuyruk=(-2.40,-2.46))),'eye':(.42,1.55,.10)}
+C['kale']=dict(yol=KOK+'/suvfut/public/models/cars/SUV/scene.gltf',boy=4.80,teker=('tire',),at=('tire','metal_rough_dark','metal_rough','metal_rough_plus','metal_brush_cirular','plate','intD'),
+  m={'plastic_rough_black':'trim','leather_grey':'interior','carpaint_metalic_green':'paint','plastic_shiny_black':'black','chrome':'chrome','chromerough':'satin','glass_clear':_sec(('clear',lambda x,y,z:(z>1.45)&(y<1.02)),'glass'),'glass_red':'tail','plastic_rough_black_plus':'trim','metal_black':'black','glass_red_bumpB':'tail','glass_bumpG':'led','material':'interior','seats':'seat','glass_bumpA':'amber','material_22':'housing','glass_bumpL':'led','red_illum':'tail','chromeBumpA':'chrome','red_illumB':'tail','reflectBumpG':'tail'},
+  butce=dict(paint=60000,trim=16000,black=14000,interior=6000,chrome=5000,satin=3000,glass=3000,tail=3000),ex=[],eye=(.40,1.44,.10),kanat=None,wsk=1.06,kalk=.05)
+# 8.9: PAŞA ve BOZKIR'ın kendi gövdeleri, KALE'nin bükülmemiş hali
+C['pasa']=dict(yol=KOK+'/tahoe/data/art/traffic/tahoe-39b86984/scene.gltf',boy=5.45,don=-3.555,mxk=-4.116,dar=1,merkez=((30.12,3.087),(8.145,3.087),2.745,4.28,5.89),teker=('tyre',),at=('tyre','sticker','Material__6873','Material__9457','wire_000000000'),
+  m={'default':'paint','blackplast':'black','Chrome':'chrome','inter01':'trim','Material__7388':'interior','Material__7390':'seat','stuf':'interior','blackplast1':'trim','frlight':'clear','Material__7582':'interior','Material__9570':'plate','tree':'tail','Material__7548':'interior','Material__9571':'housing','Material__12163':'chrome','Material__7389':'interior'},
+  butce={},ex=[(.70,.34,-2.55)],eye=(.42,1.50,.30),kanat=None,yaz=0)
+C['bozkir']=dict(yol=KOK+'/unn/waforspeed/models/jeep-compass/jeep-compass.json',boy=4.78,dar=1,wsk=1.13,kalk=.075,merkez=((1.4505,-.332),(-1.503,-.332),.394,.702,.966),teker=('00_-_TYRE',),at=('00_-_TYRE','00_-_RIMS_GOLD','plate','plate_frame','00_-_WHITE_GLOSSY'),
+  m={'00_-_PLASTIC_BLACK':'trim','00_-_CHROME':'chrome','00_-_BODY':'paint','00_-_DARK_SILVER_GLOSSY':'satin','00_-_RED_GLASS':'tail','00_-_CLEAR_GLASS':_sec(('clear',lambda x,y,z:(z>1.5)&(y<1.2)),('lens',lambda x,y,z:(z<-1.75)&(y<1.24)&(x>.38)),'glass'),'00_-_RED_GLOSSY':'tail','00_-_PLATE_HOLDER':'black','00_-_BLACK_GLOSSY':'black','00_-_RIMS':'satin'},
+  butce={},ex=[(.48,.34,-2.28)],eye=(.40,1.45,.10),kanat=None)
 def donustur(P,N,a):
     t=np.radians(a); R=np.array([[np.cos(t),0,np.sin(t)],[0,1,0],[-np.sin(t),0,np.cos(t)]]); return P@R.T,N@R.T
 def tekerbul(V):
@@ -88,7 +99,7 @@ def tekerbul(V):
 HAM=None
 def oku(ad):
     global HAM; HAM=None
-    c=C[ad]; g=glt.G(c['yol']); mats=g.j['materials']; L=[]
+    c=C[ad]; g=(__import__('mopt').load if c['yol'].endswith('.json') else glt.G)(c['yol']); mats=g.j['materials']; L=[]
     for nm,mi,P,N,U,I,_,_ in g.parts():
         k=str(mats[mi].get('name') or 'M%d'%mi)
         if k.startswith('material') and k!='material' and ad=='norvex': k='material'
@@ -150,6 +161,8 @@ def sepet(A,z0,z1,x,isik=True,n=6):
         for i in range(n): q=((i-(n-1)/2)*2*x*.84/n,y+.045,z1+.054); A.kut('chrome',q,(x*.84/n*.90,.034,.004),.003,ayna=False); A.kut('led',(q[0],q[1],q[2]+.004),(x*.84/n*.78,.024,.003),.003,ayna=False)
 def ek_isler(ad,A,c,T_=None):
     """plaka (uydurma yazı), far içi ve benzeri küçük ekler"""
+    import ek89
+    if ad in ek89.EK: return ek89.EK[ad](A,c,T_)
     L=A.p.pop(('Body','plate'),[])
     if L:
         V=np.concatenate([P for P,_,_ in L]); q=V[V[:,2]<0]
@@ -204,10 +217,6 @@ def ek_isler(ad,A,c,T_=None):
         sepet(A,-1.55,.10,.66,n=6)
     if ad=='trailforge':
         sepet(A,-1.95,.35,.66,n=6)
-        z=2.60
-        for x in (.30,.62): A.sil('black',(x,.42,z-.05),(x,1.02,z+.02),.026,n=12)
-        A.sil('black',(-.62,1.02,z+.02),(.62,1.02,z+.02),.026,n=12,ayna=False); A.sil('black',(-.62,.72,z-.01),(.62,.72,z-.01),.022,n=12,ayna=False)
-        for x in (.20,.44): A.sil('black',(x,.87,z+.01),(x,.87,z+.09),.085,n=22); A.sil('chrome',(x,.87,z+.088),(x,.87,z+.094),.078,n=22); A.sil('led',(x,.87,z+.092),(x,.87,z+.098),.055,n=20)
     if ad in('atmaca','bozkir','pasa'): # stop lambasının içinde ışıklı çerçeve
         V=np.concatenate([P for P,_,_ in A.p[('Body','lens')]]); q=V[(V[:,0]>.4)&(V[:,2]<-1.5)&(V[:,1]>.8)]; x0,x1,y0,y1=q[:,0].min()+.02,np.percentile(q[:,0],80),q[:,1].min()+.030,q[:,1].max()-.030
         for ya,yb,xa,xb in ((y1,y1,x0,x1),(y0,y0,x0,x1),(y0,y1,x0,x0),((y0+y1)/2,(y0+y1)/2,x0+.05,x1)):
@@ -235,10 +244,6 @@ def ek_isler(ad,A,c,T_=None):
             p,q=np.array([x0,y0,f(min(x0,.75))-(.0 if x0<.8 else -.02)]),np.array([x1,y1,f(.75)+(.02 if x1>.8 else -.06)]); e=q-p; l=np.linalg.norm(e); e/=l; o=np.array([0,0,-1.]); y=np.cross(o,e); y/=np.linalg.norm(y); o=np.cross(e,y); M=np.stack([e,y,o],1)
             A.kut('black',tuple((p+q)/2),(l/2+.012,.026,.016),.004,M=M); A.kut('tail',tuple((p+q)/2+o*.016),(l/2+.004,.012,.005),.002,M=M)
         for x in (.075,.215): A.sil('chrome',(x,.455,-1.80),(x,.455,-2.00),.058,n=24); A.sil('black',(x,.455,-1.98),(x,.455,-2.004),.047,n=22)
-    if ad=='regents': # tek parça ızgara
-        V=np.concatenate([P for P,_,_ in A.p[('Body','chrome')]]); q=V[(np.abs(V[:,0])<.42)&(V[:,1]>.55)&(V[:,1]<.85)&(V[:,2]>1.8)]; ym=(q[:,1].min()+q[:,1].max())/2; z=q[:,2].max(); h=(q[:,1].max()-q[:,1].min())/2
-        A.kut('black',(0,ym,z-.035),(.40,h+.012,.050),.03,ayna=False); A.kut('mesh',(0,ym,z+.012),(.375,h-.012,.006),.005,ayna=False)
-        for k in (-1,0,1): A.kut('chrome',(0,ym+k*h*.5,z+.020),(.37,.004,.004),.002,ayna=False)
 PLAKA=dict(bozkir='34 FS 562',norvexe='34 FS 701',norvex='34 FS 077',zevran='34 FS 185',fr1='34 FS 063',atmaca='34 FS 516',heritage72='34 FS 672',riva58='34 FS 658',regents='34 FS 136',asteron9r='34 FS 675',grandtour='34 FS 214',kaya='34 FS 800',trailforge='34 FS 244',pasa='34 FS 861',kale='34 FS 864',hunkar='34 FS 860')
 def adalar(P,T):
     """üçgenlerin bağlı parça numarası ve parça kutuları (konuma göre)"""
@@ -259,7 +264,7 @@ def ithal(ad):
     if c.get('ymax'): V=V[V[:,1]<c['ymax']]
     lo,hi=V.min(0),V.max(0); s=c['boy']/(hi[2]-lo[2]); mx=(lo[0]+hi[0])/2
     if c.get('merkez'): # tekerler gövdeyle tek ağ: ölçülmüş merkezler
-        f,r_,R,xi,xo=c['merkez']; tv=np.concatenate([np.array([[x,cy+R*np.sin(a),cz+R*np.cos(a)] for x in (-xo,-xi,xi,xo)]) for cz,cy in (f,r_) for a in np.linspace(0,2*np.pi,25)])
+        f,r_,R,xi,xo=c['merkez']; tv=np.concatenate([np.array([[x+c.get('mxk',0.),cy+R*np.sin(a),cz+R*np.cos(a)] for x in (-xo,-xi,xi,xo)]) for cz,cy in (f,r_) for a in np.linspace(0,2*np.pi,25)])
     elif 'tekerler' in c: tv=np.concatenate([p[2] for p in L if p[0][:3] in ('BKL','BKR','FTL','FTR')])
     else:
         tv=np.concatenate([p[2] for p in L if p[1] in c['teker']]) if not c.get('onarka') else HAM
@@ -270,7 +275,7 @@ def ithal(ad):
         if k in c['at'] or ('tekerler' in c and nm[:3] in ('BKL','BKR','FTL','FTR')): continue
         P=(P-[mx,0,0])*s*[c.get('xs',1.),1,1]-[0,yer,orta]; t=P[I].mean(1); kal=np.ones(len(I),bool)
         for xi,xo,cy,cz,r in [(a*c.get('xs',1.),b*c.get('xs',1.),d,e,f) for a,b,d,e,f in T]: kal&=~((np.hypot(t[:,1]-(cy-yer),t[:,2]-(cz-orta))<r*1.0)&(np.abs(t[:,0])>xi-.10)&(np.abs(t[:,0])<xo+.02))
-        if c.get('merkez') and not k.endswith(':paint'):
+        if c.get('merkez') and not c.get('dar') and not k.endswith(':paint'):
             for xi,xo,cy,cz,r in T: kal&=~((np.hypot(t[:,1]-(cy-yer),t[:,2]-(cz-orta))<r*1.13)&(np.abs(t[:,0])>xi-.12)&(np.abs(t[:,0])<xo+.06))
         ym=c.get('ymaxm') or (c['ymax']*s if c.get('ymax') else None)
         if ym: kal&=t[:,1]<ym
@@ -290,8 +295,10 @@ def ithal(ad):
             if q_.any(): i_,P_,N_=glt.compact(I[q_].reshape(-1),P,N); P_,N_,i_=kaynak(P_,N_,i_); A.ek(m if isinstance(m,str) else 'black',P_,N_,i_,False,'Wing2')
         for ml,sx,y0,y1,z0,z1 in c.get('sil',[]):
             for mm in ml:
-                if mm==m or (not isinstance(m,str) and mm in m[1:]): kal&=~((np.abs(t[:,0])<sx)&(t[:,1]>y0)&(t[:,1]<y1)&(t[:,2]>z0)&(t[:,2]<z1))
-        for mm,se in ([(m,kal)] if isinstance(m,str) else [(m[1],kal&(t[:,2]>m[0])),(m[2],kal&(t[:,2]<=m[0]))]):
+                if mm==m or callable(m) or (not isinstance(m,str) and mm in m[1:]): kal&=~((np.abs(t[:,0])<sx)&(t[:,1]>y0)&(t[:,1]<y1)&(t[:,2]>z0)&(t[:,2]<z1))
+        if callable(m): mk=m(t); bol=[(mm,kal&(mk==mm)) for mm in np.unique(mk) if mm]
+        else: bol=None
+        for mm,se in bol if bol is not None else ([(m,kal)] if isinstance(m,str) else [(m[1],kal&(t[:,2]>m[0])),(m[2],kal&(t[:,2]<=m[0]))]):
             if se.any(): kova.setdefault(mm,[]).append((P,N,I[se].reshape(-1)))
     ic=('interior','seat','accent','screen','krem')
     for m,l in kova.items():
@@ -302,7 +309,7 @@ def ithal(ad):
             if oran<1 and len(I)//3>60:
                 I2=glt.simplify(P,I,max(24,int(len(I)//3*oran)),maxe=.012 if m=='paint' else (.05 if m in('mesh','lens','led','clear','glass') else .02)); I,P,N=glt.compact(I2,P,N)
             A.ek(m,P,N,I,False,'Interior' if m in ic and ad!='riva58' else 'Body')
-    ek_isler(ad,A,c,dict(teker=R,zf_=aks/2,zr_=-aks/2))
+    T_=dict(teker=R,zf_=aks/2,zr_=-aks/2); ek_isler(ad,A,c,T_); __import__('ek89').son(ad,A,T_)
     A.alt=A.dolu=None; A.ex=[tuple(e) for e in c['ex']]; 
     A.ex=[(x,y,z-orta*0) for x,y,z in A.ex]; A.eye=c['eye']
     zr=(lo[2]*s-orta); zf=(hi[2]*s-orta)
@@ -457,7 +464,7 @@ def jant(ad,kl,hedef=3600):
     if len(I)//3>hedef: I=glt.simplify(P,I,hedef,maxe=.03); I,P,N=glt.compact(I,P,N)
     rr=np.percentile(np.hypot(P[:,1],P[:,2]),99.5); A=Arac(); A.ek('rim',P,N,I,False,'Rim'); A.ex=[]; n=A.yaz(f'{kl}/{ad}.glb'); print(ad,'jant',n,'oran',round(rr,3),'x',P[:,0].min().round(2),P[:,0].max().round(2),'gen/R',round(w/R,2)); return rr
 def uret(ad,kl):
-    A,T=ithal(ad); L=T['aks']/2.71; A.tasi((0,.30-T['teker'],.025*L)); n=A.yaz(f'{kl}/{ad}.glb')
+    A,T=ithal(ad); L=T['aks']/2.71; A.tasi((0,.30-T['teker']+C[ad].get('kalk',0.),.025*L)); n=A.yaz(f'{kl}/{ad}.glb')
     print(json.dumps(dict(ad=ad,L=round(L,4),W=round((T['w']-.145)/.93,3),ws=round(T['teker']/.35,3),bl=round(T['zf']-T['zr'],2),yari=round(T['yari'],2),yuk=round(T['yuk'],2),ucgen=n,mb=round(os.path.getsize(f'{kl}/{ad}.glb')/1e6,2))))
 if __name__=='__main__':
     if os.environ.get('YAZ'): [C[a].update(yaz=1) for a in C]
