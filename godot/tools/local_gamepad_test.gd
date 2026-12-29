@@ -60,6 +60,29 @@ func _run() -> void:
 	if not _check(not paused and r.state == "countdown", "disconnect during paused countdown resumes countdown"): return
 	for f in 200: await process_frame
 	if not _check(r.state == "racing", "countdown"): return
+	# Actual local-race car fields, independent device identity and all requested
+	# driving controls including digital and analog trigger release.
+	await _button(r, 7, JOY_BUTTON_RIGHT_STICK, false)
+	await _axis(r, 3, JOY_AXIS_LEFT_X, 0.0)
+	for key in [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_LEFT_SHOULDER, 16, 15]:
+		await _button(r, 3, key)
+		r._read_local(0)
+		r._read_local(1)
+		var c = r.cars[0]
+		var other = r.cars[1]
+		if not _check(c.in_throttle == float(key == JOY_BUTTON_RIGHT_SHOULDER) and c.in_brake == float(key == JOY_BUTTON_LEFT_SHOULDER) and c.in_nitro == (key == 16) and c.in_handbrake == (key == 15), "separate R1 gas/L1 brake/R2 nitro/L2 handbrake actual local car fields: %d" % key): return
+		if not _check(other.in_throttle == 0.0 and other.in_brake == 0.0 and not other.in_nitro and not other.in_handbrake, "other controller stays neutral"): return
+		await _button(r, 3, key, false)
+		r._read_local(0)
+		if not _check(c.in_throttle == 0.0 and c.in_brake == 0.0 and not c.in_nitro and not c.in_handbrake, "all four driving button releases neutralize actual car: %d" % key): return
+	for axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		await _axis(r, 3, axis, 1.0)
+		r._read_local(0)
+		var c = r.cars[0]
+		if not _check(c.in_handbrake == (axis == JOY_AXIS_TRIGGER_LEFT) and c.in_nitro == (axis == JOY_AXIS_TRIGGER_RIGHT) and c.in_throttle == 0.0 and c.in_brake == 0.0, "independent analog L2/R2 real local car fields"): return
+		await _axis(r, 3, axis, 0.0)
+		r._read_local(0)
+		if not _check(not c.in_nitro and not c.in_handbrake, "analog trigger release neutralizes actual car"): return
 	await _button(r, 7, JOY_BUTTON_RIGHT_STICK, false)
 	await _button(r, 7, JOY_BUTTON_RIGHT_STICK)
 	await physics_frame

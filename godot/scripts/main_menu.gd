@@ -193,6 +193,7 @@ func _build_showroom() -> void:
 	cm.height = 10.0
 	cm.radial_segments = 128
 	cm.cap_bottom = false
+	cm.flip_faces = true  # 8.9: yalnız içten çizilir; uzun araçta kamera duvarın dışına çıkınca duvar aracın üstünü boyuyordu (simsiyah 6x6)
 	wall.mesh = cm
 	wall.material_override = _st_duvar
 	wall.position.y = 5.0
@@ -553,6 +554,10 @@ func _build_ui() -> void:
 	var race_btn := _card(col, "HIZLI YARIŞ", "", Color(1.0, 0.68, 0.12), Vector2(735, 108), 50, "ic_race", "deco_race")
 	_race_desc = race_btn.get_meta("desc")
 	race_btn.pressed.connect(func(): _start(GameState.MODE_RACE))
+	# 8.8: arkadaşlarla çevrim içi yarış; 8.9'da açılış resminden buraya taşındı
+	var net_btn := _card(col, "ÇEVRİM İÇİ", "2–4 kişi  •  internet ya da aynı Wi-Fi", Color(0.29, 0.83, 1.0), Vector2(735, 88), 38, "ic_race")
+	net_btn.name = "CevrimIci"
+	net_btn.pressed.connect(_cevrim_ici)
 	var row0 := HBoxContainer.new()
 	row0.add_theme_constant_override("separation", 14)
 	col.add_child(row0)
@@ -718,113 +723,82 @@ var _home_xp: ProgressBar
 var _home_star: Label
 var _side_cars: Node3D
 
-## 8.4 (sahip 2026-12-19 sesli arama: "açılış ekranı şimdi sana vereceğim resim olacak"): açılış ekranı sahibin
-## gönderdiği resmin kendisidir (marka rozetleri silindi, yanlara geniş ekran için bulanık uzatma eklendi).
-## Resimdeki GARAJ / KARİYER / OYNA / DRAFT / AYARLAR / ÇIKIŞ düğmelerinin tam üstünde görünmez dokunma alanları vardır;
-## kolla gezilince seçili düğmenin çevresi parlar. Sol alttaki sürücü seviyesi ve yıldız canlı değerlerle yazılır.
-const HOME_PIC_W := 2119.0
-const HOME_PIC_H := 941.0
-const HOME_PIC_PAD := 224.0
-## Resimdeki düğme dikdörtgenleri (asıl resmin piksel koordinatları; x'e HOME_PIC_PAD eklenir)
-const HOME_HITS := [["GARAJ", Rect2(150, 695, 262, 97)], ["KARİYER", Rect2(418, 695, 226, 97)],
-	["OYNA", Rect2(650, 678, 330, 122)], ["DRİFT", Rect2(986, 695, 205, 97)],
-	["AYARLAR", Rect2(1196, 695, 190, 97)], ["ÇIKIŞ", Rect2(1392, 695, 158, 97)]]
+## 8.9 (sahip 2026-12-28: "Yeni giriş ekranı bu olsun"): açılış ekranı sahibin gönderdiği geniş resmin kendisidir (2400x1079;
+## araç armaları silindi, seviye yazısı canlı). Altı eğik düğme gerçek düğmedir (GirisDugme): seçilince büyüyüp parlar.
+const HOME_PIC_W := 2400.0
+const HOME_PIC_H := 1079.0
+const HOME_K := 2400.0 / 1870.0
+## Resimdeki düğmelerin köşeleri (asıl resmin pikseli, 1870x841): sol üst, sağ üst, sağ alt, sol alt
+const HOME_HITS := [["GARAJ", [Vector2(248, 674), Vector2(484, 674), Vector2(421, 766), Vector2(183, 766)]],
+	["KARİYER", [Vector2(495, 674), Vector2(747, 674), Vector2(685, 766), Vector2(431, 766)]],
+	["OYNA", [Vector2(768, 664), Vector2(1095, 664), Vector2(1023, 771), Vector2(693, 771)]],
+	["DRAFT", [Vector2(1102, 674), Vector2(1306, 674), Vector2(1246, 766), Vector2(1040, 766)]],
+	["AYARLAR", [Vector2(1318, 674), Vector2(1537, 674), Vector2(1476, 766), Vector2(1255, 766)]],
+	["ÇIKIŞ", [Vector2(1548, 674), Vector2(1727, 674), Vector2(1666, 766), Vector2(1487, 766)]]]
 var _home_pic: Control
 var _home_hits: Array = []
+var _home_arka: TextureRect
 
 func _build_home(root: Control) -> void:
 	_home = Control.new()
 	_home.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_home.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_home.clip_contents = true
 	root.add_child(_home)
 	var black := ColorRect.new()
 	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	black.color = Color(0.01, 0.01, 0.015)
 	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_home.add_child(black)
-	# Resim, resmin piksel boyutunda bir kapta durur; kap ekrana göre ölçeklenip ortalanır (dokunma alanları da birlikte)
+	var doku: Texture2D = load("res://assets/ui/home/home_bg.jpg")
+	# Daha dar ekranda (16:9, 4:3) resmin üstünde ve altında kalan yer aynı resmin koyu devamıyla dolar
+	_home_arka = TextureRect.new()
+	_home_arka.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_home_arka.texture = doku
+	_home_arka.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_home_arka.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_home_arka.modulate = Color(0.22, 0.22, 0.26)
+	_home_arka.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_home.add_child(_home_arka)
+	# Resim, resmin piksel boyutunda bir kapta durur; kap ekrana göre ölçeklenip ortalanır (düğmeler de birlikte)
 	_home_pic = Control.new()
 	_home_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_home_pic.size = Vector2(HOME_PIC_W, HOME_PIC_H)
 	_home.add_child(_home_pic)
 	var pic := TextureRect.new()
-	pic.texture = load("res://assets/ui/home/home_bg.jpg")
+	pic.texture = doku
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_SCALE
-	pic.position = Vector2.ZERO
 	pic.size = Vector2(HOME_PIC_W, HOME_PIC_H)
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_home_pic.add_child(pic)
 	var calls := [func(): _home_open(_open_garage), func(): _home_open(_open_career), _go_play,
 		func(): _home_open(func(): _start(GameState.MODE_DRIFT)), func(): _home_open(_open_settings), func(): get_tree().quit()]
-	var clear := StyleBoxEmpty.new()
 	_home_hits.clear()
 	for i in HOME_HITS.size():
-		var r: Rect2 = HOME_HITS[i][1]
-		var big := i == 2
-		var b := Button.new()
+		var b := GirisDugme.new()
 		b.name = "Hit_" + str(HOME_HITS[i][0])
-		b.focus_mode = Control.FOCUS_ALL
-		b.tooltip_text = HOME_HITS[i][0]
-		b.position = Vector2(r.position.x + HOME_PIC_PAD, r.position.y)
-		b.size = r.size
-		b.add_theme_stylebox_override("normal", clear)
-		b.add_theme_stylebox_override("disabled", clear)
-		var glow := StyleBoxFlat.new()
-		glow.draw_center = true
-		glow.bg_color = Color(1.0, 0.35, 0.2, 0.10)
-		glow.border_color = Color(1.0, 0.82, 0.62, 0.95) if big else Color(1.0, 0.45, 0.32, 0.95)
-		glow.set_border_width_all(4)
-		glow.set_corner_radius_all(14)
-		glow.shadow_color = Color(1.0, 0.25, 0.12, 0.6)
-		glow.shadow_size = 18
-		glow.anti_aliasing = true
-		b.add_theme_stylebox_override("hover", glow)
-		b.add_theme_stylebox_override("focus", glow)
-		var pr := glow.duplicate() as StyleBoxFlat
-		pr.bg_color = Color(1.0, 0.5, 0.3, 0.22)
-		b.add_theme_stylebox_override("pressed", pr)
+		var kose := []
+		for p: Vector2 in HOME_HITS[i][1]:
+			kose.append(p * HOME_K)
+		b.kur(kose, doku, Color(1.0, 0.12, 0.08) if i == 2 else Color(0.18, 0.62, 1.0), i == 2)
 		b.pressed.connect(calls[i])
 		_home_pic.add_child(b)
 		_home_hits.append(b)
-		if big:
-			_play_btn = b
+	_play_btn = _home_hits[2]
 	for i in _home_hits.size():
 		var b: Button = _home_hits[i]
 		b.focus_neighbor_left = _home_hits[posmod(i - 1, _home_hits.size())].get_path()
 		b.focus_neighbor_right = _home_hits[(i + 1) % _home_hits.size()].get_path()
 		b.focus_neighbor_top = b.get_path()
 		b.focus_neighbor_bottom = b.get_path()
-	# Sol alt: resimdeki sürücü kutusunun içine canlı seviye, ilerleme çubuğu ve yıldız sayısı
-	_home_lv = _label("", 25, Color.WHITE, 900, true)
-	_home_lv.position = Vector2(HOME_PIC_PAD + 118, 846)
-	_home_lv.size = Vector2(250, 30)
-	_home_lv.add_theme_constant_override("outline_size", 4)
-	_home_lv.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	_home_pic.add_child(_home_lv)
-	_home_xp = _bar(Vector2(232, 7), Color(1.0, 0.72, 0.12))
-	_home_xp.position = Vector2(HOME_PIC_PAD + 120, 880)
-	_home_xp.size = Vector2(232, 7)
+	# Sol alt: resimdeki sürücü kutusunun yanına canlı seviye, ilerleme çubuğu ve yıldız sayısı
+	_home_lv = _home_yazi(Vector2(172, 786), 230.0)
+	_home_xp = _bar(Vector2(180, 7), Color(1.0, 0.72, 0.12))
+	_home_xp.position = Vector2(324, 814) * HOME_K
+	_home_xp.size = Vector2(180, 7)
 	_home_pic.add_child(_home_xp)
-	_home_star = _label("", 27, Color.WHITE, 900, true)
-	_home_star.position = Vector2(HOME_PIC_PAD + 421, 851)
-	_home_star.size = Vector2(120, 34)
-	_home_star.add_theme_constant_override("outline_size", 4)
-	_home_star.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	_home_pic.add_child(_home_star)
-	# 8.8: arkadaşlarla çevrim içi yarış (F-SPEED Chroma'dan)
-	var cevrim := _g_btn("ÇEVRİM İÇİ   •   2–4", 30, Vector2(384, 82), Color("4ad4ff"))
-	cevrim.name = "CevrimIci"
-	cevrim.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	cevrim.offset_left = -440
-	cevrim.offset_right = -56
-	cevrim.offset_top = 40
-	cevrim.offset_bottom = 122
-	cevrim.pressed.connect(_cevrim_ici)
-	_home.add_child(cevrim)
-	for b: Button in _home_hits:
-		b.focus_neighbor_top = b.get_path_to(cevrim)
-	cevrim.focus_neighbor_bottom = cevrim.get_path_to(_play_btn)
+	_home_star = _home_yazi(Vector2(525, 786), 120.0)
 	_home.resized.connect(_fit_home_pic)
 	_fit_home_pic()
 	# Oyna görünümünde açılışa dönüş düğmesi
@@ -840,20 +814,29 @@ func _build_home(root: Control) -> void:
 	_hints.offset_left = 290
 	_menu_col.visible = false
 
-## Resim ekranı yükseklikçe doldurur; geniş ekranlarda yanlarda bulanık uzatma görünür, dar ekranda resim genişliğe sığar.
+func _home_yazi(p: Vector2, en: float) -> Label:
+	var l := _label("", 31, Color.WHITE, 900, true)
+	l.position = p * HOME_K
+	l.size = Vector2(en, 48)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_constant_override("outline_size", 4)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_home_pic.add_child(l)
+	return l
+
+## Telefonda (20:9 ve daha geniş) resim ekranı tam doldurur; daha dar ekranda genişliğe sığar, düğmelerin hiçbiri kesilmez.
 func _fit_home_pic() -> void:
 	if _home_pic == null:
 		return
 	var vs := _home.size
 	if vs.x < 2.0 or vs.y < 2.0:
 		vs = get_viewport().get_visible_rect().size
-	var s := maxf(vs.y / HOME_PIC_H, vs.x / HOME_PIC_W)
-	# 4:3 gibi dar ekranda resmin asıl kısmı (düğmeler dahil) tam sığsın; üstte/altta koyu boşluk kalır
-	var core_w := HOME_PIC_W - 2.0 * HOME_PIC_PAD
-	if core_w * s > vs.x:
-		s = vs.x / core_w
+	var s := vs.x / HOME_PIC_W
+	if HOME_PIC_H * s < vs.y and HOME_PIC_H * s > vs.y * 0.94:
+		s = vs.y / HOME_PIC_H  # çok küçük fark: yanlardan birkaç piksel taşsın, boşluk kalmasın
 	_home_pic.scale = Vector2(s, s)
-	_home_pic.position = (vs - Vector2(HOME_PIC_W, HOME_PIC_H) * s) * 0.5
+	_home_pic.position = (vs - Vector2(HOME_PIC_W, HOME_PIC_H) * s) * Vector2(0.5, 0.5 if HOME_PIC_H * s < vs.y else 0.75)
+	_home_arka.visible = _home_pic.position.y > 1.0
 
 func _home_open(open: Callable) -> void:
 	_home.visible = false

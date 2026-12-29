@@ -68,7 +68,7 @@ jobs:
               if [ "$(ls out/garaj_* 2>/dev/null | wc -l)" -lt 20 ]; then eval "KALITE=2 BOLUM=garaj,liste,ayar,ortam ARABA=$GARAJ timeout 1500 $G --fixed-fps 60 --script res://tools/cekim.gd" >> out/cekim.txt 2>&1 || true; fi;;
             chroma2) for p in 5 1 0; do eval "KALITE=2 KIRILIM= TEMIZ= PIST=$p timeout 1100 $V --fixed-fps 60 --script res://tools/cekim.gd" >> out/cekim.txt 2>&1 || true; for f in out/yaris_*.jpg; do mv $f out/p${p}_$(basename $f); done; done;;
             menu) eval "KALITE=2 BOLUM=menu,garaj,liste,ayar,ortam ARABA=$GARAJ timeout 2200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
-            mini) eval "KALITE=2 BOLUM=menu,garaj,incele,ayar,cevrim ARABA=kaya,stormline timeout 2200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
+            mini) eval "KALITE=2 BOLUM=mini,menu,garaj,incele,ayar,cevrim ARABA=ironclad,goliath,stormline timeout 2200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             filo) eval "KALITE=${FILO_KALITE:-2} BOLUM=filo ARABA=$GARAJ timeout 2200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             net) export FSPEED_TEST_LAN=1 PIST=${NET_PIST:-0}
               for yol in 0 1; do export INTERNET=$yol ODA=/tmp/oda$yol.txt

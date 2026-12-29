@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 101
-const VERSION_NAME := "8.8.0"
+const VERSION_CODE := 103
+const VERSION_NAME := "8.9.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -81,7 +81,11 @@ var money: int = START_MONEY
 var car_id: String = "meridian"
 var garage := {}
 var _tv_tuned := false
-var quality: int = 2 # 0 düşük, 1 orta, 2 yüksek, 3 ultra
+const DEFAULT_QUALITY := 2
+var quality: int = DEFAULT_QUALITY # 0 düşük, 1 orta, 2 yüksek, 3 ultra
+## 8.9: oyuncu grafik ayarına dokunmadıysa seviye telefonun ekran kartına göre seçilir (`_telefona_gore`), yarışta yetmezse
+## kendiliğinden bir kademe iner. Dokunduysa hep onun seçimi kalır.
+var kalite_secili := false
 ## Hava (2. aşama)
 const WEATHER_CLEAR := 0
 const WEATHER_RAIN := 1
@@ -516,26 +520,81 @@ func finish_career(position: int, points: int, best: float) -> Array:
 var pad_active := false
 signal input_mode_changed(pad: bool)
 
+var _native_pad_audit := false
+var _bridge_pad_pressed: Dictionary = {}
+var _bridge_pad_axis: Dictionary = {}
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_native_pad_audit = OS.has_feature("android") and OS.has_feature("sekiz") and FileAccess.file_exists("user://fspeed_native_input_audit.enabled")
 	_setup_input()
+	if OS.has_feature("android") and Engine.has_singleton("FSpeedPadBridge"):
+		var bridge := Engine.get_singleton("FSpeedPadBridge")
+		bridge.connect("nativePadControl", _native_pad_control)
+		bridge.connect("nativePadAxis", _native_pad_axis)
+		bridge.enableNativePadBridge()
 	load_data()
 	unlock_all_cars()
 	apply_deadzone()
 	low_gpu = (RenderingServer.get_rendering_device() == null and not OS.has_feature("editor")) or OS.get_environment("FSPEED_LOW_GPU") == "1"
-	if low_gpu:
-		# Compatibility/GLES cihazlarda ilk açılışta en güvenli profili seç; sonraki açılışlarda
-		# kullanıcının DÜŞÜK/ORTA tercihini koru. Böylece TV'de her açılışta ayar sıfırlanmaz.
-		if not _tv_tuned:
-			quality = 0
-			_tv_tuned = true
-		else:
-			quality = mini(quality, 1)
+	if low_gpu and not _tv_tuned:
+		_tv_tuned = true
 		save_data()
+	if not kalite_secili:
+		quality = _telefona_gore(RenderingServer.get_video_adapter_name(), low_gpu)
 	pad_active = Input.get_connected_joypads().size() > 0
 	Input.joy_connection_changed.connect(_on_joy_changed)
 
+# Canonical shoulder, directional and digital trigger keys bypass the raw Android SDL mapping,
+# retaining exact engine seat identity from the stock Android registration map.
+func _native_pad_control(device: int, button: int, pressed: bool) -> void:
+	if device < 0 or button not in [9, 10, 11, 12, 13, 14, 15, 16]:
+		return
+	var key := Vector2i(device, button)
+	if pressed:
+		if _bridge_pad_pressed.has(key):
+			return
+		_bridge_pad_pressed[key] = true
+	else:
+		if not _bridge_pad_pressed.erase(key):
+			return
+	var event := InputEventJoypadButton.new()
+	event.device = device
+	event.button_index = button
+	event.pressed = pressed
+	event.pressure = 1.0 if pressed else 0.0
+	Input.parse_input_event(event)
+
+func _native_pad_axis(device: int, axis: int, value: float) -> void:
+	if device < 0 or axis not in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT] or not is_finite(value):
+		return
+	value = clampf(value, 0.0, 1.0)
+	var key := Vector2i(device, axis)
+	if value > 0.0:
+		_bridge_pad_axis[key] = value
+	else:
+		_bridge_pad_axis.erase(key)
+	var event := InputEventJoypadMotion.new()
+	event.device = device
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)
+
+func _release_bridge_pad(device: int = -1) -> void:
+	for key in _bridge_pad_pressed.keys():
+		if device < 0 or key.x == device:
+			_native_pad_control(key.x, key.y, false)
+	for key in _bridge_pad_axis.keys():
+		if device < 0 or key.x == device:
+			_native_pad_axis(key.x, key.y, 0.0)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_release_bridge_pad()
+
 func _on_joy_changed(_device: int, connected: bool) -> void:
+	if not connected:
+		_release_bridge_pad(_device)
 	var any_pad := connected or Input.get_connected_joypads().size() > 0
 	_set_pad(any_pad)
 	if not any_pad and control == CONTROL_PAD:
@@ -551,8 +610,23 @@ func _input(event: InputEvent) -> void:
 	var pad_event: bool = false
 	if event is InputEventJoypadButton:
 		pad_event = (event as InputEventJoypadButton).pressed
+		# Sekiz phone test flavour, device-local only: trace canonical pad actions (not typed text).
+		# This makes Android controller regression evidence possible without exporting test scenes.
+		if _native_pad_audit:
+			var b := event as InputEventJoypadButton
+			var matches: PackedStringArray = []
+			for name in ["throttle", "brake", "steer_left", "steer_right", "nitro", "handbrake", "reset_car", "pause", "camera", "shift_up", "shift_down", "ui_accept", "ui_cancel", "ui_select", "ui_left", "ui_right", "ui_up", "ui_down"]:
+				if event.is_action(name):
+					matches.append("%s:%d" % [name, int(Input.is_action_pressed(name))])
+			var scene := get_tree().current_scene
+			print("FSPEED_NATIVE_PAD scene=%s device=%d button=%d down=%d actions=%s" % [scene.scene_file_path if scene else "-", b.device, b.button_index, int(b.pressed), ",".join(matches)])
 	elif event is InputEventJoypadMotion:
-		pad_event = absf((event as InputEventJoypadMotion).axis_value) > 0.5
+		var motion := event as InputEventJoypadMotion
+		pad_event = absf(motion.axis_value) > 0.5
+		if _native_pad_audit and motion.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+			print("FSPEED_NATIVE_AXIS device=%d axis=%d value=%f nitro=%d handbrake=%d" % [motion.device, motion.axis, motion.axis_value, int(Input.is_action_pressed("nitro")), int(Input.is_action_pressed("handbrake"))])
+		elif _native_pad_audit and motion.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]:
+			print("FSPEED_NATIVE_STICK device=%d axis=%d value=%f" % [motion.device, motion.axis, motion.axis_value])
 	if pad_event:
 		_set_pad(true)
 	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
@@ -791,7 +865,31 @@ func tilt_steer(delta: float) -> float:
 	_tilt_smooth = lerpf(_tilt_smooth, v, clampf(delta * 7.0, 0.0, 1.0))
 	return _tilt_smooth
 
+## Ekran kartının adından başlangıç kalitesi: güçlü telefon YÜKSEK, orta sınıf ORTA, zayıf DÜŞÜK
+static func _telefona_gore(kart: String, zayif: bool) -> int:
+	if zayif:
+		return 0
+	var k := kart.to_lower()
+	var n := 0
+	var m := RegEx.create_from_string("(\\d{2,4})").search(k)
+	if m:
+		n = int(m.get_string(1))
+	if k.contains("adreno"):
+		return 2 if n >= 725 else (1 if n >= 640 else 0)
+	if k.contains("immortalis"):
+		return 2
+	if k.contains("mali"):
+		if k.contains("-t") or k.contains(" t"):
+			return 0
+		return 2 if n >= 715 else (1 if n in [76, 77, 78, 610, 615, 710] else 0)
+	if k.contains("xclipse"):
+		return 2 if n >= 940 else 1
+	if k.contains("powervr") or k.contains("maleoon") or k.contains("img"):
+		return 1 if k.contains("maleoon") else 0
+	return DEFAULT_QUALITY
+
 func cycle_quality() -> void:
+	kalite_secili = true
 	quality = (quality + 1) % (2 if low_gpu else 5)
 	save_data()
 
@@ -862,6 +960,7 @@ var _dyn_msaa := Viewport.MSAA_DISABLED
 var _dyn_t := 0.0
 var _dyn_frames := 0
 var _dyn_good := 0
+var _dyn_kotu := 0
 
 func adaptive_enabled() -> bool:
 	return (OS.has_feature("mobile") and not low_gpu) or OS.get_environment("FSPEED_DYNRES") == "1"
@@ -882,6 +981,14 @@ func adaptive_tick(vp: Viewport, delta: float) -> void:
 			vp.scaling_3d_scale = maxf(0.6, vp.scaling_3d_scale - 0.1)
 		elif fps < 45.0 and vp.msaa_3d != Viewport.MSAA_DISABLED:
 			vp.msaa_3d = Viewport.MSAA_DISABLED
+		elif fps < 36.0 and quality > 0 and not kalite_secili:
+			# 8.9: en düşük çözünürlükte de yetmiyor; sonraki yarış bir kademe hafif açılır
+			_dyn_kotu += 1
+			if _dyn_kotu >= 5:
+				_dyn_kotu = 0
+				quality -= 1
+				kalite_secili = true
+				save_data()
 	elif fps >= 58.0:
 		_dyn_good += 1
 		if _dyn_good >= 2:
@@ -935,7 +1042,9 @@ func load_data() -> void:
 	if cfg.load(SAVE_PATH) != OK:
 		return
 	paint_index = int(cfg.get_value("car", "paint", 0))
-	quality = int(cfg.get_value("settings", "quality", 2))
+	# eski kayıtta (8.9 öncesi) kalite yazıyorsa oyuncunun seçimi sayılır
+	kalite_secili = bool(cfg.get_value("settings", "kalite_secili", cfg.has_section_key("settings", "quality")))
+	quality = clampi(int(cfg.get_value("settings", "quality", DEFAULT_QUALITY)), 0, 4)
 	best_lap = float(cfg.get_value("records", "best_lap", 0.0))
 	best_race = float(cfg.get_value("records", "best_race", 0.0))
 	wins = int(cfg.get_value("records", "wins", 0))
@@ -1004,6 +1113,7 @@ func save_data() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("car", "paint", paint_index)
 	cfg.set_value("settings", "quality", quality)
+	cfg.set_value("settings", "kalite_secili", kalite_secili)
 	cfg.set_value("settings", "control", control)
 	cfg.set_value("settings", "touch_back", true)
 	cfg.set_value("settings", "cam_chase", true)

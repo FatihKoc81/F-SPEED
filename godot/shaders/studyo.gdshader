@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled;
+render_mode unshaded, cull_back, shadows_disabled;
 uniform vec3 tint=vec3(.58,.77,1.);
 uniform bool turntable=false;
 uniform bool mirror=false;

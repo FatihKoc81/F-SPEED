@@ -34,6 +34,18 @@ func _run() -> void:
 		root.add_child(menu)
 		if "menu" in parts:
 			await _shot("menu", 20)
+			if menu.get("_home_hits") != null and "mini" in parts:
+				var esk := root.size
+				gs.pad_active = true
+				(menu.get("_home_hits")[0] as Control).grab_focus()
+				await _shot("menu_garaj_secili", 20)
+				menu.get("_play_btn").grab_focus()
+				await _shot("menu_oyna_secili", 20)
+				gs.pad_active = false
+				for b: Array in [["16x9", 1600, 900], ["4x3", 1200, 900], ["21x9", 1680, 720]]:
+					root.size = Vector2i(b[1], b[2])
+					await _shot("menu_" + str(b[0]), 12)
+				root.size = esk
 			menu.call("_go_play")
 			await _shot("yaris_menu", 20)
 		if "garaj" in parts:

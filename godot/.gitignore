@@ -2,3 +2,4 @@
 *.import
 *.keystore
 !assets/dunya/*.import
+android/

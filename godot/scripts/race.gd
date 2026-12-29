@@ -595,6 +595,21 @@ func _start_race() -> void:
 		c.frozen = false
 	get_tree().create_timer(1.2).timeout.connect(func(): hud.set_countdown(-1))
 
+# Private Android QA marker only: prove the real car-control fields, not just
+# Android key delivery/InputMap. Normal gameplay emits no trace.
+var _native_race_control_last := ""
+func _native_race_control_audit() -> void:
+	if not GameState._native_pad_audit or player == null or state != "racing":
+		return
+	var gas := int(roundf(player.in_throttle * 100.0))
+	var brake := int(roundf(player.in_brake * 100.0))
+	var nitro := int(player.in_nitro)
+	var handbrake := int(player.in_handbrake)
+	var signature := "%d,%d,%d,%d" % [gas, brake, nitro, handbrake]
+	if signature != _native_race_control_last or (gas > 0 and Engine.get_process_frames() % 30 == 0):
+		_native_race_control_last = signature
+		print("FSPEED_RACE_CONTROL state=racing gas=%d brake=%d nitro=%d handbrake=%d speed=%.3f" % [gas,brake,nitro,handbrake,player.speed])
+
 func _read_input() -> void:
 	if player == null or state == "cinematic":
 		return
@@ -618,6 +633,7 @@ func _read_input() -> void:
 	player.in_brake = clampf(Input.get_action_strength("brake") + t.brake, 0.0, 1.0)
 	player.in_nitro = Input.is_action_pressed("nitro") or t.nitro
 	player.in_handbrake = Input.is_action_pressed("handbrake") or t.handbrake
+	_native_race_control_audit()
 	if Input.is_action_just_pressed("reset_car"):
 		player.reset_to_track()
 
