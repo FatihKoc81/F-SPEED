@@ -19,7 +19,7 @@ jobs:
           ILETI: ${{ github.event.head_commit.message }}
         run: |
           . araclar/dunya/cekim.env; l=""
-          for t in eski yukle tur menu mini filo net arac giris kay kol chroma1 chroma2; do case "$ILETI" in *"[$t]"*) l="$l,\"$t\"";; esac; done
+          for t in eski yukle tur menu mini filo net arac giris kay kol chroma1 chroma2 kaykiyas; do case "$ILETI" in *"[$t]"*) l="$l,\"$t\"";; esac; done
           case "$ILETI" in *"[gor]"*) for p in ${PIST//,/ }; do l="$l,\"gor$p\""; done;; esac
           case "$ILETI" in *"[film]"*) for p in ${FILM_AN//,/ }; do l="$l,\"film${p%%:*}\""; done;; esac
           echo "tur=[${l#,}]" >> "$GITHUB_OUTPUT"
@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: ${{ (matrix.tur == 'eski' || matrix.tur == 'yukle') && '0' || '1' }}
+          fetch-depth: ${{ (matrix.tur == 'eski' || matrix.tur == 'yukle' || matrix.tur == 'kaykiyas') && '0' || '1' }}
       - name: Hazırlık
         run: |
           mkdir -p out; . araclar/dunya/cekim.env
@@ -59,6 +59,10 @@ jobs:
               cp godot/tools/yukle_testi.gd /tmp/; git checkout -qf fb4dd75; cp /tmp/yukle_testi.gd godot/tools/; timeout 600 godot --headless --editor --path godot --import > /dev/null 2>&1 || true
               find ~/.local/share/godot/app_userdata -name '*.cache' -delete 2>/dev/null || true  # ikisi de soğuk başlasın
               eval "timeout 700 $V --fixed-fps 60 --script res://tools/yukle_testi.gd" > out/eski.txt 2>&1 || true; grep -hE "YUKLE|SCRIPT" out/eski.txt out/yeni.txt > out/cekim.txt || true;;
+            kaykiyas) mkdir /tmp/t; cp godot/tools/kayis_testi.gd godot/tools/tur_testi.gd /tmp/t/  # aynı ölçüm betikleri her sürümde
+              for r in ${KAY_REF:-HEAD}; do [ $r = HEAD ] || git checkout -qf $r; cp /tmp/t/* godot/tools/; timeout 600 godot --headless --editor --path godot --import > /dev/null 2>&1 || true
+                ARABA=stormline,meridian,atmaca timeout 500 godot --headless --fixed-fps 60 --path godot --script res://tools/kayis_testi.gd 2>&1 | grep KAYIS | sed "s/^/$r /" > out/kay_$r.txt || true
+                SANAL=1 ARABA=stormline PIST=${KAY_PIST:-5,6} SURE=90 timeout 700 godot --headless --fixed-fps 60 --path godot --script res://tools/tur_testi.gd 2>&1 | grep -vE "^ +at:|ERROR|WARNING|^$|Godot" | tail -40 | sed "s/^/$r /" > out/tur_$r.txt || true; done; cat out/kay_*.txt out/tur_*.txt > out/cekim.txt;;
             tur) ARABA=${TUR_ARABA:-stormline} PIST=$TUR_PIST SURE=$TUR_SURE AYRINTI=1 timeout 1200 godot --headless --fixed-fps 60 --path godot --script res://tools/tur_testi.gd > out/cekim.txt 2>&1 || true;;
             kay) timeout 300 godot --headless --fixed-fps 60 --path godot --script res://tools/kalkis_testi.gd > out/kalkis.txt 2>&1 || true; ARABA=${KAY_ARABA:-stormline,bozkir} timeout 900 godot --headless --fixed-fps 60 --path godot --script res://tools/kayis_testi.gd > out/kayis.txt 2>&1 || true
               SANAL=1 ARABA=${KAY_ARABA:-stormline,bozkir} PIST=${KAY_PIST:-5,6} SURE=${KAY_SURE:-120} timeout 1200 godot --headless --fixed-fps 60 --path godot --script res://tools/tur_testi.gd > out/cekim.txt 2>&1 || true; grep -E "KAYIS|SCRIPT|ERROR" out/kayis.txt | head -80;;
@@ -113,7 +117,7 @@ jobs:
         run: |
           mkdir -p ~/.android out
           keytool -genkeypair -storetype PKCS12 -keystore ~/.android/fspeed-debug.keystore -storepass fspeed-ci-debug -alias fspeeddebug -keypass fspeed-ci-debug -dname "CN=gecici" -keyalg RSA -keysize 2048 -validity 100
-          sed -i 's/^package\/unique_name=.*/package\/unique_name="com.fatihkoc.fspeed.sekiz"/; s/^package\/name=.*/package\/name="F-SPEED 8"/; s/^custom_features=.*/custom_features="sekiz"/' godot/export_presets.cfg
+          sed -i 's/^package\/unique_name=.*/package\/unique_name="com.fatihkoc.fspeed.sekiz"/; s/^package\/name=.*/package\/name="F-SPEED"/; s/^custom_features=.*/custom_features="sekiz"/' godot/export_presets.cfg
           sed -i 's/--export-debug/--export-release/' godot/build_android.sh; K=$HOME/.android/fspeed-debug.keystore; export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$K GODOT_ANDROID_KEYSTORE_RELEASE_USER=fspeeddebug GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=fspeed-ci-debug
           chmod +x godot/build_android.sh; GODOT_BIN=godot RUNNER_TEMP=$RUNNER_TEMP godot/build_android.sh > out/derleme.txt 2>&1 || { tail -40 out/derleme.txt; exit 1; }
           A=$(find $ANDROID_HOME/build-tools -name aapt | tail -1); $A dump badging F-SPEED-GODOT.apk > out/kimlik.txt 2>&1 || true; sha256sum F-SPEED-GODOT.apk | tee out/ozet.txt; ls -la F-SPEED-GODOT.apk
@@ -146,7 +150,7 @@ jobs:
         run: |
           mkdir -p ~/.android out
           keytool -genkeypair -storetype PKCS12 -keystore ~/.android/fspeed-debug.keystore -storepass fspeed-ci-debug -alias fspeeddebug -keypass fspeed-ci-debug -dname "CN=gecici" -keyalg RSA -keysize 2048 -validity 100
-          sed -i 's/^package\/unique_name=.*/package\/unique_name="com.fatihkoc.fspeed.sekiz"/; s/^package\/name=.*/package\/name="F-SPEED 8"/; s/^custom_features=.*/custom_features="sekiz"/' godot/export_presets.cfg
+          sed -i 's/^package\/unique_name=.*/package\/unique_name="com.fatihkoc.fspeed.sekiz"/; s/^package\/name=.*/package\/name="F-SPEED"/; s/^custom_features=.*/custom_features="sekiz"/' godot/export_presets.cfg
           sed -i 's/^architectures\/armeabi-v7a=.*/architectures\/armeabi-v7a=false/; s/^architectures\/arm64-v8a=.*/architectures\/arm64-v8a=false/; s/^architectures\/x86_64=.*/architectures\/x86_64=true/' godot/export_presets.cfg
           cp godot/tools/ag_deneme.gd godot/scripts/ag_deneme.gd; sed -i 's#^\[autoload\]#[autoload]\n\nAgDeneme="*res://scripts/ag_deneme.gd"#' godot/project.godot  # yalnız bu deneme APK'sında
           case "$ILETI" in *"[ag]"*) cp godot/tools/ag_bos.tscn godot/scenes/ag_bos.tscn; sed -i 's#^run/main_scene=.*#run/main_scene="res://scenes/ag_bos.tscn"#' godot/project.godot;; esac  # boş sahne: yavaş çizim bağlantıyı etkilemesin
