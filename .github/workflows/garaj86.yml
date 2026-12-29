@@ -19,7 +19,7 @@ jobs:
           ILETI: ${{ github.event.head_commit.message }}
         run: |
           . araclar/dunya/cekim.env; l=""
-          for t in eski yukle tur menu mini net arac giris kay kol chroma1 chroma2; do case "$ILETI" in *"[$t]"*) l="$l,\"$t\"";; esac; done
+          for t in eski yukle tur menu mini filo net arac giris kay kol chroma1 chroma2; do case "$ILETI" in *"[$t]"*) l="$l,\"$t\"";; esac; done
           case "$ILETI" in *"[gor]"*) for p in ${PIST//,/ }; do l="$l,\"gor$p\""; done;; esac
           case "$ILETI" in *"[film]"*) for p in ${FILM_AN//,/ }; do l="$l,\"film${p%%:*}\""; done;; esac
           echo "tur=[${l#,}]" >> "$GITHUB_OUTPUT"
@@ -69,6 +69,7 @@ jobs:
             chroma2) for p in 5 1 0; do eval "KALITE=2 KIRILIM= TEMIZ= PIST=$p timeout 1100 $V --fixed-fps 60 --script res://tools/cekim.gd" >> out/cekim.txt 2>&1 || true; for f in out/yaris_*.jpg; do mv $f out/p${p}_$(basename $f); done; done;;
             menu) eval "KALITE=2 BOLUM=menu,garaj,liste,ayar,ortam ARABA=$GARAJ timeout 2200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             mini) eval "KALITE=2 BOLUM=menu,garaj,incele,ayar,cevrim ARABA=kaya,stormline timeout 2200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
+            filo) eval "KALITE=${FILO_KALITE:-2} BOLUM=filo ARABA=$GARAJ timeout 2200 $V --fixed-fps 60 --script res://tools/cekim.gd" > out/cekim.txt 2>&1 || true;;
             net) export FSPEED_TEST_LAN=1 PIST=${NET_PIST:-0}
               for yol in 0 1; do export INTERNET=$yol ODA=/tmp/oda$yol.txt
                 (ROL=kur timeout 400 godot --headless --path godot --script res://tools/net_testi.gd > out/kurucu$yol.txt 2>&1 || true) &

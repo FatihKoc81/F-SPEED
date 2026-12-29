@@ -29,7 +29,7 @@ func _run() -> void:
 	gs.quality = int(_env("KALITE", "3"))
 	gs.set_process(false) # kendi kendine çözünürlük düşürmesin
 	load("res://scripts/title_screen.gd").shown = true
-	if "menu" in parts or "garaj" in parts or "liste" in parts or "ortam" in parts:
+	if "menu" in parts or "garaj" in parts or "liste" in parts or "ortam" in parts or "filo" in parts:
 		var menu: Node = (load("res://scenes/MainMenu.tscn") as PackedScene).instantiate()
 		root.add_child(menu)
 		if "menu" in parts:
@@ -73,6 +73,25 @@ func _run() -> void:
 				inc._yakinlas(1.0)
 				await _shot("incele_" + id, 60)
 			inc.goster(false)
+		if "filo" in parts:
+			# bütün araçlar: garaj görünümü, ön ve arka çapraz yakın bakış
+			menu.call("_open_garage")
+			var inc2 = menu.get("_inceleme")
+			for id in _env("ARABA", "stormline").split(","):
+				menu.set("_view_idx", CarCatalog.index_of(id))
+				menu.call("_garage_refresh")
+				menu.call("_rebuild_car")
+				menu.call("_place_camera")
+				menu.call("_g_focus_card")
+				await _shot("g_" + id, 5)
+				inc2.goster(true)
+				for a: Array in [["o", 0, 1.25], ["a", 2, 1.25]]:
+					inc2.yaw = inc2.ACILAR[a[1]][1]
+					inc2._hedef_yaw = inc2.yaw
+					inc2.yuk = inc2.ACILAR[a[1]][2]
+					inc2._yakinlas(a[2])
+					await _shot(str(a[0]) + "_" + id, 4)
+				inc2.goster(false)
 		if "liste" in parts:
 			menu.call("_open_car_list")
 			await _shot("liste", 12)
