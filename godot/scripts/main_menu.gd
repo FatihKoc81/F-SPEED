@@ -1380,6 +1380,15 @@ var _g_star: Label
 var _g_cards: Array = []
 var _g_strip: HBoxContainer
 var _g_scroll: ScrollContainer
+var _g_pointer_id := -2 # -2 yok, -1 fare, 0+ gerçek parmak indeksi
+var _g_pointer_start := Vector2.ZERO
+var _g_pointer_scroll_start := 0
+var _g_pointer_card := -1
+var _g_pointer_dragged := false
+var _g_pointer_view_before := 0
+var _g_ignore_emulated_mouse := false
+var _g_ignore_emulated_touch := false
+const G_SCROLL_SLOP := 18.0
 var _g_next: Button
 var _g_race: Button
 var _g_back: Button
@@ -1852,6 +1861,111 @@ func _g_set_tab(i: int) -> void:
 	if GameState.pad_active and not first.disabled:
 		first.grab_focus()
 
+## Alt araç şeridinde parmakla kaydırma ve karta dokunma ayrıdır.
+## GUI'nin Button / ScrollContainer yarışına ve emüle fare/parmak çiftine bağlı değil.
+func _g_strip_hit(p: Vector2) -> bool:
+	return _garage != null and _garage.is_visible_in_tree() and _g_scroll != null and _g_scroll.is_visible_in_tree() and (_clist == null or not _clist.is_visible_in_tree()) and _g_scroll.get_global_rect().has_point(p)
+
+func _g_card_at(p: Vector2) -> int:
+	if not _g_strip_hit(p):
+		return -1
+	for i in _g_cards.size():
+		var card := _g_cards[i][0] as Control
+		if card.is_visible_in_tree() and card.get_global_rect().has_point(p):
+			return i
+	return -1
+
+func _g_begin_pointer(id: int, p: Vector2) -> void:
+	# GameState autoload'un normal dokunma geçişini de koru; bu olay GUI'den önce tüketilir.
+	GameState._set_pad(false)
+	if GameState.control == GameState.CONTROL_PAD:
+		GameState.control = GameState.CONTROL_WHEEL
+		GameState.save_data()
+	_g_pointer_id = id
+	_g_pointer_start = p
+	_g_pointer_scroll_start = _g_scroll.scroll_horizontal
+	_g_pointer_card = _g_card_at(p)
+	_g_pointer_view_before = _view_idx
+	_g_pointer_dragged = false
+
+func _g_move_pointer(p: Vector2) -> void:
+	var diff := p - _g_pointer_start
+	if diff.length() >= G_SCROLL_SLOP:
+		_g_pointer_dragged = true
+	if _g_pointer_dragged:
+		# Kaydırma konumu ilk parmak koordinatına göre hesaplanır, birikimli yuvarlama olmaz.
+		var bar := _g_scroll.get_h_scroll_bar()
+		var limit := maxi(0, int(round(bar.max_value - bar.page)))
+		_g_scroll.scroll_horizontal = clampi(_g_pointer_scroll_start - int(round(diff.x)), 0, limit)
+
+func _g_end_pointer(p: Vector2, canceled := false) -> void:
+	if not canceled:
+		_g_move_pointer(p)
+	var target := _g_pointer_card
+	var was_drag := _g_pointer_dragged
+	var before_view := _g_pointer_view_before
+	var before_scroll := _g_pointer_scroll_start
+	_g_pointer_id = -2
+	_g_pointer_card = -1
+	_g_pointer_dragged = false
+	if not canceled and not was_drag and target >= 0 and target == _g_card_at(p):
+		_g_pick(target)
+	# Sadece mevcut, cihazda elle etkinleştirilen Gamepad Test denetleme işareti.
+	if GameState._native_pad_audit:
+		print("FSPEED_GARAGE_STRIP drag=%d canceled=%d scroll_before=%d scroll_after=%d view_before=%d view_after=%d" % [int(was_drag), int(canceled), before_scroll, _g_scroll.scroll_horizontal, before_view, _view_idx])
+
+func _g_strip_input(event: InputEvent) -> bool:
+	# Godot gerçek dokunmadan fare, masaüstünde fareden dokunma üretebilir.
+	# Başlangıç şeritteyken yalnız gerçek giriş işlenir; üretilmiş kopya bırakılana dek engellenir.
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			var take := (_g_strip_hit(event.position) or _g_pointer_id >= 0) if event.pressed else (_g_ignore_emulated_mouse or _g_pointer_id >= 0)
+			_g_ignore_emulated_mouse = event.pressed and take
+			return take
+		if event is InputEventMouseMotion:
+			return _g_ignore_emulated_mouse or _g_pointer_id >= 0
+		if event is InputEventScreenTouch:
+			var take := (_g_strip_hit(event.position) or _g_pointer_id == -1) if event.pressed else (_g_ignore_emulated_touch or _g_pointer_id == -1)
+			_g_ignore_emulated_touch = event.pressed and take
+			return take
+		if event is InputEventScreenDrag:
+			return _g_ignore_emulated_touch or _g_pointer_id == -1
+		return false
+	if event is InputEventScreenTouch:
+		if event.pressed and _g_pointer_id == -2 and _g_strip_hit(event.position):
+			_g_begin_pointer(event.index, event.position)
+			return true
+		if event.index == _g_pointer_id:
+			if not event.pressed or event.canceled:
+				_g_end_pointer(event.position, event.canceled)
+			return true
+		return _g_pointer_id != -2
+	if event is InputEventScreenDrag:
+		if event.index == _g_pointer_id:
+			_g_move_pointer(event.position)
+			return true
+		return _g_pointer_id != -2
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed and _g_pointer_id == -2 and _g_strip_hit(event.position):
+			_g_begin_pointer(-1, event.position)
+			return true
+		if _g_pointer_id == -1:
+			if not event.pressed:
+				_g_end_pointer(event.position)
+			return true
+		return _g_pointer_id >= 0
+	if event is InputEventMouseMotion and _g_pointer_id == -1:
+		_g_move_pointer(event.position)
+		return true
+	return false
+
+func _g_trace_layout() -> void:
+	if not GameState._native_pad_audit or not _garage.is_visible_in_tree():
+		return
+	var r := _g_scroll.get_global_rect()
+	var v := _g_scroll.get_viewport_rect().size
+	print("FSPEED_GARAGE_LAYOUT x=%f y=%f w=%f h=%f vw=%f vh=%f" % [r.position.x, r.position.y, r.size.x, r.size.y, v.x, v.y])
+
 func _g_pick(i: int) -> void:
 	if i == _view_idx:
 		# dokunmatikte ilk dokunuş kartı odaklar (önizleme); aynı dokunuş hemen satın alma/seçme yapmasın
@@ -1899,6 +2013,7 @@ func _open_garage() -> void:
 	_rebuild_car()
 	_place_camera()
 	_g_focus_card()
+	_g_trace_layout.call_deferred()
 
 ## Seçili kartı odakla (yalnız kart odak alabiliyorsa: kol takılıyken)
 func _g_focus_card() -> void:
@@ -1910,6 +2025,9 @@ func _g_focus_card() -> void:
 			_g_scroll.call_deferred("ensure_control_visible", c)
 
 func _close_garage() -> void:
+	_g_pointer_id = -2
+	_g_pointer_card = -1
+	_g_pointer_dragged = false
 	_garage.visible = false
 	_car_root.visible = true
 	if _swap != null:
@@ -1955,6 +2073,9 @@ func _diag_refresh() -> void:
 	_diag.text = GameState.GAME_NAME + " %s   |   KOL: %s   |   SON GİRİŞ: %s" % [GameState.VERSION_NAME, "bağlı değil" if pads.is_empty() else ", ".join(names), _diag_last]
 
 func _input(event: InputEvent) -> void:
+	if _g_strip_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	var t := ""
 	if event is InputEventJoypadButton and event.pressed:
 		t = "kol %d tuş %d" % [event.device, event.button_index]
@@ -2119,8 +2240,8 @@ func _garage_refresh() -> void:
 		var cb: Button = _g_cards[i][0]
 		cb.add_theme_stylebox_override("normal", neon_box(acc, 14 if sel else 0, bg, 0.0, 3 if sel else 2))
 		var f2 := neon_box(Color(1.0, 0.85, 0.5), 18, Color(0.3, 0.15, 0.03, 0.95), 0.0, 3)
-		# 8.4.1 (sahip 2026-12-19: "garajda araba seçerken aşağıdaki kaynıyor"): dokunmatikte kartlar odak almaz ve
-		# parmağın altındaki kart ayrıca parlamaz; şerit kaymaz, yalnız seçili kart altın çerçevelidir. Kol takılıyken odak
+		# Dokunmatikte karta odak verilmez; yalnız seçili kart altın çerçevelidir. Şerit ayrı bir parmak hareketiyle kayar.
+		# Kol takılıyken odak
 		# parlaması ve önizleme eskisi gibi.
 		cb.focus_mode = Control.FOCUS_ALL if GameState.pad_active else Control.FOCUS_NONE
 		cb.add_theme_stylebox_override("hover", f2 if GameState.pad_active else cb.get_theme_stylebox("normal"))
