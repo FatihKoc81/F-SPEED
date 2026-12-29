@@ -250,6 +250,21 @@ const MAX_LEVEL := 3
 const CATEGORIES := ["HYPER", "SUPER", "GT", "LÜKS", "SUV", "OFF-ROAD"]
 const CATEGORY_COLORS := {"HYPER": Color(1.0, 0.2, 0.16), "SUPER": Color(1.0, 0.6, 0.12), "GT": Color(0.3, 0.65, 1.0),
 	"LÜKS": Color(0.8, 0.6, 1.0), "SUV": Color(0.35, 0.9, 0.55), "OFF-ROAD": Color(0.85, 0.7, 0.4)}
+## 8.9 (sahip: "sürüş dinamikleri… bizimki en iyisi olsun"): her aracın sürüş karakteri. Eskiden kayış açısı 22 araçta da aynıydı.
+## [kayma açısı, kayışa giriş hızı, gazın kaymaya etkisi, direksiyonun hızı, gövde yatması]; 1 = ortadan motorlu süper spor
+const KARAKTER := {
+	"meridian": [1.0, 1.05, 1.0, 1.10, 0.85], "vanguard": [1.12, 1.0, 1.15, 1.0, 1.0], "stormline": [0.80, 1.2, 0.8, 1.25, 0.50],
+	"aerion": [0.78, 1.0, 0.7, 1.12, 0.80], "heritage72": [1.32, 0.85, 1.3, 0.76, 1.60], "regents": [1.18, 1.1, 1.15, 1.06, 1.10],
+	"zevran": [1.12, 1.1, 1.0, 0.88, 1.0], "asteron9r": [1.24, 1.15, 1.25, 0.96, 1.0], "fr1": [0.90, 1.2, 0.9, 1.22, 0.55],
+	"trailforge": [0.78, 0.70, 0.6, 0.64, 2.0], "ironclad": [0.64, 0.62, 0.6, 0.56, 1.9], "goliath": [0.64, 0.62, 0.65, 0.56, 1.9],
+	"norvex": [1.10, 1.05, 1.1, 1.10, 0.90], "riva58": [1.24, 0.80, 1.1, 0.72, 1.70], "grandtour": [0.74, 0.78, 0.7, 0.76, 1.35],
+	"kaya": [0.78, 0.74, 0.7, 0.68, 1.9], "hunkar": [0.68, 0.70, 0.6, 0.67, 1.55], "pasa": [0.76, 0.74, 0.8, 0.67, 1.75],
+	"atmaca": [0.88, 0.88, 0.9, 0.86, 1.30], "bozkir": [0.84, 0.80, 0.8, 0.74, 1.70], "kale": [0.68, 0.82, 0.6, 0.80, 1.05],
+	"norvexe": [0.88, 1.2, 0.8, 1.16, 0.65]}
+
+static func karakter(id: String) -> Array:
+	return KARAKTER.get(id, [1.0, 1.0, 1.0, 1.0, 1.0])
+
 const _CATEGORY := {"meridian": "SUPER", "vanguard": "GT", "stormline": "HYPER", "aerion": "SUPER", "heritage72": "GT", "regents": "LÜKS", "zevran": "SUPER", "asteron9r": "HYPER", "fr1": "HYPER", "trailforge": "SUV", "ironclad": "OFF-ROAD", "goliath": "OFF-ROAD", "norvex": "HYPER", "riva58": "GT", "grandtour": "LÜKS",
 	"kaya": "SUV", "hunkar": "LÜKS", "pasa": "LÜKS", "atmaca": "SUV", "bozkir": "OFF-ROAD", "kale": "LÜKS", "norvexe": "HYPER"}
 

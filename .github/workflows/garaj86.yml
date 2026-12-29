@@ -19,7 +19,7 @@ jobs:
           ILETI: ${{ github.event.head_commit.message }}
         run: |
           . araclar/dunya/cekim.env; l=""
-          for t in eski yukle tur menu mini filo net arac giris kay kol chroma1 chroma2 kaykiyas; do case "$ILETI" in *"[$t]"*) l="$l,\"$t\"";; esac; done
+          for t in eski yukle tur menu mini filo net arac giris kay kol chroma1 chroma2 kaykiyas surus; do case "$ILETI" in *"[$t]"*) l="$l,\"$t\"";; esac; done
           case "$ILETI" in *"[gor]"*) for p in ${PIST//,/ }; do l="$l,\"gor$p\""; done;; esac
           case "$ILETI" in *"[film]"*) for p in ${FILM_AN//,/ }; do l="$l,\"film${p%%:*}\""; done;; esac
           echo "tur=[${l#,}]" >> "$GITHUB_OUTPUT"
@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: ${{ (matrix.tur == 'eski' || matrix.tur == 'yukle' || matrix.tur == 'kaykiyas') && '0' || '1' }}
+          fetch-depth: ${{ (matrix.tur == 'eski' || matrix.tur == 'yukle' || matrix.tur == 'kaykiyas' || matrix.tur == 'surus') && '0' || '1' }}
       - name: Hazırlık
         run: |
           mkdir -p out; . araclar/dunya/cekim.env
@@ -59,6 +59,9 @@ jobs:
               cp godot/tools/yukle_testi.gd /tmp/; git checkout -qf fb4dd75; cp /tmp/yukle_testi.gd godot/tools/; timeout 600 godot --headless --editor --path godot --import > /dev/null 2>&1 || true
               find ~/.local/share/godot/app_userdata -name '*.cache' -delete 2>/dev/null || true  # ikisi de soğuk başlasın
               eval "timeout 700 $V --fixed-fps 60 --script res://tools/yukle_testi.gd" > out/eski.txt 2>&1 || true; grep -hE "YUKLE|SCRIPT" out/eski.txt out/yeni.txt > out/cekim.txt || true;;
+            surus) mkdir /tmp/t; cp godot/tools/surus_testi.gd /tmp/t/; SON=$(git rev-parse HEAD)  # aynı ölçüm betiği her sürümde
+              for r in ${SURUS_REF:-HEAD}; do g=$r; [ $r = HEAD ] && g=$SON; git checkout -qf $g; cp /tmp/t/* godot/tools/; timeout 600 godot --headless --editor --path godot --import > /dev/null 2>&1 || true
+                ARABA=$SURUS_ARABA timeout 1000 godot --headless --fixed-fps 60 --path godot --script res://tools/surus_testi.gd 2>&1 | grep -E "SURUS|SCRIPT ERROR|Parse Error" | sed "s/^/$r /" > out/surus_$r.txt || true; done; cat out/surus_*.txt > out/cekim.txt;;
             kaykiyas) mkdir /tmp/t; cp godot/tools/kayis_testi.gd godot/tools/tur_testi.gd /tmp/t/  # aynı ölçüm betikleri her sürümde
               for r in ${KAY_REF:-HEAD}; do [ $r = HEAD ] || git checkout -qf $r; cp /tmp/t/* godot/tools/; timeout 600 godot --headless --editor --path godot --import > /dev/null 2>&1 || true
                 ARABA=stormline,meridian,atmaca timeout 500 godot --headless --fixed-fps 60 --path godot --script res://tools/kayis_testi.gd 2>&1 | grep KAYIS | sed "s/^/$r /" > out/kay_$r.txt || true

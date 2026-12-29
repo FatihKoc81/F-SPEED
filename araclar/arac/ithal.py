@@ -209,12 +209,6 @@ def ek_isler(ad,A,c,T_=None):
         for y in np.linspace(.92,1.10,5): K.cizgi('satin',[(0,y),(.46,y)],.0045,.004)
         K.cizgi('drl',[(0,1.150),(.77,1.150)],.0060,.005)
         R=Kabuk(A,.55,1.12,1.24,-1); R.cizgi('black',[(0,1.20),(.62,1.20)],.030,.002); R.cizgi('tail',[(0,1.20),(.64,1.20)],.011,.010)
-    if ad=='kaya':
-        z=yuz(A,[.70],[.98],1,('trim',))[0]; lamba(A,.70,.98,z,.115); A.kut('amber',(.70,.80,yuz(A,[.70],[.80],1,('trim',))[0]+.004),(.10,.022,.008),.005)
-        zi=yuz(A,[0.],[.90],1)[0]; A.kut('mesh',(0,.96,1.83),(.50,.20,.01),.004,ayna=False)
-        for y in np.linspace(.82,1.10,6): A.kut('black',(0,y,1.86),(.50,.011,.02),.005,ayna=False)
-        A.kut('chrome',(0,.965,1.89),(.50,.012,.012),.005,ayna=False); arka.plaka(A,.74,PLAKA[ad],x=.52)
-        sepet(A,-1.55,.10,.66,n=6)
     if ad=='trailforge':
         sepet(A,-1.95,.35,.66,n=6)
     if ad in('atmaca','bozkir','pasa'): # stop lambasının içinde ışıklı çerçeve
@@ -349,11 +343,11 @@ def onkoruma(A,z,renk='black',ek='accent'):
     for a,b in zip(an[:-1],an[1:]): A.sil(ek,(.42,.60+.048*np.sin(a),z+.19+.048*np.cos(a)),(.42,.60+.048*np.sin(b),z+.19+.048*np.cos(b)),.013,n=7)
 def kamyonet(ad,kl):
     """6x6 kamyonet: ön ve kabin lisanslı SUV'den, kasa ve arka akslar kendi üreticimizden (suv.alti)"""
-    G=ad=='goliath'; C[ad]={**C['atmaca'],'yaz':0}; C[ad]['budce']=0; A,T=ithal(ad); k=1.105; dz=1.975-T['aks']/2*k; zc=-.66; B=Arac(); B.eye=(.40,1.52,.58)
+    G=ad=='goliath'; tb,k,ky,xk=dict(goliath=('pasa',1.075,1.0,1.0),ironclad=('kaya',1.12,1.02,1.03))[ad]; import ek89; ek89.KAMYON=True; A,T=ithal(tb); ek89.KAMYON=False; dy=.455-T['teker']*k*ky+.075; dz=1.975-T['aks']/2*k; zc=-.66; B=Arac(); B.eye=(.40,1.52,.58); print(ad,T,dy,dz)
     for (g_,m),l in A.p.items():
         if g_.startswith('Wing') or m in('plate','plateb'): continue
         for P,N,I in l:
-            P=P*k*[1.0,1.04,1]+[0,.02,dz]; P,N,I=kes(P,N,I,zc)
+            P=P*k*[xk,ky,1]+[0,dy,dz]; P,N,I=kes(P,N,I,zc)
             t=P[I].mean(1); I=I[~((np.hypot(t[:,1]-.455,t[:,2]+.849)<.52)&(np.abs(t[:,0])>.70))]   # orta aksın yuvası
             if len(I): I,P,N=glt.compact(I.reshape(-1),P,N); B.ek(m,P,N,I,False,g_)
     # kabin arka duvarı
@@ -371,8 +365,8 @@ def kamyonet(ad,kl):
         ke=(t[:,2]<z0)&~((t[:,1]>1.75)&(t[:,2]>-.9)); 
         if mn[mi]=='trim': ke&=~((np.abs(t[:,0])>.9)&(t[:,1]<1.15)&(t[:,2]>-2.75))   # eski kemerler
         if ke.any() and nm=='Body': i,p,n=glt.compact(I[ke].reshape(-1),P,N); B.ek(mn[mi],p,n,i,False)
-    B.alt=B.dolu=None; zf=yuz(B,[0.],[.95],1)[0]
-    for z in (1.975,-.849,-1.975): kemer(B,z,.455,.500,.585,.90,1.165)
+    B.alt=B.dolu=None; zf=yuz(B,[0.],[.95],1)[0]; ek89.at(B,[(-1.,1.,-.6,.36,1.,3.5)],('black','under','trim'))
+    for z in (1.975,-.849,-1.975): kemer(B,z,.455,.500,.585,.90,1.165,a0=4,a1=176)
     B.sil('black',(1.09,.60,1.42),(1.09,.60,-.28),.045,n=14); B.kut('trim',(1.09,.645,.57),(.075,.012,.74),.008); [B.kut('glow' if G else 'amber',(1.168,.60,z),(.004,.012,.10),.003) for z in (1.0,.1)]
     onkoruma(B,zf,ek='glow' if G else 'amber'); sepet(B,-.52,.52,.66,n=7)
     y=tavan(B,.5,0.)+.10

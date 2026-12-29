@@ -95,11 +95,15 @@ var drift_hold := false
 ## 8.7: arkadan kayış örnek videolardan ölçüldü. Pist videosunda gazlı virajda arka 3-6° açılır; otoyol videosunda 345 km/s'te
 ## virajda frene dokununca ~1,5 sn'de ~24°'ye açılır, direksiyon içerideyken tutulur, bırakınca toplanır, hiç dönüp gitmez.
 ## Açı doğrudan hedeflenir: ön tekerler gereken kontrayı kendisi verir, araba gidiş çizgisini korur. Sıra: AZ, ORTA, ÇOK.
-const KAY_TABAN := [0.055, 0.12, 0.16]
-const KAY_FREN := [0.24, 0.46, 0.54]
+## 8.9 (sahip: "arkadan kayma falan bozulmuş sanki"): 8.7.0, 8.8.0 ve 8.8.1 aynı betikle ölçüldü, kayış üçünde de aynıydı; ama gazlı
+## virajda arka yalnız 4° açılıyor, yarım direksiyonda hiç açılmıyor, dumanı da gece görünmüyordu. Artık yarım direksiyonda başlar,
+## gazla ~10°'ye açılır, frene hafif dokunmak yeter; duman ve lastik izi her grafik düzeyinde görünür.
+const KAY_TABAN := [0.08, 0.24, 0.34]
+const KAY_FREN := [0.26, 0.48, 0.58]
 const KAY_EL := [0.46, 0.56, 0.62]  # DRİFT tuşu
 var kay_mod := 0        # 0 yok, 1 virajda frenle, 2 DRİFT tuşuyla
 var kay_yon := 1.0      # +1 sağ viraj, -1 sol viraj
+var krk: Array = [1.0, 1.0, 1.0, 1.0, 1.0]  # aracın sürüş karakteri (CarCatalog.KARAKTER)
 var kay_hedef := 0.0    # istenen kayma açısı (rad)
 var kay_w := 0.0        # kayma denetiminin ağırlığı 0..1
 var kay_aci := 0.0      # ölçülen kayma açısı, viraj yönünde (rad)
@@ -162,6 +166,7 @@ func setup(p_track: Track, color: Color, ai: bool, name_text: String, spec: Dict
 	driver_name = name_text
 	car_spec = spec
 	car_style = style
+	krk = CarCatalog.karakter(String(spec.get("id", "")))
 	if not stats.is_empty():
 		top_speed = stats["top"]
 		nitro_top = stats["top"] * (NITRO_TOP / TOP_SPEED)
@@ -303,7 +308,7 @@ func _build_fx() -> void:
 	for sx: float in [0.95, -0.95]:
 		var s := CPUParticles3D.new()
 		s.emitting = false
-		s.amount = 40
+		s.amount = 50
 		s.lifetime = 1.4
 		s.local_coords = false
 		s.direction = Vector3(0, 1, 0)
@@ -328,7 +333,7 @@ func _build_fx() -> void:
 		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		sm.vertex_color_use_as_albedo = true
 		sm.albedo_texture = FX.mist_texture()
-		sm.albedo_color = [Color(0.16, 0.17, 0.21), Color(0.95, 0.80, 0.68), Color.WHITE][GameState.race_tod()]  # 8.8: duman gecede parlamasın
+		sm.albedo_color = [Color(0.38, 0.40, 0.47), Color(0.95, 0.80, 0.68), Color.WHITE][GameState.race_tod()]  # 8.8: duman gecede parlamasın; 8.9: ama görünsün
 		qm.material = sm
 		s.mesh = qm
 		if GameState.quality >= 2:
@@ -336,8 +341,8 @@ func _build_fx() -> void:
 		var g := Gradient.new()
 		g.set_color(0, Color(0.8, 0.82, 0.88, 0.0))
 		g.set_color(1, Color(0.55, 0.57, 0.65, 0.0))
-		g.add_point(0.15, Color(0.8, 0.82, 0.88, 0.32))
-		g.add_point(0.5, Color(0.72, 0.74, 0.8, 0.18))
+		g.add_point(0.15, Color(0.8, 0.82, 0.88, 0.42))
+		g.add_point(0.5, Color(0.72, 0.74, 0.8, 0.24))
 		s.color_ramp = g
 		s.position = Vector3(sx * _rear_x(), 0.15, _rear_z())
 		add_child(s)
@@ -669,8 +674,8 @@ func _physics_process(delta: float) -> void:
 	if kay_w > 0.0:
 		target = lerpf(target, _kayma_direksiyon(s_in, cizgi_steer), kay_w)
 	# 3.9.2 (sahip: "çok hızlı yön değiştiriyor"): oyuncuda direksiyon daha yavaş döner
-	var rate_in := 1.7 if oyuncu else 3.0
-	var rate_out := 3.2 if oyuncu else 5.0
+	var rate_in := 1.7 * float(krk[3]) if oyuncu else 3.0
+	var rate_out := 3.2 * lerpf(1.0, float(krk[3]), 0.5) if oyuncu else 5.0
 	if kay_w > 0.2:
 		rate_in = 7.0
 		rate_out = 7.0
@@ -768,7 +773,7 @@ func _physics_process(delta: float) -> void:
 			w.wheel_friction_slip = lerpf(4.2, 1.6, kay_w) * grip_mult
 	_yuzey(delta)
 	drift_amount = clampf((absf(lateral_speed) - 3.0) / 8.0, 0.0, 1.0) if speed > 9.0 else 0.0
-	drifting = drift_amount > 0.15 and (not oyuncu or absf(kay_aci) > 0.13)
+	drifting = drift_amount > 0.15 and (not oyuncu or absf(kay_aci) > 0.10)
 	_takla_koruma(delta)
 	# Arcade yardımları
 	var on_ground := _grounded()
@@ -861,7 +866,7 @@ func _kayma_durumu(delta: float) -> void:
 			kay_yon = signf(in_steer)
 		kay_mod = 2
 		_kay_bit = 0.0
-	elif kay_mod == 0 and in_brake > 0.2 and absf(in_steer) > 0.5 and speed > 18.0 and yer and not carpti and cimde < 0.4:
+	elif kay_mod == 0 and in_brake > 0.12 and absf(in_steer) > 0.28 and speed > 14.0 and yer and not carpti and cimde < 0.4:
 		if kay_hedef < 0.03 or signf(in_steer) == kay_yon:
 			kay_yon = signf(in_steer)
 			kay_mod = 1
@@ -872,19 +877,20 @@ func _kayma_durumu(delta: float) -> void:
 	var ic := clampf(in_steer * kay_yon, -1.0, 1.0)
 	var h := 0.0
 	if kay_mod > 0:
-		var tut := 1.0 if maxf(in_throttle, in_brake) > 0.2 or in_handbrake or in_nitro else 0.6
-		h = float((KAY_FREN if kay_mod == 1 else KAY_EL)[t]) * smoothstep(0.05, 0.85, ic) * tut * clampf((speed - 8.0) / 8.0, 0.0, 1.0)
+		# 8.9: açıyı gaz belirler (NFS ve Forza'daki gibi): tam gazda büyür, gaz kesilince araba toplanır; etkisi araca göre
+		var tut := 1.0 if in_brake > 0.2 or in_handbrake or in_nitro else lerpf(1.0 - 0.45 * float(krk[2]), 1.0, clampf(in_throttle, 0.0, 1.0))
+		h = float((KAY_FREN if kay_mod == 1 else KAY_EL)[t]) * float(krk[0]) * smoothstep(0.03, 0.68, ic) * tut * clampf((speed - 8.0) / 8.0, 0.0, 1.0)
 		var bitiyor := (ic < 0.12 and not in_handbrake) or speed < 9.0 or cimde > 0.6 or carpti
 		_kay_bit = _kay_bit + delta if bitiyor else 0.0
 		if _kay_bit > 0.12:
 			kay_mod = 0
 	else:
-		h = float(KAY_TABAN[t]) * smoothstep(0.3, 0.95, ic) * smoothstep(14.0, 32.0, speed) * lerpf(1.35, 1.0, in_throttle)
+		h = float(KAY_TABAN[t]) * float(krk[0]) * smoothstep(0.15, 0.85, ic) * smoothstep(11.0, 26.0, speed) * (1.15 if in_nitro else lerpf(1.3, 1.0, in_throttle))
 	if carpti or not yer or cimde > 0.4:
 		h = 0.0
 	_yol_payi()
 	h *= 1.0 - 0.3 * _kay_dis
-	var artis := 0.75 if kay_mod == 2 else (0.36 if kay_mod == 1 else 0.24)
+	var artis := (0.75 if kay_mod == 2 else (0.42 if kay_mod == 1 else 0.34)) * float(krk[1])
 	kay_hedef = move_toward(kay_hedef, h, delta * (artis if h > kay_hedef else (1.2 if ic < 0.0 or carpti else 0.62)))
 	var wt := smoothstep(0.012, 0.05, maxf(kay_hedef, kay_aci if kay_w > 0.3 else 0.0))
 	kay_w = move_toward(kay_w, wt, delta * 7.0)
@@ -1075,10 +1081,11 @@ func _update_body_motion(delta: float) -> void:
 	_yer_golge.visible = on > 0.0
 	if on > 0.0 and wheels.size() >= 4:
 		_yer_golge.position.y = (wheels[0].position.y + wheels[1].position.y + wheels[2].position.y + wheels[3].position.y) * 0.25 - wheels[0].wheel_radius + 0.03
-	var pitch := clampf(-a_long * 0.0060, -0.050, 0.060) * on
-	var roll := clampf(a_lat * 0.0085, -0.075, 0.075) * on
-	_vis.rotation.x = lerpf(_vis.rotation.x, pitch, clampf(delta * 8.0, 0.0, 1.0))
-	_vis.rotation.z = lerpf(_vis.rotation.z, roll + randf_range(-0.012, 0.012) * sarsinti, clampf(delta * 8.0, 0.0, 1.0))
+	var agir := float(krk[4])  # 8.9: ağırlık hissi araca göre; yumuşak arazi aracı yatar ve dalar, yarış arabası dik durur
+	var pitch := clampf(-a_long * 0.0060 * agir, -0.050 * agir, 0.060 * agir) * on
+	var roll := clampf(a_lat * 0.0075 * agir, -0.085 * minf(agir, 1.35), 0.085 * minf(agir, 1.35)) * on
+	_vis.rotation.x = lerpf(_vis.rotation.x, pitch, clampf(delta * 8.0 / sqrt(agir), 0.0, 1.0))
+	_vis.rotation.z = lerpf(_vis.rotation.z, roll + randf_range(-0.012, 0.012) * sarsinti, clampf(delta * 8.0 / sqrt(agir), 0.0, 1.0))
 	if not _oyuncu():
 		# 8.7: rakiplerin arkası da hızlı virajda hafifçe açılır (yalnız görüntü)
 		_vis.rotation.y = lerpf(_vis.rotation.y, clampf(a_lat * 0.0042, -0.11, 0.11) * on * smoothstep(16.0, 34.0, speed), clampf(delta * 3.0, 0.0, 1.0))
@@ -1127,7 +1134,7 @@ func _update_audio_state(delta: float) -> void:
 			sparks.global_position = _scrape_pos
 	# Lastik izi: drift, el freni ya da sert fren; ~0,35 m'de bir
 	if skid and _grounded():
-		var marking := drifting or (in_handbrake and speed > 5.0) or (in_brake > 0.6 and forward_speed > 14.0)
+		var marking := drifting or (kay_w > 0.5 and absf(kay_aci) > 0.07) or (in_handbrake and speed > 5.0) or (in_brake > 0.6 and forward_speed > 14.0)
 		if marking:
 			_skid_dist += speed * delta
 			if _skid_dist > 0.7:

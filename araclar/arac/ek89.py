@@ -76,7 +76,7 @@ def riva58(A,T):
     r=T['teker']
     V=topla(A,('paint',))
     for z in (T['zf_'],T['zr_']):   # çamurluk ağzına krom çıta: kaynak ağın tırtıklı kesimi kapanır
-        o=np.abs(np.hypot(V[:,1]-r,V[:,2]-z)-r*1.10)<.05; x=np.percentile(np.abs(V[o,0]),92); dudak(A,z,r,r*1.02,r*1.115,x-.10,x+.004,'paint'); dudak(A,z,r,r*1.02,r*1.045,x-.03,x+.010,'chrome')
+        o=np.abs(np.hypot(V[:,1]-r,V[:,2]-z)-r*1.10)<.05; x=np.percentile(np.abs(V[o,0]),92); b=dict(a0=28,a1=184) if z>0 else dict(a0=-6,a1=152); dudak(A,z,r,r*1.03,r*1.12,x-.12,x+.003,'paint',**b); dudak(A,z,r,r*1.005,r*1.045,x-.04,x+.010,'chrome',**b)
 def dudak(A,z,y,r0,r1,x0,x1,mat,a0=-8,a1=188,n=40):
     """yuvarlak çamurluk dudağı"""
     a=np.radians(np.linspace(a0,a1,n)); q=[(x0,r0),(x1-.006,r0),(x1,r0+.006),(x1-.004,r1)]; P=[];N=[];I=[]
@@ -95,17 +95,37 @@ def trailforge(A,T):
     at(A,kt,('chrome','trim','black','satin'),.40); at(A,[(-.2,.75,.55,1.1,-2.8,-2.1)],('trim','clear','chrome','black'),.45)
     at(A,[(-1.2,1.2,.42,.68,2.0,2.9)],('chrome','trim'))        # eski ince tampon
     zf=float(np.median(I.yuz(A,[0.,.3,.5],[.78,.78,.78],1,('paint','chrome','trim')))); zf=min(zf,2.45)
-    # çelik arazi tamponu, vinç, çift far, çeki halkası; gövdeye bağlı alçak boru
-    A.kut('trim',(0,.600,zf+.045),(.90,.105,.105),.040,ayna=False); A.kut('trim',(.88,.615,zf-.075),(.13,.105,.13),.045,M=don('y',.55)); A.kut('black',(0,.600,zf+.145),(.30,.058,.018),.014,ayna=False); A.sil('chrome',(-.15,.600,zf+.142),(.15,.600,zf+.142),.034,n=16,ayna=False)
-    A.kut('satin',(0,.470,zf-.02),(.50,.010,.13),.008,M=don('x',.45),ayna=False)
-    for a,b in (((0,.985,zf+.11),(.52,.985,zf+.11)),((.52,.985,zf+.11),(.66,.70,zf+.08)),((.22,.985,zf+.11),(.22,.69,zf+.10))): A.sil('black',a,b,.024,n=12)
-    for x in (.40,.10): A.sil('black',(x,.835,zf+.075),(x,.835,zf+.150),.080,n=24); A.sil('chrome',(x,.835,zf+.146),(x,.835,zf+.154),.074,n=24); A.sil('led',(x,.835,zf+.152),(x,.835,zf+.158),.052,n=20)
-    for x in (.62,): A.kut('housing',(x,.610,zf+.148),(.105,.044,.010),.010); [A.kut('led',(x+t*.048,.610,zf+.159),(.038,.030,.004),.005) for t in (-1,1)]
-    an=np.linspace(0,2*np.pi,15)
-    for a,b in zip(an[:-1],an[1:]): A.sil('accent',(.40,.520+.040*np.sin(a),zf+.165+.040*np.cos(a)),(.40,.520+.040*np.sin(b),zf+.165+.040*np.cos(b)),.011,n=7)
+    tampon(A,zf)
 def hunkar(A,T):
     I=_i(); R=Ortu(A,I.yuz,.62,.98,1.22,-1,pay=.004,maks=2,yum=2); 
     for x in (.62,): A.sil('chrome',(x,1.80,-1.55),(x,1.80,.35),.013,n=8); [A.sil('chrome',(x,1.74,z),(x,1.80,z),.012,n=8) for z in (-1.5,-.6,.3)]
+KAMYON=False
+def tampon(A,zf,y=.600,w=.90,boru=True,ek='accent',yb=.985):
+    """çelik arazi tamponu, vinç, sis farı, çeki halkası; istenirse alçak koruma borusu ve iki ek far"""
+    A.kut('trim',(0,y,zf+.045),(w,.100,.105),.040,ayna=False); A.kut('trim',(w-.02,y+.015,zf-.075),(.13,.100,.13),.045,M=don('y',.55)); A.kut('black',(0,y,zf+.145),(.30,.058,.018),.014,ayna=False); A.sil('chrome',(-.15,y,zf+.142),(.15,y,zf+.142),.034,n=16,ayna=False)
+    A.kut('satin',(0,y-.130,zf-.02),(.50,.010,.13),.008,M=don('x',.45),ayna=False)
+    if boru:
+        for a,b in (((0,yb,zf+.11),(.52,yb,zf+.11)),((.52,yb,zf+.11),(.66,y+.10,zf+.08)),((.22,yb,zf+.11),(.22,y+.09,zf+.10))): A.sil('black',a,b,.024,n=12)
+        for x in (.40,.10): q=y+.235; A.sil('black',(x,q,zf+.075),(x,q,zf+.150),.080,n=24); A.sil('chrome',(x,q,zf+.146),(x,q,zf+.154),.074,n=24); A.sil('led',(x,q,zf+.152),(x,q,zf+.158),.052,n=20)
+    A.kut('housing',(.62,y+.010,zf+.148),(.105,.044,.010),.010); [A.kut('led',(.62+t*.048,y+.010,zf+.159),(.038,.030,.004),.005) for t in (-1,1)]
+    an=np.linspace(0,2*np.pi,15)
+    for a,b in zip(an[:-1],an[1:]): A.sil(ek,(.40,y-.080+.040*np.sin(a),zf+.165+.040*np.cos(a)),(.40,y-.080+.040*np.sin(b),zf+.165+.040*np.cos(b)),.011,n=7)
+def kaya(A,c,T):
+    I=_i(); at(A,[(-1.2,1.2,-.1,.50,-3,3)],('under','trim','black'),.60)
+    z=float(I.yuz(A,[.70],[.98],1,('trim',))[0]); I.lamba(A,.70,.98,z,.118); A.kut('amber',(.70,.812,float(I.yuz(A,[.70],[.812],1,('trim',))[0])+.004),(.10,.018,.008),.005)
+    # ızgara: kaput burnuna kadar dolu levha, yatay çıtalar, krom kaş, üç küçük işaret ışığı
+    g=z-.030; A.kut('black',(0,.915,g-.05),(.545,.255,.05),.012,ayna=False); A.kut('trim',(0,1.150,g+.005),(.545,.026,.022),.010,ayna=False); A.kut('mesh',(0,.900,g+.004),(.515,.215,.002),.002,ayna=False)
+    for y in np.linspace(.735,1.085,8): A.kut('satin',(0,y,g+.016),(.515,.0065,.014),.004,ayna=False)
+    for x in (.17,.345): A.kut('black',(x,.910,g+.020),(.0085,.205,.016),.004)
+    A.kut('trim',(.530,.910,g+.012),(.016,.235,.026),.006); A.kut('trim',(0,.690,g+.012),(.545,.018,.026),.006,ayna=False)
+    for x in (-.12,0,.12): A.kut('amber',(x,1.152,g+.030),(.028,.0085,.004),.003,ayna=False)
+    # ayna, menteşe, hava borusu, çamurluk basamağı
+    A.kut('trim',(1.035,1.335,.70),(.075,.105,.045),.022); A.kut('chrome',(1.035,1.335,.653),(.062,.090,.003),.004); A.sil('trim',(.90,1.27,.70),(1.0,1.30,.70),.016,n=8)
+    arka.plaka(A,.74,I.PLAKA['kaya'],x=.52)
+    if not KAMYON:
+        I.sepet(A,-1.55,.10,.66,n=6); tampon(A,z+.02,.560,.90,True,'accent',.80)
+        A.sil('black',(.985,1.20,.98),(.905,1.86,.60),.030,n=14,ayna=False); A.kut('black',(.905,1.90,.625),(.045,.050,.065),.018,ayna=False)
+EK['kaya']=kaya
 SON=dict(norvexe=norvexe,riva58=riva58,regents=regents,trailforge=trailforge,hunkar=hunkar)
 def son(ad,A,T):
     if ad in SON: SON[ad](A,T)
