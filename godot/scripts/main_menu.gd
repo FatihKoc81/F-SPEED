@@ -1164,6 +1164,7 @@ func _build_settings(root: Control) -> void:
 	_weather_btn = mk.call("ic_free", func(): GameState.cycle_weather(); _refresh())
 	_pad_btn = mk.call("ic_car", func(): GameState.cycle_control(); _refresh())
 	_quality_btn = mk.call("ic_settings", _cycle_quality)
+	_quality_btn.tooltip_text = "3B çözünürlük; menü ve kontroller tam ekran çözünürlüğünde"
 	_control_btn = mk.call("ic_drift", func(): GameState.cycle_gearbox(); _refresh())
 	_sens_btn = mk.call("ic_chase", func(): GameState.cycle_sens(); _refresh())
 	_dead_btn = mk.call("ic_daily", func(): GameState.cycle_dead(); _refresh())
@@ -1288,7 +1289,7 @@ func _refresh() -> void:
 	_weather_btn.text = "HAVA\n" + GameState.weather_name()
 	_track_btn.text = "PİST\n" + GameState.track_name()
 	_tod_btn.text = "SAAT\n" + GameState.tod_name()
-	_quality_btn.text = "GRAFİK\n" + GameState.quality_name()
+	_quality_btn.text = "GRAFİK / 3B\n" + GameState.quality_name() + " · %%%d" % int(round(GameState.render_scale_for_quality() * 100.0))
 	_pad_btn.text = "KONTROL\n" + GameState.control_name()
 	_control_btn.text = "VİTES\n" + GameState.gearbox_name()
 	_sens_btn.text = "HASSASİYET\n" + GameState.sens_name()

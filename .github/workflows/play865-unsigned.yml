@@ -1,0 +1,148 @@
+name: F-SPEED 8.6.5 Play95 unsigned bundle validation only
+on:
+  push:
+    branches: ['candidate/fspeed-play-865-v95-low-render']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disposable runner storage
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h
+      - name: Install exact prior accepted Godot 4.8 engine and Android export template
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -oq /tmp/g.zip -d /tmp/g
+          sudo ln -sf /tmp/g/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version | grep -F '4.8.stable'
+          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz -o /tmp/templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
+          unzip -oj /tmp/templates.tpz 'templates/android_source.zip' 'templates/android_release.apk' 'templates/android_debug.apk' 'templates/version.txt' -d ~/.local/share/godot/export_templates/4.8.stable
+          rm -f /tmp/templates.tpz /tmp/g.zip
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 11076708
+          accept-android-sdk-licenses: true
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Validate actual Gamepad Plus settings path and independent controllers
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path godot --import --quit
+          timeout 240 godot --headless --fixed-fps 60 --path godot --script res://tools/local_gamepad_test.gd | tee local-test.log
+          grep -q 'GAMEPAD PLUS VALIDATION OK' local-test.log
+          timeout 240 godot --headless --fixed-fps 60 --path godot --script res://tools/gamepad_menu_test.gd | tee menu-test.log
+          grep -q 'MENU VALIDATION OK' menu-test.log
+      - name: Test fresh default and explicit saved choices on GLES
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/quality-test"
+          export FSPEED_LOW_GPU=1
+          for mode in fresh restart_medium restart_high legacy restart_low; do
+            FSPEED_GRAPHICS_CASE="$mode" timeout 240 godot --headless --fixed-fps 60 --path godot --script res://tools/graphics_default_test.gd | tee "quality-$mode.log"
+            grep -q "FSPEED GRAPHICS VALIDATION OK: $mode" "quality-$mode.log"
+          done
+      - name: Build unsigned Play AAB with existing Play package/SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.config/godot out
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.8.tres
+          godot --headless --path godot --install-android-build-template --export-release "Google Play" "$PWD/out/F-SPEED-8.6.5-95-Play-UNSIGNED.aab"
+          test -s out/F-SPEED-8.6.5-95-Play-UNSIGNED.aab
+      - name: Validate unsigned delivery, SDK, exact engine binaries and 16KB alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar -o /tmp/bundletool.jar
+          A=out/F-SPEED-8.6.5-95-Play-UNSIGNED.aab
+          java -jar /tmp/bundletool.jar validate --bundle="$A"
+          java -jar /tmp/bundletool.jar dump manifest --bundle="$A" --module=base > out/manifest.xml
+          java -jar /tmp/bundletool.jar dump config --bundle="$A" > out/bundle-config.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib,re,struct,zipfile,xml.etree.ElementTree as ET
+          p=Path('out/F-SPEED-8.6.5-95-Play-UNSIGNED.aab')
+          root=ET.parse('out/manifest.xml').getroot()
+          A='{http://schemas.android.com/apk/res/android}'
+          assert root.get('package')=='com.fatihkoc.fspeed'
+          assert root.get(A+'versionCode')=='95' and root.get(A+'versionName')=='8.6.5'
+          sdk=root.find('uses-sdk')
+          assert sdk.get(A+'minSdkVersion')=='29' and sdk.get(A+'targetSdkVersion')=='36'
+          assert not any(x.get(A+'name')=='android.permission.REQUEST_INSTALL_PACKAGES' for x in root.findall('uses-permission'))
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              assert not any(re.fullmatch(r'META-INF/(?:MANIFEST\.MF|[^/]+\.(?:SF|RSA|DSA|EC))',n,re.I) for n in z.namelist())
+              expected={'arm64-v8a':'88342dc5fa3777b2b00c0445f48b8a689dc1b7caa404dd12b41276473e2c53d7','armeabi-v7a':'e44f50125db962b647f59ebc410467442c47210d6b1482db4fa70181558dd5d9'}
+              for abi,digest in expected.items():
+                  data=z.read('base/lib/'+abi+'/libgodot_android.so')
+                  assert hashlib.sha256(data).hexdigest()==digest,(abi,'engine differs from prior Play93')
+              for n in z.namelist():
+                  if 'base/lib/arm64-v8a/' in n and n.endswith('.so'):
+                      b=z.read(n);assert b[:4]==b'\x7fELF' and b[4]==2
+                      e=struct.unpack_from('<HHIQQQIHHHHHH',b,16)
+                      align=[]
+                      for i in range(e[9]):
+                          q=struct.unpack_from('<IIQQQQQQ',b,e[4]+i*e[8])
+                          if q[0]==1: align.append(q[-1])
+                      assert align and all(x>=16384 for x in align),(n,align)
+              assert any(n.startswith('assetPackInstallTime/assets/') for n in z.namelist())
+          print('PASS Play95 package, SDK29/36, same Godot native engine SHA as accepted Play93, arm64 16KB alignment, unsigned, no sideload permission')
+          PY
+          sha256sum "$A" | tee out/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fspeed-play865-v95-unsigned
+          path: |
+            out/
+            local-test.log
+            menu-test.log
+            quality-*.log
+          if-no-files-found: error
+          retention-days: 2
+      - name: Build disposable x86_64 Android QA APK of identical game code
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('godot/project.godot')
+          s=p.read_text().replace('[autoload]','[autoload]\nNativeRenderQA="*res://tools/native_render_qa.gd"')
+          s=s.replace('renderer/rendering_method="mobile"','renderer/rendering_method="gl_compatibility"').replace('renderer/rendering_method.mobile="mobile"','renderer/rendering_method.mobile="gl_compatibility"')
+          p.write_text(s)
+          p=Path('godot/export_presets.cfg')
+          s=p.read_text().replace('gradle_build/export_format=1','gradle_build/export_format=0').replace('architectures/armeabi-v7a=true','architectures/armeabi-v7a=false').replace('architectures/arm64-v8a=true','architectures/arm64-v8a=false').replace('architectures/x86_64=false','architectures/x86_64=true').replace('exclude_filter="scripts/screenshot.gd, tools/*"','exclude_filter="scripts/screenshot.gd"')
+          p.write_text(s)
+          PY
+          godot --headless --path godot --export-debug "Google Play" "$RUNNER_TEMP/fspeed-native-unsigned.apk"
+          keytool -genkeypair -alias qa -keystore "$RUNNER_TEMP/qa.jks" -storepass disposable -keypass disposable -dname CN=DisposableQA -keyalg RSA -keysize 2048 -validity 1
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -f -p 4 "$RUNNER_TEMP/fspeed-native-unsigned.apk" "$RUNNER_TEMP/fspeed-native-aligned.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/qa.jks" --ks-pass pass:disposable --key-pass pass:disposable --out "$RUNNER_TEMP/fspeed-native.apk" "$RUNNER_TEMP/fspeed-native-aligned.apk"
+      - name: Enable disposable emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: bash .github/scripts/native-render-qa.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fspeed-play865-native-render-evidence
+          path: native-evidence/
+          if-no-files-found: warn
+          retention-days: 2

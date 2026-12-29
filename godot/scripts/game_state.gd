@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 94
-const VERSION_NAME := "8.6.4"
+const VERSION_CODE := 95
+const VERSION_NAME := "8.6.5"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -73,7 +73,9 @@ var money: int = START_MONEY
 var car_id: String = "meridian"
 var garage := {}
 var _tv_tuned := false
-var quality: int = 2 # 0 düşük, 1 orta, 2 yüksek, 3 ultra
+const DEFAULT_QUALITY := 0
+const QUALITY_RENDER_SCALES := [0.60, 0.80, 1.0, 1.25, 1.5]
+var quality: int = DEFAULT_QUALITY
 ## Hava (2. aşama)
 const WEATHER_CLEAR := 0
 const WEATHER_RAIN := 1
@@ -508,15 +510,10 @@ func _ready() -> void:
 	unlock_all_cars()
 	apply_deadzone()
 	low_gpu = (RenderingServer.get_rendering_device() == null and not OS.has_feature("editor")) or OS.get_environment("FSPEED_LOW_GPU") == "1"
+	# Never overwrite a player's saved quality when the renderer changes.
 	if low_gpu:
-		# Compatibility/GLES cihazlarda ilk açılışta en güvenli profili seç; sonraki açılışlarda
-		# kullanıcının DÜŞÜK/ORTA tercihini koru. Böylece TV'de her açılışta ayar sıfırlanmaz.
-		if not _tv_tuned:
-			quality = 0
-			_tv_tuned = true
-		else:
-			quality = mini(quality, 1)
-		save_data()
+		_tv_tuned = true
+	apply_quality(get_viewport())
 	pad_active = Input.get_connected_joypads().size() > 0
 	Input.joy_connection_changed.connect(_on_joy_changed)
 
@@ -762,7 +759,7 @@ func tilt_steer(delta: float) -> float:
 	return _tilt_smooth
 
 func cycle_quality() -> void:
-	quality = (quality + 1) % (2 if low_gpu else 5)
+	quality = (quality + 1) % 5
 	save_data()
 
 ## Grafik kalitesini viewport'a uygular (MSAA, gölge, çözünürlük ölçeği).
@@ -771,52 +768,46 @@ func cycle_quality() -> void:
 ## çizilip ekrana büyütülür, kenar yumuşatma ve pahalı gölgeler kapanır; ilk açılışta grafik DÜŞÜK seçilir.
 var low_gpu := false
 
+func render_scale_for_quality(q: int = -1) -> float:
+	var scale: float = QUALITY_RENDER_SCALES[clampi(quality if q < 0 else q, 0, 4)]
+	if OS.has_feature("mobile") or low_gpu:
+		return minf(scale, 1.0)
+	return scale
+
+func apply_split_quality(vp: Viewport) -> void:
+	if vp == null:
+		return
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = render_scale_for_quality()
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+
 func apply_quality(vp: Viewport) -> void:
 	if vp == null:
 		return
+	# Internal 3D render target only; canvas_items, text and input stay native.
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = render_scale_for_quality()
 	if low_gpu:
-		# GLES/Compatibility: düşük iç çözünürlük, TV'ye ölçeklenmiş temiz görüntü.
-		var safe_quality := clampi(quality, 0, 1)
 		Engine.physics_ticks_per_second = 60
 		Engine.max_physics_steps_per_frame = 4
-		var win := vp.get_tree().root if vp.get_tree() else null
-		if win:
-			win.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
-			win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
-			var sz: Vector2i = Vector2i(1024, 576) if safe_quality == 0 else Vector2i(1280, 720)
-			win.content_scale_size = sz
-			win.content_scale_factor = float(sz.y) / 1080.0
 		vp.msaa_3d = Viewport.MSAA_DISABLED
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 		RenderingServer.directional_shadow_atlas_set_size(512, true)
 		vp.positional_shadow_atlas_size = 0
-		return
-	match quality:
-		0:
-			vp.msaa_3d = Viewport.MSAA_DISABLED
-			vp.scaling_3d_scale = 0.75
-		1:
-			vp.msaa_3d = Viewport.MSAA_2X
-			vp.scaling_3d_scale = 0.9
-		2:
-			vp.msaa_3d = Viewport.MSAA_4X
-			vp.scaling_3d_scale = 1.0
-		3:
-			# ULTRA: ekran çözünürlüğünün %25 üstünde çizip küçültür (süper örnekleme)
-			vp.msaa_3d = Viewport.MSAA_4X
-			vp.scaling_3d_scale = 1.25
-		_:
-			# MAKSİMUM (sahip: "çözünürlük çok yüksek olsun"): 1,5 kat süper örnekleme, büyük gölge haritası
-			vp.msaa_3d = Viewport.MSAA_8X
-			vp.scaling_3d_scale = 1.5
-	# Telefonda 1'in üstündeki 3D ölçek görüntüyü döndürüp bozuyor (sahip 2026-12-04: "maksimum grafikte görüntü
-	# dönüyor"): Android'de ölçek en çok 1,0; ULTRA/MAKSİMUM kaliteyi MSAA + FXAA + büyük gölge haritası verir.
-	if OS.has_feature("mobile"):
-		vp.scaling_3d_scale = minf(vp.scaling_3d_scale, 1.0)
-	var shadow := 4096 if quality >= 3 else 2048
-	RenderingServer.directional_shadow_atlas_set_size(shadow, true)
-	vp.positional_shadow_atlas_size = shadow
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality >= 2 else Viewport.SCREEN_SPACE_AA_DISABLED
+	else:
+		match quality:
+			0:
+				vp.msaa_3d = Viewport.MSAA_DISABLED
+			1:
+				vp.msaa_3d = Viewport.MSAA_2X
+			2, 3:
+				vp.msaa_3d = Viewport.MSAA_4X
+			_:
+				vp.msaa_3d = Viewport.MSAA_8X
+		var shadow := 4096 if quality >= 3 else 2048
+		RenderingServer.directional_shadow_atlas_set_size(shadow, true)
+		vp.positional_shadow_atlas_size = shadow
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality >= 2 else Viewport.SCREEN_SPACE_AA_DISABLED
 	_dyn_max = vp.scaling_3d_scale
 	_dyn_msaa = vp.msaa_3d
 	_dyn_t = 0.0
@@ -905,7 +896,7 @@ func load_data() -> void:
 	if cfg.load(SAVE_PATH) != OK:
 		return
 	paint_index = int(cfg.get_value("car", "paint", 0))
-	quality = int(cfg.get_value("settings", "quality", 2))
+	quality = clampi(int(cfg.get_value("settings", "quality", DEFAULT_QUALITY)), 0, 4)
 	best_lap = float(cfg.get_value("records", "best_lap", 0.0))
 	best_race = float(cfg.get_value("records", "best_race", 0.0))
 	wins = int(cfg.get_value("records", "wins", 0))
