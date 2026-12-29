@@ -2,6 +2,20 @@
 Hava girişleri, cam altları, çamurluk içleri ve panel araları kararır; oyunda boya gölgelendiricisi ve ortak malzemeler okur."""
 import sys, json, struct, numpy as np, glt, sahne
 SAYDAM=('glass','clear')
+# far ışığının merkezi (|x|, y, z); yazılmayanlar led/drl parçalarından bulunur
+FAR=dict(trailforge=(.53,.96,1.93),kaya=(.70,.86,1.78),ironclad=(.81,1.02,2.59),goliath=(.68,.98,2.76),pasa=(.68,.90,2.37),bozkir=(.74,.88,2.14),kale=(.76,.84,2.06),asteron9r=(.69,.62,1.84),heritage72=(.72,.57,2.09),atmaca=(.70,.85,2.04))
+def isiklar(ps,mats,ad):
+    """HL (far) ve TL (stop) düğümleri: oyunda parıltı buraya konur"""
+    o={}
+    for ucu,ms,on in(('HL',('led','drl'),1),('TL',('tail',),-1)):
+        c=[];a=[]
+        for n,m,P,N,U,I,_,_ in ps:
+            if n!='Body' or mats[m] not in ms: continue
+            t=P[I.reshape(-1,3)]; q=t.mean(1); s=(q[:,2]*on>1.2)&(q[:,1]<1.4); q[:,0]=np.abs(q[:,0]); s&=q[:,0]>(.30 if on>0 else .22); c.append(q[s]); a.append((np.linalg.norm(np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]),axis=1)/2)[s])
+        c=np.concatenate(c);a=np.concatenate(a); v=(c*a[:,None]).sum(0)/a.sum()
+        if ucu=='HL' and ad in FAR: v=np.array(FAR[ad])
+        for i,sx in enumerate((1,-1)): o[f'{ucu}_{i}']=[float(v[0]*sx),float(v[1]),float(v[2])]
+    return o
 def yaz(yol,spp=96,amax=.70):
     g=glt.G(yol); mats=[m['name'] for m in g.mats()]; S=sahne.Scene(); mid=S.mat(dict(col=[.5,.5,.5,1],rough=.9,metal=0.,two=True)); ps=g.parts()
     for n,m,P,N,U,I,_,_ in ps:
@@ -27,6 +41,8 @@ def yaz(yol,spp=96,amax=.70):
         c4=np.full((len(P),4),255,np.uint8); c4[:,:3]=(np.clip(yum,0,1)*255+.5).astype(np.uint8)[:,None]
         b+=b'\0'*(-len(b)%4); j['bufferViews'].append(dict(buffer=0,byteOffset=len(b),byteLength=len(c4)*4,target=34962)); b+=c4.tobytes()
         j['accessors'].append(dict(bufferView=len(j['bufferViews'])-1,componentType=5121,count=len(c4),type='VEC4',normalized=True)); pr['attributes']['COLOR_0']=len(j['accessors'])-1; oz.append((mats[m],float(yum.mean())))
+    for ad,q in isiklar(ps,mats,yol.split('/')[-1][:-4]).items():
+        j['nodes']=[n for n in j['nodes']]; j['nodes'].append(dict(name=ad,translation=q)); j['scenes'][j.get('scene',0)]['nodes'].append(len(j['nodes'])-1)
     b+=b'\0'*(-len(b)%4); j['buffers']=[dict(byteLength=len(b))]; js=json.dumps(j,separators=(',',':')).encode(); js+=b' '*(-len(js)%4)
     open(yol,'wb').write(b'glTF'+struct.pack('<III',2,28+len(js)+len(b),len(js))+b'JSON'+js+struct.pack('<I',len(b))+b'BIN\0'+bytes(b)); return oz
 if __name__=='__main__':

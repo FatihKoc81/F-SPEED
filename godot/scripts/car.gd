@@ -78,6 +78,7 @@ var hava_koridoru := false  # 8.8: öndeki aracın arkasında nitro dolar
 var wall_time := 0.0
 var car_touch_time := 0.0
 var wall_contacts := 0
+var _tl_guc := -1.0
 var _limiter := false
 var frozen := true
 
@@ -1149,6 +1150,17 @@ func _update_audio_state(delta: float) -> void:
 	var tail = visual.get("tail")
 	if tail is StandardMaterial3D:
 		tail.emission_energy_multiplier = 4.6 if (in_brake > 0.1 or frozen) else 1.3
+	# 8.9: far ve stop parıltısı; gece güçlü, gündüz hafif, frende stop parlar
+	var tl = visual.get("tl")
+	if tl is ShaderMaterial:
+		var gece := GameState.race_tod() == 0
+		var g_tl := (1.0 if gece else 0.55) if (in_brake > 0.1 or frozen) else (0.32 if gece else 0.08)
+		if absf(g_tl - _tl_guc) > 0.01:
+			_tl_guc = g_tl
+			tl.set_shader_parameter("guc", g_tl)
+			var hl = visual.get("hl")
+			if hl is ShaderMaterial:
+				hl.set_shader_parameter("guc", 1.0 if gece else 0.35)
 	var bp = visual.get("paint")
 	if bp is ShaderMaterial:
 		bp.set_shader_parameter("brake", 1.0 if (in_brake > 0.1 or frozen) else 0.0)

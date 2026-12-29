@@ -2,6 +2,8 @@ class_name TouchControls
 extends Control
 ## Çoklu dokunuş kontrolleri (yatay ekran):
 ## solda sürüklenen direksiyon simidi (analog), sağda GAZ ve FREN pedalları, NİTRO ve DRİFT düğmeleri.
+## 8.9: yer ve boylar en çok oynanan yarış oyunlarının düzenine göre: solda büyük direksiyon, sağda gerçek arabadaki sırayla FREN ve GAZ,
+## başparmağın yukarı kaydığı yerde NİTRO ve DRİFT. Resimler kendi 3B modelimizden (araclar/arac/kumanda.py).
 ## Yerleşim her karede güncel ekran boyutundan hesaplanır (boyut sonradan değişse de doğru kalır).
 
 var _touch := {} # dokunuş index -> düğme id
@@ -21,7 +23,7 @@ var _hidden_for_pad := false
 var tilt := 0.0
 ## Gerçek direksiyon gibi çevirme (sahip 2026-11-29: "az çevirince çok dönüyor"): parmak simidin çevresinde döndükçe
 ## simit de aynı açıyla döner; tam kilit ±STEER_LOCK. Merkeze dokunulursa yatay sürükleme (geniş aralık).
-const STEER_LOCK := deg_to_rad(110.0)
+const STEER_LOCK := deg_to_rad(100.0)
 const STEER_DRAG := 150.0
 var _wheel_rot := 0.0
 var _wheel_rotary := false
@@ -46,21 +48,31 @@ func _layout() -> void:
 	var s := _area()
 	var w := s.x
 	var h := s.y
-	var u := h / 1080.0
-	var m := 52.0 * u
-	_wheel_radius = 175.0 * u
-	_wheel_center = Vector2(m + _wheel_radius * 1.3, h - m - _wheel_radius)
-	# Sağ kenardan içeride (telefon köşe yuvarlaklığı / hareket çubuğu; sahip: "gaz sağa çok yakın")
-	var mr := 150.0 * u
-	var pw := 158.0 * u
-	var ph := 290.0 * u
-	var gap := 34.0 * u
+	var u := _olcek()
+	_wheel_radius = 232.0 * u
+	_wheel_center = Vector2(118.0 * u + _wheel_radius, h - 46.0 * u - _wheel_radius)
+	# Sağ kenardan içeride (telefon köşe yuvarlaklığı / hareket çubuğu; sahip: "gaz sağa çok yakın"). Başparmak tabanı
+	# köşede dururken gaz 13 mm, fren 26 mm uzakta kalır (Honor 400 Pro ölçüsü); alttan yazı payı.
+	var sag := w - 138.0 * u
+	var alt := h - 66.0 * u
+	var gaz := Vector2(192.0, 350.0) * u
+	var fren := Vector2(238.0, 256.0) * u
+	var ara := 22.0 * u
+	var gx := sag - gaz.x * 0.5
+	var fx := sag - gaz.x - ara - fren.x * 0.5
+	var nd := 172.0 * u
+	var dd := 160.0 * u
 	_rects = {
-		"gas": Rect2(w - mr - pw, h - m - ph, pw, ph),
-		"brake": Rect2(w - mr - pw * 2.0 - gap, h - m - ph * 0.7, pw, ph * 0.7),
-		"nitro": Rect2(w - mr - pw * 0.5 - 68.0 * u, h - m - ph - gap - 136.0 * u, 136.0 * u, 136.0 * u),
-		"drift": Rect2(w - mr - pw * 1.5 - gap - 60.0 * u, h - m - ph * 0.7 - gap - 120.0 * u, 120.0 * u, 120.0 * u),
+		"gas": Rect2(gx - gaz.x * 0.5, alt - gaz.y, gaz.x, gaz.y),
+		"brake": Rect2(fx - fren.x * 0.5, alt - fren.y, fren.x, fren.y),
+		"nitro": Rect2(gx - nd * 0.5, alt - gaz.y - ara - nd, nd, nd),
+		"drift": Rect2(fx - dd * 0.5, alt - fren.y - ara - dd, dd, dd),
 	}
+
+## Ekran boyuna göre ölçek; dar ekranlarda (4:3 tablet) direksiyon ve pedallar hız göstergesine girmesin
+func _olcek() -> float:
+	var s := _area()
+	return s.y / 1080.0 * clampf(s.x / s.y / 1.68, 0.7, 1.0)
 
 func _hit(pos: Vector2) -> String:
 	for id in _rects:
@@ -130,7 +142,7 @@ func _update_wheel(p: Vector2) -> void:
 		var r := _wheel_rot / STEER_LOCK
 		steer = signf(r) * clampf((absf(r) - 0.03) / 0.97, 0.0, 1.0)
 		return
-	var rng := STEER_DRAG * (_area().y / 1080.0)
+	var rng := STEER_DRAG * _olcek()
 	var dx := p.x - _wheel_start.x
 	if dx > rng:
 		_wheel_start.x = p.x - rng
@@ -157,6 +169,9 @@ func _refresh() -> void:
 	brake = 1.0 if held.has("brake") else 0.0
 	nitro = held.has("nitro")
 	handbrake = held.has("drift")
+	# 8.9: tek başparmakla oynanır; DRİFT'e basmak için gazı bırakınca güç kesilmesin (nitro zaten tek başına tam gaz)
+	if handbrake and brake < 0.1:
+		throttle = 1.0
 
 func _is_held(id: String) -> bool:
 	return _touch.values().has(id)
@@ -183,8 +198,7 @@ func _draw() -> void:
 	if _hidden_for_pad:
 		return
 	_layout()
-	var s := _area()
-	var u := s.y / 1080.0
+	var u := _olcek()
 	var font := GameState.ui_font(900, true)
 	_draw_wheel(u, font)
 	_draw_pedal("gas", "GAZ", Color(0.25, 0.95, 0.5), u, font)
@@ -205,13 +219,13 @@ func _draw_wheel(u: float, font: Font) -> void:
 	# 8.8: gerçek direksiyon resmi (F-SPEED Chroma'dan); dış yayda dönüş miktarı
 	var amt := clampf(_wheel_angle / STEER_LOCK, -1.0, 1.0)
 	var a0 := -PI * 0.5
-	draw_arc(c, r * 1.06, a0 - PI * 0.62, a0 + PI * 0.62, 72, Color(0, 0, 0, 0.32), 6.0 * u, true)
+	draw_arc(c, r * 1.05, a0 - PI * 0.62, a0 + PI * 0.62, 72, Color(0, 0, 0, 0.30), 6.0 * u, true)
 	if absf(amt) > 0.01:
-		draw_arc(c, r * 1.06, minf(a0, a0 + amt * PI * 0.62), maxf(a0, a0 + amt * PI * 0.62), 48, Color(1.0, 0.45, 0.15, 0.95), 5.0 * u, true)
+		draw_arc(c, r * 1.05, minf(a0, a0 + amt * PI * 0.62), maxf(a0, a0 + amt * PI * 0.62), 48, Color(1.0, 0.45, 0.15, 0.95), 5.0 * u, true)
 	draw_set_transform(c, _wheel_angle)
 	var kare := Rect2(-Vector2.ONE * r, Vector2.ONE * r * 2.0)
-	draw_texture_rect(_simit(), Rect2(kare.position + Vector2(0, 5.0 * u), kare.size), false, Color(0, 0, 0, 0.34))
-	draw_texture_rect(_simit(), kare, false, Color(1, 1, 1, 1.0 if active else 0.92))
+	draw_texture_rect(_resim("direksiyon"), Rect2(kare.position + Vector2(0, 7.0 * u).rotated(-_wheel_angle), kare.size), false, Color(0, 0, 0, 0.36))
+	draw_texture_rect(_resim("direksiyon"), kare, false, Color(1.06, 1.06, 1.06, 1.0) if active else Color(1, 1, 1, 0.94))
 	draw_set_transform(Vector2.ZERO)
 	if active:
 		# Sürükleme kılavuzu: dokunulan merkezden parmağa çubuk
@@ -228,61 +242,57 @@ func _draw_wheel(u: float, font: Font) -> void:
 		if GameState.control == GameState.CONTROL_WHEEL:
 			draw_string(font, c + Vector2(-hs.x * 0.5, -r * 1.2), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1, Color(1, 1, 1, 0.4))
 
-static var _simit_dokusu: ImageTexture
+static var _resimler := {}
 ## Küçülürken tırtıklanmasın: resim ara boylarıyla (mipmap) bir kez hazırlanır
-static func _simit() -> Texture2D:
-	if _simit_dokusu == null:
-		var im: Image = (load("res://assets/ui/direksiyon.png") as Texture2D).get_image()
+static func _resim(ad: String) -> Texture2D:
+	if not _resimler.has(ad):
+		var im: Image = (load("res://assets/ui/kumanda/%s.png" % ad) as Texture2D).get_image()
 		if im.is_compressed():
 			im.decompress()
 		im.generate_mipmaps()
-		_simit_dokusu = ImageTexture.create_from_image(im)
-	return _simit_dokusu
+		_resimler[ad] = ImageTexture.create_from_image(im)
+	return _resimler[ad]
 
-## Modern yarı saydam pedal: cam gövde, basılınca alttan dolan renk, ok simgesi
+## Delikli metal pedal: basınca içeri gömülür, çevresi kendi renginde ışır
 func _draw_pedal(id: String, label: String, acc: Color, u: float, font: Font) -> void:
 	var r: Rect2 = _rects[id]
 	var held := _is_held(id)
-	var rr := r.grow(-3.0 * u) if held else r
-	var rad := int(minf(rr.size.x, 60.0 * u) * 0.5)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.0, 0.0, 0.0, 0.26)
-	sb.border_color = Color(1, 1, 1, 0.22)
-	sb.set_border_width_all(int(2 * u))
-	sb.set_corner_radius_all(rad)
-	draw_style_box(sb, rr)
 	if held:
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = Color(acc.r, acc.g, acc.b, 0.42)
-		fill.border_color = Color(acc.r, acc.g, acc.b, 0.95)
-		fill.set_border_width_all(int(3 * u))
-		fill.set_corner_radius_all(rad)
-		fill.shadow_color = Color(acc.r, acc.g, acc.b, 0.35)
-		fill.shadow_size = int(16 * u)
-		draw_style_box(fill, rr)
-	# Ok simgesi (gaz yukarı, fren aşağı)
-	var cx := rr.get_center().x
-	var up := id == "gas"
-	for k in 2:
-		var cy := rr.position.y + rr.size.y * (0.3 + 0.14 * k)
-		var sz := rr.size.x * 0.2
-		var dy := -sz * 0.6 if up else sz * 0.6
-		var col := Color(acc.r, acc.g, acc.b, (0.95 if held else 0.75) - 0.3 * k)
-		draw_polyline(PackedVector2Array([Vector2(cx - sz, cy - dy * 0.5), Vector2(cx, cy + dy * 0.5), Vector2(cx + sz, cy - dy * 0.5)]), col, 6.0 * u, true)
-	var fs := int(26 * u)
-	var ts := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-	draw_string(font, Vector2(cx - ts.x * 0.5, rr.end.y - 26 * u), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.92 if held else 0.7))
+		var isik := StyleBoxFlat.new()
+		isik.bg_color = Color(acc.r, acc.g, acc.b, 0.22)
+		isik.set_corner_radius_all(int(30 * u))
+		isik.shadow_color = Color(acc.r, acc.g, acc.b, 0.42)
+		isik.shadow_size = int(26 * u)
+		draw_style_box(isik, r.grow(2.0 * u))
+	var doku := _resim("gaz" if id == "gas" else "fren")
+	var b := r
+	if held:
+		b = Rect2(r.position + Vector2(r.size.x * 0.03, r.size.y * 0.045), Vector2(r.size.x * 0.94, r.size.y * 0.945))
+	draw_texture_rect(doku, Rect2(b.position + Vector2(0, (3.0 if held else 9.0) * u), b.size), false, Color(0, 0, 0, 0.36))
+	draw_texture_rect(doku, b, false, Color(0.92, 0.92, 0.92, 1.0).lerp(Color(acc.r, acc.g, acc.b, 1.0), 0.16) if held else Color(1, 1, 1, 0.92))
+	_yazi(label, Vector2(r.get_center().x, r.end.y + 34.0 * u), int(27 * u), Color(1, 1, 1, 0.95) if held else Color(1, 1, 1, 0.78), u, font)
 
-## Yuvarlak cam düğme (NİTRO / DRİFT)
+## Yuvarlak metal düğme (NİTRO / DRİFT); nitronun çevresinde kalan nitro
+var nitro_dolu := 1.0
 func _draw_button(id: String, label: String, acc: Color, u: float, font: Font) -> void:
 	var r: Rect2 = _rects[id]
 	var held := _is_held(id)
 	var c := r.get_center()
-	var rad := r.size.x * 0.5 * (0.95 if held else 1.0)
-	draw_circle(c, rad, Color(acc.r * 0.3, acc.g * 0.3, acc.b * 0.3, 0.6) if held else Color(0, 0, 0, 0.26))
-	draw_arc(c, rad, 0, TAU, 64, Color(acc.r, acc.g, acc.b, 1.0 if held else 0.7), (4.0 if held else 2.5) * u, true)
+	var rad := r.size.x * 0.5
 	if held:
-		draw_arc(c, rad + 6.0 * u, 0, TAU, 64, Color(acc.r, acc.g, acc.b, 0.3), 6.0 * u, true)
-	var fs := int(24 * u)
-	var ts := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-	draw_string(font, c + Vector2(-ts.x * 0.5, fs * 0.36), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.95) if held else acc)
+		for k in 4:
+			draw_circle(c, rad * (1.06 + 0.05 * k), Color(acc.r, acc.g, acc.b, 0.13))
+	var b := r.grow(-rad * 0.05) if held else r
+	var doku := _resim(id)
+	var bos := id == "nitro" and nitro_dolu < 0.03
+	draw_texture_rect(doku, Rect2(b.position + Vector2(0, (2.0 if held else 6.0) * u), b.size), false, Color(0, 0, 0, 0.36))
+	draw_texture_rect(doku, b, false, Color(0.55, 0.55, 0.58, 0.8) if bos else (Color(1.15, 1.15, 1.15, 1.0) if held else Color(1, 1, 1, 0.94)))
+	if id == "nitro":
+		draw_arc(c, rad * 1.055, -PI * 0.5, PI * 1.5, 72, Color(0, 0, 0, 0.35), 7.0 * u, true)
+		if nitro_dolu > 0.01:
+			draw_arc(c, rad * 1.055, -PI * 0.5, -PI * 0.5 + TAU * clampf(nitro_dolu, 0.0, 1.0), 72, Color(acc.r, acc.g, acc.b, 0.95), 5.0 * u, true)
+
+func _yazi(t: String, p: Vector2, fs: int, renk: Color, u: float, font: Font) -> void:
+	var ts := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	draw_string_outline(font, p + Vector2(-ts.x * 0.5, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(5 * u), Color(0, 0, 0, 0.45))
+	draw_string(font, p + Vector2(-ts.x * 0.5, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, renk)

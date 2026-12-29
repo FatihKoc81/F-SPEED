@@ -223,7 +223,7 @@ func _build_showroom() -> void:
 	_showroom.add_child(top)
 	_st_isik.clear()
 	# 8.6: önden beyaz stüdyo ışığı; boya kendi renginde görünür
-	for an: Array in [[Vector3(-5.0, 4.2, 6.5), 7.4], [Vector3(5.5, 2.6, 6.0), 3.8]]:
+	for an: Array in [[Vector3(-5.0, 4.2, 6.5), 5.2], [Vector3(5.5, 2.6, 6.0), 2.6]]:  # 8.9: ışık azaldı, parlaklığı vernikteki yansıma verir
 		var key := SpotLight3D.new()
 		key.position = an[0]
 		key.light_energy = an[1]
@@ -1181,7 +1181,7 @@ func _build_settings(root: Control) -> void:
 	back.pressed.connect(_close_settings)
 	brow.add_child(back)
 	# 8.2: CC-BY lisanslı hazır 3D model(ler) için yazar ve lisans bilgisi (lisans şartı)
-	var credits := _label("3D modeller (değiştirildi; ayrıntı assets/cars/CREDITS.md). CC-BY-4.0: MERIDIAN VX8 Vertex_Bro · VANGUARD Z6 Randomness · STORMLINE GT3 Dave Love SketchFab · HERITAGE 72 Nick Broad · MONTARA GT Martin Trafas · SPORTCLASSIC ve FR-1 SINNIK · GRAND TOUR ve HÜNKÂR Jagguz_wrld · ASTERON 9R Karol Miklas · RIVA 58 Kristian LaGrange · YILDIRIM E Eric Chadwick / Darmstadt Graphics Group (Khronos) · TRAILFORGE Nieve5677 · KALE E Futurealiti. CC-BY-SA-4.0: ATMACA, PAŞA, BOZKIR, GOLIATH, IRONCLAD Ken Davie, BadKarma. CC0: REGENT S Mike Pan. Sketchfab Standard: AERION NX KOElkast1007", 16, Color(0.7, 0.74, 0.82), 700, false)
+	var credits := _label("3D modeller (değiştirildi; ayrıntı assets/cars/CREDITS.md). CC-BY-4.0: MERIDIAN VX8 Vertex_Bro · VANGUARD Z6 Randomness · STORMLINE GT3 Dave Love SketchFab · HERITAGE 72 Nick Broad · MONTARA GT Martin Trafas · SPORTCLASSIC ve FR-1 SINNIK · GRAND TOUR ve HÜNKÂR Jagguz_wrld · ASTERON 9R Karol Miklas · RIVA 58 Kristian LaGrange · YILDIRIM E Eric Chadwick / Darmstadt Graphics Group (Khronos) · TRAILFORGE Nieve5677 · KALE E Futurealiti · PAŞA ve GOLIATH maznalamri80 · BOZKIR fazt.3ds · KAYA V8 ve IRONCLAD Unity Fan. CC-BY-SA-4.0: ATMACA Ken Davie, BadKarma. CC0: REGENT S Mike Pan. Sketchfab Standard: AERION NX KOElkast1007", 16, Color(0.7, 0.74, 0.82), 700, false)
 	credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	credits.custom_minimum_size = Vector2(1086, 0)
 	_settings.add_child(credits)

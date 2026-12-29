@@ -55,14 +55,18 @@ malzemeler oyunun malzemelerine bağlandı, ölçek ve konum oyuna uyarlandı (`
 - `atmaca.glb` (oyunda VEXARA ATMACA): "2016 Custom Land Rover Range Rover Sport / Custom Range Rover Sport" — yazar Ken Davie (https://sketchfab.com/KEN_AutomotiveDesigns), yeniden düzenleyen BadKarma (https://sketchfab.com/890244234),
   kaynak https://sketchfab.com/3d-models/2016-custom-land-rover-range-rover-sport-54b717eea6ab44f9820736cbbc4dd566 ve https://sketchfab.com/3d-models/custom-range-rover-sport-1bd2ecc36e5148bb9e339b51d8638b37,
   lisans CC-BY-SA-4.0 (https://creativecommons.org/licenses/by-sa/4.0/); **bu dosyanın oyundaki hali de aynı lisansla (CC-BY-SA-4.0) paylaşılır**.
-- `kaya.glb` (oyunda KALDOR KAYA V8): bizim çizimimiz (`araclar/arac/suv.py` ve `ithal.py` `kaya_yap`), dış kaynak yok; yalnız jantı ATMACA'nınkidir.
+- `kaya.glb` (oyunda KALDOR KAYA V8) ve `ironclad.glb`'nin kabini (oyunda DRAKON IRONCLAD 6X6): "reDESIGN  Land Rover Defender 1966 by UNITY FAN" — yazar Unity Fan youtube channel (https://sketchfab.com/unityfan777),
+  kaynak https://sketchfab.com/3d-models/redesign-land-rover-defender-1966-by-unity-fan-02f808ab848841e8b590d637ecb91e54,
+  lisans CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Izgara, farlar, tampon, ayna, hava borusu ve sepet bizimdir; 6x6'nın kasası kendi üreticimizdendir.
 - `trailforge.glb` (oyunda VEXARA TRAILFORGE 4X4): "Toyota Land Cruiser J501975" — yazar Nieve5677 (https://sketchfab.com/iori308408),
   kaynak https://sketchfab.com/3d-models/toyota-land-cruiser-j501975-5dfa809650cf4491922a44118ec50dc8,
   lisans CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Koruma demiri, ek farlar ve tavan sepeti eklendi.
 - `kale.glb` (oyunda NORVEX KALE E): "Suv Car" — yazar Futurealiti (https://sketchfab.com/futurealiti),
   kaynak https://sketchfab.com/3d-models/suv-car-a8cb5f05f13341af8b1cfc0958f88260,
-  lisans CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Gövde yükseltildi ve uzatıldı, ön yüz ve ışıklar yeniden yapıldı.
-- `pasa.glb` (oyunda TERVAN PAŞA), `bozkir.glb` (oyunda DRAKON BOZKIR), `goliath.glb` (oyunda F-SPEED GOLIATH 6X6), `ironclad.glb` (oyunda DRAKON IRONCLAD 6X6):
-  "2016 Custom Land Rover Range Rover Sport" / "Custom Range Rover Sport" — yazar Ken Davie (https://sketchfab.com/KEN_AutomotiveDesigns), yeniden düzenleyen BadKarma (https://sketchfab.com/890244234),
-  kaynaklar `atmaca.glb` ile aynı,
-  lisans CC-BY-SA-4.0 (https://creativecommons.org/licenses/by-sa/4.0/); **oyundaki hali de aynı lisansla (CC-BY-SA-4.0) paylaşılır**. Gövdeler büküldü; ızgara, ışık, kemer, tampon ve sepetler bizimdir; 6x6'ların kasası kendi üreticimizdendir (`araclar/arac/suv.py`).
+  lisans CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Izgara, ön ışıklar ve arka ışık şeridi yeniden yapıldı.
+- `pasa.glb` (oyunda TERVAN PAŞA) ve `goliath.glb`'nin kabini (oyunda F-SPEED GOLIATH 6X6): "Chevrolet Tahoe Suv" — yazar maznalamri80 (https://sketchfab.com/maznalamri80),
+  kaynak https://sketchfab.com/3d-models/chevrolet-tahoe-suv-39b86984238941b0b6a46da6a8c31907,
+  lisans CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Camlar, ızgara çıtaları ve arka ışıklar yeniden yapıldı; 6x6'nın kasası, tamponu ve kemerleri bizimdir.
+- `bozkir.glb` (oyunda DRAKON BOZKIR): "JEEP COMPASS 2021" — yazar fazt.3ds (https://sketchfab.com/fazt.3ds),
+  kaynak https://sketchfab.com/3d-models/jeep-compass-2021-7181289a07794a6ead28ffd56bfbbc1d,
+  lisans CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Gövde yükseltildi; ızgara, ışık şeritleri, sepet ve lastikler bizimdir.

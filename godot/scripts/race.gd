@@ -628,6 +628,7 @@ func _read_input() -> void:
 		t.tilt = steer
 	elif GameState.control == GameState.CONTROL_WHEEL:
 		steer += t.steer
+	t.nitro_dolu = player.nitro
 	player.in_steer = clampf(steer, -1.0, 1.0)
 	player.in_throttle = clampf(Input.get_action_strength("throttle") + t.throttle, 0.0, 1.0)
 	player.in_brake = clampf(Input.get_action_strength("brake") + t.brake, 0.0, 1.0)

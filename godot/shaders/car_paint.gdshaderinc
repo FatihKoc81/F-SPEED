@@ -57,7 +57,7 @@ float hash13(vec3 p) {
 void vertex() {
 	lpos = VERTEX;
 	lnrm = NORMAL;
-	cabf = COLOR.r;
+	cabf = detailed ? 1.0 : COLOR.r;  // 8.9: gövde dosyasındaki ortam gölgesi (araclar/arac/ao.py)
 	cabd = UV2.x;
 	float d = 0.0;
 	for (int i = 0; i < 8; i++) {
@@ -75,6 +75,9 @@ void vertex() {
 void fragment() {
 	vec3 col = base_color.rgb;
 	float liv_rough = 0.0;
+	// 8.9: metalik boya bakış açısına göre açılıp koyulaşır; girinti ve panel araları kararır
+	float bak = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float golge = smoothstep(0.06, 0.62, cabf);
 	if (livery > 0) {
 		float rx = abs(lpos.x) / body_box.x;
 		float ry = (lpos.y - body_box.y) / max(body_box.z - body_box.y, 0.01);
@@ -104,6 +107,7 @@ void fragment() {
 	float sparkle = step(0.97, f) * flake * 0.5;
 	float ry_ao = clamp((lpos.y - body_box.y) / max(body_box.z - body_box.y, 0.01), 0.0, 1.0);
 	col *= mix(0.42, 1.0, smoothstep(0.02, 0.42, ry_ao));
+	col *= mix(0.62, 1.10, pow(bak, 1.4)) * mix(0.03, 1.0, golge);
 	float scratch = smoothstep(0.2, 0.9, dmg);
 	float streak = step(0.55, hash13(floor(lpos * vec3(35.0, 140.0, 7.0))));
 	col = mix(col, vec3(0.34, 0.35, 0.37), scratch * streak * 0.85);
@@ -112,7 +116,9 @@ void fragment() {
 	col *= 1.0 - wet * 0.1;
 	float met = mix(metallic, 0.95, sparkle) * (1.0 - scratch * 0.4);
 	float rough = clamp(liv_rough + mix(roughness, roughness * 0.55, wet) + scratch * streak * 0.45 + dirt * 0.3 + sparkle * 0.08, 0.03, 1.0);
-	float coat = 1.0 - scratch * 0.85;
+	float coat = (1.0 - scratch * 0.85) * smoothstep(0.10, 0.45, cabf);
+	met *= mix(0.2, 1.0, golge);
+	rough = mix(0.75, rough, golge);
 	vec3 emit = vec3(0.0);
 	float glass_m = 0.0;
 	if (detailed) {
@@ -301,7 +307,9 @@ void fragment() {
 	ALBEDO = col;
 	METALLIC = met;
 	ROUGHNESS = rough;
-	SPECULAR = 0.6;
+	SPECULAR = 0.6 * golge;
+	AO = mix(0.15, 1.0, golge);
+	AO_LIGHT_AFFECT = 0.55;
 	CLEARCOAT = coat;
 	CLEARCOAT_ROUGHNESS = mix(0.05, 0.01, wet) + scratch * 0.35;
 	EMISSION = emit;

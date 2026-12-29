@@ -387,9 +387,9 @@ static func _shared_mat(name: String) -> Material:
 		"housing":
 			m = _std(Color(0.03, 0.032, 0.038), 0.9, 0.08, 1.0)
 		"led":
-			m = _glow(Color(1.0, 0.98, 0.95), 5.0)
+			m = _glow(Color(0.94, 0.97, 1.0), 6.5)
 		"drl":
-			m = _glow(Color(0.82, 0.92, 1.0), 6.0)
+			m = _glow(Color(0.70, 0.86, 1.0), 7.5)
 		"lens":
 			m = _std(Color(0.22, 0.008, 0.01), 0.4, 0.06, 1.0)
 		"liner", "under":
@@ -426,7 +426,35 @@ static func _shared_mat(name: String) -> Material:
 			m = _std(Color(0.52, 0.40, 0.27), 0.0, 0.55)
 		_:
 			m = _std(Color(0.1, 0.1, 0.1), 0.0, 0.6)
+	if m is StandardMaterial3D and not (m as StandardMaterial3D).emission_enabled:
+		(m as StandardMaterial3D).vertex_color_use_as_albedo = true  # 8.9: gövdeye işlenmiş ortam gölgesi
 	_mat_cache[name] = m
+	return m
+
+static var _halka_sh: Shader
+static var _halka_ag: QuadMesh
+## 8.9: far/stop çevresinde yumuşak parıltı (kameraya dönük); düşük grafikte yok
+static func _halka(yerler: Array, renk: Color, boy: float, yon: float, guc: float) -> ShaderMaterial:
+	if yerler.is_empty() or _q() < 1:
+		return null
+	if _halka_sh == null:
+		_halka_sh = load("res://shaders/isik_halka.gdshader")
+		_halka_ag = QuadMesh.new()
+		_halka_ag.size = Vector2.ONE
+		_halka_ag.custom_aabb = AABB(Vector3(-1.5, -1.5, -1.5), Vector3(3, 3, 3))
+	var m := ShaderMaterial.new()
+	m.shader = _halka_sh
+	m.set_shader_parameter("renk", renk)
+	m.set_shader_parameter("boy", boy)
+	m.set_shader_parameter("yon", yon)
+	m.set_shader_parameter("guc", guc)
+	for y: Node3D in yerler:
+		var q := MeshInstance3D.new()
+		q.mesh = _halka_ag
+		q.material_override = m
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.visibility_range_end = 160.0
+		y.add_child(q)
 	return m
 
 static func _glass_mat(see_through: bool) -> StandardMaterial3D:
@@ -466,6 +494,7 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 	var glass := _glass_mat(with_int)
 	var aabb := AABB()
 	var exhausts: Array[Vector3] = []
+	var isiklar: Array = [[], []]  # 8.9: far ve stop parıltısının yerleri
 	var eye := Vector3.ZERO
 	var sw_pos := Vector3.ZERO
 	var sw_mesh: MeshInstance3D = null
@@ -529,6 +558,10 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 			var nm2 := String(n.name)
 			if nm2.begins_with("EX_"):
 				exhausts.append((n as Node3D).position)
+			elif nm2.begins_with("HL_"):
+				isiklar[0].append(n)
+			elif nm2.begins_with("TL_"):
+				isiklar[1].append(n)
 			elif nm2 == "Eye":
 				eye = (n as Node3D).position
 			elif nm2 == "SteeringPivot":
@@ -587,8 +620,10 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 		rear.position = Vector3(0, 0.6, aabb.position.z - 0.3)
 		root.add_child(rear)
 		lights["rear"] = rear
+	var hl := _halka(isiklar[0], Color(0.72, 0.87, 1.0), 0.46, 1.0, 0.85)
+	var tl := _halka(isiklar[1], Color(1.0, 0.05, 0.03), 0.40, -1.0, 0.5)
 	root.scale = Vector3.ONE
-	return {"paint": paint, "glass": glass, "tail": tail_mat, "exhausts": exhausts, "lights": lights, "steering_wheel": steering,
+	return {"hl": hl, "tl": tl, "paint": paint, "glass": glass, "tail": tail_mat, "exhausts": exhausts, "lights": lights, "steering_wheel": steering,
 		"eye": eye, "model": true}
 
 static func _glow(color: Color, energy: float) -> StandardMaterial3D:
@@ -1184,6 +1219,44 @@ static func temas_golgesi(root: Node3D, body: Dictionary, y: float) -> MeshInsta
 	root.add_child(mi)
 	return mi
 
+static var _dis_cache := {}
+## 8.9: arazi lastiğinin dişleri: ortada çapraz bloklar, omuzdan yanağa inen iri takozlar (tek ağ)
+static func _arazi_disi(radius: float, w: float) -> ArrayMesh:
+	var k := "%.3f_%.3f" % [radius, w]
+	if _dis_cache.has(k):
+		return _dis_cache[k]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 22
+	for i in n:
+		for sira in 4:
+			var sx: float = [-0.40, -0.13, 0.13, 0.40][sira]
+			var a := TAU * (float(i) + (0.5 if sira % 2 == 1 else 0.0)) / n
+			var omuz := sira == 0 or sira == 3
+			var yari := Vector3(w * (0.125 if omuz else 0.105), 0.011 if omuz else 0.009, TAU * radius / n * (0.30 if omuz else 0.33))
+			var b := Basis(Vector3.RIGHT, a) * Basis(Vector3.UP, 0.0 if omuz else (0.45 if sira == 1 else -0.45))
+			var mrk := Basis(Vector3.RIGHT, a) * Vector3(w * sx, radius + yari.y * 0.55, 0.0)
+			_blok(st, mrk, b, yari)
+			if omuz and i % 2 == 0:
+				_blok(st, Basis(Vector3.RIGHT, a) * Vector3(w * signf(sx) * 0.500, radius * 0.945, 0.0), Basis(Vector3.RIGHT, a), Vector3(0.010, radius * 0.045, yari.z * 0.9))
+	_dis_cache[k] = st.commit()
+	return _dis_cache[k]
+
+static func _blok(st: SurfaceTool, c: Vector3, b: Basis, h: Vector3) -> void:
+	for e in 3:
+		for s: float in [-1.0, 1.0]:
+			var n := Vector3.ZERO
+			n[e] = s
+			var u := Vector3.ZERO
+			u[(e + 1) % 3] = h[(e + 1) % 3]
+			var v := Vector3.ZERO
+			v[(e + 2) % 3] = h[(e + 2) % 3]
+			var m := n * h[e]
+			var q := [m - u - v, m + u - v, m + u + v, m - u + v]
+			for i: int in ([0, 2, 1, 0, 3, 2] if s > 0.0 else [0, 1, 2, 0, 2, 3]):
+				st.set_normal((b * n).normalized())
+				st.add_vertex(c + b * (q[i] as Vector3))
+
 static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Color, design := 0, body := {}) -> void:
 	var rubber := StandardMaterial3D.new()
 	rubber.albedo_color = Color(0.028, 0.028, 0.032)
@@ -1197,7 +1270,7 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	barrel.metallic = 0.8
 	barrel.roughness = 0.4
 	var side := 1.0 if left else -1.0
-	var w := 0.26
+	var w: float = float(body.get("lw", 0.26))  # 8.9: arazi lastiği daha geniş
 	# 8.7: gerçek jant modeli (body.jant); jr = jant / lastik yarıçapı. Yoksa eski çizilmiş kollar
 	var jant := _jant_mesh(String(body.get("jant", "")))
 	var rr := radius * (float(body.get("jr", 0.8)) if jant else 0.79)
@@ -1219,8 +1292,14 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 		jm.mesh = jant
 		jm.material_override = rim
 		# model dışa +x bakar; sağ tekerde yarım tur döner
-		jm.transform = Transform3D(Basis(Vector3.UP, 0.0 if left else PI) * Basis.from_scale(Vector3(w * 0.5 / 0.37, radius, radius)), Vector3.ZERO)
+		jm.transform = Transform3D(Basis(Vector3.UP, 0.0 if left else PI) * Basis.from_scale(Vector3(w * 0.5 / 0.37, radius * float(body.get("jo", 1.0)), radius * float(body.get("jo", 1.0)))), Vector3.ZERO)
 		wheel.add_child(jm)
+		if body.has("lw"):
+			var dm := MeshInstance3D.new()
+			dm.name = "Dis"
+			dm.mesh = _arazi_disi(radius, w)
+			dm.material_override = rubber
+			wheel.add_child(dm)
 		_fren(wheel, rr, side, 0.085)
 		return
 	var lip := MeshInstance3D.new()

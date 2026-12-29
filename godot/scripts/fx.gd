@@ -155,11 +155,14 @@ static var _studyo: Sky
 static func studyo_gok() -> Sky:
 	if _studyo != null:
 		return _studyo
-	var im := Image.create(512, 256, false, Image.FORMAT_RGBF)
-	im.fill(Color(0.035, 0.038, 0.045))
-	im.fill_rect(Rect2i(0, 150, 512, 106), Color(0.012, 0.012, 0.014))
-	for k: Array in [[20, 35, 165, 23, 7.5], [280, 30, 150, 20, 6.2], [210, 75, 30, 65, 4.6], [450, 65, 35, 75, 5.4], [90, 95, 80, 11, 3.6], [330, 100, 90, 9, 3.0], [165, 10, 200, 12, 4.4]]:
-		im.fill_rect(Rect2i(k[0], k[1], k[2], k[3]), Color(k[4], k[4] * 1.01, k[4] * 1.05))
+	# 8.9: keskin kenarlı uzun ışık kutuları (tavanda iki uzun şerit, yanlarda dik paneller) ve ufukta ince çizgi: vernikte
+	# araç boyunca akan parlak yansıma; aralar koyu kalır ki boya düz ve mat görünmesin
+	var im := Image.create(1024, 512, false, Image.FORMAT_RGBF)
+	im.fill(Color(0.020, 0.024, 0.034))
+	im.fill_rect(Rect2i(0, 292, 1024, 220), Color(0.010, 0.011, 0.014))
+	for k: Array in [[40, 66, 350, 26, 17.0], [548, 66, 350, 26, 15.0], [150, 24, 720, 14, 11.0], [424, 128, 44, 142, 7.5], [930, 128, 52, 150, 8.5],
+			[180, 172, 190, 13, 6.5], [640, 180, 190, 12, 5.5], [0, 268, 1024, 5, 2.6], [20, 150, 26, 110, 5.0], [500, 200, 90, 8, 5.0]]:
+		im.fill_rect(Rect2i(k[0], k[1], k[2], k[3]), Color(k[4] * 0.97, k[4] * 1.0, k[4] * 1.06))
 	var pm := PanoramaSkyMaterial.new()
 	pm.panorama = ImageTexture.create_from_image(im)
 	_studyo = Sky.new()
