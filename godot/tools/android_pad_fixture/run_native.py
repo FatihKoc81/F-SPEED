@@ -102,8 +102,7 @@ try:
     assert returned is not None,"physical B did not restore exact static Home"
     # Race scene is separately exercised by the real headless Godot engine.
     # Probe native InputMap actions here instead of waiting for 3D SwiftShader load.
-        # Full exact Test94 HAT button actions already passed in CI52305793276.
-    # This recheck targets the independent outstanding physical trigger/unplug gate.
+    for code in [311,310,307,312,313,308,314,315]: tap(code,1.2)
     if mode in ("hat","standard"):
         for code,value in [(16,-1),(16,1),(17,-1),(17,1)]:
             axis(code,value,1.8);axis(code,0,1.8)
@@ -120,7 +119,7 @@ try:
         axis(axis_code,32767,1.0);axis(axis_code,0,1.0)
     time.sleep(12)
     physical=logs("native-physical-pad.log")
-    expected=["ui_accept","ui_cancel"]
+    expected=["throttle","brake","nitro","handbrake","reset_car","pause","camera","steer_left","steer_right","shift_up","shift_down","ui_accept","ui_cancel"]
     check_actions(physical,"physical HID "+mode+" controls",expected)
     if mode in ("hat","standard"):
         for axis_index,action in [(4,"handbrake"),(5,"nitro")]:
