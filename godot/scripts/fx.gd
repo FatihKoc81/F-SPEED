@@ -153,8 +153,24 @@ static func add_car_lights(car: Node3D, root: Node3D, wet: float, beams: bool) -
 ## 8.6: garaj ve araç resimleri için stüdyo yansıması (karanlık oda, tavanda ve yanlarda ışık kutuları)
 static var _studyo: Sky
 static var _studyo_doku: ImageTexture
+## Vernikte görünen garaj: tavanda iki uzun ışık, duvardaki dik ışık çizgileri ve ufuk çizgisi, yumuşak kenarlı
 static func studyo_doku() -> ImageTexture:
-	studyo_gok()
+	if _studyo_doku != null:
+		return _studyo_doku
+	var im := Image.create(1024, 512, false, Image.FORMAT_RGBAH)
+	im.fill(Color(0.016, 0.022, 0.036))
+	im.fill_rect(Rect2i(0, 262, 1024, 250), Color(0.012, 0.015, 0.022))
+	for k: Array in [[40, 62, 350, 30, 13.0], [548, 62, 350, 30, 12.0], [150, 22, 720, 16, 8.0], [0, 250, 1024, 7, 2.2], [0, 257, 1024, 26, 0.16]]:
+		for i in k[3]:
+			var g := sin(PI * (i + 0.5) / k[3])
+			im.fill_rect(Rect2i(k[0], k[1] + i, k[2], 1), Color(0.95, 1.0, 1.08) * (k[4] * minf(1.0, g * 1.6)))
+	for n in 16:
+		var x := 20 + n * 64
+		for j in 150:
+			var g2 := 3.6 * pow(j / 150.0, 1.5)
+			im.fill_rect(Rect2i(x, 108 + j, 9, 1), Color(0.75, 0.90, 1.10) * g2)
+	im.generate_mipmaps()
+	_studyo_doku = ImageTexture.create_from_image(im)
 	return _studyo_doku
 
 static func studyo_gok() -> Sky:
@@ -169,9 +185,7 @@ static func studyo_gok() -> Sky:
 			[180, 172, 190, 13, 6.5], [640, 180, 190, 12, 5.5], [0, 268, 1024, 5, 2.6], [20, 150, 26, 110, 5.0], [500, 200, 90, 8, 5.0]]:
 		im.fill_rect(Rect2i(k[0], k[1], k[2], k[3]), Color(k[4] * 0.97, k[4] * 1.0, k[4] * 1.06))
 	var pm := PanoramaSkyMaterial.new()
-	im.convert(Image.FORMAT_RGBAH)  # telefonda süzülebilen yarım duyarlık
-	_studyo_doku = ImageTexture.create_from_image(im)
-	pm.panorama = _studyo_doku
+	pm.panorama = ImageTexture.create_from_image(im)
 	_studyo = Sky.new()
 	_studyo.sky_material = pm
 	_studyo.radiance_size = Sky.RADIANCE_SIZE_256

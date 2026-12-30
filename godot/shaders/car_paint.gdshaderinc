@@ -58,10 +58,11 @@ uniform vec3 y_yer = vec3(0.08);
 uniform float y_sokak = 0.0;
 uniform float y_yol = 0.0;
 
-vec3 vernik_cevre(vec3 rw, vec3 rl, vec3 p) {
+// yay: yansıma yönünün bir pikseldeki değişimi; panel aralarında ve pahlarda beyaz nokta parıldamasın diye süzülür
+vec3 vernik_cevre(vec3 rw, vec3 rl, vec3 p, float yay) {
 	if (yansima == 1) {
 		vec2 uv = vec2(atan(rw.x, -rw.z) * 0.15915494 + 0.5, acos(clamp(rw.y, -1.0, 1.0)) * 0.31830989);
-		return textureLod(yansima_doku, uv, 0.0).rgb;
+		return textureLod(yansima_doku, uv, clamp(log2(yay * 163.0 + 1.0), 0.0, 8.0)).rgb;
 	}
 	vec3 g = mix(y_ufuk, y_ust, smoothstep(0.0, 0.55, rw.y));
 	float az = atan(rw.x, -rw.z);
@@ -72,7 +73,7 @@ vec3 vernik_cevre(vec3 rw, vec3 rl, vec3 p) {
 		float t = 6.5 / rl.y;
 		float yan = (abs(p.x + rl.x * t) - 5.0) * 0.75;
 		float boy = (abs(fract((p.z + rl.z * t + y_yol) / 24.0) - 0.5)) * 9.0;
-		g += vec3(1.0, 0.86, 0.66) * exp(-yan * yan) * exp(-boy * boy) * smoothstep(0.05, 0.22, rl.y) * y_sokak;
+		g += vec3(1.0, 0.86, 0.66) * exp(-yan * yan) * exp(-boy * boy) * smoothstep(0.05, 0.22, rl.y) * y_sokak / (1.0 + yay * 5.0);
 	}
 	return g;
 }
@@ -345,8 +346,10 @@ void fragment() {
 		vec3 rv = reflect(-normalize(VIEW), normalize(NORMAL));
 		vec3 rw = normalize((INV_VIEW_MATRIX * vec4(rv, 0.0)).xyz);
 		vec3 rl = normalize(transpose(mat3(MODEL_MATRIX)) * rw);
-		float fr2 = 0.045 + 0.62 * pow(1.0 - bak, 4.0);
-		emit += vernik_cevre(rw, rl, lpos) * fr2 * coat * golge * (1.0 - dirt * 0.6);
+		float yay = length(fwidth(rw));
+		float fr2 = (0.045 + 0.55 * pow(1.0 - bak, 4.0)) / (1.0 + yay * 1.5);
+		emit += vernik_cevre(rw, rl, lpos, yay) * fr2 * coat * golge * (1.0 - dirt * 0.6);
+		rough = clamp(rough + yay * 0.5, 0.0, 1.0);
 	}
 	EMISSION = emit;
 #ifdef GLASS_PASS

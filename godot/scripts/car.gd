@@ -678,6 +678,7 @@ func _physics_process(delta: float) -> void:
 		s_in = in_steer
 	elif not sinav and not sanal_oyuncu:
 		s_in = _driving_assist(s_in)
+		_viraj_yardimi()
 	var target := -s_in * max_steer
 	if kay_w > 0.0:
 		target = lerpf(target, _kayma_direksiyon(s_in, cizgi_steer), kay_w)
@@ -1308,6 +1309,24 @@ func _driving_assist(s_in: float) -> float:
 	if absf(cur_lat) > 5.4 and signf(out) == signf(-cur_lat) * -1.0:
 		out *= 0.4
 	return clampf(out, -1.0, 1.0)
+
+## 8.9: yol tutuşu artık araca göre değiştiği için direksiyona hiç dokunulmadığında viraj öncesi gaz kesilir, çok hızlıysa
+## hafif frenlenir (SÜRÜŞ YARDIMI YÜKSEK; en çok oynanan mobil yarış oyunlarındaki gibi). Direksiyon çevrilince karışmaz.
+func _viraj_yardimi() -> void:
+	if GameState.assist < 2 or track_idx < 0 or speed < 14.0 or in_handbrake or drift_hold or kay_mod != 0 or absf(in_steer) > 0.2:
+		return
+	var serbest := 1.0 - absf(in_steer) * 5.0
+	var tavan := float(track.layout.get("vmax", 82.0)) * 0.97
+	var uygun := 999.0
+	for k in 4:
+		var h: float = track.target_speed[track.widx(track_idx + k * 3)]
+		if h < tavan:
+			uygun = minf(uygun, h * sqrt(_yanal_sinir() * 9.81 / 15.0) * 0.90)
+	var fazla := (speed - uygun) * serbest
+	if fazla > 0.0:
+		in_throttle *= clampf(1.0 - fazla / 3.0, 0.0, 1.0)
+		if fazla > 2.0 and not nitro_active:
+			in_brake = maxf(in_brake, clampf((fazla - 2.0) / 10.0, 0.0, 0.6))
 
 func _ai_drive(delta: float) -> void:
 	var n := track.count()
