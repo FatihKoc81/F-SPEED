@@ -475,6 +475,7 @@ func _update_siren(delta: float) -> void:
 var _on_hiz := Vector3.ZERO  # temastan önceki hız
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	_bariyer_kay(state)
+	_temas_yumusat(state)
 	_temas_spin(state)
 	_on_hiz = state.linear_velocity
 	for i in state.get_contact_count():
@@ -499,9 +500,34 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 				_scrape_acc = 0.0
 			return
 
+## 8.9: yan yana değen araçlar birbirini duvara fırlatmaz, üst üste binip yatmaz; hafifçe itişir (en çok oynanan yarış
+## oyunlarındaki gibi). Kovalamacadaki polis çarpışmaları eskisi gibi serttir.
+func _temas_yumusat(state: PhysicsDirectBodyState3D) -> void:
+	if role == "police" or _on_hiz.length() < 9.0:
+		return
+	var deg := false
+	for i in state.get_contact_count():
+		var c := state.get_contact_collider_object(i)
+		if c is RaceCar:
+			if c.role == "police":
+				return
+			deg = true
+	if not deg:
+		return
+	var ileri := Vector3(_on_hiz.x, 0.0, _on_hiz.z).normalized()
+	var yan := Vector3.UP.cross(ileri)
+	var dv := state.linear_velocity - _on_hiz
+	var dy := dv.dot(yan)
+	var df := dv.dot(ileri)
+	state.linear_velocity += yan * (clampf(dy, -0.8, 0.8) - dy) + ileri * (maxf(df, -3.0) - df) + Vector3.UP * (minf(dv.y, 0.25) - dv.y)
+	var b := state.transform.basis
+	var wx := state.angular_velocity.dot(b.x)
+	var wz := state.angular_velocity.dot(b.z)
+	state.angular_velocity += b.x * (clampf(wx, -0.7, 0.7) - wx) + b.z * (clampf(wz, -0.7, 0.7) - wz)
+
 ## 8.7: kayarken arkadan çarpan rakip aracı döndürüp spine sokmaz: burnu gidiş yönünden uzaklaştıran dönme kesilir
 func _temas_spin(state: PhysicsDirectBodyState3D) -> void:
-	if car_touch_time <= 0.0 or not _oyuncu():
+	if car_touch_time <= 0.0 or role == "police":
 		return
 	var v := Vector3(state.linear_velocity.x, 0.0, state.linear_velocity.z)
 	var b := state.transform.basis
