@@ -1,0 +1,21 @@
+IKIBOL govdeler-eski: 0 resim, 1 çökme, 14 sn
+ERROR: Caller thread can't call this function in this node (/root). Use call_deferred() or call_thread_group() instead.
+   at: propagate_notification (scene/main/node.cpp:2422)
+IKIBOL hepsi-eski: 3 resim, 0 çökme, 12 sn
+     at: cleanup (core/object/object.cpp:2284)
+ERROR: 2 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:604)
+IKIBOL betikler-eski: 3 resim, 0 çökme, 10 sn
+     at: cleanup (core/object/object.cpp:2284)
+ERROR: 2 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:604)
+IKIBOL golge-ve-gorsel-eski: 3 resim, 0 çökme, 9 sn
+     at: cleanup (core/object/object.cpp:2284)
+ERROR: 2 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:604)
+IKIBOL studyo-eski: 0 resim, 1 çökme, 6 sn
+ERROR: Caller thread can't call this function in this node (/root). Use call_deferred() or call_thread_group() instead.
+   at: propagate_notification (scene/main/node.cpp:2422)
+IKIBOL uc-arac-eski: 0 resim, 1 çökme, 6 sn
+ERROR: Caller thread can't call this function in this node (/root). Use call_deferred() or call_thread_group() instead.
+   at: propagate_notification (scene/main/node.cpp:2422)
