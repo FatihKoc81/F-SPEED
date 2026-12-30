@@ -1,4 +1,4 @@
-name: Disposable API21/22 REST encrypted vault offline fixture
+name: Disposable API21/22 REST encrypted vault bounded offline fixture
 on:
   push:
     branches: [candidate/fk-rest-api21-22-vault-fixture]
@@ -57,10 +57,9 @@ jobs:
             adb shell svc data disable
             adb install fixture.apk
             adb logcat -c
-            adb shell am start -W -n com.example.fkrestfixture/.FixtureActivity
-            sleep 10
+            timeout 20 adb shell am start -n com.example.fkrestfixture/.FixtureActivity || true
             mkdir -p proof
-            adb logcat -d -s FK_REST_FIXTURE:V > proof/native.log
+            for i in $(seq 1 12); do timeout 10 adb logcat -d -s FK_REST_FIXTURE:V > proof/native.log || true; if grep -Eq 'PASS actual Android|FAIL native vault' proof/native.log; then break; fi; sleep 5; done
             cat proof/native.log
             grep -F 'PASS actual Android API${{ matrix.api }} Keystore encrypted nonbackup state' proof/native.log
             ! grep -F 'FAIL native vault' proof/native.log
