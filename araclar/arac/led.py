@@ -65,7 +65,7 @@ def yaz(yol):
             elif k=='black' and ad in KAPAK: f=dis_yuz(P,T,KAPAK[ad])
             if f is not None and f.any():
                 ek.append(dict(p,indices=ind(T[f]),material=mat('clear'))); p['indices']=ind(T[~f]); A.p.setdefault(('Body','clear'),[]).append((P,N,T[f])); say['clear']=say.get('clear',0)+int(f.sum())
-        me['primitives']+=ek
+        me['primitives']=[p for p in me['primitives'] if j['accessors'][p['indices']]['count']]+ek   # boş parça içe aktarmayı bozar
     for pts,en in LED[ad]: hat(A,'drl',pts,'z',en,.0022,.018,True,YUZ.get(ad,('clear',)),sic=.09)
     for (q,k),l in list(A.p.items()):
       if k!='drl' and not (k in ('led','housing') and ad in MERCEK): continue
