@@ -312,6 +312,7 @@ func _rebuild_car() -> void:
 	st2["interior"] = true
 	var d := CarVisual.build(body_node, style["paint"], false, car["body"], st2)
 	_car_paint = d["paint"]
+	CarVisual.yansima_garaj(_car_paint)
 	var L: float = car["body"]["L"]
 	var W: float = car["body"]["W"]
 	for spec in CarCatalog.wheel_specs(car["body"]):
@@ -336,7 +337,7 @@ func _rebuild_car() -> void:
 		var mbody := Node3D.new()
 		mbody.position.y = wr - CarCatalog.hub_height(car["body"])
 		mvis.add_child(mbody)
-		CarVisual.build(mbody, style["paint"], false, car["body"], style)
+		CarVisual.yansima_garaj(CarVisual.build(mbody, style["paint"], false, car["body"], style)["paint"])
 		for spec in CarCatalog.wheel_specs(car["body"]):
 			var w2 := Node3D.new()
 			w2.position = Vector3(spec[0] * W, wr, spec[1])

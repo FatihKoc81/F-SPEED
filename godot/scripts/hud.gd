@@ -157,7 +157,7 @@ func _ready() -> void:
 	_feed = VBoxContainer.new()
 	# Sağda mini haritanın altında, NİTRO/DRİFT düğmelerinin solunda/üstünde (ekran kontrolleriyle çakışmaz)
 	_feed.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_feed.position = Vector2(-860, 410)
+	_feed.position = Vector2(-860, 338)  # 8.9: büyüyen DRİFT düğmesinin üstünde
 	_feed.size = Vector2(480, 200)
 	_feed.alignment = BoxContainer.ALIGNMENT_END
 	_feed.add_theme_constant_override("separation", 4)

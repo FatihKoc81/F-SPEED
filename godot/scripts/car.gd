@@ -14,7 +14,6 @@ const NITRO_TOP := 84.0      # m/s ≈ 300 km/h
 const ENGINE_FORCE := 6800.0
 const NITRO_FORCE := 3800.0
 const BRAKE_FORCE := 32.0
-const BRAKE_ASSIST_G := 0.55
 var _brake_assist := 0.0
 const GEAR_SPEEDS := [0.0, 14.0, 25.0, 36.0, 48.0, 61.0, 999.0]
 ## 4.0 gerçekçi aktarma (sahip 2026-12-12: "gaza basar basmaz 300 yapıyor, yavaş yavaş hızlansın"):
@@ -79,6 +78,8 @@ var wall_time := 0.0
 var car_touch_time := 0.0
 var wall_contacts := 0
 var _tl_guc := -1.0
+var _yansima_kuruldu := false
+var _yol_m := 0.0  # gece vernikte akan sokak lambaları için gidilen yol
 var _limiter := false
 var frozen := true
 
@@ -104,6 +105,7 @@ const KAY_FREN := [0.26, 0.48, 0.58]
 const KAY_EL := [0.46, 0.56, 0.62]  # DRİFT tuşu
 var kay_mod := 0        # 0 yok, 1 virajda frenle, 2 DRİFT tuşuyla
 var kay_yon := 1.0      # +1 sağ viraj, -1 sol viraj
+var _fren_ek := 5.4  # m/s², frende tekerlek frenine eklenen yavaşlama
 var krk: Array = [1.0, 1.0, 1.0, 1.0, 1.0]  # aracın sürüş karakteri (CarCatalog.KARAKTER)
 var kay_hedef := 0.0    # istenen kayma açısı (rad)
 var kay_w := 0.0        # kayma denetiminin ağırlığı 0..1
@@ -201,9 +203,11 @@ func _ready() -> void:
 	power_w *= 0.86  # aktarma kaybı (tekerdeki güç)
 	drag_k = maxf(0.05, (power_w * 1.03 / top_speed - CRR * mass * 9.81) / (top_speed * top_speed))
 	# Kalkış tutuşu: sokak lastiği ~0,65 g, güçlü dört çekerler ~0,9-1,1 g
-	a_grip = 9.81 * clampf(0.62 * grip_mult + 0.5 * (power_w / 0.86 / mass / 1000.0 - 0.15), 0.6, 1.12)
+	a_grip = 9.81 * clampf(0.70 * grip_mult + 0.5 * (power_w / 0.86 / mass / 1000.0 - 0.15), 0.6, 1.12)
 	for i in range(1, 6):
 		gear_speeds[i] = top_speed * GEAR_FRACS[i]
+	var teker_fren := 12400.0 if bool(body.get("six", false)) else 8000.0
+	_fren_ek = clampf(385.8 / CarCatalog.brake_100({"grip": grip_mult, "brake": brake_mult, "mass": mass}) - teker_fren * brake_mult / mass, 3.0, 13.0)
 	continuous_cd = true
 	contact_monitor = true
 	max_contacts_reported = 4
@@ -660,7 +664,10 @@ func _physics_process(delta: float) -> void:
 	# tutuşunun ötesine dönüp spin atmaz, hafif kayarak döner
 	var oyuncu := _oyuncu()
 	if oyuncu:
-		max_steer = minf(max_steer, atan(26.0 * grip_mult * 2.7 / maxf(speed * speed, 1.0)) + 0.035)
+		# 8.9: ölçümde 22 araç da aynı 3,6 g ile dönüyordu (altı tekerlekli kamyonet bile). Sınır artık aracın kendi tutuşu:
+		# arazi aracı ~2,1 g, spor ~2,8 g, yarış arabası ~3,2 g; hızla artan hava baskısı alçak ve kanatlı araçta daha çok
+		var yanal := 9.81 * _yanal_sinir() * (1.0 + (0.10 if float(krk[4]) < 0.9 else 0.03) * clampf(speed / 60.0, 0.0, 1.2))
+		max_steer = minf(max_steer, atan(yanal * _wheelbase() / maxf(speed * speed, 1.0)) * 1.06 + 0.004)
 	var cizgi_steer := max_steer
 	if in_handbrake:
 		# 6.1.0: yüksek hızda el freninde tam açı aracı anında döndürüyordu; açı hızla azalır
@@ -675,7 +682,7 @@ func _physics_process(delta: float) -> void:
 	if kay_w > 0.0:
 		target = lerpf(target, _kayma_direksiyon(s_in, cizgi_steer), kay_w)
 	# 3.9.2 (sahip: "çok hızlı yön değiştiriyor"): oyuncuda direksiyon daha yavaş döner
-	var rate_in := 1.7 * float(krk[3]) if oyuncu else 3.0
+	var rate_in := 1.35 * float(krk[3]) if oyuncu else 3.0
 	var rate_out := 3.2 * lerpf(1.0, float(krk[3]), 0.5) if oyuncu else 5.0
 	if kay_w > 0.2:
 		rate_in = 7.0
@@ -743,7 +750,7 @@ func _physics_process(delta: float) -> void:
 	_brake_assist = 0.0
 	if in_brake > 0.1 and forward_speed > 1.5:
 		br = BRAKE_FORCE * brake_mult * in_brake
-		_brake_assist = in_brake * brake_mult
+		_brake_assist = in_brake
 	elif reversing:
 		# ~4.5 m/s², en fazla ~50 km/s
 		ef = -mass * 4.5 / 2.0 * maxf(rev_in, 0.6) if forward_speed > -14.0 else 0.0
@@ -787,11 +794,12 @@ func _physics_process(delta: float) -> void:
 		apply_central_force(-b.x * lateral_speed * mass * assist * clampf(speed / 12.0, 0.2, 1.0) * 0.5)
 		apply_central_force(-b.y * speed * speed * 2.2)
 		# 8.0 (sahip: "frene basıyorsun, araba çok yavaş yavaşlıyor"): ABS'li güçlü fren. Lastik kilitlemeden
-		# gidiş yönünün tersine ek ~0,55 g; tekerlek freniyle toplam ~1,1 g (100-0 ≈ 36 m). Yavaşta yumuşar.
+		# gidiş yönünün tersine ek kuvvet; yavaşta yumuşar. 8.9: ölçümde garajda yazan 28 m yerine 37 m'de duruyordu; ek kuvvet
+		# artık aracın garajda yazan 100-0 mesafesini tutturur (tekerlek freni ~8 kN, altı tekerde ~12 kN).
 		if _brake_assist > 0.0 and forward_speed > 1.5:
 			var hv := Vector3(vel.x, 0.0, vel.z)
 			if hv.length() > 0.5:
-				apply_central_force(-hv.normalized() * mass * 9.81 * BRAKE_ASSIST_G * _brake_assist * clampf(forward_speed / 6.0, 0.3, 1.0))
+				apply_central_force(-hv.normalized() * mass * _fren_ek * _brake_assist * clampf(forward_speed / 6.0, 0.3, 1.0))
 		# Virajda dönüşü destekleyen hafif yaw momenti
 		var yaw := -s_in * clampf(speed / 25.0, 0.0, 1.0) * mass * (1.6 if in_handbrake else (0.3 if oyuncu else 0.9)) * (1.0 - kay_w)
 		apply_torque(b.y * yaw * signf(forward_speed + 0.01))
@@ -916,7 +924,7 @@ func _kayma_direksiyon(s_in: float, cizgi_steer: float) -> float:
 	if s_in * kay_yon > 0.3:  # yol tutuşu: dışa taşarken çizgi sıkılaşır, içe keserken açılır
 		yanal *= 1.0 + 0.38 * _kay_dis - 0.45 * _kay_icer
 	_kay_om = yanal * signf(s_in * kay_yon) / v
-	_kay_r = _kay_om + clampf((kay_hedef - kay_aci) * 6.0, -1.5, 1.0)
+	_kay_r = _kay_om + clampf((kay_hedef - kay_aci) * 9.0, -1.8, 1.3)
 	return -kay_yon * clampf(_kay_r * _on_z() / v - kay_aci, -0.6, 0.6)
 
 const KAY_YANAL := 24.0  # m/s² kaymada çizgiyi döndüren en büyük yanal ivme
@@ -959,6 +967,10 @@ func _wheelbase() -> float:
 			zmax = maxf(zmax, w.position.z)
 		_wb = maxf(zmax - zmin, 1.5)
 	return _wb
+
+## Aracın taşıyabildiği yanal ivme (g); tutuş değerinden
+func _yanal_sinir() -> float:
+	return clampf(1.95 + (grip_mult - 1.0) * 3.4, 1.7, 3.5)
 
 func _on_z() -> float:
 	var z := 0.5
@@ -1164,6 +1176,12 @@ func _update_audio_state(delta: float) -> void:
 	var bp = visual.get("paint")
 	if bp is ShaderMaterial:
 		bp.set_shader_parameter("brake", 1.0 if (in_brake > 0.1 or frozen) else 0.0)
+		if not _yansima_kuruldu:
+			_yansima_kuruldu = true
+			CarVisual.yansima_yaris(bp, GameState.race_tod())
+		if GameState.race_tod() == 0 and GameState.quality >= 1:
+			_yol_m = fposmod(_yol_m + forward_speed * delta, 24.0)
+			bp.set_shader_parameter("y_yol", _yol_m)
 	var rear: OmniLight3D = visual.get("lights", {}).get("rear")
 	if rear:
 		rear.light_energy = 1.6 if in_brake > 0.1 else 0.35

@@ -196,7 +196,9 @@ static func zero_to_100(st: Dictionary) -> float:
 
 ## 5.0: 100 km/s'ten durma mesafesi (m)
 static func brake_100(st: Dictionary) -> float:
-	return 27.78 * 27.78 / (2.0 * 9.81 * float(st.get("grip", 1.0)) * 1.12 * (0.85 + 0.15 * float(st.get("brake", 1.0))))
+	# 8.9: gerçek ölçümlere göre (spor araç 30-33 m, büyük arazi aracı 36-38 m); ağır araç daha geç durur. Fizik de bu değeri kullanır
+	var agir := 1.0 + 0.045 * maxf(float(st.get("mass", 1500.0)) - 2000.0, 0.0) / 1000.0
+	return 27.78 * 27.78 / (2.0 * 9.81 * float(st.get("grip", 1.0)) * 1.06 * (0.85 + 0.15 * float(st.get("brake", 1.0)))) * agir
 
 ## 4.4 / 8.4: eski kayıtlardaki ve 8.4'te çıkarılan araç kimlikleri → kalan filo (sahiplik ve parça seviyeleri taşınır)
 const LEGACY := {"kivilcim": "meridian", "ruzgar": "vanguard", "toz": "stormline", "boga": "vanguard", "golge": "stormline", "yildirim": "vanguard",

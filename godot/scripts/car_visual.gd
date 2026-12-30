@@ -133,6 +133,24 @@ static func paint_material(color: Color) -> ShaderMaterial:
 	m.set_shader_parameter("flake", 0.35 if color.get_luminance() > 0.6 else 0.6)
 	return m
 
+## 8.9: vernikteki keskin yansıma (shaders/car_paint.gdshaderinc); düşük grafikte kapalı
+static func yansima_garaj(paint) -> void:
+	if paint is ShaderMaterial and _q() >= 1:
+		paint.set_shader_parameter("yansima_doku", FX.studyo_doku())
+		paint.set_shader_parameter("yansima", 1)
+
+static func yansima_yaris(paint, tod: int) -> void:
+	if not (paint is ShaderMaterial) or _q() < 1:
+		return
+	var a: Array = [[Color(0.010, 0.016, 0.036), Color(0.11, 0.12, 0.19), Color(0.012, 0.013, 0.017), 5.0],
+		[Color(0.18, 0.24, 0.46), Color(1.25, 0.72, 0.42), Color(0.05, 0.045, 0.05), 0.0],
+		[Color(0.52, 0.78, 1.30), Color(1.55, 1.65, 1.75), Color(0.10, 0.10, 0.10), 0.0]][clampi(tod, 0, 2)]
+	paint.set_shader_parameter("y_ust", Vector3(a[0].r, a[0].g, a[0].b))
+	paint.set_shader_parameter("y_ufuk", Vector3(a[1].r, a[1].g, a[1].b))
+	paint.set_shader_parameter("y_yer", Vector3(a[2].r, a[2].g, a[2].b))
+	paint.set_shader_parameter("y_sokak", a[3])
+	paint.set_shader_parameter("yansima", 2)
+
 ## Hasar almayan küçük boyalı parçalar (ayna, iç döşeme) için klasik malzeme
 static func paint_plain(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

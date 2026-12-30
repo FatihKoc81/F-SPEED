@@ -152,6 +152,11 @@ static func add_car_lights(car: Node3D, root: Node3D, wet: float, beams: bool) -
 
 ## 8.6: garaj ve araç resimleri için stüdyo yansıması (karanlık oda, tavanda ve yanlarda ışık kutuları)
 static var _studyo: Sky
+static var _studyo_doku: ImageTexture
+static func studyo_doku() -> ImageTexture:
+	studyo_gok()
+	return _studyo_doku
+
 static func studyo_gok() -> Sky:
 	if _studyo != null:
 		return _studyo
@@ -164,7 +169,9 @@ static func studyo_gok() -> Sky:
 			[180, 172, 190, 13, 6.5], [640, 180, 190, 12, 5.5], [0, 268, 1024, 5, 2.6], [20, 150, 26, 110, 5.0], [500, 200, 90, 8, 5.0]]:
 		im.fill_rect(Rect2i(k[0], k[1], k[2], k[3]), Color(k[4] * 0.97, k[4] * 1.0, k[4] * 1.06))
 	var pm := PanoramaSkyMaterial.new()
-	pm.panorama = ImageTexture.create_from_image(im)
+	im.convert(Image.FORMAT_RGBAH)  # telefonda süzülebilen yarım duyarlık
+	_studyo_doku = ImageTexture.create_from_image(im)
+	pm.panorama = _studyo_doku
 	_studyo = Sky.new()
 	_studyo.sky_material = pm
 	_studyo.radiance_size = Sky.RADIANCE_SIZE_256

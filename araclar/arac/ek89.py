@@ -34,7 +34,7 @@ def pasa(A,c,T):
 def bozkir(A,c,T):
     I=_i(); at(A,[(-.16,.16,.98,1.12,1.8,2.6),(.85,1.1,.78,.95,.2,1.2),(-1.1,-.85,.78,.95,.2,1.2),(-.9,.9,.75,1.35,-2.7,-1.7),(-.1,.1,1.9,2.4,-2.5,-1.2)],('chrome','satin','trim','black'))
     at(A,[(-.95,.95,.70,1.22,-2.7,-1.9),(.6,1.2,.70,1.0,.2,1.3),(-1.2,-.6,.70,1.0,.2,1.3),(-.2,.2,.9,1.2,1.8,2.6)],('paint','chrome','satin','black','trim'),.16)
-    at(A,[(-.60,.60,.83,1.05,1.9,2.6)],('chrome',))
+    at(A,[(-.60,.60,.83,1.05,1.9,2.6)],('chrome',)); at(A,[(-.62,.62,1.27,1.60,-2.2,-1.75)],('tail',)); at(A,[(-.24,.24,.45,.66,2.36,2.5)],('black',))   # arka cam telleri, öndeki plaka yazısı
     K=Ortu(A,I.yuz,.585,lambda x: .862+.02*np.clip((x-.40)/.18,0,1)**2,lambda x: 1.012-.006*x+.004*np.clip((x-.45)/.13,0,1),pay=.007,maks=5,yum=2)
     K.levha('black',0.); K.levha('mesh',.003,0,.555,.022,.022,kal=.002)
     for y in (.905,.937,.969): K.serit('satin',[(0,y),(.55,y)],.0055,.004,.006)
@@ -96,9 +96,12 @@ def trailforge(A,T):
     at(A,[(-1.2,1.2,.42,.68,2.0,2.9)],('chrome','trim'))        # eski ince tampon
     zf=float(np.median(I.yuz(A,[0.,.3,.5],[.78,.78,.78],1,('paint','chrome','trim')))); zf=min(zf,2.45)
     tampon(A,zf)
+def grandtour(A,T): at(A,[(-.12,.12,.80,1.40,1.9,2.75)],('chrome','satin'),.30)   # kaput süsü
 def hunkar(A,T):
-    I=_i(); R=Ortu(A,I.yuz,.62,.98,1.22,-1,pay=.004,maks=2,yum=2); 
-    for x in (.62,): A.sil('chrome',(x,1.80,-1.55),(x,1.80,.35),.013,n=8); [A.sil('chrome',(x,1.74,z),(x,1.80,z),.012,n=8) for z in (-1.5,-.6,.3)]
+    I=_i(); grandtour(A,T); R=Ortu(A,I.yuz,.62,.98,1.22,-1,pay=.004,maks=2,yum=2); 
+    zs=np.linspace(-1.45,.05,7); y=[I.tavan(A,.60,z)+.032 for z in zs]
+    for a,b,ya,yb in zip(zs[:-1],zs[1:],y[:-1],y[1:]): A.sil('chrome',(.60,ya,a),(.60,yb,b),.012,n=8)
+    for k in (0,3,6): A.sil('chrome',(.60,y[k]-.045,zs[k]),(.60,y[k],zs[k]),.013,n=8)
 KAMYON=False
 def tampon(A,zf,y=.600,w=.90,boru=True,ek='accent',yb=.985):
     """çelik arazi tamponu, vinç, sis farı, çeki halkası; istenirse alçak koruma borusu ve iki ek far"""
@@ -126,6 +129,6 @@ def kaya(A,c,T):
         I.sepet(A,-1.55,.10,.66,n=6); tampon(A,z+.02,.560,.90,True,'accent',.80)
         A.sil('black',(.985,1.20,.98),(.905,1.86,.60),.030,n=14,ayna=False); A.kut('black',(.905,1.90,.625),(.045,.050,.065),.018,ayna=False)
 EK['kaya']=kaya
-SON=dict(norvexe=norvexe,riva58=riva58,regents=regents,trailforge=trailforge,hunkar=hunkar)
+SON=dict(grandtour=grandtour,norvexe=norvexe,riva58=riva58,regents=regents,trailforge=trailforge,hunkar=hunkar)
 def son(ad,A,T):
     if ad in SON: SON[ad](A,T)
