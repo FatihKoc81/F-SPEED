@@ -515,3 +515,17 @@ Kullanıcı özellikle istemediği sürece başka açıklama yapma.
   - Günün saati: GÜNDÜZ, GÜN BATIMI, GECE (eski kayıtta gündüz gelir; kariyerin akşam yarışları gün batımında).
 - İlk açılışta kapanma: Godot şablonu yazı boyutu, dil gibi telefon ayarlarının değişmesini kendisi karşılamıyordu; Android ekranı yeniden kurunca oyun kapanıyordu.
   `araclar/ekran_ayari.py` şablonun manifestini düzeltir (derleme sırasında).
+
+## 8.9.0 (kod 103, 2026-12-30, dal claude/garaj-86; görünen ad yalnız "F-SPEED", com.fatihkoc.fspeed.sekiz, 8.8.0'ın üstüne kurulur)
+- Sahip (2026-12-28 ve 30): "Yeni giriş ekranı bu olsun.", "Bazı araçlar hala çok kötü. Hepsini kontrol et. Ve düzelt.", "araçlar da bu kalitede olsun. Tamamı. Ve arkadan kayma falan
+  bozulmuş sanki.", pedalların yeri ve direksiyonun boyu rakiplere göre, "Adı F-SPEED olsun. Yanında 8 yazmasına gerek yok.", "Sürüş dinamikleri falan, dünyadaki en iyilerle karşılaştır."
+- Giriş ekranı sahibin gönderdiği resim (`assets/ui/home/home_bg.jpg`, markaya benzeyen armalar silindi); GARAJ, KARİYER, OYNA, DRAFT, AYARLAR, ÇIKIŞ canlı düğme.
+- Araçlar: PAŞA, BOZKIR, KALE, KAYA, GOLIATH, IRONCLAD gövdeleri baştan (CC-BY, `CREDITS.md`); NORVEX E, RIVA 58, REGENT S, TRAILFORGE, HÜNKÂR ön yüzü yenilendi (`araclar/arac/ek89.py`).
+  Bütün gövdelerde ortam gölgesi (`ao.py`, tepe rengi), kıvrım açısına göre normal (`normal.py`; sadeleştirmeden sonra kapılar göçük gibi yansıtıyordu), far/stop parıltısı (`isik_halka.gdshader`),
+  vernikte keskin yansıma (`car_paint.gdshaderinc`, garajda ışık şeritleri, yarışta gök/ufuk ve gece akan sokak lambaları). 6x6'lar garajda siyah kalıyordu: garaj duvarı ışığı kesiyordu.
+- Kumandalar: yarış direksiyonu sol altta, FREN ve GAZ sağ altta, üstlerinde DRİFT ve NİTRO (`touch_controls.gd`, `araclar/arac/kumanda.py` ile çizildi). DRİFT basılıyken gaz sürer.
+- Kayış: 8.7.0, 8.8.0 ve öbür ajanın 8.8.1'i aynı betikle ölçüldü, üçü de aynı; sürümler arasında bozulma yok. Zayıf olan: gazla kayış yalnız 4°, yarım direksiyonda yok, gece duman görünmüyordu.
+  Artık açıyı gaz belirler, araca göre 7-17° (gaz) ve 15-33° (fren dokunuşu), girişi 0,3-0,6 sn.
+- Sürüş (`CarCatalog.karakter`, `tools/surus_testi.gd`, [surus]): 100-0 fren 33-48 m idi, 28-39 m oldu ve ekranda yazanla tutar; viraj tutuşu araca göre 1,7-3,0 g; direksiyon tepkisi ve gövde yatması araca göre.
+  Direksiyona dokunulmazsa SÜRÜŞ YARDIMI YÜKSEK virajdan önce gazı keser. Yan yana değen araçlar birbirini duvara fırlatmaz, üst üste binmez.
+- İnternet yarışında bağlantı kısa kopunca oda kapanmaz, 18 sn yeniden bağlanır (fikir öbür ajanın 8.8.2 denemesinden; onun sunucusu alınmadı, adresi boştu).
