@@ -241,6 +241,12 @@ func _run() -> void:
 			RenderingServer.render_loop_enabled = true
 			await _shot("yaris_" + sn, 6)
 			t += 6
+			if sn == _env("DIREK", ""):  # ekran direksiyonu seçenekleri aynı anda
+				for k in gs.DIREKSIYONLAR.size():
+					gs.direksiyon = k
+					await _shot("direksiyon_%d" % k, 2)
+					t += 2
+				gs.direksiyon = 0
 			if sn in _env("TEMIZ", "").split(","):
 				var gizli := race.find_children("*", "CanvasLayer", true, false).filter(func(k): return k.visible and not k is PostFX)
 				for k in gizli:
