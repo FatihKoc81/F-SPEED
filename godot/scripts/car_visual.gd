@@ -488,24 +488,23 @@ static func _glass_mat(see_through: bool) -> ShaderMaterial:
 	return _mat_cache[key]
 
 ## 8.10: fabrika jantı: [koyu boya, tornalanmış yüzün oranı, yüz rengi]; garajda ORİJİNAL seçiliyken görünür
-const JANT_BOYA := {"meridian": [Color(0.022, 0.022, 0.026), 0.0], "vanguard": [Color(0.10, 0.105, 0.115), 0.0], "stormline": [Color(0.02, 0.02, 0.023), 0.0],
-	"aerion": [Color(0.025, 0.025, 0.03), 1.0], "heritage72": [Color(0.10, 0.10, 0.11), 1.0], "regents": [Color(0.03, 0.03, 0.034), 0.0],
-	"zevran": [Color(0.42, 0.27, 0.10), 0.0, Color(0.95, 0.75, 0.42)], "asteron9r": [Color(0.02, 0.02, 0.022), 1.0], "fr1": [Color(0.02, 0.02, 0.023), 0.0],
-	"trailforge": [Color(0.03, 0.03, 0.033), 0.0], "ironclad": [Color(0.24, 0.15, 0.07), 0.0, Color(0.80, 0.62, 0.40)], "goliath": [Color(0.02, 0.02, 0.023), 0.0],
+const JANT_BOYA := {"meridian": [Color(0.022, 0.022, 0.026), 0.0], "vanguard": [Color(0.10, 0.105, 0.115), 1.0], "stormline": [Color(0.02, 0.02, 0.023), 1.0],
+	"aerion": [Color(0.025, 0.025, 0.03), 1.0], "heritage72": [Color(0.10, 0.10, 0.11), 1.0], "regents": [Color(0.03, 0.03, 0.034), 1.0],
+	"zevran": [Color(0.42, 0.27, 0.10), 1.0, Color(0.95, 0.75, 0.42)], "asteron9r": [Color(0.02, 0.02, 0.022), 1.0], "fr1": [Color(0.02, 0.02, 0.023), 1.0],
+	"trailforge": [Color(0.03, 0.03, 0.033), 1.0], "ironclad": [Color(0.24, 0.15, 0.07), 1.0, Color(0.80, 0.62, 0.40)], "goliath": [Color(0.02, 0.02, 0.023), 1.0],
 	"norvex": [Color(0.025, 0.025, 0.03), 1.0], "riva58": [Color(0.62, 0.64, 0.68), 1.0], "grandtour": [Color(0.09, 0.095, 0.105), 1.0],
-	"kaya": [Color(0.022, 0.022, 0.025), 0.0], "hunkar": [Color(0.07, 0.075, 0.085), 1.0], "pasa": [Color(0.025, 0.025, 0.03), 1.0],
-	"atmaca": [Color(0.022, 0.022, 0.025), 0.0], "bozkir": [Color(0.09, 0.09, 0.10), 0.0], "kale": [Color(0.03, 0.03, 0.035), 1.0], "norvexe": [Color(0.025, 0.025, 0.03), 1.0]}
-## Her tekere kendi malzemesi: aynı malzeme tekerler arasında paylaşılınca yazılım çizicisi (llvmpipe) çöküyordu
-static func jant_malzeme(renk: Color, id: String, jr := 0.8) -> ShaderMaterial:
+	"kaya": [Color(0.022, 0.022, 0.025), 1.0], "hunkar": [Color(0.07, 0.075, 0.085), 1.0], "pasa": [Color(0.025, 0.025, 0.03), 1.0],
+	"atmaca": [Color(0.022, 0.022, 0.025), 1.0], "bozkir": [Color(0.09, 0.09, 0.10), 0.0], "kale": [Color(0.03, 0.03, 0.035), 1.0], "norvexe": [Color(0.025, 0.025, 0.03), 1.0]}
+## Tornalanmış yüz, jant modelinin tepe renginde (araclar/arac/jant_renk.py): ayrı gölgelendirici yok, telefon için de hafif
+static func jant_malzeme(renk: Color, id: String, model := true) -> StandardMaterial3D:
 	var f: Array = JANT_BOYA.get(id, [Color(0.03, 0.03, 0.034), 0.0]) if renk.a < 0.5 else [renk, 1.0 if renk.get_luminance() > 0.5 else 0.0, renk.lightened(0.25)]
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/jant.gdshader")
-	m.set_shader_parameter("renk", f[0])
-	m.set_shader_parameter("kesim", f[1])
-	m.set_shader_parameter("cap", jr - 0.045)
-	if f.size() > 2:
-		m.set_shader_parameter("yuz", f[2])
-	return m
+	var key := "jant%s%s" % [str(f), model]
+	if not _mat_cache.has(key):
+		var kesim: bool = f[1] > 0.5 and model
+		var m := _std(f[2] if f.size() > 2 and kesim else (Color(0.80, 0.82, 0.86) if kesim else f[0]), 1.0 if kesim else 0.62, 0.22 if kesim else 0.30, 0.0 if kesim else 1.0)
+		m.vertex_color_use_as_albedo = kesim
+		_mat_cache[key] = m
+	return _mat_cache[key]
 
 ## 8.7: gövde dosyasına ek parça (uydurma plaka, içi karartan kutu): assets/cars/ek/ek_<id>.glb
 static func _ek_parca(scene: Node3D, id: String) -> void:
@@ -1298,9 +1297,9 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	var rubber := StandardMaterial3D.new()
 	rubber.albedo_color = Color(0.028, 0.028, 0.032)
 	rubber.roughness = 0.85
-	var rim := jant_malzeme(rim_color, String(body.get("model", "")), 0.8)
+	var rim := jant_malzeme(rim_color, String(body.get("model", "")), false)
 	var barrel := StandardMaterial3D.new()
-	barrel.albedo_color = (rim.get_shader_parameter("renk") as Color).darkened(0.55)
+	barrel.albedo_color = rim.albedo_color.darkened(0.55)
 	barrel.metallic = 0.8
 	barrel.roughness = 0.4
 	var side := 1.0 if left else -1.0
@@ -1308,7 +1307,7 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	# 8.7: gerçek jant modeli (body.jant); jr = jant / lastik yarıçapı. Yoksa eski çizilmiş kollar
 	var jant := _jant_mesh(String(body.get("jant", "")))
 	if jant:
-		rim = jant_malzeme(rim_color, String(body.get("model", "")), jant.get_aabb().size.y * 0.5)
+		rim = jant_malzeme(rim_color, String(body.get("model", "")))
 	var rr := radius * (float(body.get("jr", 0.8)) if jant else 0.79)
 	var segs := 40 if _q() >= 2 else 28
 	# Lastik: kesit (eksen x, yarıçap r) etrafında döndürülür
