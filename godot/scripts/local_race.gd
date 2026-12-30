@@ -118,8 +118,7 @@ func _build_split() -> void:
 		vp.world_3d = world
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		vp.handle_input_locally = false
-		vp.msaa_3d = Viewport.MSAA_DISABLED
-		vp.scaling_3d_scale = 0.75 if GameState.quality == 0 else 1.0
+		GameState.apply_split_quality(vp)
 		container.add_child(vp)
 		views.append(vp)
 		var cam := ChaseCamera.new()
