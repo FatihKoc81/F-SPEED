@@ -473,11 +473,13 @@ func _update_siren(delta: float) -> void:
 
 ## Gövdenin dokunduğu yerler: yana bakan temaslar (bariyer, başka araç) sürtünme sayılır.
 var _on_hiz := Vector3.ZERO  # temastan önceki hız
+var _on_don := Vector3.ZERO  # temastan önceki dönme
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	_bariyer_kay(state)
 	_temas_yumusat(state)
 	_temas_spin(state)
 	_on_hiz = state.linear_velocity
+	_on_don = state.angular_velocity
 	for i in state.get_contact_count():
 		var n := state.get_contact_local_normal(i)
 		if absf(n.y) < 0.6 and speed > 6.0:
@@ -527,11 +529,14 @@ func _temas_yumusat(state: PhysicsDirectBodyState3D) -> void:
 	var dv := state.linear_velocity - _on_hiz
 	var dy := dv.dot(yan)
 	var df := dv.dot(ileri)
-	state.linear_velocity += yan * (clampf(dy, -0.8, 0.8) - dy) + ileri * (maxf(df, -3.0) - df) + Vector3.UP * (minf(dv.y, 0.25) - dv.y)
+	state.linear_velocity += yan * (clampf(dy, -0.6, 0.6) - dy) + ileri * (maxf(df, -3.0) - df) + Vector3.UP * (minf(dv.y, 0.25) - dv.y)
 	var b := state.transform.basis
 	var wx := state.angular_velocity.dot(b.x)
 	var wz := state.angular_velocity.dot(b.z)
-	state.angular_velocity += b.x * (clampf(wx, -0.7, 0.7) - wx) + b.z * (clampf(wz, -0.7, 0.7) - wz)
+	# temas burnu ya da arkayı çevirmesin: dönme hızı bir adımda en çok 0,1 rad/s değişir
+	var wy := state.angular_velocity.dot(b.y)
+	var oy := _on_don.dot(b.y)
+	state.angular_velocity += b.x * (clampf(wx, -0.7, 0.7) - wx) + b.z * (clampf(wz, -0.7, 0.7) - wz) + b.y * (clampf(wy, oy - 0.1, oy + 0.1) - wy)
 
 ## 8.7: kayarken arkadan çarpan rakip aracı döndürüp spine sokmaz: burnu gidiş yönünden uzaklaştıran dönme kesilir
 func _temas_spin(state: PhysicsDirectBodyState3D) -> void:
@@ -1384,7 +1389,7 @@ func _ai_drive(delta: float) -> void:
 		# 8.6: basis.x sola bakar; solundaki araçtan sağa kaçılır (eskiden araca doğru kırıyordu)
 		if ahead > 0.0 and ahead < onu and absf(side) < 2.6 and speed > other.speed - 2.0:
 			_ai_avoid = clampf(_ai_avoid + (1.0 if side > 0.0 else -1.0) * delta * 6.0, -4.5, 4.5)
-		elif track.is_world() and absf(ahead) <= 5.6 and absf(side) < 2.9:
+		elif track.is_world() and absf(ahead) <= 5.6 + other.kay_w and absf(side) < 2.9 + 1.0 * other.kay_w:
 			# Yan yana: aralarında yer bırakır, birbirine yaslanıp yavaşlamaz
 			_ai_avoid = clampf(_ai_avoid + (1.0 if side > 0.0 else -1.0) * delta * 5.0, -4.5, 4.5)
 	var lat := clampf(_ai_lane_target + _ai_avoid, -5.6, 5.6)
@@ -1444,7 +1449,7 @@ func _ai_drive(delta: float) -> void:
 			if track.is_world():
 				# 8.6: takip mesafesi araç boyundan uzun; hızla yaklaşırken erken keser, arkadan vurup fırlatmaz
 				var kapanma := maxf(speed - other.speed, 0.0)
-				if speed > 16.0 and ah > 2.0 and ah < 9.0 + kapanma * 1.3 and absf(rel2.dot(global_transform.basis.x)) < 1.9:
+				if speed > 16.0 and ah > 2.0 and ah < 9.0 + kapanma * 1.3 and absf(rel2.dot(global_transform.basis.x)) < 1.9 + 0.8 * other.kay_w:
 					vmax = minf(vmax, other.speed + (ah - 5.8) * 0.8)
 					takip = true
 				continue
