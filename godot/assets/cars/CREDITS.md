@@ -55,9 +55,12 @@ malzemeler oyunun malzemelerine bağlandı, ölçek ve konum oyuna uyarlandı (`
 - `atmaca.glb` (oyunda VEXARA ATMACA): "2016 Custom Land Rover Range Rover Sport / Custom Range Rover Sport" — yazar Ken Davie (https://sketchfab.com/KEN_AutomotiveDesigns), yeniden düzenleyen BadKarma (https://sketchfab.com/890244234),
   kaynak https://sketchfab.com/3d-models/2016-custom-land-rover-range-rover-sport-54b717eea6ab44f9820736cbbc4dd566 ve https://sketchfab.com/3d-models/custom-range-rover-sport-1bd2ecc36e5148bb9e339b51d8638b37,
   lisans CC-BY-SA-4.0 (https://creativecommons.org/licenses/by-sa/4.0/); **bu dosyanın oyundaki hali de aynı lisansla (CC-BY-SA-4.0) paylaşılır**.
-- `kaya.glb` (oyunda KALDOR KAYA V8) ve `ironclad.glb`'nin kabini (oyunda DRAKON IRONCLAD 6X6): "reDESIGN  Land Rover Defender 1966 by UNITY FAN" — yazar Unity Fan youtube channel (https://sketchfab.com/unityfan777),
-  kaynak https://sketchfab.com/3d-models/redesign-land-rover-defender-1966-by-unity-fan-02f808ab848841e8b590d637ecb91e54,
-  lisans CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Izgara, farlar, tampon, ayna, hava borusu ve sepet bizimdir; 6x6'nın kasası kendi üreticimizdendir.
+- `kaya.glb` (oyunda KALDOR KAYA V8): "Mercedes Benz G-class W263" — yazar Lexyc16 (https://sketchfab.com/Lexyc16),
+  https://sketchfab.com/3d-models/mercedes-benz-g-class-w263-1a2a52b16cad4e618af347461817895c , lisans CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/).
+  Değiştirildi: amblem ve yazılar çıkarıldı, ızgara, tampon, farlar, kapı aralıkları, iç mekân, tavan ışık barı ve yedek lastik eklendi, sadeleştirildi (araclar/arac/ek90.py).
+- `ironclad.glb` (oyunda DRAKON IRONCLAD 6X6): "Police Ford Raptor" — yazar SHAPEXA (https://sketchfab.com/qrytex),
+  https://sketchfab.com/3d-models/police-ford-raptor-840ede58ed40499a9cf332e25129f0b2 , lisans CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/).
+  Değiştirildi: marka yazıları, polis donanımı ve anten çıkarıldı, üçüncü aks, kasa demiri, ışıklar ve yeni ızgara eklendi, sadeleştirildi (araclar/arac/ek90.py).
 - `trailforge.glb` (oyunda VEXARA TRAILFORGE 4X4): "Toyota Land Cruiser J501975" — yazar Nieve5677 (https://sketchfab.com/iori308408),
   kaynak https://sketchfab.com/3d-models/toyota-land-cruiser-j501975-5dfa809650cf4491922a44118ec50dc8,
   lisans CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Koruma demiri, ek farlar ve tavan sepeti eklendi.

@@ -21,7 +21,7 @@ def kenar(P,I):
     T=np.asarray(I).reshape(-1,3); q,g=np.unique(np.round(P/2e-4).astype(np.int64),axis=0,return_inverse=True); g=g.reshape(-1); G=g[T]; M=np.zeros((len(q),3)); M[g]=P; f=np.cross(M[G[:,1]]-M[G[:,0]],M[G[:,2]]-M[G[:,0]]); al=np.linalg.norm(f,axis=1); f=f/(al[:,None]+1e-15)
     e=np.concatenate([np.sort(G[:,[k,(k+1)%3]],1) for k in range(3)]); t=np.tile(np.arange(len(G)),3); uc=np.concatenate([G[:,(k+2)%3] for k in range(3)]); o=np.lexsort((e[:,1],e[:,0])); e,t,uc=e[o],t[o],uc[o]; k=np.flatnonzero((e[1:]==e[:-1]).all(1)&(al[t[1:]]>1e-9)&(al[t[:-1]]>1e-9)); a,b=t[k],t[k+1]; e=e[k]
     L=np.linalg.norm(M[e[:,0]]-M[e[:,1]],axis=1)+1e-6; th=np.arccos(np.clip((f[a]*f[b]).sum(1),-1,1)); dis=((M[uc[k+1]]-M[e[:,0]])*f[a]).sum(1)<0; h=(al[a]+al[b])/L/2; kp=np.where(dis&(th<1.9),th/np.maximum(h,.002),0)*np.clip((np.degrees(th)-3)/9,0,1)
-    v=np.zeros(len(q)); w=np.zeros(len(q)); [np.add.at(v,e[:,i],np.minimum(kp,90)*L) for i in (0,1)]; [np.add.at(w,e[:,i],(kp>0)*L+1e-6) for i in (0,1)]; v=v/w; en=np.zeros(len(q)); [np.maximum.at(en,e[:,i],np.minimum(kp,90)) for i in (0,1)]; v=.5*v+.5*en
+    v=np.zeros(len(q)); w=np.zeros(len(q)); [np.add.at(v,e[:,i],np.minimum(kp,90)*L) for i in (0,1)]; [np.add.at(w,e[:,i],(kp>0)*L+1e-6) for i in (0,1)]; v=v/np.maximum(w,1e-12); en=np.zeros(len(q)); [np.maximum.at(en,e[:,i],np.minimum(kp,90)) for i in (0,1)]; v=.5*v+.5*en
     s=np.zeros(len(q));n=np.zeros(len(q)); [(np.add.at(s,e[:,i],v[e[:,1-i]]),np.add.at(n,e[:,i],1)) for i in (0,1)]; v=.6*v+.4*s/np.maximum(n,1); return np.clip((v-14)/36,0,1)[g]
 def yaz(yol,spp=96,amax=.70):
     g=glt.G(yol); mats=[m['name'] for m in g.mats()]; S=sahne.Scene(); mid=S.mat(dict(col=[.5,.5,.5,1],rough=.9,metal=0.,two=True)); ps=g.parts()
