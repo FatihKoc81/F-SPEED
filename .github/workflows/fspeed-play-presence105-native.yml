@@ -1,0 +1,85 @@
+name: F-SPEED Play105 offline native x86 fixture only
+on:
+  push:
+    branches: [candidate/fspeed-play-presence105-native]
+    paths: ['.github/workflows/fspeed-play-presence105-native.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disposable runner storage
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h
+      - name: Install exact prior accepted Godot 4.8 engine and Android export template
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -oq /tmp/g.zip -d /tmp/g
+          sudo ln -sf /tmp/g/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version | grep -F '4.8.stable'
+          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz -o /tmp/templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
+          unzip -oj /tmp/templates.tpz 'templates/android_source.zip' 'templates/android_release.apk' 'templates/android_debug.apk' 'templates/version.txt' -d ~/.local/share/godot/export_templates/4.8.stable
+          rm -f /tmp/templates.tpz /tmp/g.zip
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 11076708
+          accept-android-sdk-licenses: true
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - run: python3 fk_build_overlay/prepare_source.py fspeed .
+      - name: Build disposable x86_64 Android QA APK of identical game code
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('godot/project.godot')
+          s=p.read_text().replace('[autoload]','[autoload]\nNativeRenderQA="*res://tools/native_render_qa.gd"')
+          s=s.replace('renderer/rendering_method="mobile"','renderer/rendering_method="gl_compatibility"').replace('renderer/rendering_method.mobile="mobile"','renderer/rendering_method.mobile="gl_compatibility"')
+          p.write_text(s)
+          p=Path('godot/export_presets.cfg')
+          s=p.read_text().replace('gradle_build/export_format=1','gradle_build/export_format=0').replace('architectures/armeabi-v7a=true','architectures/armeabi-v7a=false').replace('architectures/arm64-v8a=true','architectures/arm64-v8a=false').replace('architectures/x86_64=false','architectures/x86_64=true').replace('exclude_filter="scripts/screenshot.gd, tools/*"','exclude_filter="scripts/screenshot.gd"')
+          p.write_text(s)
+          PY
+          mkdir -p "$HOME/.config/godot" godot/android/build
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.8.tres"
+          unzip -oq "$HOME/.local/share/godot/export_templates/4.8.stable/android_source.zip" -d godot/android/build
+          printf "4.8.stable\n" > godot/android/.build_version
+          touch godot/android/build/.gdignore
+          FK_PLAY_PRESENCE_BUILD=1 FK_PLAY_PRESENCE_COMPILE_ONLY=1 python3 godot/fk_play_presence/patch_generated.py fspeed godot/android/build
+          godot --headless --editor --path godot --import
+          godot --headless --path godot --export-debug "Google Play" "$RUNNER_TEMP/fspeed-native-unsigned.apk"
+          keytool -genkeypair -alias qa -keystore "$RUNNER_TEMP/qa.jks" -storepass disposable -keypass disposable -dname CN=DisposableQA -keyalg RSA -keysize 2048 -validity 1
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -f -p 4 "$RUNNER_TEMP/fspeed-native-unsigned.apk" "$RUNNER_TEMP/fspeed-native-aligned.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/qa.jks" --ks-pass pass:disposable --key-pass pass:disposable --out "$RUNNER_TEMP/fspeed-native.apk" "$RUNNER_TEMP/fspeed-native-aligned.apk"
+      - name: Enable disposable emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: |
+            adb shell cmd connectivity airplane-mode enable
+            adb shell svc wifi disable
+            adb shell svc data disable
+            bash .github/scripts/native-render-qa.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fspeed-play105-configuration-free-native-render-evidence
+          path: native-evidence/
+          if-no-files-found: warn
+          retention-days: 2
