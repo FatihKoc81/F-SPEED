@@ -14,7 +14,12 @@ var pending := PackedByteArray()
 var made_contact := false
 var next_ping := 0
 var crypto := Crypto.new()
-var started := 0
+## 8.9: internet kısa süre kesilirse oda kapanmaz, 18 sn boyunca yeniden bağlanılır (GPT'nin 8.8.2 denemesindeki fikir)
+const YENIDEN := 18000
+var yeniden := false
+var _kopus := 0
+var _dene := 0
+var _url := ENDPOINT
 signal message(data: Dictionary)
 
 func connect_room(code: String, uid: String, host: bool) -> void:
@@ -25,16 +30,37 @@ func connect_room(code: String, uid: String, host: bool) -> void:
 		lan.open(code,host)
 		return
 	topic = "fspeed/v8/" + ("fs8-room-" + code).sha256_text().substr(0, 24)
+	var custom := OS.get_environment("FSPEED_BROKER")
+	if custom.begins_with("wss://") or custom.begins_with("ws://127.0.0.1:"):
+		_url = custom
+	if not _baglan():
+		problem = "Sunucuya bağlantı açılamadı."
+
+func _baglan() -> bool:
+	socket = WebSocketPeer.new()
 	socket.supported_protocols = PackedStringArray(["mqtt"])
 	socket.inbound_buffer_size = 65536
 	socket.outbound_buffer_size = 16384
 	started = Time.get_ticks_msec()
-	var url := ENDPOINT
-	var custom := OS.get_environment("FSPEED_BROKER")
-	if custom.begins_with("wss://") or custom.begins_with("ws://127.0.0.1:"):
-		url = custom
-	if socket.connect_to_url(url) != OK:
-		problem = "Sunucuya bağlantı açılamadı."
+	made_contact = false
+	online = false
+	pending.clear()
+	return socket.connect_to_url(_url) == OK
+
+## Bağlantı koptu: daha önce odadaysak kısa aralıklarla yeniden dener, süre dolunca vazgeçer
+func _koptu(neden: String) -> void:
+	var now := Time.get_ticks_msec()
+	if _kopus == 0:
+		if not online:
+			problem = neden
+			return
+		_kopus = now
+	online = false
+	if now - _kopus > YENIDEN:
+		problem = neden
+		return
+	yeniden = true
+	_dene = now + 900
 
 func _str(s: String) -> PackedByteArray:
 	var b := s.to_utf8_buffer()
@@ -99,13 +125,21 @@ func poll() -> void:
 			if not lan.live:
 				return
 		return
-	socket.poll()
 	var now := Time.get_ticks_msec()
+	if _dene > 0:
+		if now < _dene:
+			return
+		_dene = 0
+		if not _baglan():
+			_koptu("Bağlantı kesildi. İnterneti kontrol edip yeniden dene.")
+			return
+	socket.poll()
 	if socket.get_ready_state() == WebSocketPeer.STATE_CLOSED:
-		problem = "Bağlantı kesildi. İnterneti kontrol edip yeniden dene."
+		_koptu("Bağlantı kesildi. İnterneti kontrol edip yeniden dene.")
 		return
-	if not online and now - started > 13000:
-		problem = "Sunucu yanıt vermedi. Biraz sonra yeniden dene."
+	if not online and now - started > (6000 if yeniden else 13000):
+		socket.close()
+		_koptu("Sunucu yanıt vermedi. Biraz sonra yeniden dene.")
 		return
 	if socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
 		return
@@ -165,6 +199,9 @@ func _handle(tag: int, b: PackedByteArray) -> void:
 		online = b.size() == 3 and b[0] == 0 and b[1] == 1 and b[2] == 0
 		if not online:
 			problem = "Odaya erişilemedi."
+		else:
+			yeniden = false
+			_kopus = 0
 	elif tag == 48 and online:
 		var prefix := _str(topic)
 		var p := prefix.size()

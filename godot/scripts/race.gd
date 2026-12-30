@@ -1182,6 +1182,7 @@ func _net_tik() -> void:
 			_start_race()
 			net_yazi.text = ""
 	if state == "racing":
+		net_yazi.text = "İNTERNET KESİLDİ, YENİDEN BAĞLANILIYOR" if RaceNet.link.yeniden else ""
 		RaceNet.send_drive(player)
 	for id: String in net_rakip:
 		RaceNet.draw_remote(net_rakip[id], id)

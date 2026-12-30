@@ -56,8 +56,17 @@ func _run() -> void:
 	var ens := 0.0
 	var son: Vector3 = uzak.global_position
 	var sn := 0
+	var kopuk := false
+	var kopar := not kur and OS.get_environment("KOPAR") == "1" and net.link != null and net.link.lan == null
 	while race.state != "finished" and Time.get_ticks_msec() - t0 < 420000 and is_instance_valid(race) and current_scene == race:
 		await process_frame
+		if kopar and race.state == "racing" and p.lap >= 1 and p.track_idx > 200:
+			kopar = false
+			print(ad, " bağlantı bilerek kesildi")
+			net.link.socket.close(1000)
+		if net.link != null and net.link.yeniden != kopuk:
+			kopuk = net.link.yeniden
+			print(ad, " yeniden bağlanıyor" if kopuk else " geri bağlandı", " uzaktaki araç görünür: ", uzak.visible)
 		ens = maxf(ens, uzak.global_position.distance_to(son) if race.state == "racing" else 0.0)
 		son = uzak.global_position
 		var s := int((Time.get_ticks_msec() - t0) / 5000.0)

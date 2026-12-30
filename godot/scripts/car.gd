@@ -895,7 +895,7 @@ func _kayma_durumu(delta: float) -> void:
 		if _kay_bit > 0.12:
 			kay_mod = 0
 	else:
-		h = float(KAY_TABAN[t]) * float(krk[0]) * smoothstep(0.15, 0.85, ic) * smoothstep(11.0, 26.0, speed) * (1.15 if in_nitro else lerpf(1.3, 1.0, in_throttle))
+		h = float(KAY_TABAN[t]) * float(krk[0]) * smoothstep(0.26, 0.92, ic) * smoothstep(11.0, 26.0, speed) * (1.15 if in_nitro else lerpf(1.3, 1.0, in_throttle))
 	if carpti or not yer or cimde > 0.4:
 		h = 0.0
 	_yol_payi()
@@ -1318,15 +1318,16 @@ func _viraj_yardimi() -> void:
 	var serbest := 1.0 - absf(in_steer) * 5.0
 	var tavan := float(track.layout.get("vmax", 82.0)) * 0.97
 	var uygun := 999.0
-	for k in 4:
-		var h: float = track.target_speed[track.widx(track_idx + k * 3)]
+	# Yardım direksiyonu en çok 0,8 çevirir; hız buna göre, frenleme 0,8 sn önceden başlar
+	for k in 7:
+		var h: float = track.target_speed[track.widx(track_idx + int(speed * 0.8 / Track.SPACING * k / 6.0))]
 		if h < tavan:
-			uygun = minf(uygun, h * sqrt(_yanal_sinir() * 9.81 / 15.0) * 0.90)
+			uygun = minf(uygun, h * sqrt(_yanal_sinir() * 9.81 / 15.0) * 0.80)
 	var fazla := (speed - uygun) * serbest
 	if fazla > 0.0:
 		in_throttle *= clampf(1.0 - fazla / 3.0, 0.0, 1.0)
 		if fazla > 2.0 and not nitro_active:
-			in_brake = maxf(in_brake, clampf((fazla - 2.0) / 10.0, 0.0, 0.6))
+			in_brake = maxf(in_brake, clampf((fazla - 2.0) / 7.0, 0.0, 0.85))
 
 func _ai_drive(delta: float) -> void:
 	var n := track.count()

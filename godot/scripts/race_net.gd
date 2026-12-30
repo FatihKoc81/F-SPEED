@@ -12,6 +12,7 @@ var host_uid := ""
 var is_host := false
 var phase := "off"
 var status := ""
+var _eski_durum := ""
 var drivers: Array = []
 var settings := [5, 2, 2, 0] # pist, tur, saat, hava
 var race_id := ""
@@ -119,16 +120,25 @@ func _process(_dt: float) -> void:
 		_fail(link.problem)
 		return
 	if not link.online:
+		if link.yeniden and not status.begins_with("İnternet kesildi"):
+			_eski_durum = status
+			status = "İnternet kesildi, yeniden bağlanılıyor…"
+			last_host = now
 		return
+	if status.begins_with("İnternet kesildi"):
+		status = _eski_durum
+		last_host = now
+		for id: String in seen:
+			seen[id] = now
 	if phase == "dial":
 		phase = "lobby"
 		status = "Oda açık. Kodu arkadaşına gönder." if is_host else "Oda aranıyor…"
 		last_tick = 0
 		last_host = now
-	if not is_host and now - last_host > (30000 if phase=="loading" else 12000):
+	if not is_host and now - last_host > (45000 if phase=="loading" else 24000):
 		_fail("Oda bulunamadı veya kurucu ayrıldı.")
 		return
-	if phase == "loading" and now - change_at > 43000:
+	if phase == "loading" and now - change_at > 60000:
 		_fail("Tüm araçlar hazır olamadı. Yeni bir oda kur.")
 		return
 	if now - last_tick >= (550 if phase in ["lobby","loading"] else 1100):
@@ -138,7 +148,7 @@ func _process(_dt: float) -> void:
 				var id: String = drivers[i][0]
 				if retired.has(id) or done.has(id):
 					continue
-				if now - int(seen.get(id, now)) > (30000 if phase=="loading" else 10000):
+				if now - int(seen.get(id, now)) > (45000 if phase=="loading" else 22000):
 					_depart(id)
 					if link == null:
 						return
@@ -304,7 +314,7 @@ func _receive_drive(who: String, v, now: int) -> void:
 		samples.pop_front()
 
 func draw_remote(car: RaceCar, who: String) -> void:
-	if retired.has(who) or (not done.has(who) and phase=="race" and elapsed()>12000 and Time.get_ticks_msec()-int(seen.get(who,0))>12000):
+	if retired.has(who) or (not done.has(who) and phase=="race" and elapsed()>24000 and Time.get_ticks_msec()-int(seen.get(who,0))>24000):
 		car.visible = false
 		car.driver_name = "AYRILDI"
 		car.track_idx = 0
