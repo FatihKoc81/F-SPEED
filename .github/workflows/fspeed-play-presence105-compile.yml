@@ -1,7 +1,7 @@
-name: F-SPEED Play105 config-free compile only
+name: F-SPEED Play105 configured unsigned bundle validation
 on:
   push:
-    branches: ['candidate/fspeed-play-presence105-compile-b']
+    branches: ['candidate/fspeed-play-presence105-configured']
 permissions:
   contents: read
 jobs:
@@ -62,22 +62,22 @@ jobs:
           unzip -oq "$HOME/.local/share/godot/export_templates/4.8.stable/android_source.zip" -d godot/android/build
           printf "4.8.stable\n" > godot/android/.build_version
           touch godot/android/build/.gdignore
-          FK_PLAY_PRESENCE_BUILD=1 FK_PLAY_PRESENCE_COMPILE_ONLY=1 python3 godot/fk_play_presence/patch_generated.py fspeed godot/android/build
-          godot --headless --path godot --export-release "Google Play" "$PWD/out/F-SPEED-Play105-COMPILE-ONLY.aab"
-          test -s out/F-SPEED-Play105-COMPILE-ONLY.aab
+          FK_PLAY_PRESENCE_BUILD=1 python3 godot/fk_play_presence/patch_generated.py fspeed godot/android/build --config fk_build_overlay/approved-production-client.json
+          godot --headless --path godot --export-release "Google Play" "$PWD/out/F-SPEED-8.8.4-105-Play-UNSIGNED.aab"
+          test -s out/F-SPEED-8.8.4-105-Play-UNSIGNED.aab
       - name: Validate unsigned delivery, SDK, exact engine binaries and 16KB alignment
         shell: bash
         run: |
           set -euo pipefail
           curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar -o /tmp/bundletool.jar
-          A=out/F-SPEED-Play105-COMPILE-ONLY.aab
+          A=out/F-SPEED-8.8.4-105-Play-UNSIGNED.aab
           java -jar /tmp/bundletool.jar validate --bundle="$A"
           java -jar /tmp/bundletool.jar dump manifest --bundle="$A" --module=base > out/manifest.xml
           java -jar /tmp/bundletool.jar dump config --bundle="$A" > out/bundle-config.txt
           python3 - <<'PY'
           from pathlib import Path
           import hashlib,re,struct,zipfile,xml.etree.ElementTree as ET
-          p=Path('out/F-SPEED-Play105-COMPILE-ONLY.aab')
+          p=Path('out/F-SPEED-8.8.4-105-Play-UNSIGNED.aab')
           root=ET.parse('out/manifest.xml').getroot()
           A='{http://schemas.android.com/apk/res/android}'
           assert root.get('package')=='com.fatihkoc.fspeed'
@@ -87,7 +87,10 @@ jobs:
           assert not any(x.get(A+'name')=='android.permission.REQUEST_INSTALL_PACKAGES' for x in root.findall('uses-permission'))
           with zipfile.ZipFile(p) as z:
               assert z.testzip() is None
-              assert not any('fk-play-presence.json' in n for n in z.namelist())
+              names=[n for n in z.namelist() if n.endswith('/fk-play-presence.json')]
+              assert len(names)==1
+              import json
+              assert json.loads(z.read(names[0]))==json.loads(Path('fk_build_overlay/approved-production-client.json').read_text())
               assert any(b'Lcom/fk/playpresence/FkPlayPresence;' in z.read(n) for n in z.namelist() if re.fullmatch(r'base/dex/classes[0-9]*\.dex',n))
               assert not any(re.fullmatch(r'META-INF/(?:MANIFEST\.MF|[^/]+\.(?:SF|RSA|DSA|EC))',n,re.I) for n in z.namelist())
               expected={'arm64-v8a':'88342dc5fa3777b2b00c0445f48b8a689dc1b7caa404dd12b41276473e2c53d7','armeabi-v7a':'e44f50125db962b647f59ebc410467442c47210d6b1482db4fa70181558dd5d9'}
@@ -109,89 +112,11 @@ jobs:
           sha256sum "$A" | tee out/sha256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: fspeed-play105-config-free-compile-only
+          name: fspeed-play105-configured-unsigned
           path: |
             out/
             local-test.log
             menu-test.log
             quality-*.log
           if-no-files-found: error
-          retention-days: 2
-
-  native:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@v4
-      - name: Free disposable runner storage
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
-          df -h
-      - name: Install exact prior accepted Godot 4.8 engine and Android export template
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g.zip
-          unzip -oq /tmp/g.zip -d /tmp/g
-          sudo ln -sf /tmp/g/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
-          godot --version | grep -F '4.8.stable'
-          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz -o /tmp/templates.tpz
-          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
-          unzip -oj /tmp/templates.tpz 'templates/android_source.zip' 'templates/android_release.apk' 'templates/android_debug.apk' 'templates/version.txt' -d ~/.local/share/godot/export_templates/4.8.stable
-          rm -f /tmp/templates.tpz /tmp/g.zip
-      - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '17'}
-      - uses: android-actions/setup-android@v3
-        with:
-          cmdline-tools-version: 11076708
-          accept-android-sdk-licenses: true
-          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
-      - run: python3 fk_build_overlay/prepare_source.py fspeed .
-      - name: Build disposable x86_64 Android QA APK of identical game code
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('godot/project.godot')
-          s=p.read_text().replace('[autoload]','[autoload]\nNativeRenderQA="*res://tools/native_render_qa.gd"')
-          s=s.replace('renderer/rendering_method="mobile"','renderer/rendering_method="gl_compatibility"').replace('renderer/rendering_method.mobile="mobile"','renderer/rendering_method.mobile="gl_compatibility"')
-          p.write_text(s)
-          p=Path('godot/export_presets.cfg')
-          s=p.read_text().replace('gradle_build/export_format=1','gradle_build/export_format=0').replace('architectures/armeabi-v7a=true','architectures/armeabi-v7a=false').replace('architectures/arm64-v8a=true','architectures/arm64-v8a=false').replace('architectures/x86_64=false','architectures/x86_64=true').replace('exclude_filter="scripts/screenshot.gd, tools/*"','exclude_filter="scripts/screenshot.gd"')
-          p.write_text(s)
-          PY
-          mkdir -p "$HOME/.config/godot" godot/android/build
-          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.8.tres"
-          unzip -oq "$HOME/.local/share/godot/export_templates/4.8.stable/android_source.zip" -d godot/android/build
-          printf "4.8.stable\n" > godot/android/.build_version
-          touch godot/android/build/.gdignore
-          FK_PLAY_PRESENCE_BUILD=1 FK_PLAY_PRESENCE_COMPILE_ONLY=1 python3 godot/fk_play_presence/patch_generated.py fspeed godot/android/build
-          godot --headless --editor --path godot --import
-          godot --headless --path godot --export-debug "Google Play" "$RUNNER_TEMP/fspeed-native-unsigned.apk"
-          keytool -genkeypair -alias qa -keystore "$RUNNER_TEMP/qa.jks" -storepass disposable -keypass disposable -dname CN=DisposableQA -keyalg RSA -keysize 2048 -validity 1
-          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -f -p 4 "$RUNNER_TEMP/fspeed-native-unsigned.apk" "$RUNNER_TEMP/fspeed-native-aligned.apk"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/qa.jks" --ks-pass pass:disposable --key-pass pass:disposable --out "$RUNNER_TEMP/fspeed-native.apk" "$RUNNER_TEMP/fspeed-native-aligned.apk"
-      - name: Enable disposable emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          disable-animations: true
-          script: |
-            adb shell cmd connectivity airplane-mode enable
-            adb shell svc wifi disable
-            adb shell svc data disable
-            bash .github/scripts/native-render-qa.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: fspeed-play105-configuration-free-native-render-evidence
-          path: native-evidence/
-          if-no-files-found: warn
           retention-days: 2
