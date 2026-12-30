@@ -51,7 +51,7 @@ class D(Arac):
         s.ek(mat,*r)
     def levha(s,mat,cok,z0,z1,pah=.010,delik=(),h=.0062,kub=None,ayna=True,egri=None):
         """pahlı kalın levha; cok sağ yarı ya da tam çokgen; delik: aynı biçimde çokgenler ya da (x,y,r)"""
-        q=np.asarray(cok,float); X=np.abs(q[:,0]).max(); kk=kub(np.linspace(-X,X,60)[:,None],np.linspace(q[:,1].min(),q[:,1].max(),60)) if kub else np.zeros(1); lo=(-X-.03 if ayna else q[:,0].min()-.03,q[:,1].min()-.03,z0+kk.min()-.03); hi=(X+.03 if ayna else q[:,0].max()+.03,q[:,1].max()+.03,z1+kk.max()+.03)
+        q=np.array(cok,float); q[:,0]=np.where(ayna&(np.abs(q[:,0])<1e-9),-.5,q[:,0]); X=q[:,0].max() if ayna else np.abs(q[:,0]).max(); kk=kub(np.linspace(-X,X,60)[:,None],np.linspace(q[:,1].min(),q[:,1].max(),60)) if kub else np.zeros(1); lo=(-X-.03 if ayna else q[:,0].min()-.03,q[:,1].min()-.03,z0+kk.min()-.03); hi=(X+.03 if ayna else q[:,0].max()+.03,q[:,1].max()+.03,z1+kk.max()+.03)
         def f(p):
             x=np.abs(p[:,0]) if ayna else p[:,0]; y=p[:,1]; z=p[:,2]-(kub(p[:,0],y) if kub else 0.); d=poli(x,y,q)
             for e in delik: d=smax(d,(e[2]-np.hypot(x-e[0],y-e[1])) if len(e)==3 and np.isscalar(e[0]) else -poli(x,y,np.asarray(e,float)),pah*.8)
@@ -161,7 +161,7 @@ def gt():
     kulak(A,uc=.655,y0=.055,y1=.42)
     kub=lambda x,y: .052-.075*np.clip((np.abs(x)-.24)/.60,0,1)**1.7-.05*np.clip((-y-.30)/.45,0,1)**1.5
     dis_=yuvar([(0,.262),(.250,.262),(.420,.190),(.815,.100),(.815,-.060),(.520,-.135),(.365,-.240),(.225,-.700),(.128,-.700),(.105,-.415),(.070,-.365),(0,-.365)],[0,.10,.12,0,0,.14,.12,0,0,.05,.04,0])
-    A.levha('mat',dis_,-.050,.030,.030,kub=kub,h=.0075)
+    A.levha('mat',dis_,-.050,.030,.030,kub=kub,h=.0075); dis_[np.abs(dis_[:,0])<1e-9,0]=-.5
     # alüminyum kol çerçevesi: üst ve alt kenarda ince parlak şerit
     d=lambda p: poli(np.abs(p[:,0]),p[:,1],dis_)
     A.sdf('alu',lambda p: smax(smax(np.abs(d(p)+.020)-.0085,np.abs(p[:,2]-kub(p[:,0],p[:,1])-.030)-.0125,.006),.235-np.abs(p[:,0]),.004),(-.83,-.72,-.12),(.83,.30,.12),.0060)
@@ -181,7 +181,7 @@ def gt():
         t=np.radians(90-i*3.35); c=np.array([.868*np.cos(t),.868*np.sin(t)-.62,.108]); A.kut(('ledy','ledy','ledy','leds','leds','leds','ledk','ledk','ledb')[i+4],c,(.0165,.0085,.004),.002,M=don('z',t-np.pi/2),ayna=False)
     # düğmeler
     for x,y,m,yz in ((-.352,.098,'kirmizi','N'),(-.470,.062,'gri','DRS'),(-.588,.036,'gri','PIT'),(.352,.098,'gri','P'),(.470,.062,'gri','OK'),(.588,.036,'sari','ABS')): A.dugme(x,y,z(x,y),m,yz,.0345 if m!='gri' else .031)
-    A.ayar(-.372,-.068,z(-.372,-.068),.050,'kirmizi','TC',.55); A.ayar(.372,-.068,z(.372,-.068),.050,'kirmizi','SÜRÜŞ',-.55)
+    A.ayar(-.372,-.068,z(-.372,-.068),.050,'kirmizi','TC',.55); A.ayar(.372,-.068,z(.372,-.068),.050,'kirmizi','MOD',-.55)
     for sx in (-1,1):
         for x,y in ((.660,.052),(.660,-.018)): pul(A,sx*x,y,z(sx*x,y),.0135)
         pul(A,sx*.190,-.615,z(sx*.190,-.615)-.004,.0135)
@@ -218,7 +218,7 @@ def formula():
 def klasik():
     """Klasik: cilalı ahşap simit, perçinler, delikli parlak alüminyum kollar"""
     A=D(); yol=yuvarlak(.900); en=(.072,.076); simit(A,yol,[(0,180.1,'ahsap')],en=en,yuva=0.)
-    A.sdf('alu',lambda p: smax(np.abs(yol(p[:,0],p[:,1]))-.0745,np.abs(p[:,2])-.0070,.003),(-1.0,-1.0,-.03),(1.0,1.0,.03),.0062)
+    A.sdf('alu',lambda p: smax(np.abs(yol(p[:,0],p[:,1]))-.0790,np.abs(p[:,2])-.0085,.004),(-1.0,-1.0,-.03),(1.0,1.0,.03),.0062)
     for i in range(24): a=np.radians(i*15+7.5); A.dolu('krom',.900*np.sin(a),.900*np.cos(a),.0735,.0125,.0050,.003,.0015,n=20)
     kub=lambda x,y: -.055*np.clip((np.hypot(x,y)-.24)/.62,0,1)+.060
     def kol(ay,g0,g1):
