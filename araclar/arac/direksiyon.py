@@ -20,11 +20,11 @@ def dokular():
     n=512; h=np.clip(_hucre(n,900)/7,0,1)**.6+.10*_gur(n,60); D={}; g=lambda a,c: Image.fromarray((np.clip(a[...,None]*np.array(c),0,1)*255).astype(np.uint8))
     D['deri']=(g(.80+.20*np.clip(h,0,1),(1,1,1)),_nor(h,1.5),.075)
     Y,X=np.mgrid[0:n,0:n]/n; q=8; u=(X*q); v=(Y*q*1.1547/1.1547); r=np.minimum(np.hypot(u%1-.5,v%1-.5),np.hypot((u+.5)%1-.5,(v+.5)%1-.5)); del_=1-np.clip((r-.135)/.05,0,1); hh=.5*h-1.6*del_; D['delikli']=(g((.80+.20*np.clip(h,0,1))*(1-.93*del_),(1,1,1)),_nor(hh,1.6),.26)
-    t=_gur(n,150)*.5+_gur(n,70)*.5; b=_gur(n,7); D['alkan']=(g(np.clip(.72+.13*b+.10*t,.2,1),(1,1,1)),_nor(t,.55),.42)
+    t=_gur(n,150)*.5+_gur(n,70)*.5; b=_gur(n,7); D['alkan']=(g(np.clip(.78+.05*b+.10*t,.2,1),(1,1,1)),_nor(t,.55),.435)
     m=16; X,Y=np.mgrid[0:n,0:n][::-1]*m/n; i=np.floor(X).astype(int); j=np.floor(Y).astype(int); ust=((i-j)%4)<2; fx,fy=X%1-.5,Y%1-.5; H=np.where(ust,.5-2*fx**2,.5-2*fy**2); lif=np.where(ust,np.sin(fx*40),np.sin(fy*40))*.05
     D['karbon']=(g(np.where(ust,.46,1.)*(.86+lif+.14*H*2),(1,1,1.04)),_nor(H*3.2+lif,1.0),.20)
     f=_gur(n,200); f=np.cumsum(np.tile(rs.standard_normal((n,1)),(1,n))*0+f,1)*0+np.repeat(rs.standard_normal((n,1)),n,1)*.7+.3*f; D['firca']=(g(np.clip(.90+.05*f,0,1),(1,1,1)),_nor(f,.10),.5)
-    w=X/m; y=Y/m; e=np.sin((y*9+.35*np.sin(w*6.283)+.20*_gur(n,3)*.35)*6.283); ince=_gur(n,120); tab=.62+.20*e+.05*ince; D['ahsap']=(Image.fromarray((np.clip(np.stack([tab*1.05,tab*.62,tab*.34],-1),0,1)*255).astype(np.uint8)),_nor(ince,.05),.9)
+    w=X/m; y=Y/m; e=np.sin((y*9+.35*np.sin(w*6.283)+.20*_gur(n,3)*.35)*6.283); ince=_gur(n,120); tab=.62+.20*e+.05*ince; D['ahsap']=(Image.fromarray((np.clip(np.stack([tab*1.05,tab*.62,tab*.34],-1),0,1)*255).astype(np.uint8)),_nor(ince,.05),.9425)
     return D
 # ad: (renk, metal, pürüz, doku)
 M=dict(deri=((.040,.039,.040),0,.46,'deri'),delikli=((.042,.041,.042),0,.50,'delikli'),alkan=((.058,.058,.063),0,.97,'alkan'),karbon=((.105,.108,.118),.55,.20,'karbon'),siyah=((.010,.010,.012),.0,.16,None),mat=((.022,.022,.024),0,.55,None),
@@ -34,10 +34,10 @@ M=dict(deri=((.040,.039,.040),0,.46,'deri'),delikli=((.042,.041,.042),0,.50,'del
 IS=dict(ledy=(.05,1.,.22),leds=(1.,.62,.04),ledk=(1.,.05,.03),ledb=(.14,.5,1.),ledw=(.9,.95,1.))
 def ortam():
     """fotoğraf stüdyosu: üstte geniş yumuşak ışık, solda ve sağda uzun şeritler, altta koyu zemin"""
-    a=np.zeros((512,1024,3),np.float32)+[.030,.033,.040]; a[330:]=[.018,.018,.020]
-    def k(x0,y0,x1,y1,v,c=(1,1,1.03)): a[y0:y1,x0:x1]=np.array(c)*v
-    k(0,0,1024,40,.30); k(300,55,724,120,1.0); k(80,110,128,330,.95); k(900,130,936,350,.75,(.86,.93,1.1)); k(420,250,604,262,.30); k(180,20,300,70,.5)
-    im=Image.fromarray((np.clip(a,0,1)*255).astype(np.uint8)); return im.filter(ImageFilter.GaussianBlur(7))
+    v=np.arange(512)/512; g=np.interp(v,[0,.12,.30,.42,.50,.56,.66,1],[.42,.30,.30,.78,.66,.40,.15,.07]); a=np.repeat((g[:,None]*np.ones(1024))[...,None],3,2)*np.array([.96,1.,1.06]); u=np.arange(1024)/1024; on=np.exp(-((u-.5)/.20)**2); a*=(.42+.58*on)[None,:,None]
+    def k(x0,y0,x1,y1,v,c=(1,1,1.03)): a[y0:y1,x0:x1]=np.maximum(a[y0:y1,x0:x1],np.array(c)*v)
+    k(300,50,724,128,1.0); k(150,90,206,350,.98); k(830,120,872,360,.90,(.84,.93,1.1)); k(395,196,629,214,.86); k(20,150,60,330,.8); k(964,150,1004,330,.8)
+    im=Image.fromarray((np.clip(a,0,1)*255).astype(np.uint8)); return im.filter(ImageFilter.GaussianBlur(6))
 class D(Arac):
     def __init__(s): super().__init__(); s.uv={}; s.yazi=[]
     def ek(s,mat,P,N,I,ayna=False,grup='Body',U=None):
@@ -51,7 +51,7 @@ class D(Arac):
         s.ek(mat,*r)
     def levha(s,mat,cok,z0,z1,pah=.010,delik=(),h=.0062,kub=None,ayna=True,egri=None):
         """pahlı kalın levha; cok sağ yarı ya da tam çokgen; delik: aynı biçimde çokgenler ya da (x,y,r)"""
-        q=np.asarray(cok,float); X=np.abs(q[:,0]).max(); lo=(-X-.03 if ayna else q[:,0].min()-.03,q[:,1].min()-.03,z0-.06); hi=(X+.03 if ayna else q[:,0].max()+.03,q[:,1].max()+.03,z1+.10)
+        q=np.asarray(cok,float); X=np.abs(q[:,0]).max(); kk=kub(np.linspace(-X,X,60)[:,None],np.linspace(q[:,1].min(),q[:,1].max(),60)) if kub else np.zeros(1); lo=(-X-.03 if ayna else q[:,0].min()-.03,q[:,1].min()-.03,z0+kk.min()-.03); hi=(X+.03 if ayna else q[:,0].max()+.03,q[:,1].max()+.03,z1+kk.max()+.03)
         def f(p):
             x=np.abs(p[:,0]) if ayna else p[:,0]; y=p[:,1]; z=p[:,2]-(kub(p[:,0],y) if kub else 0.); d=poli(x,y,q)
             for e in delik: d=smax(d,(e[2]-np.hypot(x-e[0],y-e[1])) if len(e)==3 and np.isscalar(e[0]) else -poli(x,y,np.asarray(e,float)),pah*.8)
@@ -210,8 +210,7 @@ def formula():
     A.levha('siyah',yuvar([(0,.352),(.300,.352),(.300,.020),(0,.020)],[0,.03,.03,0]),.030,.060,.008,kub=kub); A.levha('ekran',[(0,.335),(.282,.335),(.282,.037),(0,.037)],.055,.063,.002,kub=kub)
     A.levha('siyah',yuvar([(0,.462),(.352,.462),(.372,.392),(0,.392)],[0,.02,.02,0]),.028,.056,.008,kub=kub)
     for i in range(15): x=(i-7)*.0455; A.kut('ledy' if i<5 else 'ledk' if i<10 else 'ledb',(x,.427,z(x,.427)+.023),(.0155,.0125,.004),.002,ayna=False)
-    zz=z(0,.2)+.031; k=(236,240,248); A.yazi+= [(0,.205,zz,'4',.150,k),(-.200,.262,zz,'HIZ',.026,(120,190,255)),(-.200,.205,zz,'286',.056,k),(.200,.262,zz,'TUR',.026,(120,190,255)),(.200,.205,zz,'1:24.6',.046,k),(-.200,.112,zz,'NİTRO',.026,(120,190,255)),(-.200,.074,zz,'%80',.040,(90,240,140)),(.200,.112,zz,'FARK',.026,(120,190,255)),(.200,.074,zz,'-0.42',.040,(90,240,140))]
-    for x,y,m,yz in ((-.400,.330,'kirmizi','N'),(-.400,.205,'sari','PIT'),(-.400,.080,'mavi','DRS'),(.400,.330,'yesil','P'),(.400,.205,'beyaz','RADYO'),(.400,.080,'turuncu','OT'),(-.640,.430,'gri','-10'),(.640,.430,'gri','+10'),(-.640,-.440,'mavi','BB-'),(.640,-.440,'kirmizi','BB+')): A.dugme(x,y,z(x,y),m,yz,.036 if abs(x)<.6 else .031,yaz_renk=(20,20,24) if m in ('sari','beyaz') else (255,255,255))
+    for x,y,m,yz in ((-.400,.330,'kirmizi','N'),(-.400,.205,'sari','PIT'),(-.400,.080,'mavi','DRS'),(.400,.330,'yesil','P'),(.400,.205,'beyaz','R'),(.400,.080,'turuncu','OT'),(-.640,.430,'gri','-10'),(.640,.430,'gri','+10'),(-.640,-.440,'mavi','BB-'),(.640,-.440,'kirmizi','BB+')): A.dugme(x,y,z(x,y),m,yz,.036 if abs(x)<.6 else .031,yaz_renk=(20,20,24) if m in ('sari','beyaz') else (255,255,255))
     for x,y,r,m,yz,a in ((-.330,-.135,.062,'kirmizi','TC',.5),(.330,-.135,.062,'mavi','FREN',-.5),(0,-.150,.070,'sari','MOTOR',.25),(-.215,-.385,.052,'yesil','DİF',-.7),(.215,-.385,.052,'turuncu','LASTİK',.8)): A.ayar(x,y,z(x,y),r,m,yz,a)
     for sx in (-1,1):
         for x,y in ((.455,.445),(.470,-.420),(.080,-.505)): pul(A,sx*x,y,z(sx*x,y),.014)
@@ -246,7 +245,7 @@ def ralli():
     for i in range(6): a=np.radians(i*60+30); pul(A,.168*np.sin(a),.168*np.cos(a),-.098,.0170,'alu')
     A.sdf('alu',lambda p: smax(np.abs(np.hypot(p[:,0],p[:,1])-.124)-.009,np.abs(p[:,2]+.085)-.028,.008),(-.15,-.15,-.13),(.15,.15,-.03),.0045)
     A.sdf('siyah',lambda p: smax(np.hypot(p[:,0],p[:,1])-.117,np.abs(p[:,2]+.095-.030*np.clip(1-(p[:,0]**2+p[:,1]**2)/.016,0,1))-.026,.010),(-.13,-.13,-.15),(.13,.13,-.02),.0045)
-    A.dugme(-.300,.075,kub(-.300,.075)+.013,'kirmizi','N',.036); A.dugme(.300,.075,kub(.300,.075)+.013,'mavi','KORNA',.036)
+    A.dugme(-.300,.075,kub(-.300,.075)+.013,'kirmizi','N',.036); A.dugme(.300,.075,kub(.300,.075)+.013,'mavi','K',.036)
     return A,dict(logo=(0,.0,-.03,.19))
 M.update(ips=((.90,.62,.02),0,.62,None),sarder=((.80,.50,.015),0,.55,'deri'),siyahm=((.030,.031,.034),.75,.33,'firca'))
 TUR=dict(gt=gt,formula=formula,klasik=klasik,ralli=ralli)

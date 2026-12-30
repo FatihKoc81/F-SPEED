@@ -29,22 +29,45 @@ func _run() -> void:
 	gs.quality = int(_env("KALITE", "3"))
 	gs.set_process(false) # kendi kendine çözünürlük düşürmesin
 	load("res://scripts/title_screen.gd").shown = true
-	if _env("GOLGE", "") != "":  # gölgelendiricileri tek tek derletir: çökerse hangisi olduğu görülür
+	if _env("GOLGE", "") != "":  # aracı malzeme malzeme çizdirir: sürücü çökerse son satır suçluyu gösterir
 		var dn := Node3D.new()
 		root.add_child(dn)
 		var km := Camera3D.new()
-		km.position.z = 6.0
+		km.position = Vector3(2.5, 1.5, 6.0)
 		dn.add_child(km)
-		for g in _env("GOLGE", "").split(","):
-			print("GOLGE ", g)
-			var mi := MeshInstance3D.new()
-			mi.mesh = SphereMesh.new()
-			var sm := ShaderMaterial.new()
-			sm.shader = load("res://shaders/%s.gdshader" % g)
-			mi.material_override = sm
-			dn.add_child(mi)
-			for i in 4:
-				await process_frame
+		km.look_at(Vector3(0, 0.6, 0))
+		var CV: GDScript = load("res://scripts/car_visual.gd")
+		var CC: GDScript = load("res://scripts/cars.gd")
+		for id in _env("GOLGE", "").split(","):
+			for yan in [0, 1, 2]:
+				var kok := Node3D.new()
+				dn.add_child(kok)
+				var car: Dictionary = CC.by_id(id)
+				var st: Dictionary = gs.style_for(id)
+				st["interior"] = true
+				var d: Dictionary = CV.build(kok, st["paint"], false, car["body"], st)
+				if yan == 1:
+					CV.yansima_garaj(d["paint"])
+				elif yan == 2:
+					CV.yansima_yaris(d["paint"], 0)
+				var tk := Node3D.new()
+				kok.add_child(tk)
+				CV.build_wheel(tk, 0.35, true, st["rim"], 0, car["body"])
+				var gr := {}
+				for mi: MeshInstance3D in kok.find_children("*", "MeshInstance3D", true, false):
+					mi.visible = false
+					var m: Material = mi.get_active_material(0) if mi.mesh and mi.mesh.get_surface_count() > 0 else null
+					var ad: String = m.shader.resource_path.get_file() if m is ShaderMaterial and m.shader else ("std" if m else "yok")
+					if not gr.has(ad):
+						gr[ad] = []
+					gr[ad].append(mi)
+				for ad in gr:
+					print("GOLGE ", id, " yansima=", yan, " ", ad, " ", gr[ad].size())
+					for mi in gr[ad]:
+						mi.visible = true
+					for i in 4:
+						await process_frame
+				kok.free()
 		dn.free()
 		print("GOLGE tamam")
 	if "menu" in parts or "garaj" in parts or "liste" in parts or "ortam" in parts or "filo" in parts:

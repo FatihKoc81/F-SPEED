@@ -21,6 +21,8 @@ var _wheel_radius := 100.0
 var _hidden_for_pad := false
 ## Jiroskop modunda yarışın hesapladığı direksiyon (simit bunu gösterir, dokunmayla dönmez)
 var tilt := 0.0
+## Formula direksiyonunun ekranı bu aracın gerçek vites, hız ve nitro değerini gösterir
+var arac: RaceCar
 ## Gerçek direksiyon gibi çevirme (sahip 2026-11-29: "az çevirince çok dönüyor"): parmak simidin çevresinde döndükçe
 ## simit de aynı açıyla döner; tam kilit ±STEER_LOCK. Merkeze dokunulursa yatay sürükleme (geniş aralık).
 const STEER_LOCK := deg_to_rad(100.0)
@@ -224,8 +226,11 @@ func _draw_wheel(u: float, font: Font) -> void:
 		draw_arc(c, r * 1.05, minf(a0, a0 + amt * PI * 0.62), maxf(a0, a0 + amt * PI * 0.62), 48, Color(1.0, 0.45, 0.15, 0.95), 5.0 * u, true)
 	draw_set_transform(c, _wheel_angle)
 	var kare := Rect2(-Vector2.ONE * r, Vector2.ONE * r * 2.0)
-	draw_texture_rect(_resim("direksiyon"), Rect2(kare.position + Vector2(0, 7.0 * u).rotated(-_wheel_angle), kare.size), false, Color(0, 0, 0, 0.36))
-	draw_texture_rect(_resim("direksiyon"), kare, false, Color(1.06, 1.06, 1.06, 1.0) if active else Color(1, 1, 1, 0.94))
+	var ad: String = GameState.DIREKSIYONLAR[GameState.direksiyon][1]
+	draw_texture_rect(_resim(ad), Rect2(kare.position + Vector2(0, 7.0 * u).rotated(-_wheel_angle), kare.size), false, Color(0, 0, 0, 0.36))
+	draw_texture_rect(_resim(ad), kare, false, Color(1.06, 1.06, 1.06, 1.0) if active else Color(1, 1, 1, 0.96))
+	if ad.ends_with("formula") and is_instance_valid(arac):
+		_draw_ekran(r / 1.02, font)
 	draw_set_transform(Vector2.ZERO)
 	if active:
 		# Sürükleme kılavuzu: dokunulan merkezden parmağa çubuk
@@ -241,6 +246,19 @@ func _draw_wheel(u: float, font: Font) -> void:
 		var hs := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1)
 		if GameState.control == GameState.CONTROL_WHEEL:
 			draw_string(font, c + Vector2(-hs.x * 0.5, -r * 1.2), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1, Color(1, 1, 1, 0.4))
+
+## Formula direksiyonunun ortasındaki ekran: vites, hız, nitro (o: resimdeki 1 birim kaç piksel)
+func _draw_ekran(o: float, font: Font) -> void:
+	var yaz := func(t: String, x: float, y: float, boy: float, renk: Color) -> void:
+		var fs := maxi(6, int(boy * o))
+		var g := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string(font, Vector2(x * o - g * 0.5, -y * o + fs * 0.34), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, renk)
+	var mavi := Color(0.47, 0.75, 1.0)
+	yaz.call(arac.gear_name(), 0.0, 0.195, 0.24, Color.WHITE)
+	yaz.call("HIZ", -0.195, 0.285, 0.055, mavi)
+	yaz.call(str(int(round(arac.kmh()))), -0.195, 0.205, 0.10, Color.WHITE)
+	yaz.call("NİTRO", 0.195, 0.285, 0.055, mavi)
+	yaz.call("%%%d" % int(round(clampf(arac.nitro_tank, 0.0, 1.0) * 100.0)), 0.195, 0.205, 0.085, Color(0.4, 0.95, 0.55))
 
 static var _resimler := {}
 ## Küçülürken tırtıklanmasın: resim ara boylarıyla (mipmap) bir kez hazırlanır

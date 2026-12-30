@@ -118,6 +118,9 @@ var assist: int = 2
 var kayma: int = 1
 var ideal_cizgi := false # 8.8: yolda ideal çizgi okları
 var ayna := true # 8.7: dikiz aynası (ORTA ve üstü kalitede)
+var direksiyon := 0 # 8.10: ekran direksiyonunun modeli (DIREKSIYONLAR)
+## [görünen ad, resim adı (assets/ui/kumanda)]
+const DIREKSIYONLAR := [["GT", "direksiyon"], ["RALLİ", "direksiyon_ralli"], ["KLASİK", "direksiyon_klasik"], ["FORMULA", "direksiyon_formula"]]
 const STEER_SENS := [0.55, 0.7, 0.85]
 var _tilt_zero := 0.0
 ## Jiroskop yönü ters mi (telefona göre değişebilir; menüden seçilir)
@@ -818,6 +821,10 @@ func toggle_cizgi() -> void:
 	ideal_cizgi = not ideal_cizgi
 	save_data()
 
+func cycle_direksiyon() -> void:
+	direksiyon = (direksiyon + 1) % DIREKSIYONLAR.size()
+	save_data()
+
 func toggle_ayna() -> void:
 	ayna = not ayna
 	save_data()
@@ -1057,6 +1064,7 @@ func load_data() -> void:
 	assist = int(cfg.get_value("settings", "assist", 2))
 	kayma = clampi(int(cfg.get_value("settings", "kayma", 1)), 0, 2)
 	ayna = bool(cfg.get_value("settings", "ayna", true))
+	direksiyon = clampi(int(cfg.get_value("settings", "direksiyon", 0)), 0, DIREKSIYONLAR.size() - 1)
 	ideal_cizgi = bool(cfg.get_value("settings", "ideal_cizgi", false))
 	tilt_invert = bool(cfg.get_value("settings", "tilt_invert", false))
 	weather = int(cfg.get_value("settings", "weather", WEATHER_CLEAR))
@@ -1120,6 +1128,7 @@ func save_data() -> void:
 	cfg.set_value("settings", "assist", assist)
 	cfg.set_value("settings", "kayma", kayma)
 	cfg.set_value("settings", "ayna", ayna)
+	cfg.set_value("settings", "direksiyon", direksiyon)
 	cfg.set_value("settings", "ideal_cizgi", ideal_cizgi)
 	cfg.set_value("settings", "tilt_invert", tilt_invert)
 	cfg.set_value("settings", "weather", weather)

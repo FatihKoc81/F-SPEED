@@ -13,6 +13,7 @@ var _ai_btn: Button
 var _assist_btn: Button
 var _kayma_btn: Button
 var _ayna_btn: Button
+var _direksiyon_btn: Button
 var _cizgi_btn: Button
 var _laps_btn: Button
 var _rivals_btn: Button
@@ -1141,7 +1142,7 @@ func _build_settings(root: Control) -> void:
 	th.add_child(_icon("ic_settings", 54))
 	th.add_child(_label("AYARLAR", 56, Color.WHITE, 900, true))
 	var grid := GridContainer.new()
-	grid.columns = 3  # 8.7: 18 ayar, taşmasın
+	grid.columns = 3  # 8.10: 19 ayar, taşmasın
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 10)
 	_settings.add_child(grid)
@@ -1167,6 +1168,7 @@ func _build_settings(root: Control) -> void:
 	_cizgi_btn = mk.call("ic_race", func(): GameState.toggle_cizgi(); _refresh())
 	_music_btn = mk.call("ic_star", func(): GameState.cycle_music(); _refresh())
 	_reset_btn = mk.call("ic_ach", func(): GameState.cycle_camera_default(); _refresh())
+	_direksiyon_btn = mk.call("ic_drift", func(): GameState.cycle_direksiyon(); _refresh())
 	# Gamepad Plus is exclusively in Ayarlar; original home controls remain intact.
 	var gamepad_plus := mk.call("ic_race", _start_local_gamepad) as Button
 	gamepad_plus.name = "GamepadPlus"
@@ -1293,6 +1295,7 @@ func _refresh() -> void:
 	_assist_btn.text = "SÜRÜŞ YARDIMI\n" + GameState.assist_name()
 	_kayma_btn.text = "ARKADAN KAYIŞ\n" + GameState.kayma_name()
 	_cizgi_btn.text = "İDEAL ÇİZGİ\n" + ("AÇIK" if GameState.ideal_cizgi else "KAPALI")
+	_direksiyon_btn.text = "EKRAN DİREKSİYONU\n" + String(GameState.DIREKSIYONLAR[GameState.direksiyon][0])
 	_ayna_btn.text = "DİKİZ AYNASI\n" + ("AÇIK" if GameState.ayna else "KAPALI") + (" (ORTA+)" if GameState.quality < 1 else "")
 	_music_btn.text = "MÜZİK\n" + GameState.music_name()
 	_reset_btn.text = "KAMERA\n" + ChaseCamera.MODE_NAMES[clampi(GameState.camera_mode, 0, ChaseCamera.MODE_NAMES.size() - 1)]

@@ -362,6 +362,8 @@ func bind(p: RaceCar, all: Array, track: Track, laps: int, mode: String) -> void
 	if ayna:
 		ayna.bagla(p)
 	player = p
+	if touch:
+		touch.arac = p
 	cars = all
 	total_laps = laps
 	race_mode = mode
