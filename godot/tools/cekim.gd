@@ -29,6 +29,24 @@ func _run() -> void:
 	gs.quality = int(_env("KALITE", "3"))
 	gs.set_process(false) # kendi kendine çözünürlük düşürmesin
 	load("res://scripts/title_screen.gd").shown = true
+	if _env("GOLGE", "") != "":  # gölgelendiricileri tek tek derletir: çökerse hangisi olduğu görülür
+		var dn := Node3D.new()
+		root.add_child(dn)
+		var km := Camera3D.new()
+		km.position.z = 6.0
+		dn.add_child(km)
+		for g in _env("GOLGE", "").split(","):
+			print("GOLGE ", g)
+			var mi := MeshInstance3D.new()
+			mi.mesh = SphereMesh.new()
+			var sm := ShaderMaterial.new()
+			sm.shader = load("res://shaders/%s.gdshader" % g)
+			mi.material_override = sm
+			dn.add_child(mi)
+			for i in 4:
+				await process_frame
+		dn.free()
+		print("GOLGE tamam")
 	if "menu" in parts or "garaj" in parts or "liste" in parts or "ortam" in parts or "filo" in parts:
 		var menu: Node = (load("res://scenes/MainMenu.tscn") as PackedScene).instantiate()
 		root.add_child(menu)
