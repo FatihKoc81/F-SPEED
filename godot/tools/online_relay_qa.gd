@@ -51,8 +51,8 @@ func _run() -> void:
 		_fail("real race scene roster")
 		return
 	var other: String=scene.net_rakip.keys()[0]
-	var remote: RaceCar=scene.net_rakip[other]
-	var first:=remote.global_position
+	var remote = scene.net_rakip[other]
+	var first: Vector3=remote.global_position
 	Input.action_press("throttle")
 	var move_deadline:=Time.get_ticks_msec()+15000
 	while not failed and (not net.sequence.has(other) or remote.global_position.distance_to(first)<1.0):
