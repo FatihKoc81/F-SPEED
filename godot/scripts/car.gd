@@ -503,16 +503,24 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 ## 8.9: yan yana değen araçlar birbirini duvara fırlatmaz, üst üste binip yatmaz; hafifçe itişir (en çok oynanan yarış
 ## oyunlarındaki gibi). Kovalamacadaki polis çarpışmaları eskisi gibi serttir.
 func _temas_yumusat(state: PhysicsDirectBodyState3D) -> void:
-	if role == "police" or _on_hiz.length() < 9.0:
+	if role == "police":
 		return
 	var deg := false
+	var ustte := Vector3.ZERO
 	for i in state.get_contact_count():
 		var c := state.get_contact_collider_object(i)
 		if c is RaceCar:
 			if c.role == "police":
 				return
 			deg = true
+			if state.get_contact_local_normal(i).y > 0.35:
+				ustte = state.transform.origin - (c as RaceCar).global_position
 	if not deg:
+		return
+	if ustte != Vector3.ZERO:  # başka aracın üstüne bindi: yana kayıp yere iner
+		ustte.y = 0.0
+		state.linear_velocity += ustte.normalized() * 0.7 + Vector3.DOWN * 0.25
+	if _on_hiz.length() < 9.0:
 		return
 	var ileri := Vector3(_on_hiz.x, 0.0, _on_hiz.z).normalized()
 	var yan := Vector3.UP.cross(ileri)
@@ -1070,7 +1078,8 @@ func _takla_koruma(delta: float) -> void:
 	var egim := asin(clampf(b.x.dot(n), -1.0, 1.0))
 	var fazla := absf(egim) - 0.07
 	if fazla > 0.0:
-		apply_torque(b.z * (-signf(egim) * minf(fazla, 0.6) * 90.0 - angular_velocity.dot(b.z) * 9.0) * mass)
+		var t_k := 2.4 if _temas > 0.0 or wall_time > 0.0 else 1.0  # 8.9: çarpma sırasında daha sıkı
+		apply_torque(b.z * (-signf(egim) * minf(fazla, 0.6) * 90.0 - angular_velocity.dot(b.z) * 9.0) * mass * t_k)
 	var burun := asin(clampf(b.z.dot(n), -1.0, 1.0))
 	fazla = absf(burun) - 0.10
 	if fazla > 0.0:
