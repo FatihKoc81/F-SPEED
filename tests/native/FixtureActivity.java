@@ -7,7 +7,9 @@ import java.nio.charset.StandardCharsets;
 import com.fk.presence.Api21Vault;
 import com.fk.presence.RestCore;
 public final class FixtureActivity extends Activity {
- @Override protected void onCreate(Bundle b){super.onCreate(b);
+ @Override protected void onCreate(Bundle b){super.onCreate(b);android.widget.TextView label=new android.widget.TextView(this);label.setText("Disposable offline vault check");setContentView(label);new Thread(()->runFixture(),"vault-fixture").start();}
+ private void runFixture(){
+  Log.i("FK_REST_FIXTURE","BEGIN API"+android.os.Build.VERSION.SDK_INT);
   try{
    Api21Vault v=new Api21Vault(this);RestCore.State st=v.load();if(st.consent)throw new AssertionError("default not off");
    st.consent=true;st.uid="SyntheticUID";st.refresh="synthetic-not-real-refresh-token";st.conn="abcdefghijklmnopqrstuvwxyz123456";st.hadData=true;v.save(st);
@@ -17,6 +19,6 @@ public final class FixtureActivity extends Activity {
    byte[] bad=raw.clone();bad[bad.length-1]^=1;try(OutputStream o=new FileOutputStream(f)){o.write(bad);}boolean failed=false;try{v.load();}catch(Exception e){failed=true;}if(!failed)throw new AssertionError("tamper accepted");
    if(!f.delete())throw new AssertionError("test fixture delete failed");failed=false;try{v.load();}catch(Exception e){failed=true;}if(!failed)throw new AssertionError("lost file did not fail closed");
    Log.i("FK_REST_FIXTURE","PASS actual Android API"+android.os.Build.VERSION.SDK_INT+" Keystore encrypted nonbackup state, roundtrip, no plaintext, tamper and lost state rejection");
-  }catch(Throwable t){Log.e("FK_REST_FIXTURE","FAIL native vault",t);}finish();
+  }catch(Throwable t){Log.e("FK_REST_FIXTURE","FAIL native vault",t);}runOnUiThread(this::finish);
  }
 }
