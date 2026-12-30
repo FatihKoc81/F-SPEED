@@ -1,6 +1,0 @@
-# F-SPEED internet room relay (Test only)
-No live hosting change. Route `/fspeed` attaches to a shared HTTP server via exported attachFspeed(server). TLS terminates at the authorized hosting layer; production client setting network/fspeed/relay_url must be wss://<approved-host>/fspeed. Until an actual authorized endpoint is configured, online menu truthfully reports no server. Never publish a Test APK before endpoint and old signer are confirmed. No LAN/IP flow in the new online menu. Local same-device Gamepad Plus remains separate.
-
-Existing real physics client runs local car only, peers are non-colliding interpolated remote humans. Relay assigns random resume credentials, binds sender to socket, bounds 4 peers and messages, host-only race roster, rejects stale updates, supports reconnect within 18-20 seconds. Host-coordinated unranked results, not cheat-proof competitive ranking. Rooms ephemeral on server restart; no database or user identity needed. 
-
-Local proof: npm install; npm test; npm start. Set FSPEED_RELAY_URL=ws://127.0.0.1:8787/fspeed for disposable QA, launch two Godot test processes with distinct XDG_DATA_HOME and FSPEED_QA_ROLE, shared temp code file; no user data or public broker.

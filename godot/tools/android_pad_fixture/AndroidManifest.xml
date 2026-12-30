@@ -1,6 +1,0 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.fspeed.padfixture">
-  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
-  <application android:debuggable="true" android:label="RN Direct Native Controller Fixture" />
-  <instrumentation android:name=".FsPadInstrumentation" android:targetPackage="com.fatihkoc.fspeed.sekiz" />
-</manifest>

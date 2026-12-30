@@ -1,9 +1,0 @@
-Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
-
-SCRIPT ERROR: Parse Error: Invalid argument for "kur()" function: argument 1 should be "Control" but is "res://scripts/main_menu.gd".
-          at: GDScript::reload (res://scripts/main_menu.gd:1865)
-SCRIPT ERROR: Parse Error: Value of type "res://scripts/main_menu.gd" cannot be assigned to a variable of type "Control".
-          at: GDScript::reload (res://scripts/main_menu.gd:1867)
-ERROR: Failed to load script "res://scripts/main_menu.gd" with error "Parse error".
-   at: load (modules/gdscript/gdscript.cpp:2936)
-FAIL: Ana menüde oyuncu aracının görünür 3B Body modeli yok
