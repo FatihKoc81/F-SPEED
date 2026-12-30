@@ -43,6 +43,11 @@ else
   grep -Rqs FSpeedPadBridge "$GODOT_PROJECT/android/build/src" || { echo "Existing Android source does not contain the required F-SPEED bridge; use a clean generated build directory." >&2; exit 2; }
 fi
 
+# Explicit isolated Test opt-in build only. No stock build or production package injection.
+if [[ "${FK_PRESENCE_TEST_BUILD:-}" == 1 ]]; then
+  [[ -f "${FK_PRESENCE_PRIVATE_CONFIG:-}" ]] || { echo "Private verified Test config absent" >&2; exit 2; }
+  python3 "$GODOT_PROJECT/fk_presence/patch_generated.py" fspeed "$GODOT_PROJECT/android/build" "$FK_PRESENCE_PRIVATE_CONFIG"
+fi
 CONFIG_DIR="$HOME/.config/godot"
 mkdir -p "$CONFIG_DIR"
 JAVA_HOME_PATH="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"

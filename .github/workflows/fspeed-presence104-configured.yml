@@ -1,0 +1,74 @@
+name: F-SPEED Test104 REST presence configured unsigned compile validation only
+on:
+  push:
+    branches: ["candidate/fspeed-presence104-configured"]
+    paths: [".github/workflows/fspeed-presence104-configured.yml"]
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 11076708
+          accept-android-sdk-licenses: true
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+      - name: Install exact existing official Godot 4.3 and templates
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -oq /tmp/g.zip -d /tmp/g
+          sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o /tmp/templates.tpz
+          unzip -oq /tmp/templates.tpz -d /tmp
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          cp /tmp/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+      - name: Build Test-only configured client unsigned; never select or generate signing key
+        env:
+          FK_PRESENCE_TEST_BUILD: '1'
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path godot --import --quit
+          python3 godot/tools/install_android_gamepad_bridge.py godot "$HOME/.local/share/godot/export_templates/4.3.stable/android_source.zip"
+          python3 godot/fk_presence/patch_generated.py fspeed godot/android/build qa/fk-presence-test.json
+          mkdir -p ~/.config/godot out
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.tres
+          sed -i 's|^package/signed=.*|package/signed=false|' godot/export_presets.cfg
+          godot --headless --path godot --export-release Android "$PWD/out/raw.apk"
+          python3 araclar/ekran_ayari.py out/raw.apk out/config.apk
+          bt="$ANDROID_HOME/build-tools/34.0.0"
+          "$bt/zipalign" -f -p 4 out/config.apk out/F-SPEED-Test104-CONFIGURED-UNSIGNED.apk
+          rm out/raw.apk out/config.apk
+          "$bt/aapt" dump badging out/F-SPEED-Test104-CONFIGURED-UNSIGNED.apk > out/badging.txt
+          grep -F "package: name='com.fatihkoc.fspeed.sekiz.gamepadtest' versionCode='104' versionName='8.8.3'" out/badging.txt
+          grep -F "sdkVersion:'21'" out/badging.txt
+          grep -F "targetSdkVersion:'34'" out/badging.txt
+          "$bt/aapt" dump xmltree out/F-SPEED-Test104-CONFIGURED-UNSIGNED.apk AndroidManifest.xml > out/manifest.txt
+          grep -F 'org.godotengine.plugin.v2.FkPresence' out/manifest.txt
+          grep -F '0xd000ffff' out/manifest.txt
+          ! grep -q 'android.intent.category.LEANBACK_LAUNCHER' out/manifest.txt
+          python3 - <<'PY'
+          import hashlib,zipfile
+          with zipfile.ZipFile('out/F-SPEED-Test104-CONFIGURED-UNSIGNED.apk') as z:
+              matches=[n for n in z.namelist() if n.endswith('fk-presence-test.json')]
+              assert len(matches)==1
+              assert hashlib.sha256(z.read(matches[0])).hexdigest()=='ebda0c32987de6537952fa60f07ff641cfe36b6dfafe0e4790ccae3418968bc6'
+              dex=[z.read(n) for n in z.namelist() if n.startswith('classes') and n.endswith('.dex')]
+              assert any(b'FkPresencePlugin' in b for b in dex) and any(b'RestPresenceAndroid' in b for b in dex) and any(b'FSpeedPadBridge' in b for b in dex)
+              libs=[i for i in z.infolist() if i.filename.startswith('lib/') and i.filename.endswith('.so')]
+              assert libs and all(i.compress_type==zipfile.ZIP_DEFLATED for i in libs)
+          PY
+          unzip -tq out/F-SPEED-Test104-CONFIGURED-UNSIGNED.apk
+          if "$bt/apksigner" verify out/F-SPEED-Test104-CONFIGURED-UNSIGNED.apk; then echo "Unexpected signed candidate"; exit 1; fi
+          sha256sum out/F-SPEED-Test104-CONFIGURED-UNSIGNED.apk | tee out/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fspeed-test104-configured-unsigned-for-private-validation
+          path: out/
+          retention-days: 2
