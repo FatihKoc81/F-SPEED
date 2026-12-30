@@ -1301,7 +1301,7 @@ func _driving_assist(s_in: float) -> float:
 	var b := global_transform.basis
 	var ang := atan2(to.dot(b.x), to.dot(b.z))
 	var auto := clampf(-ang * 2.2, -1.0, 1.0)
-	var k := 0.45 if level == 1 else 0.8
+	var k := 0.45 if level == 1 else 1.0  # 8.9: araca göre tutuşta elsiz sürüş virajı tamamlasın
 	var free := 1.0 - clampf(absf(s_in) * 1.6, 0.0, 1.0)
 	var out := s_in + auto * k * free
 	# Duvar koruması: yolun kenarındayken dışarı doğru çevirme kısılır
