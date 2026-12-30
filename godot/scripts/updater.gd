@@ -7,6 +7,7 @@ extends CanvasLayer
 
 const RELEASES_URL := "https://api.github.com/repos/FatihKoc81/F-SPEED/releases?per_page=20"
 const APK_PATH := "user://fspeed-update.apk"
+const PLAY_URL := "https://play.google.com/store/apps/details?id=com.fatihkoc.fspeed"
 
 var _http: HTTPRequest
 var _dl: HTTPRequest
@@ -33,11 +34,13 @@ func _ready() -> void:
 	add_child(_dl)
 	_dl.request_completed.connect(_on_downloaded)
 	_build_card()
-	if not checked_once and OS.has_feature("android"):
+	if not OS.has_feature("google_play") and not checked_once and OS.has_feature("android"):
 		checked_once = true
 		check()
 
 func check() -> void:
+	if OS.has_feature("google_play"):
+		return
 	_manual = false
 	_http.cancel_request()
 	_http.request(RELEASES_URL, ["Accept: application/vnd.github+json", "User-Agent: F-SPEED"])
@@ -45,6 +48,9 @@ func check() -> void:
 ## Menüdeki GÜNCELLEME düğmesi: sonuç ne olursa olsun kartta gösterilir
 var _manual := false
 func check_manual() -> void:
+	if OS.has_feature("google_play"):
+		OS.shell_open(PLAY_URL)
+		return
 	if _state == "downloading":
 		return
 	check()
@@ -69,6 +75,8 @@ func _manual_info(text: String) -> void:
 	_ok.grab_focus()
 
 func _on_releases(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+	if OS.has_feature("google_play"):
+		return
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		_manual_info("Sunucuya ulaşılamadı (%s). İnternet bağlantısını kontrol edip tekrar deneyin." % (str(code) if code > 0 else "bağlantı yok"))
 		return
@@ -81,7 +89,7 @@ func _on_releases(result: int, code: int, _h: PackedStringArray, body: PackedByt
 		if not rel is Dictionary or rel.get("draft", false):
 			continue
 		# Ayrı kurulan F-SPEED 8 yalnız kendi sürümlerine bakar (Play ve başka denemelerin APK'sını önermez)
-		var marker := "fspeed8-gamepadtest-code=(\\d+)" if OS.has_feature("sekiz_gamepadtest") else ("fspeed-gamepadtest-code=(\\d+)" if OS.has_feature("gamepadtest") else ("fspeed8-kod=(\\d+)" if OS.has_feature("sekiz") else "versionCode=(\\d+)"))
+		var marker := "fspeed-gamepadtest-code=(\\d+)" if OS.has_feature("gamepadtest") else ("fspeed8-kod=(\\d+)" if OS.has_feature("sekiz") else "versionCode=(\\d+)")
 		if OS.has_feature("gamepadtest") and not str(rel.get("tag_name", "")).begins_with("fspeed-gamepadtest-v"):
 			continue
 		var m := RegEx.create_from_string(marker).search(str(rel.get("body", "")))
@@ -92,8 +100,6 @@ func _on_releases(result: int, code: int, _h: PackedStringArray, body: PackedByt
 			continue
 		for a in rel.get("assets", []):
 			var asset_name := str(a.get("name", "")).to_lower()
-			if OS.has_feature("sekiz_gamepadtest") and not asset_name.begins_with("f-speed-8-gamepad-test-"):
-				continue
 			if OS.has_feature("gamepadtest") and not asset_name.begins_with("f-speed-gamepad-test-"):
 				continue
 			if asset_name.ends_with(".apk"):
@@ -188,6 +194,9 @@ func _close() -> void:
 	closed.emit()
 
 func _on_ok() -> void:
+	if OS.has_feature("google_play"):
+		OS.shell_open(PLAY_URL)
+		return
 	match _state:
 		"offer":
 			_state = "downloading"
@@ -211,6 +220,8 @@ func _process(_d: float) -> void:
 		_ok.text = "İNDİRİLİYOR %%%d" % pct
 
 func _on_downloaded(result: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
+	if OS.has_feature("google_play"):
+		return
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		_fail()
 		return
