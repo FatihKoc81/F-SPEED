@@ -66,17 +66,11 @@ func slot(who: String) -> int:
 			return i
 	return -1
 
-func open_room(hosting: bool, key := "", wifi := false) -> void:
+func open_room(hosting: bool, key := "") -> void:
 	close_room()
 	code = _token(8) if hosting else key.strip_edges().to_upper().replace(" ", "").replace("-", "")
-	if wifi and hosting:
-		var suffix := LanRoom.local_suffix()
-		if suffix.is_empty():
-			status="Yerel ağ bulunamadı. Wi-Fi bağlantını kontrol et."
-			return
-		code+=suffix
-	if code.length() not in [8,13]:
-		status = "İnternet için 8, Wi-Fi için 13 karakterlik kod gir."
+	if code.length() != 8:
+		status = "8 karakterlik internet oda kodunu gir."
 		return
 	for c in code:
 		if not ALPHABET.contains(c):
@@ -119,16 +113,20 @@ func _process(_dt: float) -> void:
 		_fail(link.problem)
 		return
 	if not link.online:
+		if link.reconnecting:
+			status = "İnternet kesildi. Odaya yeniden bağlanılıyor…"
 		return
+	if status.begins_with("İnternet kesildi"):
+		status = "Odaya yeniden bağlandın."
 	if phase == "dial":
 		phase = "lobby"
 		status = "Oda açık. Kodu arkadaşına gönder." if is_host else "Oda aranıyor…"
 		last_tick = 0
 		last_host = now
-	if not is_host and now - last_host > (30000 if phase=="loading" else 12000):
+	if not is_host and now - last_host > (45000 if phase=="loading" else 25000):
 		_fail("Oda bulunamadı veya kurucu ayrıldı.")
 		return
-	if phase == "loading" and now - change_at > 43000:
+	if phase == "loading" and now - change_at > 60000:
 		_fail("Tüm araçlar hazır olamadı. Yeni bir oda kur.")
 		return
 	if now - last_tick >= (550 if phase in ["lobby","loading"] else 1100):
@@ -138,7 +136,7 @@ func _process(_dt: float) -> void:
 				var id: String = drivers[i][0]
 				if retired.has(id) or done.has(id):
 					continue
-				if now - int(seen.get(id, now)) > (30000 if phase=="loading" else 10000):
+				if now - int(seen.get(id, now)) > (45000 if phase=="loading" else 25000):
 					_depart(id)
 					if link == null:
 						return
@@ -304,7 +302,7 @@ func _receive_drive(who: String, v, now: int) -> void:
 		samples.pop_front()
 
 func draw_remote(car: RaceCar, who: String) -> void:
-	if retired.has(who) or (not done.has(who) and phase=="race" and elapsed()>12000 and Time.get_ticks_msec()-int(seen.get(who,0))>12000):
+	if retired.has(who) or (not done.has(who) and phase=="race" and elapsed()>25000 and Time.get_ticks_msec()-int(seen.get(who,0))>25000):
 		car.visible = false
 		car.driver_name = "AYRILDI"
 		car.track_idx = 0
@@ -315,6 +313,9 @@ func draw_remote(car: RaceCar, who: String) -> void:
 		car.finish_time = float(done[who])*.001
 	if not buffers.has(who):
 		return
+	car.visible = true
+	if car.driver_name == "AYRILDI":
+		car.driver_name = "SÜRÜCÜ %d" % (slot(who)+1)
 	var a: Array = buffers[who]
 	var when := Time.get_ticks_msec() - 125
 	while a.size()>=2 and a[1][0]<=when:

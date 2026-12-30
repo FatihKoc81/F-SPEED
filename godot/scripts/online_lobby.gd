@@ -91,13 +91,12 @@ func _ready() -> void:
 	card.add_child(form)
 	_box(form,Vector2.ZERO,form.size,Color("101829ec"),Color("34455b"))
 	_txt(form,"ARKADAŞLARINLA YARIŞ",Vector2(45,32),40)
-	create_btn = _btn(form, "ODA KUR",45,124,417,107,RED,_create,38)
-	_btn(form, "Wi-Fi ODASI KUR",482,124,417,107,BLUE,_wifi,30)
+	create_btn = _btn(form, "İNTERNET ODASI KUR",45,124,854,107,RED,_create,38)
 	_txt(form,"MEVCUT ODAYA KATIL",Vector2(45,301),26,MUTE)
 	entry=LineEdit.new()
 	entry.position=Vector2(45,366)
 	entry.size=Vector2(496,99)
-	entry.max_length=15
+	entry.max_length=8
 	entry.placeholder_text="ODA KODU"
 	entry.virtual_keyboard_type=LineEdit.KEYBOARD_TYPE_DEFAULT
 	entry.alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -106,7 +105,7 @@ func _ready() -> void:
 	entry.text_submitted.connect(func(_s): _join())
 	form.add_child(entry)
 	join_btn = _btn(form,"KATIL",566,366,333,99,BLUE,_join,36)
-	_txt(form,"İnternet için 8, aynı Wi-Fi ağı için 13 karakter gir.",Vector2(46,482),24,MUTE)
+	_txt(form,"8 karakterlik internet oda kodunu gir.",Vector2(46,482),24,MUTE)
 	stage.position=form.position
 	stage.size=form.size
 	card.add_child(stage)
@@ -121,7 +120,7 @@ func _ready() -> void:
 	race_btn=_btn(stage,"SÜRÜCÜ BEKLENİYOR",35,464,885,84,RED,RaceNet.begin,32)
 	hint=_txt(card,"",Vector2(5,780),30,BLUE)
 	_txt(card,"Sıralamasız yarış • Temassız geçiş • Standart motorlar",Vector2(5,851),24,MUTE)
-	_txt(card,"İnternet odaları genel test ağını kullanır. Wi-Fi odası yerel ağda kalır.",Vector2(5,895),21,MUTE)
+	_txt(card,"İnternet odası • Gerçek sürücüler • Oyun koluyla yerel yarış ayrı.",Vector2(5,895),21,MUTE)
 	RaceNet.launch.connect(_launch)
 	_sync()
 	create_btn.grab_focus()
@@ -138,11 +137,6 @@ func _cancel() -> void:
 
 func _create() -> void:
 	RaceNet.open_room(true)
-	_sync()
-	close_btn.grab_focus()
-
-func _wifi() -> void:
-	RaceNet.open_room(true,"",true)
 	_sync()
 	close_btn.grab_focus()
 

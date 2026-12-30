@@ -1,0 +1,58 @@
+name: F-SPEED Test 8.8.2 actual two-process internet room QA
+on:
+  push:
+    branches: ['candidate/fspeed-test-882-online-relay']
+permissions:
+  contents: read
+jobs:
+  relay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Install and verify relay
+        working-directory: online-relay
+        run: |
+          npm install --ignore-scripts
+          npm test
+      - name: Install existing Godot 4.8
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -oq /tmp/g.zip -d /tmp/g
+          sudo ln -sf /tmp/g/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
+          godot --headless --editor --path godot --import --quit
+      - name: Real independent Godot race clients via network relay with induced latency
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          QA_DELAY_MS=70 node "$PWD/online-relay/server.mjs" > evidence/server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..30}; do if curl -fsS http://127.0.0.1:8787/fspeed/health; then break; fi; sleep 1; done
+          export FSPEED_RELAY_URL=ws://127.0.0.1:8787/fspeed
+          export FSPEED_QA_CODE_FILE="$RUNNER_TEMP/fspeed-online-code"
+          XDG_DATA_HOME="$RUNNER_TEMP/host-profile" FSPEED_QA_ROLE=host timeout 150 godot --headless --path godot --script res://tools/online_relay_qa.gd > evidence/host.log 2>&1 &
+          h=$!
+          XDG_DATA_HOME="$RUNNER_TEMP/guest-profile" FSPEED_QA_ROLE=guest timeout 150 godot --headless --path godot --script res://tools/online_relay_qa.gd > evidence/guest.log 2>&1 &
+          g=$!
+          set +e
+          wait "$h"; hs=$?
+          wait "$g"; gs=$?
+          set -e
+          cat evidence/host.log evidence/guest.log
+          test "$hs" = 0 && test "$gs" = 0
+          grep -F 'FSPEED ONLINE CLIENT PASS host' evidence/host.log
+          grep -F 'FSPEED ONLINE CLIENT PASS guest' evidence/guest.log
+          grep -F 'FSPEED ONLINE REAL MOTION host' evidence/host.log
+          grep -F 'FSPEED ONLINE REAL MOTION guest' evidence/guest.log
+          grep -F 'FSPEED ONLINE RESUME PASS' evidence/guest.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fspeed-test882-online-qa
+          path: evidence/
+          retention-days: 2

@@ -1,186 +1,121 @@
 class_name RoomLink
 extends RefCounted
-## MQTT 3.1.1 üzerinden geçici oda. QoS 0, kalıcı mesaj yok. Sunucudan gelen hiçbir içerik kod olarak işlenmez.
-const ENDPOINT := "wss://broker.emqx.io:8084/mqtt"
+## Dedicated TLS WebSocket relay; no anonymous public MQTT topic or manual LAN/IP.
 const LIMIT := 3072
+const RETRY_WINDOW := 18000
 var socket := WebSocketPeer.new()
-var lan: LanRoom
 var online := false
 var problem := ""
-var topic := ""
+var room := ""
 var peer := ""
-var secret := PackedByteArray()
-var pending := PackedByteArray()
-var made_contact := false
-var next_ping := 0
-var crypto := Crypto.new()
+var hosting := false
+var resume := ""
+var endpoint := ""
 var started := 0
+var outage_since := 0
+var retry_at := 0
+var sent_hello := false
+var closing := false
+var reconnecting := false
 signal message(data: Dictionary)
 
 func connect_room(code: String, uid: String, host: bool) -> void:
+	room = code
 	peer = uid
-	secret = ("fs8-key-" + code).to_utf8_buffer()
-	if code.length()==13:
-		lan=LanRoom.new()
-		lan.open(code,host)
+	hosting = host
+	endpoint = str(ProjectSettings.get_setting("network/fspeed/relay_url",""))
+	var test_url := OS.get_environment("FSPEED_RELAY_URL")
+	if test_url.begins_with("ws://127.0.0.1:") or test_url.begins_with("wss://"):
+		endpoint = test_url
+	if not endpoint.begins_with("wss://") and not endpoint.begins_with("ws://127.0.0.1:"):
+		problem = "İnternet yarış sunucusu henüz yapılandırılmadı."
 		return
-	topic = "fspeed/v8/" + ("fs8-room-" + code).sha256_text().substr(0, 24)
-	socket.supported_protocols = PackedStringArray(["mqtt"])
+	_connect()
+
+func _connect() -> void:
+	socket = WebSocketPeer.new()
 	socket.inbound_buffer_size = 65536
 	socket.outbound_buffer_size = 16384
+	online = false
+	sent_hello = false
 	started = Time.get_ticks_msec()
-	var url := ENDPOINT
-	var custom := OS.get_environment("FSPEED_BROKER")
-	if custom.begins_with("wss://") or custom.begins_with("ws://127.0.0.1:"):
-		url = custom
-	if socket.connect_to_url(url) != OK:
-		problem = "Sunucuya bağlantı açılamadı."
+	var e := socket.connect_to_url(endpoint)
+	if e != OK:
+		_disconnect()
 
-func _str(s: String) -> PackedByteArray:
-	var b := s.to_utf8_buffer()
-	var out := PackedByteArray([b.size() >> 8, b.size() & 255])
-	out.append_array(b)
-	return out
-
-func _send(tag: int, body: PackedByteArray) -> void:
-	if socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
+func _disconnect() -> void:
+	online = false
+	if closing:
 		return
-	var n := body.size()
-	var msg := PackedByteArray([tag])
-	while n > 127:
-		msg.append((n & 127) | 128)
-		n = n >> 7
-	msg.append(n)
-	msg.append_array(body)
-	if socket.get_current_outbound_buffered_amount() < 8192:
-		socket.put_packet(msg)
+	var now := Time.get_ticks_msec()
+	if outage_since == 0:
+		outage_since = now
+	if resume.is_empty():
+		problem = "İnternet yarış sunucusuna bağlanılamadı."
+		return
+	reconnecting = true
+	retry_at = now + 700
+	sent_hello = false
 
 func send(data: Dictionary) -> void:
-	if not online:
+	if not online or socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
 		return
-	var body := _str(topic)
-	var payload := JSON.stringify(data).to_utf8_buffer()
-	if payload.size() > LIMIT - 100:
-		return
-	var packet := crypto.hmac_digest(HashingContext.HASH_SHA256, secret, payload)
-	packet.append_array(payload)
-	if lan!=null:
-		lan.send(packet)
-		return
-	body.append_array(packet)
-	_send(48, body)
-
-func _verified(packet: PackedByteArray) -> Dictionary:
-	if packet.size()<=32 or packet.size()>LIMIT:
-		return {}
-	var payload := packet.slice(32)
-	if not crypto.constant_time_compare(crypto.hmac_digest(HashingContext.HASH_SHA256,secret,payload), packet.slice(0,32)):
-		return {}
-	var obj = JSON.parse_string(payload.get_string_from_utf8())
-	if obj is Dictionary and obj.get("p","") != peer:
-		return obj
-	return {}
+	var payload := JSON.stringify(data)
+	if payload.to_utf8_buffer().size() <= LIMIT and socket.get_current_outbound_buffered_amount() < 8192:
+		socket.send_text(payload)
 
 func poll() -> void:
-	if lan!=null:
-		lan.poll()
-		problem=lan.issue
-		online=lan.connected()
-		if not online:
-			return
-		for i in mini(lan.socket.get_available_packet_count(),32):
-			var packet := lan.socket.get_packet()
-			var obj := _verified(packet)
-			if obj.is_empty():
-				continue
-			if lan.host:
-				lan.send(packet)
-			message.emit(obj)
-			if not lan.live:
-				return
+	if closing or not problem.is_empty():
 		return
-	socket.poll()
 	var now := Time.get_ticks_msec()
-	if socket.get_ready_state() == WebSocketPeer.STATE_CLOSED:
-		problem = "Bağlantı kesildi. İnterneti kontrol edip yeniden dene."
+	if reconnecting and now-outage_since>RETRY_WINDOW:
+		problem = "Yeniden bağlanma süresi doldu."
 		return
-	if not online and now - started > 13000:
-		problem = "Sunucu yanıt vermedi. Biraz sonra yeniden dene."
-		return
-	if socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
-		return
-	if not made_contact:
-		made_contact = true
-		var b := _str("MQTT")
-		b.append_array(PackedByteArray([4, 2, 0, 30]))
-		b.append_array(_str("fs8-" + peer))
-		_send(16, b)
-		next_ping = now + 12000
-	if online and now >= next_ping:
-		_send(192, PackedByteArray())
-		next_ping = now + 12000
-	for k in mini(socket.get_available_packet_count(), 32):
-		pending.append_array(socket.get_packet())
-		if pending.size() > 32768:
-			problem = "Beklenmeyen ağ paketi."
+	if retry_at>0:
+		if now<retry_at:
 			return
-		while pending.size() >= 2:
-			var i := 1
-			var length := 0
-			var bits := 0
-			while true:
-				if i >= pending.size():
-					return
-				var x := pending[i]
-				i += 1
-				length |= (x & 127) << bits
-				if x < 128:
-					break
-				bits += 7
-				if bits > 21:
-					problem = "Ağ paketi okunamadı."
-					return
-			if length > LIMIT:
-				problem = "Oda verisi çok büyük."
+		retry_at=0
+		_connect()
+	socket.poll()
+	var state := socket.get_ready_state()
+	if state == WebSocketPeer.STATE_CLOSED:
+		_disconnect()
+		return
+	if not online and now-started>7000:
+		socket.close()
+		_disconnect()
+		return
+	if state != WebSocketPeer.STATE_OPEN:
+		return
+	if not sent_hello:
+		sent_hello=true
+		socket.send_text(JSON.stringify({"control":"hello","room":room,"peer":peer,"host":hosting,"resume":resume}))
+	for i in mini(socket.get_available_packet_count(),32):
+		var packet := socket.get_packet()
+		if packet.size()>LIMIT:
+			continue
+		var obj = JSON.parse_string(packet.get_string_from_utf8())
+		if not obj is Dictionary:
+			continue
+		if obj.get("control")=="error":
+			problem=str(obj.get("reason","Odaya erişilemedi.")).left(160)
+			return
+		if obj.get("control")=="ready":
+			var key := str(obj.get("resume",""))
+			if key.length()!=64:
+				problem="Sunucu kimliği doğrulanamadı."
 				return
-			if length + i > pending.size():
-				break
-			var tag := pending[0]
-			var body := pending.slice(i, i + length)
-			pending = pending.slice(i + length)
-			_handle(tag, body)
-			if socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
-				return
-
-func _handle(tag: int, b: PackedByteArray) -> void:
-	if tag == 32 and not online:
-		if b.size() != 2 or b[1] != 0:
-			problem = "Bağlantı reddedildi."
-			return
-		var sub := PackedByteArray([0, 1])
-		sub.append_array(_str(topic))
-		sub.append(0)
-		_send(130, sub)
-	elif tag == 144:
-		online = b.size() == 3 and b[0] == 0 and b[1] == 1 and b[2] == 0
-		if not online:
-			problem = "Odaya erişilemedi."
-	elif tag == 48 and online:
-		var prefix := _str(topic)
-		var p := prefix.size()
-		if b.size() <= p + 32 or b.slice(0, p) != prefix:
-			return
-		var obj := _verified(b.slice(p))
-		if not obj.is_empty():
+			resume=key
+			online=true
+			reconnecting=false
+			outage_since=0
+		elif online and obj.get("p","")!=peer:
 			message.emit(obj)
 
 func shutdown() -> void:
-	if lan!=null:
-		lan.close()
-		online=false
-		return
+	closing = true
 	if online:
-		_send(224, PackedByteArray())
+		send({"control":"leave"})
 		socket.poll()
 	socket.close()
-	online = false
+	online=false
