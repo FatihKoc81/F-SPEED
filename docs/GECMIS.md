@@ -529,3 +529,13 @@ Kullanıcı özellikle istemediği sürece başka açıklama yapma.
 - Sürüş (`CarCatalog.karakter`, `tools/surus_testi.gd`, [surus]): 100-0 fren 33-48 m idi, 28-39 m oldu ve ekranda yazanla tutar; viraj tutuşu araca göre 1,7-3,0 g; direksiyon tepkisi ve gövde yatması araca göre.
   Direksiyona dokunulmazsa SÜRÜŞ YARDIMI YÜKSEK virajdan önce gazı keser. Yan yana değen araçlar birbirini duvara fırlatmaz, üst üste binmez.
 - İnternet yarışında bağlantı kısa kopunca oda kapanmaz, 18 sn yeniden bağlanır (fikir öbür ajanın 8.8.2 denemesinden; onun sunucusu alınmadı, adresi boştu). Puan yazıları DRİFT düğmesinin üstünde.
+
+## 8.10.0 (kod 104, 2026-12-31, dal claude/garaj-86; "F-SPEED", com.fatihkoc.fspeed.sekiz, 8.8.0 ve 8.9.0'ın üstüne kurulur)
+- Sahip (2026-12-30): 8.9.0 yayını için "Şimdilik değil", "Arabaları geliştirmeye devam et.", "Dreksiyon da daha güzel olsun." Hedef yine gönderdiği açılış resmi.
+- KAYA ve IRONCLAD gövdeleri baştan (CC-BY, `CREDITS.md`; `araclar/arac/ek90.py`): dört kapı, kapı aralıkları, fitilli cam, iç mekân, ızgara, farlar, çift lastik izi. FR-1'in kaputuna taşan cam siyah panel,
+  çamurluk içindeki tırtıklı boşluk düzgün.
+- Farlar (`araclar/arac/led.py`): MERIDIAN, VANGUARD, STORMLINE ve AERION'da siyah kapak saydam oldu, içindeki lambalar görünür; onlarda ve PAŞA, GOLIATH, REGENT S'de ince LED gündüz çizgisi.
+- Cam (`cam.gdshaderinc`): koyu füme, içi seçilir, çevreyi yansıtır. Jant (`jant.gdshader`): araca göre koyu ya da elmas kesim fabrika boyası; garajda JANT > ORİJİNAL. Boya: gövde kenarları ışığı ince çizgi olarak tutar
+  (`ao.py` kenar bilgisi, tepe renginin yeşili).
+- Ekran direksiyonu (`araclar/arac/direksiyon.py`): deri, alkantara, karbon, dikiş; dört tasarım GT (ilk gelen), RALLİ, KLASİK, FORMULA (ekranı gerçek vites, hız, nitro gösterir). AYARLAR > EKRAN DİREKSİYONU.
+  Boy ve pedal yerleri 8.9.0'daki gibi.
