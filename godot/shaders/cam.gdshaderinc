@@ -12,7 +12,7 @@ void vertex() {
 void fragment() {
 	vec3 n = normalize(NORMAL);
 	vec3 v = normalize(VIEW);
-	float bak = abs(dot(n, v));
+	float bak = clamp(abs(dot(n, v)), 0.0, 1.0);  // 1i azıcık aşarsa pow() sayı olmayan değer üretir
 	float fr = 0.055 + 0.80 * pow(1.0 - bak, 4.2);
 	ALBEDO = ton.rgb;
 	METALLIC = 0.0;
