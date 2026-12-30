@@ -528,4 +528,4 @@ Kullanıcı özellikle istemediği sürece başka açıklama yapma.
   Artık açıyı gaz belirler, araca göre 7-17° (gaz) ve 15-33° (fren dokunuşu), girişi 0,3-0,6 sn.
 - Sürüş (`CarCatalog.karakter`, `tools/surus_testi.gd`, [surus]): 100-0 fren 33-48 m idi, 28-39 m oldu ve ekranda yazanla tutar; viraj tutuşu araca göre 1,7-3,0 g; direksiyon tepkisi ve gövde yatması araca göre.
   Direksiyona dokunulmazsa SÜRÜŞ YARDIMI YÜKSEK virajdan önce gazı keser. Yan yana değen araçlar birbirini duvara fırlatmaz, üst üste binmez.
-- İnternet yarışında bağlantı kısa kopunca oda kapanmaz, 18 sn yeniden bağlanır (fikir öbür ajanın 8.8.2 denemesinden; onun sunucusu alınmadı, adresi boştu).
+- İnternet yarışında bağlantı kısa kopunca oda kapanmaz, 18 sn yeniden bağlanır (fikir öbür ajanın 8.8.2 denemesinden; onun sunucusu alınmadı, adresi boştu). Puan yazıları DRİFT düğmesinin üstünde.
