@@ -53,7 +53,7 @@ func _run() -> void:
 		await _kay(o, "gaz", 1.0, false)
 		await _kay(o, "yarim", 0.5, false)
 		await _kay(o, "fren", 0.6, true)
-		print("SURUS %s | 0-100=%.2f 0-200=%.1f | fren100=%.1f fren200=%.0f m | yanal100=%.2f yanal200=%.2f g | tepki=%.2f sn | kay gaz=%.0f° yarim=%.0f° fren=%.0f° giris=%.2f cikis=%.2f sn | yatma=%.1f° dalma=%.1f°" % [ar, o.y100, o.y200, o.f100, o.f200, o.g100, o.g200, o.tepki, o.gaz, o.yarim, o.fren, o.giris, o.cikis, o.yatma, o.dalma])
+		print("SURUS %s | 0-100=%.2f 0-200=%.1f | fren100=%.1f fren200=%.0f m | yanal100=%.2f yanal200=%.2f g (%.0f, %.0f km/s) | tepki=%.2f sn | kay gaz=%.0f° yarim=%.0f° fren=%.0f° giris=%.2f cikis=%.2f sn | yatma=%.1f° dalma=%.1f°" % [ar, o.y100, o.y200, o.f100, o.f200, o.g100, o.g200, o.h100, o.h200, o.tepki, o.gaz, o.yarim, o.fren, o.giris, o.cikis, o.yatma, o.dalma])
 		race.queue_free()
 		await process_frame
 		await process_frame
@@ -107,24 +107,27 @@ func _fren(o: Dictionary) -> void:
 
 func _viraj(o: Dictionary, v: float) -> void:
 	await _bas(v / 3.6)
+	# Yanal ivme = hız x hız yönünün dönme hızı (tek karelik ivme farkı titreşimi de sayıp şişiriyordu)
 	var enb := 0.0
-	var top := 0.0
+	var donus := 0.0
+	var hiz := 0.0
 	var n := 0
-	var onceki: Vector3 = p.linear_velocity
+	var onceki := Vector3(0, 0, 1)
 	for i in 60 * 4:
 		p.in_steer = minf(i / 12.0, 1.0)
 		p.in_throttle = 1.0 if p.speed * 3.6 < v else 0.0
 		p.nitro = 0.0
 		await physics_frame
-		var a: Vector3 = (p.linear_velocity - onceki) * 60.0
-		onceki = p.linear_velocity
-		var yan := absf(a.cross(p.linear_velocity.normalized()).y) / 9.81
+		var yon := Vector3(p.linear_velocity.x, 0.0, p.linear_velocity.z).normalized()
 		if i > 60 and i < 200:
-			top += yan
+			donus += onceki.signed_angle_to(yon, Vector3.UP)
+			hiz += p.speed
 			n += 1
+		onceki = yon
 		if v < 150.0:
 			enb = maxf(enb, rad_to_deg(absf(p._vis.rotation.z)))
-	o["g%d" % int(v)] = top / maxf(n, 1)
+	o["g%d" % int(v)] = absf(donus) * 60.0 / maxf(n, 1) * hiz / maxf(n, 1) / 9.81
+	o["h%d" % int(v)] = hiz / maxf(n, 1) * 3.6
 	if v < 150.0:
 		o.yatma = enb
 
