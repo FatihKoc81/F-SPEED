@@ -1,0 +1,40 @@
+HEAD   DURDU Rival1 t=13.6 idx=217 167>129 km/s yan=7.6 yuk=-0.09 y=1.8 degen=[WallR/Track ] poz=(11, 2, -439)
+HEAD   DURDU Rival1 t=13.7 idx=217 128>15 km/s yan=7.8 yuk=-0.15 y=1.7 degen=[WallR/Track ] poz=(12, 2, -439)
+HEAD   DURDU Rival0 t=14.0 idx=203 206>164 km/s yan=3.2 yuk=-0.02 y=1.9 degen=[Player/Race ] poz=(4, 2, -411)
+HEAD   YAVAŞ Rival1 t=14 idx=217 10 km/s gaz=1.0 fren=0.0 dir=0.53 yan=7.8 yuk=0.14 yatma=-0.09 dik=0.98 hedef=229 degen=[]
+HEAD   YAVAŞ Rival1 t=16 idx=217 0 km/s gaz=1.0 fren=0.0 dir=0.55 yan=7.8 yuk=-0.03 yatma=-0.00 dik=1.00 hedef=229 degen=[WallR ]
+HEAD TUR pist=koru  Rival0 ilerleme=6932 m tur=71.93 çimde=0.0 sn takıldı=0.0 sn en yüksek=250 km/s yatma=11°
+HEAD TUR pist=koru  Rival1 ilerleme=6918 m tur=71.93 çimde=3.4 sn takıldı=2.8 sn en yüksek=283 km/s yatma=10°
+HEAD TUR pist=koru  Rival2 ilerleme=7078 m tur=71.93 çimde=1.9 sn takıldı=0.0 sn en yüksek=297 km/s yatma=56°
+HEAD TUR pist=koru fr1 Player ilerleme=6884 m tur=71.93 çimde=5.5 sn takıldı=0.0 sn en yüksek=314 km/s yatma=46°
+HEAD KAYMA pist=koru fr1 en büyük=21° kayarak=49.3 sn
+HEAD   KAYIP Rival2 t=20 idx=267 153>14 km/s motor=10079 fren=19.2 teker=1/1.00 1/1.00 1/0.21 1/0.97  yan=6.5 yanhiz=1.2 don=-0.17 yuk=0.09 burun=0.00 yatma=0.07 hedef=149 nitro=false degen=[]
+HEAD   YAVAŞ Rival2 t=20 idx=267 14 km/s gaz=1.0 fren=0.0 dir=-0.33 yan=6.5 yuk=0.09 yatma=0.07 dik=1.00 hedef=149 degen=[]
+HEAD   KAYIP Player t=20 idx=270 148>122 km/s motor=1208 fren=0.0 teker=1/0.82 1/1.00 1/0.31 1/1.00 1/1.00 1/1.00  yan=-1.3 yanhiz=-0.5 don=-0.54 yuk=0.14 burun=-0.03 yatma=0.04 hedef=152 nitro=false degen=[]
+HEAD   YAVAŞ Rival2 t=22 idx=264 32 km/s gaz=1.0 fren=0.0 dir=-0.37 yan=4.1 yuk=0.09 yatma=0.07 dik=1.00 hedef=149 degen=[]
+HEAD TUR pist=koru  Rival0 ilerleme=6380 m tur=71.93 çimde=0.0 sn takıldı=0.0 sn en yüksek=181 km/s yatma=5°
+HEAD TUR pist=koru  Rival1 ilerleme=6428 m tur=71.93 çimde=0.0 sn takıldı=0.0 sn en yüksek=182 km/s yatma=3°
+HEAD TUR pist=koru  Rival2 ilerleme=6178 m tur=71.93 çimde=4.3 sn takıldı=0.6 sn en yüksek=185 km/s yatma=7°
+HEAD TUR pist=koru goliath Player ilerleme=6128 m tur=71.93 çimde=0.9 sn takıldı=0.0 sn en yüksek=177 km/s yatma=8°
+HEAD KAYMA pist=koru goliath en büyük=18° kayarak=39.4 sn
+HEAD TUR pist=merkez  Rival0 ilerleme=6332 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=227 km/s yatma=5°
+HEAD TUR pist=merkez  Rival1 ilerleme=6204 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=219 km/s yatma=5°
+HEAD TUR pist=merkez  Rival2 ilerleme=6178 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=222 km/s yatma=5°
+HEAD TUR pist=merkez stormline Player ilerleme=6230 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=229 km/s yatma=5°
+HEAD KAYMA pist=merkez stormline en büyük=15° kayarak=60.5 sn
+HEAD   DURDU Player t=34.5 idx=669 181>144 km/s yan=-6.5 yuk=0.31 y=5.0 degen=[WallL/Track ] poz=(323, 5, 101)
+HEAD   KAYIP Rival1 t=35 idx=675 185>60 km/s motor=7294 fren=19.2 teker=1/1.00 1/0.26 0/1.00 1/0.00  yan=-0.1 yanhiz=13.3 don=-9.91 yuk=-0.03 burun=-0.19 yatma=0.14 hedef=218 nitro=false degen=[]
+HEAD   KAYIP Player t=35 idx=678 199>125 km/s motor=7691 fren=0.0 teker=0/1.00 1/1.00 0/1.00 0/1.00  yan=-7.4 yanhiz=-5.5 don=-0.48 yuk=0.26 burun=-0.12 yatma=0.17 hedef=214 nitro=false degen=[WallL ]
+HEAD   KAYIP Rival1 t=36 idx=680 60>25 km/s motor=7294 fren=19.2 teker=1/1.00 1/1.00 1/1.00 1/1.00  yan=6.7 yanhiz=1.9 don=1.23 yuk=-0.01 burun=-0.02 yatma=0.05 hedef=210 nitro=false degen=[]
+HEAD   YAVAŞ Rival1 t=36 idx=680 25 km/s gaz=1.0 fren=0.0 dir=-0.48 yan=6.7 yuk=-0.01 yatma=0.05 dik=1.00 hedef=210 degen=[]
+HEAD   YAVAŞ Rival1 t=38 idx=680 4 km/s gaz=1.0 fren=0.0 dir=-0.30 yan=6.8 yuk=-0.02 yatma=0.01 dik=1.00 hedef=210 degen=[WallR ]
+HEAD TUR pist=merkez  Rival0 ilerleme=6548 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=243 km/s yatma=6°
+HEAD TUR pist=merkez  Rival1 ilerleme=6150 m tur=0.00 çimde=3.1 sn takıldı=1.4 sn en yüksek=243 km/s yatma=14°
+HEAD TUR pist=merkez  Rival2 ilerleme=6528 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=248 km/s yatma=5°
+HEAD TUR pist=merkez fr1 Player ilerleme=6300 m tur=0.00 çimde=3.2 sn takıldı=0.0 sn en yüksek=244 km/s yatma=20°
+HEAD KAYMA pist=merkez fr1 en büyük=23° kayarak=59.9 sn
+HEAD TUR pist=merkez  Rival0 ilerleme=5786 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=191 km/s yatma=5°
+HEAD TUR pist=merkez  Rival1 ilerleme=5840 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=192 km/s yatma=5°
+HEAD TUR pist=merkez  Rival2 ilerleme=5798 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=189 km/s yatma=5°
+HEAD TUR pist=merkez goliath Player ilerleme=5592 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=191 km/s yatma=3°
+HEAD KAYMA pist=merkez goliath en büyük=15° kayarak=43.1 sn

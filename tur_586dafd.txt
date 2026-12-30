@@ -1,0 +1,40 @@
+586dafd   ACI t=34.13 idx=681 hiz=59 aci=-36 hedef=0 w=0.00 mod=0 duvar=0.28 arac=0.27 dir=-1.00 gaz=1.0 fren=0.0 cim=0.8 yan=7.7 don=3.18 degen=[Rival0 WallR ]
+586dafd   ACI t=34.17 idx=681 hiz=53 aci=-39 hedef=0 w=0.00 mod=0 duvar=0.25 arac=0.23 dir=-1.00 gaz=1.0 fren=0.0 cim=0.8 yan=7.8 don=1.53 degen=[]
+586dafd   DURDU Rival0 t=34.2 idx=680 138>103 km/s yan=7.8 yuk=0.28 y=0.5 degen=[Player/Race WallR/Track ] poz=(441, 1, -446)
+586dafd   ACI t=34.33 idx=683 hiz=73 aci=-48 hedef=0 w=0.00 mod=0 duvar=0.08 arac=0.27 dir=-1.00 gaz=1.0 fren=0.0 cim=0.5 yan=7.2 don=-0.35 degen=[]
+586dafd   ACI t=34.50 idx=684 hiz=51 aci=-51 hedef=0 w=0.00 mod=0 duvar=0.00 arac=0.15 dir=-1.00 gaz=1.0 fren=0.0 cim=0.5 yan=6.8 don=0.39 degen=[]
+586dafd   KAYIP Rival0 t=35 idx=690 148>87 km/s motor=10140 fren=0.0 teker=1/1.00 1/0.14 1/1.00 1/0.14  yan=6.9 yanhiz=0.8 don=1.32 yuk=0.07 burun=0.06 yatma=-0.10 hedef=199 nitro=false degen=[]
+586dafd   KAYIP Player t=35 idx=687 156>33 km/s motor=7691 fren=0.0 teker=1/1.00 1/1.00 1/1.00 1/1.00  yan=8.0 yanhiz=0.9 don=0.91 yuk=-0.13 burun=0.10 yatma=0.10 hedef=204 nitro=false degen=[]
+586dafd TUR pist=koru  Rival0 ilerleme=7132 m tur=70.97 çimde=0.9 sn takıldı=0.0 sn en yüksek=285 km/s yatma=21°
+586dafd TUR pist=koru  Rival1 ilerleme=7192 m tur=70.97 çimde=0.0 sn takıldı=0.0 sn en yüksek=297 km/s yatma=5°
+586dafd TUR pist=koru  Rival2 ilerleme=7144 m tur=70.97 çimde=0.0 sn takıldı=0.0 sn en yüksek=297 km/s yatma=5°
+586dafd TUR pist=koru fr1 Player ilerleme=7054 m tur=70.97 çimde=2.1 sn takıldı=0.0 sn en yüksek=314 km/s yatma=51°
+586dafd KAYMA pist=koru fr1 en büyük=57° kayarak=27.1 sn
+586dafd   KAYIP Rival2 t=20 idx=272 161>148 km/s motor=4305 fren=0.0 teker=1/0.07 1/0.13 1/0.02 1/0.04  yan=0.1 yanhiz=23.8 don=-4.31 yuk=0.05 burun=-0.02 yatma=0.04 hedef=155 nitro=false degen=[]
+586dafd   KAYIP Rival2 t=21 idx=280 148>12 km/s motor=8287 fren=19.2 teker=1/1.00 1/1.00 1/1.00 1/1.00  yan=4.7 yanhiz=0.8 don=0.47 yuk=0.09 burun=0.01 yatma=0.01 hedef=171 nitro=false degen=[]
+586dafd   YAVAŞ Rival2 t=22 idx=280 10 km/s gaz=1.0 fren=0.0 dir=0.42 yan=5.0 yuk=0.09 yatma=-0.02 dik=1.00 hedef=171 degen=[]
+586dafd   YAVAŞ Rival2 t=24 idx=276 22 km/s gaz=1.0 fren=0.0 dir=-0.40 yan=9.5 yuk=-0.01 yatma=0.01 dik=1.00 hedef=163 degen=[]
+586dafd TUR pist=koru  Rival0 ilerleme=6434 m tur=70.97 çimde=0.0 sn takıldı=0.0 sn en yüksek=184 km/s yatma=5°
+586dafd TUR pist=koru  Rival1 ilerleme=6460 m tur=70.97 çimde=0.0 sn takıldı=0.0 sn en yüksek=185 km/s yatma=5°
+586dafd TUR pist=koru  Rival2 ilerleme=6236 m tur=70.97 çimde=2.6 sn takıldı=0.7 sn en yüksek=187 km/s yatma=6°
+586dafd TUR pist=koru goliath Player ilerleme=6166 m tur=70.97 çimde=0.0 sn takıldı=0.0 sn en yüksek=180 km/s yatma=4°
+586dafd KAYMA pist=koru goliath en büyük=16° kayarak=32.3 sn
+586dafd TUR pist=merkez  Rival0 ilerleme=6492 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=244 km/s yatma=5°
+586dafd TUR pist=merkez  Rival1 ilerleme=6294 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=224 km/s yatma=5°
+586dafd TUR pist=merkez  Rival2 ilerleme=6566 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=247 km/s yatma=5°
+586dafd TUR pist=merkez stormline Player ilerleme=6340 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=239 km/s yatma=4°
+586dafd KAYMA pist=merkez stormline en büyük=14° kayarak=28.0 sn
+586dafd TUR pist=merkez  Rival0 ilerleme=6582 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=248 km/s yatma=5°
+586dafd TUR pist=merkez  Rival1 ilerleme=6406 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=233 km/s yatma=5°
+586dafd TUR pist=merkez  Rival2 ilerleme=6392 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=236 km/s yatma=5°
+586dafd TUR pist=merkez fr1 Player ilerleme=6472 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=255 km/s yatma=4°
+586dafd KAYMA pist=merkez fr1 en büyük=14° kayarak=36.1 sn
+586dafd   KAYIP Player t=24 idx=354 164>156 km/s motor=0 fren=0.0 teker=1/1.00 1/1.00 1/0.01 1/0.02 1/0.01 1/0.02  yan=-2.6 yanhiz=8.4 don=-0.24 yuk=0.16 burun=0.01 yatma=0.03 hedef=166 nitro=false degen=[]
+586dafd   KAYIP Rival0 t=77 idx=356 159>155 km/s motor=6018 fren=0.0 teker=1/1.00 1/1.00 1/1.00 1/1.00  yan=2.9 yanhiz=-0.2 don=-0.35 yuk=0.09 burun=0.02 yatma=0.08 hedef=169 nitro=false degen=[]
+586dafd   KAYIP Player t=82 idx=361 162>156 km/s motor=0 fren=0.0 teker=1/1.00 1/1.00 1/0.01 1/0.02 1/0.01 1/0.02  yan=-3.3 yanhiz=8.3 don=-0.32 yuk=0.15 burun=0.01 yatma=0.03 hedef=178 nitro=false degen=[]
+586dafd   KAYIP Player t=84 idx=402 152>147 km/s motor=0 fren=0.0 teker=1/0.24 1/0.35 1/0.01 1/0.02 1/0.01 1/0.02  yan=-3.0 yanhiz=8.5 don=-0.34 yuk=0.16 burun=-0.00 yatma=0.03 hedef=170 nitro=false degen=[]
+586dafd TUR pist=merkez  Rival0 ilerleme=5846 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=181 km/s yatma=5°
+586dafd TUR pist=merkez  Rival1 ilerleme=5860 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=181 km/s yatma=5°
+586dafd TUR pist=merkez  Rival2 ilerleme=5810 m tur=0.00 çimde=0.0 sn takıldı=0.0 sn en yüksek=194 km/s yatma=5°
+586dafd TUR pist=merkez goliath Player ilerleme=5662 m tur=0.00 çimde=0.6 sn takıldı=0.0 sn en yüksek=194 km/s yatma=2°
+586dafd KAYMA pist=merkez goliath en büyük=16° kayarak=28.0 sn
