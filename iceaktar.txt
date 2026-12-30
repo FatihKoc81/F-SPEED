@@ -1,0 +1,18 @@
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+
+WARNING: Ignoring face with non-finite normal in LOD generation.
+     at: generate_lods (scene/resources/3d/importer_mesh.cpp:521)
+ERROR: Condition "vertex_num <= 0" is true. Returning: ERR_INVALID_DECLARATION
+   at: _parse_meshes (modules/gltf/gltf_document.cpp:2869)
+ERROR: Condition "err != OK" is true. Returning: ERR_PARSE_ERROR
+   at: _parse_gltf_state (modules/gltf/gltf_document.cpp:7252)
+ERROR: Condition "err != OK" is true. Returning: err
+   at: _parse (modules/gltf/gltf_document.cpp:6896)
+ERROR: Condition "err != OK" is true. Returning: err
+   at: append_from_file (modules/gltf/gltf_document.cpp:7427)
+ERROR: Error importing 'res://assets/cars/pasa.glb'.
+   at: _reimport_file (editor/editor_file_system.cpp:2607)
+ERROR: Failed loading resource: res://assets/cars/pasa.glb. Make sure resources have been imported by opening the project in the editor at least once.
+   at: _load (core/io/resource_loader.cpp:283)
+ERROR: Condition "packed_scene.is_null()" is true. Returning: HashSet<StringName>()
+   at: get_scene_groups (scene/resources/packed_scene.cpp:2171)
