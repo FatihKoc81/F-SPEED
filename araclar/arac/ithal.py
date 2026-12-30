@@ -68,9 +68,9 @@ def _suv(P,N,yer):
     a=np.clip((z0-Q[:,2])/1.6,0,1)*np.clip((h-.45)/.5,0,1)*(z<z0); Q[:,1]+=.16*np.clip((1.0-h),0,.5)*2*a*0+.075*a*np.clip(1-np.abs(h-.8)/.35,0,1)
     return Q
 C['hunkar']={**C['grandtour'],'boy':5.36,'bicim':_suv,'wsk':1.10,'eye':(.40,1.42,.18),'kanat':None}
-C['kaya']=dict(yol=KOK+'/defender/static/models/LandRover/scene.gltf',boy=4.42,wsk=1.10,teker=('rubber___tires.001',),tz=(-375,0,40),at=('brakeCalipers','chrome.001','Material','Material.004','defender_projection'),xmax=130.,onarka=(('tireProtector','rubber___tires.001','rim.001'),-375),
-  m={'body_color_supra.001':'paint','plasticMatte':'trim','chrome_StopLight':'chrome','glass':'glass','metal_1.001':'under','Material.003':'under','Material.001':'black','blockers':'black','bumpers':'black','stoplightCover':'tail','rubber_trim':'trim','rubber___tires.001':'tyre','rim.001':'satin','tireProtector':'trim','defender_projection':'led'},
-  butce=dict(paint=20000,trim=9000,chrome=4000,glass=3000),ex=[(.80,.32,-.60),(-.80,.32,-.60)],eye=(.40,1.55,-.10),kanat=None)
+C['kaya']=dict(yol=KOK+'/g263/src/assets/models/car/scene.gltf',boy=4.66,wsk=1.10,dar=1,merkez=((1.845,.615),(-.075,.615),.275,.43,.62),teker=('Material.007',),at=('Material.006','Material.007','Material.008','Material.015'),
+  m={'Material.001':'paint','Material.002':'chrome','Material.003':'black','Material.004':'glass','Material.005':'clear','Material.009':'under','Material.012':'lens','Material.013':'tail','Material.014':'lens'},
+  butce={},ex=[(-.62,.36,-2.25)],eye=(.36,1.62,.02),kanat=None)
 C['trailforge']=dict(ada=[(-1.2,-.80,.95,1.35,.2,1.3),(.80,1.2,.95,1.35,.2,1.3),(-.9,.9,.98,1.4,-2.8,-2.2),(-.46,.46,.80,1.2,1.9,2.8)],yol=KOK+'/landc/resources/Models/toyota/scene.gltf',boy=4.95,zyukari=True,teker=('tire',),tz=(-175,205,55),at=('material','Material__1','Material__2','Material__3','Material__4','orange','yellow'),
   m={'carpaint':'paint','black':'trim','chrome':'chrome','orangeglass':'amber','clearglass':'clear','interior':'interior','windowglass':'glass','redglass':'tail','mirror':'chrome','tire':'trim'},
   butce=dict(paint=60000,trim=20000,chrome=18000,interior=5000,amber=1200,clear=1500,glass=2000,tail=800),ex=[(-.55,.40,-2.42)],eye=(.40,1.55,.10),kanat=None)

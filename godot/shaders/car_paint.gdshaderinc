@@ -2,8 +2,8 @@
 // görsel hasar: çarpma noktalarında içe göçük, çizik ve astar görünen boya kalkması.
 
 uniform vec4 base_color : source_color = vec4(0.8, 0.1, 0.1, 1.0);
-uniform float metallic = 0.45;
-uniform float roughness = 0.2;
+uniform float metallic = 0.72;   // 8.10: renk derinden gelir (şeker gibi metalik); beyaz parlama yalnız vernikten
+uniform float roughness = 0.34;
 uniform float flake = 0.6;
 uniform float wet = 0.0;
 uniform float dirt = 0.0;
@@ -40,6 +40,7 @@ varying vec3 lpos;
 varying float dmg;
 
 varying float cabd;
+varying float kenarf;
 
 // 5.0: kenar yumuşatmalı step (çizimli ayrıntılar pikselli/basamaklı görünmesin)
 float aa(float e, float x) {
@@ -48,35 +49,7 @@ float aa(float e, float x) {
 	return smoothstep(-w, w, d);
 }
 
-// 8.9: vernikte keskin çevre yansıması. Mobil çizici verniğe gökyüzünü yansıtmıyor, boya mat duruyordu.
-// 1 = garaj (stüdyo ışık kutuları dokusu), 2 = yarış (gök, ufuk silueti, asfalt; gece araç boyunca akan sokak lambaları)
-uniform int yansima = 0;
-uniform sampler2D yansima_doku : filter_linear_mipmap, repeat_enable, hint_default_black;
-uniform vec3 y_ust = vec3(0.3, 0.5, 0.9);
-uniform vec3 y_ufuk = vec3(1.0);
-uniform vec3 y_yer = vec3(0.08);
-uniform float y_sokak = 0.0;
-uniform float y_yol = 0.0;
-
-// yay: yansıma yönünün bir pikseldeki değişimi; panel aralarında ve pahlarda beyaz nokta parıldamasın diye süzülür
-vec3 vernik_cevre(vec3 rw, vec3 rl, vec3 p, float yay) {
-	if (yansima == 1) {
-		vec2 uv = vec2(atan(rw.x, -rw.z) * 0.15915494 + 0.5, acos(clamp(rw.y, -1.0, 1.0)) * 0.31830989);
-		return textureLod(yansima_doku, uv, clamp(log2(yay * 163.0 + 1.0), 0.0, 8.0)).rgb;
-	}
-	vec3 g = mix(y_ufuk, y_ust, smoothstep(0.0, 0.55, rw.y));
-	float az = atan(rw.x, -rw.z);
-	float sil = 0.055 + 0.030 * sin(az * 9.0) + 0.022 * sin(az * 23.0 + 1.7);
-	g *= mix(0.16, 1.0, smoothstep(sil - 0.012, sil + 0.018, rw.y));
-	g = mix(y_yer, g, smoothstep(-0.03, 0.01, rw.y));
-	if (y_sokak > 0.0 && rl.y > 0.03) {
-		float t = 6.5 / rl.y;
-		float yan = (abs(p.x + rl.x * t) - 5.0) * 0.75;
-		float boy = (abs(fract((p.z + rl.z * t + y_yol) / 24.0) - 0.5)) * 9.0;
-		g += vec3(1.0, 0.86, 0.66) * exp(-yan * yan) * exp(-boy * boy) * smoothstep(0.05, 0.22, rl.y) * y_sokak / (1.0 + yay * 5.0);
-	}
-	return g;
-}
+#include "res://shaders/cevre.gdshaderinc"
 
 float hash13(vec3 p) {
 	p = fract(p * 0.1031);
@@ -89,6 +62,7 @@ void vertex() {
 	lnrm = NORMAL;
 	cabf = detailed ? 1.0 : COLOR.r;  // 8.9: gövde dosyasındaki ortam gölgesi (araclar/arac/ao.py)
 	cabd = UV2.x;
+	kenarf = detailed ? 0.0 : COLOR.g;  // 8.10: gövde çizgileri (araclar/arac/ao.py): ışık kenarda ince çizgi olur
 	float d = 0.0;
 	for (int i = 0; i < 8; i++) {
 		vec4 dn = dents[i];
@@ -337,7 +311,7 @@ void fragment() {
 	ALBEDO = col;
 	METALLIC = met;
 	ROUGHNESS = rough;
-	SPECULAR = 0.6 * golge;
+	SPECULAR = 0.28 * golge;
 	AO = mix(0.15, 1.0, golge);
 	AO_LIGHT_AFFECT = 0.55;
 	CLEARCOAT = coat;
@@ -347,8 +321,13 @@ void fragment() {
 		vec3 rw = normalize((INV_VIEW_MATRIX * vec4(rv, 0.0)).xyz);
 		vec3 rl = normalize(transpose(mat3(MODEL_MATRIX)) * rw);
 		float yay = length(fwidth(rw));
-		float fr2 = (0.045 + 0.55 * pow(1.0 - bak, 4.0)) / (1.0 + yay * 1.5);
+		float fr2 = (0.042 + 0.72 * pow(1.0 - bak, 4.6)) / (1.0 + yay * 1.5);
 		emit += vernik_cevre(rw, rl, lpos, yay) * fr2 * coat * golge * (1.0 - dirt * 0.6);
+		// gövde çizgisi: dışbükey kenar yukarıdan ve arkadan gelen ışığı ince bir çizgi olarak tutar
+		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 kisik = yansima == 1 ? vec3(0.62, 0.78, 1.0) : mix(y_ufuk, y_ust, 0.45) * 0.55;
+		float kn = smoothstep(0.25, 0.85, kenarf) * coat * golge;
+		emit += (kisik * 0.55 + col * 1.2 * dot(kisik, vec3(0.33))) * kn * (0.10 + 0.55 * smoothstep(-0.1, 0.9, nw.y)) * (0.45 + 0.75 * (1.0 - bak));
 		rough = clamp(rough + yay * 0.5, 0.0, 1.0);
 	}
 	EMISSION = emit;

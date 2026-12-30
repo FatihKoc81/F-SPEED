@@ -3,7 +3,7 @@ Hava girişleri, cam altları, çamurluk içleri ve panel araları kararır; oyu
 import sys, json, struct, numpy as np, glt, sahne
 SAYDAM=('glass','clear')
 # far ışığının merkezi (|x|, y, z); yazılmayanlar led/drl parçalarından bulunur
-FAR=dict(trailforge=(.53,.96,1.93),kaya=(.70,.86,1.78),ironclad=(.81,1.02,2.59),goliath=(.68,.98,2.76),pasa=(.68,.90,2.37),bozkir=(.74,.88,2.14),kale=(.76,.84,2.06),asteron9r=(.69,.62,1.84),heritage72=(.72,.57,2.09),atmaca=(.70,.85,2.04))
+FAR=dict(trailforge=(.53,.96,1.93),kaya=(.63,.74,2.02),ironclad=(.80,1.09,2.84),goliath=(.68,.98,2.76),pasa=(.68,.90,2.37),bozkir=(.74,.88,2.14),kale=(.76,.84,2.06),asteron9r=(.69,.62,1.84),heritage72=(.72,.57,2.09),atmaca=(.70,.85,2.04))
 def isiklar(ps,mats,ad):
     """HL (far) ve TL (stop) düğümleri: oyunda parıltı buraya konur"""
     o={}
@@ -16,6 +16,13 @@ def isiklar(ps,mats,ad):
         if ucu=='HL' and ad in FAR: v=np.array(FAR[ad])
         for i,sx in enumerate((1,-1)): o[f'{ucu}_{i}']=[float(v[0]*sx),float(v[1]),float(v[2])]
     return o
+def kenar(P,I):
+    """gövde çizgisi: dışbükey kıvrımın eğriliği (1/m) köşe başına; yarıçapı 6 cm'den küçük kıvrımlar 0..1"""
+    T=np.asarray(I).reshape(-1,3); q,g=np.unique(np.round(P/2e-4).astype(np.int64),axis=0,return_inverse=True); g=g.reshape(-1); G=g[T]; M=np.zeros((len(q),3)); M[g]=P; f=np.cross(M[G[:,1]]-M[G[:,0]],M[G[:,2]]-M[G[:,0]]); al=np.linalg.norm(f,axis=1); f=f/(al[:,None]+1e-15)
+    e=np.concatenate([np.sort(G[:,[k,(k+1)%3]],1) for k in range(3)]); t=np.tile(np.arange(len(G)),3); uc=np.concatenate([G[:,(k+2)%3] for k in range(3)]); o=np.lexsort((e[:,1],e[:,0])); e,t,uc=e[o],t[o],uc[o]; k=np.flatnonzero((e[1:]==e[:-1]).all(1)&(al[t[1:]]>1e-9)&(al[t[:-1]]>1e-9)); a,b=t[k],t[k+1]; e=e[k]
+    L=np.linalg.norm(M[e[:,0]]-M[e[:,1]],axis=1)+1e-6; th=np.arccos(np.clip((f[a]*f[b]).sum(1),-1,1)); dis=((M[uc[k+1]]-M[e[:,0]])*f[a]).sum(1)<0; h=(al[a]+al[b])/L/2; kp=np.where(dis&(th<1.9),th/np.maximum(h,.002),0)*np.clip((np.degrees(th)-3)/9,0,1)
+    v=np.zeros(len(q)); w=np.zeros(len(q)); [np.add.at(v,e[:,i],np.minimum(kp,90)*L) for i in (0,1)]; [np.add.at(w,e[:,i],(kp>0)*L+1e-6) for i in (0,1)]; v=v/w; en=np.zeros(len(q)); [np.maximum.at(en,e[:,i],np.minimum(kp,90)) for i in (0,1)]; v=.5*v+.5*en
+    s=np.zeros(len(q));n=np.zeros(len(q)); [(np.add.at(s,e[:,i],v[e[:,1-i]]),np.add.at(n,e[:,i],1)) for i in (0,1)]; v=.6*v+.4*s/np.maximum(n,1); return np.clip((v-14)/36,0,1)[g]
 def yaz(yol,spp=96,amax=.70):
     g=glt.G(yol); mats=[m['name'] for m in g.mats()]; S=sahne.Scene(); mid=S.mat(dict(col=[.5,.5,.5,1],rough=.9,metal=0.,two=True)); ps=g.parts()
     for n,m,P,N,U,I,_,_ in ps:
@@ -39,6 +46,7 @@ def yaz(yol,spp=96,amax=.70):
         yum=.5*a+.5*np.where(w>0,s/np.maximum(w,1),av)[inv]
         if n.startswith('Wing'): yum=np.ones(len(P))
         c4=np.full((len(P),4),255,np.uint8); c4[:,:3]=(np.clip(yum,0,1)*255+.5).astype(np.uint8)[:,None]
+        if mats[m]=='paint' and not n.startswith('Wing'): c4[:,1]=(kenar(P,I)*255+.5).astype(np.uint8)
         b+=b'\0'*(-len(b)%4); j['bufferViews'].append(dict(buffer=0,byteOffset=len(b),byteLength=len(c4)*4,target=34962)); b+=c4.tobytes()
         j['accessors'].append(dict(bufferView=len(j['bufferViews'])-1,componentType=5121,count=len(c4),type='VEC4',normalized=True)); pr['attributes']['COLOR_0']=len(j['accessors'])-1; oz.append((mats[m],float(yum.mean())))
     for ad,q in isiklar(ps,mats,yol.split('/')[-1][:-4]).items():

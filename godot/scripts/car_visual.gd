@@ -138,6 +138,9 @@ static func yansima_garaj(paint) -> void:
 	if paint is ShaderMaterial and _q() >= 1:
 		paint.set_shader_parameter("yansima_doku", FX.studyo_doku())
 		paint.set_shader_parameter("yansima", 1)
+		for c: ShaderMaterial in [_glass_mat(true), _glass_mat(false)]:
+			c.set_shader_parameter("yansima_doku", FX.studyo_doku())
+			c.set_shader_parameter("yansima", 1)
 
 static func yansima_yaris(paint, tod: int) -> void:
 	if not (paint is ShaderMaterial) or _q() < 1:
@@ -145,11 +148,12 @@ static func yansima_yaris(paint, tod: int) -> void:
 	var a: Array = [[Color(0.010, 0.016, 0.036), Color(0.11, 0.12, 0.19), Color(0.012, 0.013, 0.017), 5.0],
 		[Color(0.18, 0.24, 0.46), Color(1.25, 0.72, 0.42), Color(0.05, 0.045, 0.05), 0.0],
 		[Color(0.52, 0.78, 1.30), Color(1.55, 1.65, 1.75), Color(0.10, 0.10, 0.10), 0.0]][clampi(tod, 0, 2)]
-	paint.set_shader_parameter("y_ust", Vector3(a[0].r, a[0].g, a[0].b))
-	paint.set_shader_parameter("y_ufuk", Vector3(a[1].r, a[1].g, a[1].b))
-	paint.set_shader_parameter("y_yer", Vector3(a[2].r, a[2].g, a[2].b))
-	paint.set_shader_parameter("y_sokak", a[3])
-	paint.set_shader_parameter("yansima", 2)
+	for p: ShaderMaterial in [paint, _glass_mat(true), _glass_mat(false)]:
+		p.set_shader_parameter("y_ust", Vector3(a[0].r, a[0].g, a[0].b))
+		p.set_shader_parameter("y_ufuk", Vector3(a[1].r, a[1].g, a[1].b))
+		p.set_shader_parameter("y_yer", Vector3(a[2].r, a[2].g, a[2].b))
+		p.set_shader_parameter("y_sokak", a[3])
+		p.set_shader_parameter("yansima", 2)
 
 ## Hasar almayan küçük boyalı parçalar (ayna, iç döşeme) için klasik malzeme
 static func paint_plain(color: Color) -> StandardMaterial3D:
@@ -475,18 +479,36 @@ static func _halka(yerler: Array, renk: Color, boy: float, yon: float, guc: floa
 		y.add_child(q)
 	return m
 
-static func _glass_mat(see_through: bool) -> StandardMaterial3D:
+static func _glass_mat(see_through: bool) -> ShaderMaterial:
 	var key := "glass_t" if see_through else "glass_o"
-	if _mat_cache.has(key):
-		return _mat_cache[key]
-	var m := _std(Color(0.015, 0.02, 0.026), 0.0, 0.03, 1.0)
-	m.metallic_specular = 0.5  # 8.6: 0.9'da stüdyo ışığı düz camı gri boyuyordu
-	if see_through:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color.a = 0.8
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_mat_cache[key] = m
-	return m
+	if not _mat_cache.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/cam_saydam.gdshader" if see_through else "res://shaders/cam.gdshader")
+		_mat_cache[key] = m
+	return _mat_cache[key]
+
+## 8.10: fabrika jantı: [koyu boya, tornalanmış yüzün oranı, yüz rengi]; garajda ORİJİNAL seçiliyken görünür
+const JANT_BOYA := {"meridian": [Color(0.022, 0.022, 0.026), 0.0], "vanguard": [Color(0.10, 0.105, 0.115), 0.0], "stormline": [Color(0.02, 0.02, 0.023), 0.0],
+	"aerion": [Color(0.025, 0.025, 0.03), 1.0], "heritage72": [Color(0.10, 0.10, 0.11), 1.0], "regents": [Color(0.03, 0.03, 0.034), 0.0],
+	"zevran": [Color(0.42, 0.27, 0.10), 0.0, Color(0.95, 0.75, 0.42)], "asteron9r": [Color(0.02, 0.02, 0.022), 1.0], "fr1": [Color(0.02, 0.02, 0.023), 0.0],
+	"trailforge": [Color(0.03, 0.03, 0.033), 0.0], "ironclad": [Color(0.24, 0.15, 0.07), 0.0, Color(0.80, 0.62, 0.40)], "goliath": [Color(0.02, 0.02, 0.023), 0.0],
+	"norvex": [Color(0.025, 0.025, 0.03), 1.0], "riva58": [Color(0.62, 0.64, 0.68), 1.0], "grandtour": [Color(0.09, 0.095, 0.105), 1.0],
+	"kaya": [Color(0.022, 0.022, 0.025), 0.0], "hunkar": [Color(0.07, 0.075, 0.085), 1.0], "pasa": [Color(0.025, 0.025, 0.03), 1.0],
+	"atmaca": [Color(0.022, 0.022, 0.025), 0.0], "bozkir": [Color(0.09, 0.09, 0.10), 0.0], "kale": [Color(0.03, 0.03, 0.035), 1.0], "norvexe": [Color(0.025, 0.025, 0.03), 1.0]}
+static var _jant_mat := {}
+static func jant_malzeme(renk: Color, id: String, jr := 0.8) -> ShaderMaterial:
+	var f: Array = JANT_BOYA.get(id, [Color(0.03, 0.03, 0.034), 0.0]) if renk.a < 0.5 else [renk, 1.0 if renk.get_luminance() > 0.5 else 0.0, renk.lightened(0.25)]
+	var key := str(f, jr)
+	if not _jant_mat.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/jant.gdshader")
+		m.set_shader_parameter("renk", f[0])
+		m.set_shader_parameter("kesim", f[1])
+		m.set_shader_parameter("cap", jr - 0.045)
+		if f.size() > 2:
+			m.set_shader_parameter("yuz", f[2])
+		_jant_mat[key] = m
+	return _jant_mat[key]
 
 ## 8.7: gövde dosyasına ek parça (uydurma plaka, içi karartan kutu): assets/cars/ek/ek_<id>.glb
 static func _ek_parca(scene: Node3D, id: String) -> void:
@@ -1279,18 +1301,17 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	var rubber := StandardMaterial3D.new()
 	rubber.albedo_color = Color(0.028, 0.028, 0.032)
 	rubber.roughness = 0.85
-	var rim := StandardMaterial3D.new()
-	rim.albedo_color = rim_color
-	rim.metallic = 1.0
-	rim.roughness = 0.16
+	var rim := jant_malzeme(rim_color, String(body.get("model", "")), 0.8)
 	var barrel := StandardMaterial3D.new()
-	barrel.albedo_color = rim_color.darkened(0.6)
+	barrel.albedo_color = (rim.get_shader_parameter("renk") as Color).darkened(0.55)
 	barrel.metallic = 0.8
 	barrel.roughness = 0.4
 	var side := 1.0 if left else -1.0
 	var w: float = float(body.get("lw", 0.26))  # 8.9: arazi lastiği daha geniş
 	# 8.7: gerçek jant modeli (body.jant); jr = jant / lastik yarıçapı. Yoksa eski çizilmiş kollar
 	var jant := _jant_mesh(String(body.get("jant", "")))
+	if jant:
+		rim = jant_malzeme(rim_color, String(body.get("model", "")), jant.get_aabb().size.y * 0.5)
 	var rr := radius * (float(body.get("jr", 0.8)) if jant else 0.79)
 	var segs := 40 if _q() >= 2 else 28
 	# Lastik: kesit (eksen x, yarıçap r) etrafında döndürülür

@@ -236,7 +236,7 @@ func _ready() -> void:
 	if is_ai:
 		vstyle["lod"] = true  # 4.4: rakip/trafik/polis araçları uzakta düşük ayrıntı
 	visual = CarVisual.build(vis, paint, not is_ai, body, vstyle)
-	var rim_col: Color = car_style.get("rim", Color(0.12, 0.12, 0.13) if paint.get_luminance() > 0.5 else Color(0.78, 0.8, 0.84))
+	var rim_col: Color = car_style.get("rim", Color(0, 0, 0, 0))
 	for spec in CarCatalog.wheel_specs(body):  # 7.8: 6x6 araçlarda üçüncü (çekişli) aks
 		var front_axle: bool = spec[1] > 0.0
 		var w := VehicleWheel3D.new()
@@ -1223,6 +1223,8 @@ func _update_audio_state(delta: float) -> void:
 		if GameState.race_tod() == 0 and GameState.quality >= 1:
 			_yol_m = fposmod(_yol_m + forward_speed * delta, 24.0)
 			bp.set_shader_parameter("y_yol", _yol_m)
+			if not is_ai and visual.get("glass") is ShaderMaterial:
+				visual["glass"].set_shader_parameter("y_yol", _yol_m)
 	var rear: OmniLight3D = visual.get("lights", {}).get("rear")
 	if rear:
 		rear.light_energy = 1.6 if in_brake > 0.1 else 0.35

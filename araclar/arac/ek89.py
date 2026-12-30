@@ -1,5 +1,5 @@
 """8.9 gövde ekleri: PAŞA, BOZKIR, KALE (ithal.ek_isler'den çağrılır; koordinatlar y=0 yer, z=0 aksların ortası)"""
-import numpy as np, arka
+import numpy as np, arka, ek90
 from arac import don
 from yama import Ortu,cam
 def _i(): import ithal; return ithal
@@ -128,7 +128,7 @@ def kaya(A,c,T):
     if not KAMYON:
         I.sepet(A,-1.55,.10,.66,n=6); tampon(A,z+.02,.560,.90,True,'accent',.80)
         A.sil('black',(.985,1.20,.98),(.905,1.86,.60),.030,n=14,ayna=False); A.kut('black',(.905,1.90,.625),(.045,.050,.065),.018,ayna=False)
-EK['kaya']=kaya
-SON=dict(grandtour=grandtour,norvexe=norvexe,riva58=riva58,regents=regents,trailforge=trailforge,hunkar=hunkar)
+EK['kaya']=lambda A,c,T: ek90.kaya(A,c,T)
+SON=dict(fr1=ek90.fr1,grandtour=grandtour,norvexe=norvexe,riva58=riva58,regents=regents,trailforge=trailforge,hunkar=hunkar)
 def son(ad,A,T):
     if ad in SON: SON[ad](A,T)

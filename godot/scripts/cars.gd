@@ -82,9 +82,9 @@ const CARS := [
 			"box": 1.0, "doors": 4, "head": 5, "rear": 0, "grille": 1, "rim": 2, "ex": 1, "fins": 0, "splitter": 0.0,
 			"eng": {"cyl": 8, "pitch": 0.8, "growl": 0.85}}},
 	{"id": "ironclad", "paint": 9, "name": "DRAKON IRONCLAD 6X6", "class": "S", "price": 176000,
-		"desc": "Kum rengi altı tekerli çöl canavarı. Üç aks, dev lastikler, ön koruma demiri ve tavan ışıkları.",
+		"desc": "Kum rengi altı tekerli çöl kamyoneti. Dört kapılı kabin, uzun kasa, üç aks, dev lastikler ve tavanda ışık barı.",
 		"stats": {"kw": 462.3, "top": 88.889, "power": 14500, "grip": 1.05, "steer": 0.82, "nitro": 1.35, "mass": 3400},
-		"body": {"model": "ironclad", "lw": 0.31, "jo": 0.859, "jant": "arazi", "jr": 0.7, "L": 1.4576, "W": 1.043, "H": 1.3, "ws": 1.3, "bl": 6.0, "cab": 0.0, "cab_h": 1.2, "nose": 0.0, "tail": 0.0, "wing": 0,
+		"body": {"model": "ironclad", "lw": 0.31, "jo": 0.859, "jant": "arazi", "jr": 0.7, "L": 1.6594, "W": 0.965, "H": 1.3, "ws": 1.3, "bl": 6.55, "cab": 0.0, "cab_h": 1.2, "nose": 0.0, "tail": 0.0, "wing": 0,
 			"box": 1.0, "doors": 4, "head": 2, "rear": 1, "grille": 1, "rim": 1, "ex": 1, "fins": 0, "splitter": 0.0, "six": true,
 			"eng": {"cyl": 8, "pitch": 0.7, "growl": 0.95}}},
 	{"id": "goliath", "paint": 5, "name": "F-SPEED GOLIATH 6X6", "class": "A", "price": 198000,
@@ -113,9 +113,9 @@ const CARS := [
 			"eng": {"cyl": 12, "pitch": 0.85, "growl": 0.4}}},
 	# 8.6: ultra lüks arazi araçları ve elektrikli süper spor (sahip 2026-12-26). Görünüş sınıfını andırır; ad ve amblem uydurmadır
 	{"id": "kaya", "paint": 14, "name": "KALDOR KAYA V8", "class": "A", "price": 268000,
-		"desc": "Köşeli, dik camlı arazi aracı. Halka LED farlar, tavanda ışık barı, yandan egzoz, arkada yedek lastik ve çift turbo V8.",
+		"desc": "Köşeli, dört kapılı arazi aracı. Halka LED farlar, çelik tampon, tavanda ışık barı, arkada yedek lastik ve çift turbo V8.",
 		"stats": {"kw": 430.0, "top": 66.667, "power": 11600.0, "grip": 1.05, "steer": 0.88, "nitro": 1.2, "mass": 2560.0},
-		"body": {"model": "kaya", "lw": 0.31, "jo": 0.859, "jant": "arazi", "jr": 0.7, "L": 0.9144, "W": 0.967, "H": 1.35, "ws": 1.19, "bl": 4.42, "cab": 0.0, "cab_h": 1.35, "nose": 0.0, "tail": 0.0, "wing": 0,
+		"body": {"model": "kaya", "lw": 0.31, "jo": 0.859, "jant": "arazi", "jr": 0.7, "L": 1.0438, "W": 0.89, "H": 1.35, "ws": 1.273, "bl": 4.66, "cab": 0.0, "cab_h": 1.35, "nose": 0.0, "tail": 0.0, "wing": 0,
 			"box": 1.0, "doors": 4, "head": 0, "rear": 0, "grille": 1, "rim": 1, "ex": 2, "fins": 0, "splitter": 0.0,
 			"eng": {"cyl": 8, "pitch": 0.78, "growl": 1.0}}},
 	{"id": "hunkar", "paint": 12, "name": "ASTERON HÜNKÂR", "class": "S", "price": 460000,
@@ -212,11 +212,12 @@ const LEGACY := {"kivilcim": "meridian", "ruzgar": "vanguard", "toz": "stormline
 	"kestrel": "vanguard", "monarch": "vanguard", "atlas": "trailforge", "solstice": "stormline", "tempest": "trailforge"}
 
 const RIMS := [
-	{"name": "GÜMÜŞ", "color": Color(0.78, 0.8, 0.84)},
+	{"name": "ORİJİNAL", "color": Color(0, 0, 0, 0)},  # 8.10: aracın fabrika jantı (CarVisual.JANT_BOYA)
 	{"name": "SİYAH", "color": Color(0.08, 0.08, 0.09)},
 	{"name": "ALTIN", "color": Color(0.95, 0.72, 0.25)},
 	{"name": "BRONZ", "color": Color(0.55, 0.35, 0.18)},
 	{"name": "KIRMIZI", "color": Color(0.85, 0.08, 0.1)},
+	{"name": "GÜMÜŞ", "color": Color(0.78, 0.8, 0.84)},
 ]
 const WINGS := ["YOK", "KÜÇÜK", "BÜYÜK"]
 ## 3.3: kaplamalar ve kaplama renkleri (car_paint.gdshader livery)

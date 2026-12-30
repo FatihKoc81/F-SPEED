@@ -157,18 +157,21 @@ static var _studyo_doku: ImageTexture
 static func studyo_doku() -> ImageTexture:
 	if _studyo_doku != null:
 		return _studyo_doku
+	# 8.10: aralar daha koyu, ışıklar daha dar ve parlak: kaputta sütlü gri leke yerine boydan boya ince ışık çizgileri akar
 	var im := Image.create(1024, 512, false, Image.FORMAT_RGBAH)
-	im.fill(Color(0.016, 0.022, 0.036))
-	im.fill_rect(Rect2i(0, 262, 1024, 250), Color(0.012, 0.015, 0.022))
-	for k: Array in [[40, 62, 350, 30, 13.0], [548, 62, 350, 30, 12.0], [150, 22, 720, 16, 8.0], [0, 250, 1024, 7, 2.2], [0, 257, 1024, 26, 0.16]]:
+	im.fill(Color(0.008, 0.012, 0.022))
+	im.fill_rect(Rect2i(0, 262, 1024, 250), Color(0.006, 0.008, 0.013))
+	for i in 70:  # duvarın alt yarısında ufka doğru hafif mavi aydınlık
+		im.fill_rect(Rect2i(0, 190 + i, 1024, 1), Color(0.030, 0.062, 0.125) * pow(i / 70.0, 2.0) * 1.5)
+	for k: Array in [[40, 66, 360, 20, 17.0], [548, 66, 360, 20, 16.0], [150, 30, 720, 9, 9.0], [0, 246, 1024, 8, 5.2], [0, 257, 1024, 18, 0.12]]:
 		for i in k[3]:
 			var g := sin(PI * (i + 0.5) / k[3])
-			im.fill_rect(Rect2i(k[0], k[1] + i, k[2], 1), Color(0.95, 1.0, 1.08) * (k[4] * minf(1.0, g * 1.6)))
-	for n in 16:
-		var x := 20 + n * 64
-		for j in 150:
-			var g2 := 3.6 * pow(j / 150.0, 1.5)
-			im.fill_rect(Rect2i(x, 108 + j, 9, 1), Color(0.75, 0.90, 1.10) * g2)
+			im.fill_rect(Rect2i(k[0], k[1] + i, k[2], 1), Color(0.92, 1.0, 1.10) * (k[4] * minf(1.0, g * 1.5)))
+	for n in 8:
+		var x := 52 + n * 128
+		for j in 120:
+			var g2 := 4.4 * pow(j / 120.0, 1.7)
+			im.fill_rect(Rect2i(x, 136 + j, 6, 1), Color(0.72, 0.90, 1.15) * g2)
 	im.generate_mipmaps()
 	_studyo_doku = ImageTexture.create_from_image(im)
 	return _studyo_doku
