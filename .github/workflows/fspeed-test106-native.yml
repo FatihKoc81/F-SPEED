@@ -1,0 +1,76 @@
+name: F-SPEED Test106 exact signed native upgrade
+on:
+  push:
+    branches: [candidate/fspeed-test106-native]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Reconstruct exact signed owner APK without signer access
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p qa
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/18287327925 > qa/artifact.json
+          python - <<'PY'
+          import json
+          a=json.load(open('qa/artifact.json'))
+          assert a['id']==18287327925 and not a['expired']
+          assert a['digest']=='sha256:4ede535a905f4899b08cc70e88fc2f4985f6bd68f2de87ee11acd8858e622039'
+          assert a['workflow_run']['id']==52863713850
+          assert a['workflow_run']['head_sha']=='9274d358099e6f15bc4aeffbd1d2c1a30f83a38b'
+          PY
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/18287327925/zip > qa/unsigned.zip
+          echo '4ede535a905f4899b08cc70e88fc2f4985f6bd68f2de87ee11acd8858e622039  qa/unsigned.zip' | sha256sum -c
+          unzip -p qa/unsigned.zip F-SPEED-Test106-CONFIGURED-UNSIGNED.apk > qa/unsigned.apk
+          echo '89ffc7bf57cbf7b0e0dd73a2ac93ca2293db30502ef9edabdf608796ac8a7aa3  qa/unsigned.apk' | sha256sum -c
+          echo 'bef748c2408738d625e1a44918ba2eeb8136115365a92a843ea8886145cb2c3f  qa-patches/fspeed106-signed.zst' | sha256sum -c
+          zstd -q --long=28 --patch-from=qa/unsigned.apk -d qa-patches/fspeed106-signed.zst -o qa/F-SPEED.apk
+          echo '1ae95e189b60b36d35df45f6bcbb591a58a96a0f2884bc968da1750384062b84  qa/F-SPEED.apk' | sha256sum -c
+          test "$(stat -c %s qa/F-SPEED.apk)" = 242607160
+          curl --fail --silent --show-error --location https://github.com/FatihKoc81/F-SPEED/releases/download/fspeed8-gamepadtest-v8.8.1/F-SPEED-8-Gamepad-Test-8.8.1.apk --output qa/original-881.apk
+          echo '39ef4af5d1e7a66eb26f210efe296308d952652b4aef1d2cc12db9b6663fd56c  qa/original-881.apk' | sha256sum -c
+          sdkmanager 'build-tools;36.0.0' >/dev/null
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          for apk in qa/original-881.apk qa/F-SPEED.apk; do
+            "$bt/apksigner" verify --verbose --print-certs "$apk" > "$apk.cert"
+            grep -F 'Signer #1 certificate SHA-256 digest: 4554ea27385a3d1a52044f9080c43ea31583b5a5df3f6eb95b74508f6c2a5f6d' "$apk.cert"
+          done
+          "$bt/aapt" dump badging qa/F-SPEED.apk > qa/badging.txt
+          grep -F "package: name='com.fatihkoc.fspeed.sekiz.gamepadtest' versionCode='106' versionName='8.8.5'" qa/badging.txt
+          grep -F "application-label:'F-SPEED'" qa/badging.txt
+          sudo chmod a+rw /dev/kvm
+          python -m pip install pillow
+      - name: Native exact signed upgrade and actual touchscreen steering
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
+          script: python godot/tools/android_pad_fixture/run_steering106.py qa/evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fspeed106-native-proof
+          path: qa/evidence/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: fspeed106-exact-signed-verified
+          path: qa/F-SPEED.apk
+          retention-days: 7
