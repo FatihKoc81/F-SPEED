@@ -495,20 +495,17 @@ const JANT_BOYA := {"meridian": [Color(0.022, 0.022, 0.026), 0.0], "vanguard": [
 	"norvex": [Color(0.025, 0.025, 0.03), 1.0], "riva58": [Color(0.62, 0.64, 0.68), 1.0], "grandtour": [Color(0.09, 0.095, 0.105), 1.0],
 	"kaya": [Color(0.022, 0.022, 0.025), 0.0], "hunkar": [Color(0.07, 0.075, 0.085), 1.0], "pasa": [Color(0.025, 0.025, 0.03), 1.0],
 	"atmaca": [Color(0.022, 0.022, 0.025), 0.0], "bozkir": [Color(0.09, 0.09, 0.10), 0.0], "kale": [Color(0.03, 0.03, 0.035), 1.0], "norvexe": [Color(0.025, 0.025, 0.03), 1.0]}
-static var _jant_mat := {}
+## Her tekere kendi malzemesi: aynı malzeme tekerler arasında paylaşılınca yazılım çizicisi (llvmpipe) çöküyordu
 static func jant_malzeme(renk: Color, id: String, jr := 0.8) -> ShaderMaterial:
 	var f: Array = JANT_BOYA.get(id, [Color(0.03, 0.03, 0.034), 0.0]) if renk.a < 0.5 else [renk, 1.0 if renk.get_luminance() > 0.5 else 0.0, renk.lightened(0.25)]
-	var key := str(f, jr)
-	if not _jant_mat.has(key):
-		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/jant.gdshader")
-		m.set_shader_parameter("renk", f[0])
-		m.set_shader_parameter("kesim", f[1])
-		m.set_shader_parameter("cap", jr - 0.045)
-		if f.size() > 2:
-			m.set_shader_parameter("yuz", f[2])
-		_jant_mat[key] = m
-	return _jant_mat[key]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/jant.gdshader")
+	m.set_shader_parameter("renk", f[0])
+	m.set_shader_parameter("kesim", f[1])
+	m.set_shader_parameter("cap", jr - 0.045)
+	if f.size() > 2:
+		m.set_shader_parameter("yuz", f[2])
+	return m
 
 ## 8.7: gövde dosyasına ek parça (uydurma plaka, içi karartan kutu): assets/cars/ek/ek_<id>.glb
 static func _ek_parca(scene: Node3D, id: String) -> void:
@@ -660,7 +657,7 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 		rear.position = Vector3(0, 0.6, aabb.position.z - 0.3)
 		root.add_child(rear)
 		lights["rear"] = rear
-	var hl := _halka(isiklar[0], Color(0.60, 0.82, 1.0), 0.48, 1.0, 1.0)
+	var hl := _halka(isiklar[0], Color(0.60, 0.82, 1.0), 0.40, 1.0, 0.62)  # 8.10: küçük hale; farın içindeki LED seçilsin
 	var tl := _halka(isiklar[1], Color(1.0, 0.05, 0.03), 0.40, -1.0, 0.5)
 	root.scale = Vector3.ONE
 	return {"hl": hl, "tl": tl, "paint": paint, "glass": glass, "tail": tail_mat, "exhausts": exhausts, "lights": lights, "steering_wheel": steering,
