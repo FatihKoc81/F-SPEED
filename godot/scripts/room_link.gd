@@ -16,6 +16,7 @@ var next_ping := 0
 var crypto := Crypto.new()
 ## 8.9: internet kısa süre kesilirse oda kapanmaz, 18 sn boyunca yeniden bağlanılır (GPT'nin 8.8.2 denemesindeki fikir)
 const YENIDEN := 18000
+var started := 0
 var yeniden := false
 var _kopus := 0
 var _dene := 0
