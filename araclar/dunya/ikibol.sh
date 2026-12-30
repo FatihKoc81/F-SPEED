@@ -7,14 +7,16 @@ im() { timeout 600 godot --headless --editor --path godot --import > /dev/null 2
 dene() { s=$SECONDS; eval "GOLGE= KALITE=2 BOLUM=filo ARABA=stormline timeout 300 $V --fixed-fps 60 --script res://tools/cekim.gd" > /tmp/l.txt 2>&1; echo "IKIBOL $1: $(grep -c '^CEKIM' /tmp/l.txt) resim, $(grep -c 'signal 11' /tmp/l.txt) çökme, $((SECONDS-s)) sn"; grep -E "ERROR|at:" /tmp/l.txt | sed -n 7,12p; }
 sade() { for x in $*; do printf 'shader_type spatial;\nvoid fragment(){ ALBEDO = vec3(0.2); }\n' > godot/shaders/$x.gdshader; done; }
 S=godot/shaders
+B=$S/car_paint.gdshaderinc; sade cam cam_saydam
 case $1 in
-ik_hepsade) sade jant cam cam_saydam;;
-ik_camvernik) sade jant; sed -i 's/CLEARCOAT[A-Z_]* = .*//' $S/cam.gdshaderinc;;
-ik_camyansiz) sade jant; sed -i 's/if (yansima > 0) {/if (false) {/' $S/cam.gdshaderinc;;
-ik_yalnizcam) sade jant cam_saydam;;
-ik_yalnizsaydam) sade jant cam;;
-ik_yalnizjant) sade cam cam_saydam;;
-ik_jantvernik) sade cam cam_saydam; sed -i 's/CLEARCOAT[A-Z_]* = .*//' $S/jant.gdshader;;
-ik_jantduz) sade cam cam_saydam; sed -i 's/normalize(ln).x/1.0/; s/sin(lr \* 420.0)/1.0/' $S/jant.gdshader;;
+ik_a) al $B;;
+ik_b) sade jant; al $B;;
+ik_c) sade jant; sed -i '/float kn = /d; /kisik/d; /vec3 nw = /d' $B;;
+ik_d) sade jant; sed -i 's/SPECULAR = 0.28/SPECULAR = 0.6/' $B;;
+ik_e) sade jant; sed -i 's/, 4.6)/, 4.0)/' $B;;
+ik_f) sade jant; sed -i 's/metallic = 0.72/metallic = 0.45/; s/roughness = 0.34/roughness = 0.2/' $B;;
+ik_g) sade jant; sed -i '/varying float kenarf/d; /kenarf = detailed/d; s/kenarf/cabf/g' $B;;
+ik_h) sade jant; al $B; git checkout -q -- $S/cam.gdshader $S/cam_saydam.gdshader; sed -i 's/SPECULAR = .*/SPECULAR = 0.5;/' $S/cam.gdshaderinc;;
 esac
+git diff --stat -- godot/shaders
 im; dene $1; tail -30 /tmp/l.txt

@@ -284,6 +284,36 @@ def cam_alti(A,mat='interior',pay=.03,sinir=None):
     def sec(P,N,F):
         c=P[F].mean(1); X,_,o=dok(A,'y',c[:,[0,2]],('glass',)); r=o&(X[:,1]>c[:,1]+pay); return r&sinir(c) if sinir else r
     ayir(A,'paint',mat,sec,'Interior')
+def oy(A,mat,cok,sart):
+    """üstten bakışta (x,z) dışbükey çokgenin içindeki yüzeyi düzgün kenarla keser (iki yanda); sart(merkezler) hangi yüzeylere dokunulacağını söyler"""
+    q=np.asarray(cok,float); al=np.roll(q,-1,0)-q; yon=np.sign((al[:,0]*np.roll(al,-1,0)[:,1]-al[:,1]*np.roll(al,-1,0)[:,0]).sum()); cik=[]
+    for P,N,I in A.p.pop(('Body',mat)):
+        T=np.asarray(I).reshape(-1,3); c=P[T].mean(1); f=sart(c); 
+        if (~f).any(): J,p,n=glt.compact(T[~f].reshape(-1),P,N); cik.append((p,n,J))
+        for sg in (1,-1):
+            t=T[f&(np.sign(c[:,0])==sg)]
+            if not len(t): continue
+            J,p,n=glt.compact(t.reshape(-1),P,N); p=p*[sg,1,1]; n=n*[sg,1,1]; J=np.asarray(J).reshape(-1,3)
+            for k in range(len(q)):
+                e=al[k]/np.linalg.norm(al[k]); m=np.array([e[1],-e[0]])*yon      # dışarı bakan dikme (x,z)
+                R=np.array([[e[0],0,e[1]],[0,1,0],[m[0],0,m[1]]]); d=m@q[k]
+                if not len(J): break
+                a=_i().kes(p@R.T,n@R.T,J,d); 
+                if len(a[2]): J2,p2,n2=glt.compact(np.asarray(a[2]).reshape(-1),a[0]@R*[sg,1,1],a[1]@R*[sg,1,1]); cik.append((p2,n2,J2))
+                F=np.array([1,1,-1.]); b=_i().kes((p@R.T)*F,(n@R.T)*F,J[:,::-1],-d); p,n,J=(b[0]*F)@R,(b[1]*F)@R,np.asarray(b[2]).reshape(-1,3)[:,::-1]
+    A.p[('Body',mat)]=cik
+def kapat(A,cok,mat='black',ust=.003,cok_=.030,adim=.012,dilim=.062,mats=('paint','black')):
+    """üstten bakışta (x,z) çokgeninin içini yan yana kanatlı panelle kapatır; kenar yüksekliği çevredeki yüzeyden gelir (iki yanda)"""
+    from sdf import poli,yuvar
+    q=yuvar(cok,.03,4); X=np.arange(q[:,0].min()-adim,q[:,0].max()+2*adim,adim); Z=np.arange(q[:,1].min()-adim,q[:,1].max()+2*adim,adim); gx,gz=np.meshgrid(X,Z,indexing='ij'); d=poli(gx.ravel(),gz.ravel(),q).reshape(gx.shape); ic=d<0
+    m=np.stack([q,np.roll(q,-1,0)],1); B=np.concatenate([m[:,0]+(m[:,1]-m[:,0])*t for t in np.linspace(0,1,4)[:-1]]); S,_,o=dok(A,'y',B,mats); B=B[o]; y=S[o,1]; o=np.abs(y-np.median(y))<.16; B=B[o]; y=y[o]; w=1/(((gx[...,None]-B[:,0])**2+(gz[...,None]-B[:,1])**2)+2e-5)**1.5; h=(w*y).sum(-1)/w.sum(-1)
+    g=np.clip(-d/.030,0,1); g=g*g*(3-2*g); f=(gz-Z[0])/dilim; h=h+ust-g*(cok_*(f-np.floor(f))+.006); P=np.stack([gx,h,gz],-1); n0,n1=gx.shape; I=[]; k=lambda i,j:i*n1+j
+    for i in range(n0-1):
+        for j in range(n1-1):
+            if (d[i:i+2,j:j+2]<adim*.75).all(): I+=[k(i,j),k(i,j+1),k(i+1,j),k(i+1,j),k(i,j+1),k(i+1,j+1)]
+    P=P.reshape(-1,3); I=np.array(I); c,p=glt.compact(I,P)[:2]; p,n,c=_i().puruzsuz(p,c,34); f=np.cross(p[c.reshape(-1,3)[:,1]]-p[c.reshape(-1,3)[:,0]],p[c.reshape(-1,3)[:,2]]-p[c.reshape(-1,3)[:,0]])[:,1].sum()
+    if f<0: c=c.reshape(-1,3)[:,::-1].reshape(-1); n=-n
+    A.ek(mat,p,n,c,True)
 def fr1(A,T):
     Y=[]          # camın kaputa inen ucu dolu siyah panel
     for P,N,I in A.p.pop(('Body','glass')):
@@ -292,4 +322,6 @@ def fr1(A,T):
             if len(J): J,p,n=glt.compact(J.reshape(-1),p,n); A.ek('black' if sg>0 else 'glass',p,n,J,False)
     cam_alti(A,sinir=lambda c:(c[:,2]>-1.2)&(np.abs(c[:,0])<.72)); kuytu(A,.46,ek=lambda c,n:(np.abs(c[:,2])<2.6))
     ayir(A,'paint','interior',lambda P,N,F: (np.abs(P[F].mean(1)[:,0])<.60)&(P[F].mean(1)[:,1]<.80)&(P[F].mean(1)[:,1]>.25)&(np.abs(P[F].mean(1)[:,2])<.85),'Interior')
+    kn=[(.700,1.085),(.752,1.12),(.788,1.24),(.788,1.42),(.752,1.51),(.680,1.545),(.560,1.545),(.560,1.085)]   # çamurluk içindeki tırtıklı boşluk düzgün kesilir, altına siyah kanatlı panel konur
+    kapat(A,[(.73,1.02),(.80,1.20),(.80,1.46),(.74,1.58),(.56,1.60),(.56,1.02)],ust=-.045); oy(A,'paint',kn,lambda c:(c[:,1]>.42)&(np.abs(c[:,0])>.45)&(np.abs(c[:,0])<.95)&(c[:,2]>.9)&(c[:,2]<1.8))
     ic_mekan(A,yer=.06,on=-.10,x=.31,bel=.60,on_z=.56,gen=.50,cift=False,renk='seat')
