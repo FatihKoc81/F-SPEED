@@ -24,5 +24,6 @@ void fragment() {
 	float r = length(u);
 	float h = exp(-r * r * 26.0) * 0.85 + exp(-r * 5.0) * 0.16 + exp(-abs(u.y) * 34.0) * exp(-u.x * u.x * 6.0) * 0.22;
 	h *= (1.0 - smoothstep(0.75, 1.0, r)) * gor * guc;
-	ALBEDO = renk * h;
+	ALBEDO = renk * max(h, 1.0);
+	ALPHA = clamp(h, 0.0, 1.0);  // saydam zeminli araç resimlerinde siyah kutu kalmasın
 }

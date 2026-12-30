@@ -638,7 +638,7 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 		rear.position = Vector3(0, 0.6, aabb.position.z - 0.3)
 		root.add_child(rear)
 		lights["rear"] = rear
-	var hl := _halka(isiklar[0], Color(0.72, 0.87, 1.0), 0.46, 1.0, 0.85)
+	var hl := _halka(isiklar[0], Color(0.60, 0.82, 1.0), 0.48, 1.0, 1.0)
 	var tl := _halka(isiklar[1], Color(1.0, 0.05, 0.03), 0.40, -1.0, 0.5)
 	root.scale = Vector3.ONE
 	return {"hl": hl, "tl": tl, "paint": paint, "glass": glass, "tail": tail_mat, "exhausts": exhausts, "lights": lights, "steering_wheel": steering,

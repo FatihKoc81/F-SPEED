@@ -944,16 +944,17 @@ func _headlight_pool(parent: Node3D, body: Dictionary) -> void:
 		_pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_pool_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		_pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_pool_mat.albedo_color = Color(0.55, 0.6, 0.75)
+		_pool_mat.albedo_color = Color(0.42, 0.52, 0.72)
 		_pool_mat.no_depth_test = false
+		_pool_mat.render_priority = 2  # 8.9: garajın döner zemininin üstünde de görünsün
 	var L: float = body.get("L", 1.0)
 	for sx: float in [-0.62, 0.62]:
 		var q := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
-		pm.size = Vector2(1.5, 4.2)
+		pm.size = Vector2(1.0, 4.6)
 		q.mesh = pm
 		q.material_override = _pool_mat
-		q.position = Vector3(sx * float(body.get("W", 1.0)), 0.012, 2.3 * L + 1.8)
+		q.position = Vector3(sx * float(body.get("W", 1.0)), 0.030, 2.3 * L + 1.7)
 		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(q)
 

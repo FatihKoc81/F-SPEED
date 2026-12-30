@@ -664,8 +664,8 @@ func _physics_process(delta: float) -> void:
 	# tutuşunun ötesine dönüp spin atmaz, hafif kayarak döner
 	var oyuncu := _oyuncu()
 	if oyuncu:
-		# 8.9: ölçümde 22 araç da aynı 3,6 g ile dönüyordu (altı tekerlekli kamyonet bile). Sınır artık aracın kendi tutuşu:
-		# arazi aracı ~2,1 g, spor ~2,8 g, yarış arabası ~3,2 g; hızla artan hava baskısı alçak ve kanatlı araçta daha çok
+		# 8.9: sınır aracın kendi tutuşu (ölçülen: eski üstü açık ve ağır araç ~1,9 g, spor ~2,5 g, yarış arabası ~3 g);
+		# hızla artan hava baskısı alçak ve kanatlı araçta daha çok
 		var yanal := 9.81 * _yanal_sinir() * (1.0 + (0.10 if float(krk[4]) < 0.9 else 0.03) * clampf(speed / 60.0, 0.0, 1.2))
 		max_steer = minf(max_steer, atan(yanal * _wheelbase() / maxf(speed * speed, 1.0)) * 1.06 + 0.004)
 	var cizgi_steer := max_steer
@@ -971,7 +971,7 @@ func _wheelbase() -> float:
 
 ## Aracın taşıyabildiği yanal ivme (g); tutuş değerinden
 func _yanal_sinir() -> float:
-	return clampf(1.95 + (grip_mult - 1.0) * 3.4, 1.7, 3.5)
+	return clampf(2.60 + (grip_mult - 1.0) * 4.6, 2.2, 4.4)
 
 func _on_z() -> float:
 	var z := 0.5
@@ -1322,7 +1322,7 @@ func _viraj_yardimi() -> void:
 	for k in 7:
 		var h: float = track.target_speed[track.widx(track_idx + int(speed * 0.8 / Track.SPACING * k / 6.0))]
 		if h < tavan:
-			uygun = minf(uygun, h * sqrt(_yanal_sinir() * 9.81 / 15.0) * 0.80)
+			uygun = minf(uygun, h * sqrt(_yanal_sinir() * 9.81 / 15.0) * 0.77)
 	var fazla := (speed - uygun) * serbest
 	if fazla > 0.0:
 		in_throttle *= clampf(1.0 - fazla / 3.0, 0.0, 1.0)

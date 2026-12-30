@@ -28,7 +28,9 @@ void fragment(){
 		color*=1.-.41*seam;
 		color+=hair*.12+tint*bar*.50;
 		color+=tint*.034*exp(-7.*abs(r-4.08));
-		if(mirror) opacity=.891+.109*smoothstep(1.6,4.7,r);
+		// 8.9: zemin daha koyu ve ıslak gibi; aracın yansıması belirgin
+		color*=vec3(.60,.62,.66);
+		if(mirror) opacity=.80+.20*smoothstep(1.8,5.2,r);
 	} else {
 		float h=p.y+5.0;
 		float fall=exp(-h*.58);
