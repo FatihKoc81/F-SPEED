@@ -1,0 +1,1 @@
+      1  - Improved suggestions to resolve errors in console output
