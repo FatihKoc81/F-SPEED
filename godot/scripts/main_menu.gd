@@ -724,15 +724,16 @@ var _side_cars: Node3D
 ## kolla gezilince seçili düğmenin çevresi parlar. Sol alttaki sürücü seviyesi ve yıldız canlı değerlerle yazılır.
 ## 8.9.0: 20:9 ana ekran 2400x1080 (sahip isteği): home_bg_2400.jpg. Arabalar, logo ve menü asıl orantısında
 ## (hiç esnetilmedi); 20:9 oranı gökyüzü ve zemin boşlukları kısılarak elde edildi, bulanık kenar yok.
-## Eski resimler (home_bg.jpg 2119x941 bulanık kenarlı, home_bg_209.jpg 2091x941) dosyada duruyor, kullanılmıyor.
+## v2: menü şeridi alt şeride yakın, logonun altındaki düz kesik çizgi yok.
+## Eski resimler (home_bg.jpg, home_bg_209.jpg, home_bg_2400.jpg) dosyada duruyor, kullanılmıyor.
 const HOME_PIC_W := 2400.0
 const HOME_PIC_H := 1080.0
 const HOME_PIC_PAD := 0.0
 const HOME_K := 1.436  # eski resme göre büyütme (yazı ve parlama boyutları)
 ## Resimdeki düğme dikdörtgenleri (asıl resmin piksel koordinatları; x'e HOME_PIC_PAD eklenir)
-const HOME_HITS := [["GARAJ", Rect2(215, 807, 376, 139)], ["KARİYER", Rect2(600, 807, 325, 139)],
-	["OYNA", Rect2(934, 783, 474, 175)], ["DRİFT", Rect2(1416, 807, 294, 139)],
-	["AYARLAR", Rect2(1718, 807, 273, 139)], ["ÇIKIŞ", Rect2(1999, 807, 227, 139)]]
+const HOME_HITS := [["GARAJ", Rect2(215, 830, 376, 139)], ["KARİYER", Rect2(600, 830, 325, 139)],
+	["OYNA", Rect2(934, 806, 474, 175)], ["DRİFT", Rect2(1416, 830, 294, 139)],
+	["AYARLAR", Rect2(1718, 830, 273, 139)], ["ÇIKIŞ", Rect2(1999, 830, 227, 139)]]
 var _home_pic: Control
 var _home_hits: Array = []
 
@@ -752,7 +753,7 @@ func _build_home(root: Control) -> void:
 	_home_pic.size = Vector2(HOME_PIC_W, HOME_PIC_H)
 	_home.add_child(_home_pic)
 	var pic := TextureRect.new()
-	pic.texture = load("res://assets/ui/home/home_bg_2400.jpg")
+	pic.texture = load("res://assets/ui/home/home_bg_2400_v2.jpg")
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_SCALE
 	pic.position = Vector2.ZERO
@@ -801,17 +802,17 @@ func _build_home(root: Control) -> void:
 		b.focus_neighbor_bottom = b.get_path()
 	# Sol alt: resimdeki sürücü kutusunun içine canlı seviye, ilerleme çubuğu ve yıldız sayısı
 	_home_lv = _label("", int(25 * HOME_K), Color.WHITE, 900, true)
-	_home_lv.position = Vector2(HOME_PIC_PAD + 169, 987)
+	_home_lv.position = Vector2(HOME_PIC_PAD + 169, 989)
 	_home_lv.size = Vector2(250, 30) * HOME_K
 	_home_lv.add_theme_constant_override("outline_size", int(4 * HOME_K))
 	_home_lv.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_home_pic.add_child(_home_lv)
 	_home_xp = _bar(Vector2(232, 7) * HOME_K, Color(1.0, 0.72, 0.12))
-	_home_xp.position = Vector2(HOME_PIC_PAD + 172, 1036)
+	_home_xp.position = Vector2(HOME_PIC_PAD + 172, 1038)
 	_home_xp.size = Vector2(232, 7) * HOME_K
 	_home_pic.add_child(_home_xp)
 	_home_star = _label("", int(27 * HOME_K), Color.WHITE, 900, true)
-	_home_star.position = Vector2(HOME_PIC_PAD + 605, 994)
+	_home_star.position = Vector2(HOME_PIC_PAD + 605, 997)
 	_home_star.size = Vector2(120, 34) * HOME_K
 	_home_star.add_theme_constant_override("outline_size", int(4 * HOME_K))
 	_home_star.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
