@@ -345,6 +345,8 @@ func _spawn_cars() -> void:
 			style["gt_number"] = 81 if is_player else slot + 11
 			style["gt_sponsor"] = "FK GAME" if is_player else CarCatalog.GT_SPONSORS[slot % CarCatalog.GT_SPONSORS.size()]
 			style["wing"] = int(style.get("wing", 2)) if is_player else 2
+			if not is_player:
+				style["finish"] = 1 + slot%2
 			style["livery"] = 1 + slot % 4 if not is_player else 1
 			style["lcolor"] = Color.WHITE if slot % 3 != 1 else Color(0.07,0.12,0.19)
 		car.setup(track, color, not is_player, "SEN" if is_player else names[slot % names.size()], spec, stats, style)

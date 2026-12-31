@@ -349,13 +349,9 @@ static func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot
 	return mi
 
 ## 6.0: Blender'da üretilen 3B model (tools/make_cars.py → assets/cars/<id>.glb). Yoksa eski kod gövdesi kullanılır.
-static func model_path(body: Dictionary) -> String:
-	# 8.9.0: GT yarış gövdeleri prosedürel (model ""), garajdaki eski araçlar GLB modelini kullanır.
-	var id := String(body.get("model", ""))
-	if id == "":
-		return ""
-	var p := "res://assets/cars/%s.glb" % id
-	return p if ResourceLoader.exists(p) else ""
+static func model_path(_body: Dictionary) -> String:
+	# All cars use FK GAME's new original body forms. Legacy licensed files remain archived.
+	return ""
 
 static var _mat_cache := {}
 
@@ -649,7 +645,25 @@ static func _has_valid_model_body(scene: Node) -> bool:
 			return true
 	return false
 
+static var _body_cache := {}
+static func _mesh_for(cb: CarBody, body: Dictionary, rings: int, decks: int, part:=0) -> ArrayMesh:
+	var k := "%s:%d:%d:%d" % [str(hash(body)),rings,decks,part]
+	if not _body_cache.has(k):
+		if _body_cache.size()>=48:
+			_body_cache.clear()
+		_body_cache[k]=cb.build_mesh(rings,decks,part)
+	return _body_cache[k]
+
+static func _finish_material(m: ShaderMaterial, style: Dictionary) -> void:
+	var finish := clampi(int(style.get("finish",1)),0,2)
+	m.set_shader_parameter("finish_type",finish)
+	m.set_shader_parameter("metallic",[0.22,0.68,0.49][finish])
+	m.set_shader_parameter("roughness",[0.19,0.135,0.155][finish])
+	m.set_shader_parameter("flake",[0.03,0.30,0.12][finish])
+	m.set_shader_parameter("quality_level",mini(2,_q()))
+
 static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionary = {}, style: Dictionary = {}) -> Dictionary:
+	body = CarBody.quality_body(body)
 	var mp := model_path(body)
 	if mp != "":
 		var packed := load(mp) as PackedScene
@@ -663,6 +677,7 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		else:
 			push_warning("Araç GLB yüklenemedi, prosedürel gövde kullanılacak: %s" % mp)
 	var paint := paint_material(color)
+	_finish_material(paint,style)
 	var plain := paint_plain(color)
 	var cb := CarBody.new(body)
 	var wing: int = int(style.get("wing", body.get("wing", 2)))
@@ -675,30 +690,45 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	chrome.albedo_color = Color(0.8, 0.82, 0.86)
 	chrome.metallic = 1.0
 	chrome.roughness = 0.12
-	var hi := _q() >= 3
-	var lo := _q() <= 0
+	var q := mini(2,_q())
+	var lod: bool = style.get("lod",false)
+	var mirror_only: bool = style.get("reflection_only",false)
+	var full_int: bool = with_lights or bool(style.get("interior",false))
+	var with_int := not mirror_only and (full_int or (lod and q>=1))
+	var near_end: float = [18.0,29.0,42.0][q]
+	var mid_end: float = [45.0,75.0,106.0][q]
 	var body_mi := MeshInstance3D.new()
 	body_mi.name = "Body"
-	# 6.0: iç mekânlı araçta (oyuncu, garaj) kabin ayrı ağ: camlar gerçekten saydam, içi görünür
-	var with_int: bool = with_lights or bool(style.get("interior", false))
-	var lightweight := bool(style.get("lod", false))
-	var rings := (48 if lo else 64) if lightweight else (110 if hi else (56 if lo else 84))
-	var dn := (12 if lo else 16) if lightweight else (28 if hi else (14 if lo else 22))
-	body_mi.mesh = cb.build_mesh(rings, dn, 1 if with_int else 0)
+	var rings: int = [70,96,132][q] if not lod else [42,64,84][q]
+	var dn: int = [16,22,32][q] if not lod else [12,16,22][q]
+	if mirror_only:
+		rings=44
+		dn=12
+	body_mi.mesh = _mesh_for(cb,body,rings,dn,1 if with_int else 0)
 	body_mi.material_override = paint
 	root.add_child(body_mi)
-	# 4.4 LOD (rakip/trafik araçları): uzakta düşük çözünürlüklü gövde, küçük parçalar gizlenir
-	var lod: bool = style.get("lod", false)
+	var mid: MeshInstance3D
+	var far: MeshInstance3D
 	if lod:
-		body_mi.visibility_range_end = LOD_FAR
-		body_mi.visibility_range_end_margin = 4.0
-		var low := MeshInstance3D.new()
-		low.name = "BodyLow"
-		low.mesh = cb.build_mesh(34, 9)
-		low.material_override = paint
-		low.visibility_range_begin = LOD_FAR
-		low.visibility_range_begin_margin = 4.0
-		root.add_child(low)
+		body_mi.visibility_range_end=near_end
+		body_mi.visibility_range_end_margin=1.0
+		mid=MeshInstance3D.new()
+		mid.name="BodyMid"
+		mid.mesh=_mesh_for(cb,body,34 if q==0 else 48,10 if q==0 else 14)
+		mid.material_override=paint
+		mid.visibility_range_begin=near_end
+		mid.visibility_range_end=mid_end
+		mid.visibility_range_begin_margin=1.0
+		mid.visibility_range_end_margin=2.0
+		mid.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mid)
+		far=MeshInstance3D.new()
+		far.name="BodyLow"
+		far.mesh=_mesh_for(cb,body,20,7)
+		far.visibility_range_begin=mid_end
+		far.visibility_range_begin_margin=2.0
+		far.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(far)
 	# Gölgelendirici ayrıntıları
 	var roof_top := 0.0
 	for i in 20:
@@ -726,6 +756,13 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	paint.set_shader_parameter("rear_style", int(body.get("rear", 0)))
 	paint.set_shader_parameter("grille_style", int(body.get("grille", 0)))
 	paint.set_shader_parameter("hood_vents", bool(body.get("vents", false)))
+	if far:
+		var cheap := paint.duplicate() as ShaderMaterial
+		cheap.set_shader_parameter("detailed",false)
+		cheap.set_shader_parameter("cheap_cabin",true)
+		cheap.set_shader_parameter("quality_level",0)
+		cheap.set_shader_parameter("flake",0.0)
+		far.material_override=cheap
 	var glass_mat: ShaderMaterial = null
 	if with_int:
 		glass_mat = paint.duplicate() as ShaderMaterial
@@ -734,14 +771,25 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		glass_mat.shader = _glass_shader
 		var cab_mi := MeshInstance3D.new()
 		cab_mi.name = "Cabin"
-		cab_mi.mesh = cb.build_mesh(rings, dn, 2)
+		cab_mi.mesh = _mesh_for(cb,body,rings,dn,2)
 		cab_mi.material_override = glass_mat
 		cab_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		root.add_child(cab_mi)
 
 	# 6.0: uçlarda gerçek ışık geometrisi (yüzeyi saran, hafif taşan şeritler): arka tam genişlik LED stop çubuğu,
 	# altında parlak siyah panel; önde farın üst kenarında ince LED gündüz ışığı. Stop malzemesi "tail": frende parlar.
-	var tail_mat := _glow(Color(1.0, 0.04, 0.03), 2.4)
+	var tail_mat := _glow(Color(1.0, 0.025, 0.015), 1.25)
+	var drl_edge := _glow(Color(0.86,0.94,1.0),2.5)
+	var housing := _std(Color(0.02,0.025,0.038),0.42,0.14,0.75)
+	var head_z := CarBody.Z_F-0.18
+	var hz_height := cb.top_at(head_z,cb.half_width(head_z)*0.62).x
+	var fhw := cb.outline_x(head_z,hz_height-0.043)
+	if fhw>0.24:
+		for sd: float in [-1.0,1.0]:
+			var x0:=fhw*0.50
+			var x1:=fhw*0.94
+			_end_strip(root,cb,x0 if sd>0 else -x1,x1 if sd>0 else -x0,hz_height-0.065,hz_height-0.012,true,housing,0.012)
+			_end_strip(root,cb,x0 if sd>0 else -x1,x1 if sd>0 else -x0,hz_height-0.023,hz_height-0.012,true,drl_edge,0.018)
 	var ty: float = cb.top_at(-2.12, 0.5).x - 0.05
 	var rhw := cb.outline_x(Z_TAIL_SAMPLE, ty)
 	if rhw > 0.3:
@@ -895,11 +943,12 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	var liner := StandardMaterial3D.new()
 	liner.albedo_color = Color(0.012, 0.012, 0.014)
 	liner.roughness = 0.95
-	for wp: Vector3 in [Vector3(0.8, 0, CarBody.WHEEL_ZF), Vector3(-0.8, 0, CarBody.WHEEL_ZF), Vector3(0.82, 0, CarBody.WHEEL_ZR), Vector3(-0.82, 0, CarBody.WHEEL_ZR)]:
+	for axle in CarCatalog.wheel_specs(body):
+		var wp:=Vector3(float(axle[0])*0.86,0,float(axle[1])/cb.L)
 		var arch := MeshInstance3D.new()
 		var am := CylinderMesh.new()
-		am.top_radius = 0.39
-		am.bottom_radius = 0.39
+		am.top_radius = CarCatalog.wheel_r(body)+0.04
+		am.bottom_radius = am.top_radius
 		am.height = 0.2
 		am.radial_segments = 24
 		arch.mesh = am
@@ -924,8 +973,10 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		nl.shadow_enabled = false
 		root.add_child(nl)
 	var interior := {}
-	if with_int:
+	if full_int and with_int:
 		interior = build_cabin(root, cb, body, color)
+	elif with_int:
+		_simple_cabin(root,cb,body)
 	var lights := {}
 	if with_lights:
 		for sx: float in [-0.6, 0.6]:
@@ -957,16 +1008,19 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	if style.has("gt_number"):
 		_gt_decals(root, cb, int(style["gt_number"]), str(style.get("gt_sponsor", "FK GAME")))
 		paint.set_shader_parameter("gt_forest", true)
-		paint.set_shader_parameter("roughness", 0.115)
-		paint.set_shader_parameter("metallic", 0.72)
-		paint.set_shader_parameter("flake", 0.18)
+		if int(style.get("finish",1)) == 1:
+			paint.set_shader_parameter("roughness", 0.115)
+		# far material uses original livery as well, without per-pixel canopy approximation.
 		if glass_mat:
 			glass_mat.set_shader_parameter("gt_forest", true)
 	root.scale = Vector3(body.get("W", 1.0), cb.hs, body.get("L", 1.0))
 	if lod:
-		for child in root.get_children():
-			if child is MeshInstance3D and child.name not in ["Body", "BodyLow"] and child.mesh is CylinderMesh:
-				child.visibility_range_end = LOD_FAR
+		for child in root.find_children("*","GeometryInstance3D",true,false):
+			if child not in [body_mi,mid,far]:
+				var existing: float = child.visibility_range_end
+				child.visibility_range_end=near_end if existing<=0.0 else minf(existing,near_end)
+				child.visibility_range_end_margin=1.0
+				child.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var sc := root.scale
 	var ex_scaled: Array[Vector3] = []
 	for e in exhausts:
@@ -1199,10 +1253,13 @@ static func temas_golgesi(root: Node3D, body: Dictionary, y: float) -> MeshInsta
 	root.add_child(mi)
 	return mi
 
-static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Color, design := 0, body := {}) -> void:
-	var rubber := StandardMaterial3D.new()
-	rubber.albedo_color = Color(0.028, 0.028, 0.032)
-	rubber.roughness = 0.85
+static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Color, design := 0, body := {}, distance_lod:=false) -> void:
+	var q := mini(_q(),2)
+	var rubber := ShaderMaterial.new()
+	rubber.shader=load("res://shaders/car_tire_quality.gdshader")
+	rubber.set_shader_parameter("radius",radius)
+	rubber.set_shader_parameter("lettering",q>=1)
+	rubber.set_shader_parameter("sidewall",_sidewall_texture())
 	var rim := StandardMaterial3D.new()
 	rim.albedo_color = rim_color
 	rim.metallic = 1.0
@@ -1215,8 +1272,8 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	var w := 0.26
 	# 8.7: gerçek jant modeli (body.jant); jr = jant / lastik yarıçapı. Yoksa eski çizilmiş kollar
 	var jant := _jant_mesh(String(body.get("jant", "")))
-	var rr := radius * (float(body.get("jr", 0.8)) if jant else 0.79)
-	var segs := 40 if _q() >= 2 else 28
+	var rr := radius * clampf(float(body.get("jr",0.79)),0.68,0.87)
+	var segs: int = [32,44,64][q] if not distance_lod else [24,32,44][q]
 	# Lastik: kesit (eksen x, yarıçap r) etrafında döndürülür
 	var ym := (rr + radius) * 0.5  # yanağın en şişkin yeri
 	var prof := [Vector2(w * 0.46, rr), Vector2(w * 0.505, lerpf(rr, ym, 0.6)), Vector2(w * 0.5, lerpf(ym, radius, 0.45)), Vector2(w * 0.47, radius - 0.014),
@@ -1225,7 +1282,9 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 		for gx: float in [0.26, 0.09, -0.09, -0.26]:
 			prof.append_array([Vector2(w * (gx + 0.028), radius), Vector2(w * (gx + 0.02), radius - 0.009), Vector2(w * (gx - 0.02), radius - 0.009), Vector2(w * (gx - 0.028), radius)])
 	prof.append_array([Vector2(-w * 0.41, radius - 0.002), Vector2(-w * 0.47, radius - 0.014), Vector2(-w * 0.5, lerpf(ym, radius, 0.45)), Vector2(-w * 0.505, lerpf(rr, ym, 0.6)), Vector2(-w * 0.46, rr)])
-	wheel.add_child(_lathe(prof, segs, rubber))
+	var tire := _lathe(prof,segs,rubber)
+	tire.name="Tire"
+	wheel.add_child(tire)
 	# Jant namlusu (içi koyu) ve dış dudak
 	wheel.add_child(_lathe([Vector2(w * 0.46, rr), Vector2(-w * 0.46, rr)], segs, barrel, true))
 	if jant:
@@ -1253,6 +1312,7 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	# Jant yüzü (4.4: araca özgü tasarım). Kollar tek ağda birleştirilir (tek çizim çağrısı).
 	var face_x := side * (w * 0.5 - 0.035)
 	var spokes := MeshInstance3D.new()
+	spokes.name="DetailedSpokes"
 	spokes.mesh = _rim_face(design, rr, side, face_x - side * 0.012)
 	spokes.material_override = rim
 	wheel.add_child(spokes)
@@ -1291,19 +1351,55 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	cap.rotation = Vector3(0, 0, PI * 0.5)
 	cap.position = Vector3(face_x + side * 0.006, 0, 0)
 	wheel.add_child(cap)
+	if q>=1 and design!=4:
+		var studs := SurfaceTool.new()
+		studs.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var nut := CylinderMesh.new()
+		nut.top_radius=rr*0.038
+		nut.bottom_radius=rr*0.045
+		nut.height=0.018
+		nut.radial_segments=6
+		for i in 5:
+			var a:=TAU*i/5.0
+			studs.append_from(nut,0,Transform3D(Basis(Vector3.BACK,PI*0.5),Vector3(face_x+side*0.018,cos(a)*rr*0.18,sin(a)*rr*0.18)))
+		var bolts:=MeshInstance3D.new()
+		bolts.name="RimBolts"
+		bolts.mesh=studs.commit()
+		bolts.material_override=rim
+		wheel.add_child(bolts)
+	if distance_lod:
+		var near_end:float=[18.0,29.0,42.0][q]
+		for child in wheel.find_children("*","MeshInstance3D",true,false):
+			if child != tire:
+				child.visibility_range_end=near_end
+				child.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mid:=MeshInstance3D.new()
+		mid.name="WheelMid"
+		var disc:=CylinderMesh.new()
+		disc.top_radius=rr*0.98
+		disc.bottom_radius=rr*0.98
+		disc.height=0.025
+		disc.radial_segments=16
+		mid.mesh=disc
+		mid.material_override=rim
+		mid.rotation.z=PI*0.5
+		mid.position.x=side*0.10
+		mid.visibility_range_begin=near_end
+		mid.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wheel.add_child(mid)
 
 ## Fren diski ve kaliper (jant kollarının arkasında görünür)
 static func _fren(wheel: Node3D, rr: float, side: float, geri := 0.0) -> void:
-	var disc_m := StandardMaterial3D.new()
-	disc_m.albedo_color = Color(0.42, 0.43, 0.45)
-	disc_m.metallic = 0.85
-	disc_m.roughness = 0.32
+	var disc_m := ShaderMaterial.new()
+	disc_m.shader=load("res://shaders/car_brake_quality.gdshader")
+	disc_m.set_shader_parameter("disc_radius",rr*0.86)
 	var brake := MeshInstance3D.new()
 	var bdm := CylinderMesh.new()
 	bdm.top_radius = rr * 0.86
 	bdm.bottom_radius = rr * 0.86
 	bdm.height = 0.028
 	bdm.radial_segments = 24
+	brake.name="BrakeDisc"
 	brake.mesh = bdm
 	brake.material_override = disc_m
 	brake.rotation = Vector3(0, 0, PI * 0.5)
@@ -1313,7 +1409,7 @@ static func _fren(wheel: Node3D, rr: float, side: float, geri := 0.0) -> void:
 	var cbm := BoxMesh.new()
 	cbm.size = Vector3(0.07 if geri == 0.0 else 0.05, rr * 0.42, 0.10)
 	cal.mesh = cbm
-	cal.material_override = _glow(Color(0.85, 0.08, 0.05), 0.25)
+	cal.material_override = _std(Color(0.73,0.055,0.027),0.30,0.34,0.42)
 	cal.position = Vector3(side * (0.05 - geri), rr * 0.62, -rr * 0.2)
 	cal.rotation = Vector3(-0.3, 0, 0)
 	cal.name = "Caliper"
@@ -1322,19 +1418,8 @@ static func _fren(wheel: Node3D, rr: float, side: float, geri := 0.0) -> void:
 static var _jant_cache := {}
 
 ## 8.7: assets/cars/jant/jant_<ad>.glb içindeki jant ağı (lastik yarıçapı 1, dış yüz +x); yoksa null
-static func _jant_mesh(ad: String) -> Mesh:
-	if ad == "":
-		return null
-	if not _jant_cache.has(ad):
-		var m: Mesh = null
-		var p := "res://assets/cars/jant/jant_%s.glb" % ad
-		if ResourceLoader.exists(p):
-			var n: Node = (load(p) as PackedScene).instantiate()
-			for q in n.find_children("*", "MeshInstance3D", true, false):
-				m = (q as MeshInstance3D).mesh
-			n.free()
-		_jant_cache[ad] = m
-	return _jant_cache[ad]
+static func _jant_mesh(_ad: String) -> Mesh:
+	return null
 
 static var _rim_cache := {}
 
@@ -1445,3 +1530,55 @@ static func _gt_decals(root: Node3D, cb: CarBody, number: int, sponsor: String) 
 	_gt_decal(root, "%02d" % number, Vector3(0.0, hood_y, z), Vector3(-PI*0.5-slope, 0, PI), 0.36, Color.WHITE)
 	_gt_decal(root, sponsor, Vector3(0, cb.deck_center(-2.14)-0.16, -2.295), Vector3(0, PI, 0), 0.10, Color.WHITE)
 	_gt_decal(root, "%02d" % number, Vector3(0.58, cb.deck_center(-2.14)-0.12, -2.29), Vector3(0, PI, 0), 0.13, Color(1, 0.87, 0.36))
+
+
+static var _tire_print: Texture2D
+static func _sidewall_texture() -> Texture2D:
+	if _tire_print:
+		return _tire_print
+	var im:=Image.create(256,256,false,Image.FORMAT_L8)
+	im.fill(Color.BLACK)
+	var fonts:={"K":["10001","10010","10100","11000","10100","10010","10001"],
+		"E":["11111","10000","10000","11110","10000","10000","11111"],
+		"L":["10000","10000","10000","10000","10000","10000","11111"],
+		"V":["10001","10001","10001","10001","10001","01010","00100"],
+		"I":["11111","00100","00100","00100","00100","00100","11111"],
+		"O":["01110","10001","10001","10001","10001","10001","01110"],
+		"N":["10001","11001","10101","10011","10001","10001","10001"]}
+	var word:="KELVION"
+	for half in 2:
+		for i in word.length():
+			var glyph:Array=fonts[word[i]]
+			for y in 7:
+				for x in 5:
+					if glyph[y][x]!="1":
+						continue
+					var theta:float=(float(i*6+x)-20.5)*0.029+half*PI
+					var r:float=117.5-y*2.0
+					var loc:=Vector2i(roundi(128+sin(theta)*r),roundi(128-cos(theta)*r))
+					im.fill_rect(Rect2i(loc-Vector2i.ONE,Vector2i(3,3)).intersection(Rect2i(0,0,256,256)),Color(0.85,0.85,0.85))
+	im.generate_mipmaps()
+	_tire_print=ImageTexture.create_from_image(im)
+	return _tire_print
+
+static func _simple_cabin(root: Node3D, cb: CarBody, _body: Dictionary) -> void:
+	var dark:=_std(Color(0.038,0.045,0.052),0.04,0.75)
+	var seat:=_std(Color(0.10,0.105,0.12),0.08,0.72)
+	var iz:=cb.zb-1.0
+	var height:=cb.roof_y(iz)
+	var shoulder:=cb.deck_center(iz)
+	_box(root,Vector3(1.52,0.08,0.82),Vector3(0,shoulder-0.17,iz),dark,Vector3.ZERO,false)
+	for x:float in [-0.39,0.39]:
+		_box(root,Vector3(0.40,0.30,0.12),Vector3(x,shoulder+0.04,iz-0.22),seat,Vector3(0.16,0,0),false)
+	var helmet:=MeshInstance3D.new()
+	helmet.name="DriverSilhouette"
+	var sphere:=SphereMesh.new()
+	sphere.radius=0.12
+	sphere.height=0.25
+	sphere.radial_segments=12
+	sphere.rings=7
+	helmet.mesh=sphere
+	helmet.material_override=_std(Color(0.22,0.25,0.27),0.35,0.48)
+	helmet.position=Vector3(0.39,minf(height-0.16,shoulder+0.25),iz)
+	helmet.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(helmet)

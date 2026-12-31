@@ -66,3 +66,14 @@ malzemeler oyunun malzemelerine bağlandı, ölçek ve konum oyuna uyarlandı (`
   "2016 Custom Land Rover Range Rover Sport" / "Custom Range Rover Sport" — yazar Ken Davie (https://sketchfab.com/KEN_AutomotiveDesigns), yeniden düzenleyen BadKarma (https://sketchfab.com/890244234),
   kaynaklar `atmaca.glb` ile aynı,
   lisans CC-BY-SA-4.0 (https://creativecommons.org/licenses/by-sa/4.0/); **oyundaki hali de aynı lisansla (CC-BY-SA-4.0) paylaşılır**. Gövdeler büküldü; ızgara, ışık, kemer, tampon ve sepetler bizimdir; 6x6'ların kasası kendi üreticimizdendir (`araclar/arac/suv.py`).
+
+## 8.9.0 — araba-kalite (original active fleet)
+
+All 22 active car bodies/rims and 12 GT competitors use original procedural FK
+GAME geometry (CarBody.FORMS, CarVisual); the car list and garage cards use own
+generated silhouettes. New tire lettering, paint/coat, brake rotor, cabin
+silhouette and studio surface shaders are authored here. Original legacy
+imported GLBs/rims/cards and their attribution above are retained for source
+history but excluded from the new resource export. Existing owner-supplied main
+home image is unchanged at specific owner direction. See
+`docs/FSPEED-890-ARABA-KALITE.md` for details.

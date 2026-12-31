@@ -253,6 +253,18 @@ func _set_showroom(on: bool) -> void:
 	_ortam.sky = FX.studyo_gok() if on else _gok_acik
 	_ortam.ambient_light_energy = 1.3 if on else 0.3
 
+func _premium_garage(on:bool)->void:
+	_st_duvar.set_shader_parameter("premium",on)
+	_st_zemin.set_shader_parameter("premium",on)
+	# Environment map provides large white studio strips on the paint, no live camera copy.
+	_ortam.sky=FX.studyo_gok()
+	_ortam.ambient_light_energy=0.94 if on else 1.3
+	if _st_isik.size()>=4:
+		_st_isik[0].light_energy=5.3 if on else 7.4
+		_st_isik[1].light_energy=2.6 if on else 3.8
+		_st_isik[2].light_energy=6.8 if on else 6.0
+		_st_isik[3].light_energy=3.0 if on else 2.2
+
 var _st_duvar: ShaderMaterial
 var _st_zemin: ShaderMaterial
 var _yer: MeshInstance3D  # açılış sahnesinin ıslak zemini (stüdyoda gizli)
@@ -335,7 +347,9 @@ func _rebuild_car() -> void:
 		var mbody := Node3D.new()
 		mbody.position.y = wr - CarCatalog.hub_height(car["body"])
 		mvis.add_child(mbody)
-		CarVisual.build(mbody, style["paint"], false, car["body"], style)
+		var mirror_style:Dictionary=style.duplicate()
+		mirror_style["reflection_only"]=true
+		CarVisual.build(mbody, style["paint"], false, car["body"], mirror_style)
 		for spec in CarCatalog.wheel_specs(car["body"]):
 			var w2 := Node3D.new()
 			w2.position = Vector3(spec[0] * W, wr, spec[1])
@@ -354,7 +368,7 @@ func _place_camera() -> void:
 		var k := maxf(float(gov["L"]), 0.98) + maxf(float(gov["H"]) - 1.1, 0.0) * 0.35
 		# 8.7: araç daha büyük ve SEÇ düğmesinin üstünde durur
 		var hedef := Vector3(1.88, -0.12 + 0.10 * (k - 1.0), -0.4)
-		_cam.position = hedef + Vector3(-1.30, 1.42, 7.9) * k
+		_cam.position = hedef + Vector3(-1.49, 1.52, 7.65) * k
 		_cam.look_at(hedef, Vector3.UP)
 		return
 	if _home_active:
@@ -384,7 +398,9 @@ func _process(delta: float) -> void:
 			_idle_t = 0.0
 	if _idle_t > 2.5:
 		_drag_yaw = lerpf(_drag_yaw, 0.0, 1.0 - exp(-delta * 1.2))
-	_car_root.rotation.y = _inceleme.donus(delta) if incele else (HOME_YAW if _home_active and not (_garage != null and _garage.visible) else MENU_YAW) + _drag_yaw + sin(_angle * 0.4) * 0.06
+	var garage_show:bool=_garage!=null and _garage.visible
+	var showcase:float=sin(_angle*.21)*.25 if garage_show and _idle_t>2.5 else sin(_angle*.4)*.06
+	_car_root.rotation.y = _inceleme.donus(delta) if incele else (HOME_YAW if _home_active and not garage_show else MENU_YAW) + _drag_yaw + showcase
 	if _car_card:
 		var home := _menu_col.visible
 		_car_card.visible = home
@@ -1199,7 +1215,7 @@ func _build_settings(root: Control) -> void:
 	back.pressed.connect(_close_settings)
 	brow.add_child(back)
 	# 8.2: CC-BY lisanslı hazır 3D model(ler) için yazar ve lisans bilgisi (lisans şartı)
-	var credits := _label("3D modeller (değiştirildi; ayrıntı assets/cars/CREDITS.md). CC-BY-4.0: MERIDIAN VX8 Vertex_Bro · VANGUARD Z6 Randomness · STORMLINE GT3 Dave Love SketchFab · HERITAGE 72 Nick Broad · MONTARA GT Martin Trafas · SPORTCLASSIC ve FR-1 SINNIK · GRAND TOUR ve HÜNKÂR Jagguz_wrld · ASTERON 9R Karol Miklas · RIVA 58 Kristian LaGrange · YILDIRIM E Eric Chadwick / Darmstadt Graphics Group (Khronos) · TRAILFORGE Nieve5677 · KALE E Futurealiti. CC-BY-SA-4.0: ATMACA, PAŞA, BOZKIR, GOLIATH, IRONCLAD Ken Davie, BadKarma. CC0: REGENT S Mike Pan. Sketchfab Standard: AERION NX KOElkast1007 · GT rakip gövdeleri, jantları ve sponsorları özgün (FK GAME). Dünya doku/ağaç/kaya CC0 (Poly Haven, ambientCG). Barlow Condensed: SIL OFL.", 16, Color(0.7, 0.74, 0.82), 700, false)
+	var credits := _label("22 özgün araç gövde ailesi, GT rakipleri, özgün jant/lastik/desen: FK GAME. Dünya doku/ağaç/kaya: CC0 (Poly Haven, ambientCG). Barlow Condensed: SIL OFL. Önceki model kaynakları ayrı kaynak arşivinde tutuldu; bu sürüme dahil değil.", 16, Color(0.7, 0.74, 0.82), 700, false)
 	credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	credits.custom_minimum_size = Vector2(1086, 0)
 	_settings.add_child(credits)
@@ -1671,11 +1687,11 @@ func _build_garage(root: Control) -> void:
 	tiles.position = Vector2(30, 700)
 	tiles.add_theme_constant_override("separation", 12)
 	g.add_child(tiles)
-	var tdef := [["paint", "BOYA", "ic_free"], ["rim", "JANT", "ic_car"], ["wing", "SPOILER", "ic_garage"], ["neon", "NEON", "ic_drift"],
+	var tdef := [["paint", "BOYA", "ic_free"], ["finish","VERNİK","ic_free"], ["rim", "JANT", "ic_car"], ["wing", "SPOILER", "ic_garage"], ["neon", "NEON", "ic_drift"],
 		["livery", "KAPLAMA", "ic_ach"], ["lcolor", "KAPLAMA RENGİ", "ic_daily"]]
 	for t in tdef:
 		var tb := Button.new()
-		tb.custom_minimum_size = Vector2(212, 104)
+		tb.custom_minimum_size = Vector2(185, 104)
 		tb.focus_mode = Control.FOCUS_ALL
 		var acc := Color(0.45, 0.7, 1.0)
 		tb.add_theme_stylebox_override("normal", neon_box(Color(acc.r, acc.g, acc.b, 0.45), 4, Color(0.015, 0.02, 0.035, 0.86), 0.0, 2))
@@ -1741,7 +1757,7 @@ func _build_garage(root: Control) -> void:
 		sbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cb.add_child(sbg)
 		var th := TextureRect.new()
-		th.texture = _tex("cars/" + str(car["id"]))
+		th.texture = CarCatalog.original_thumbnail(car)
 		th.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		th.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		th.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1920,6 +1936,7 @@ func _open_garage() -> void:
 	_kiyas = GameState.car_id
 	_menu_col.visible = false
 	_garage.visible = true
+	_premium_garage(true)
 	_garage_refresh()
 	_rebuild_car()
 	_place_camera()
@@ -1941,6 +1958,7 @@ func _close_garage() -> void:
 	_inceleme.isik = 0
 	_inceleme.isik_uygula()
 	_garage.visible = false
+	_premium_garage(false)
 	_car_root.visible = true
 	if _swap != null:
 		_swap.kill()
@@ -2151,6 +2169,7 @@ func _garage_refresh() -> void:
 	else:
 		_g_action.text = "SATIN AL  %s ₺" % GameState.format_money(int(car["price"]))
 	_g_tile_val["paint"].text = GameState.PAINTS[int(cfg["paint"]) % GameState.PAINTS.size()]["name"].to_upper()
+	_g_tile_val["finish"].text = CarCatalog.FINISHES[clampi(int(cfg.get("finish",1)),0,CarCatalog.FINISHES.size()-1)]
 	_g_tile_val["rim"].text = CarCatalog.RIMS[int(cfg["rim"]) % CarCatalog.RIMS.size()]["name"]
 	_g_tile_val["wing"].text = CarCatalog.WINGS[int(cfg["wing"]) % CarCatalog.WINGS.size()]
 	_g_tile_val["neon"].text = CarCatalog.NEONS[int(cfg["neon"]) % CarCatalog.NEONS.size()]["name"]

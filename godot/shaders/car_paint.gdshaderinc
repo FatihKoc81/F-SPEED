@@ -4,7 +4,10 @@
 uniform vec4 base_color : source_color = vec4(0.8, 0.1, 0.1, 1.0);
 uniform float metallic = 0.45;
 uniform float roughness = 0.2;
-uniform float flake = 0.6;
+uniform float flake = 0.30;
+uniform int finish_type = 1;
+uniform int quality_level = 1;
+uniform bool cheap_cabin = false;
 uniform float wet = 0.0;
 uniform float dirt = 0.0;
 uniform vec4 dents[8];
@@ -76,7 +79,15 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 col = base_color.rgb;
+		vec3 col = base_color.rgb;
+	float nv = clamp(dot(normalize(NORMAL),normalize(VIEW)),0.0,1.0);
+	float fres = pow(1.0-nv,2.35);
+	// Pearlescent interference appearance: restrained hue shift and glossy clear lacquer.
+	if(finish_type==2){
+		vec3 shift = mix(col.brg,vec3(.28,.47,.60),.32);
+		col=mix(col,shift,0.36*fres);
+		col+=vec3(.075,.065,.035)*pow(nv,4.0);
+	}
 	float liv_rough = 0.0;
 	if (livery > 0) {
 		float rx = abs(lpos.x) / body_box.x;
@@ -104,9 +115,11 @@ void fragment() {
 	}
 	// 3.8: ince pullar (eskisi kumlu/oyuncak gibi görünüyordu) ve gövde altına doğru ortam gölgesi
 	float f = hash13(floor(lpos * 900.0));
-	float sparkle = step(0.97, f) * flake * 0.5;
+	float sparkle = quality_level>0 ? step(0.97,f)*flake*0.18 : 0.0;
 	float ry_ao = clamp((lpos.y - body_box.y) / max(body_box.z - body_box.y, 0.01), 0.0, 1.0);
-	col *= mix(0.42, 1.0, smoothstep(0.02, 0.42, ry_ao));
+		float contact_ao=mix(.57,1.0,smoothstep(.02,.42,ry_ao));
+	col*=contact_ao;
+	if(cheap_cabin && cabf>.5) col=mix(col,vec3(.024,.035,.043),.72);
 	float scratch = smoothstep(0.2, 0.9, dmg);
 	float streak = step(0.55, hash13(floor(lpos * vec3(35.0, 140.0, 7.0))));
 	col = mix(col, vec3(0.34, 0.35, 0.37), scratch * streak * 0.85);
@@ -115,7 +128,7 @@ void fragment() {
 	col *= 1.0 - wet * 0.1;
 	float met = mix(metallic, 0.95, sparkle) * (1.0 - scratch * 0.4);
 	float rough = clamp(liv_rough + mix(roughness, roughness * 0.55, wet) + scratch * streak * 0.45 + dirt * 0.3 + sparkle * 0.08, 0.03, 1.0);
-	float coat = 1.0 - scratch * 0.85;
+	float coat = (finish_type==0 ? .85 : 1.0) - scratch*0.75;
 	vec3 emit = vec3(0.0);
 	float glass_m = 0.0;
 	if (detailed) {
@@ -290,7 +303,17 @@ void fragment() {
 		float sidef = aa(0.55, abs(n.x)) * (1.0 - cab);
 		float seam = sidef * aa(sill_y + 0.05, p.y) * (aa(abs(p.z - door_z.x), 0.005) + aa(abs(p.z - door_z.z), 0.005)
 			+ aa(abs(p.z - door_z.y), 0.005) * aa(door_z.y, door_z.x - 0.1));
-		col = mix(col, vec3(0.01), clamp(seam, 0.0, 1.0) * 0.85);
+		col = mix(col, vec3(0.01), clamp(seam, 0.0, 1.0) * 0.75);
+		// Fine dark joints on the upper hood and boot; preserve the painted panels, not black outlines.
+		float hood=(1.0-cab)*aa(.35,n.y)*aa(z_ws+.12,p.z)*aa(p.z,z_front-.15);
+		float hood_edge=hood*aa(abs(ax-(.61-.045*p.z)),.0045);
+		float hood_end=hood*aa(abs(p.z-(z_front-.31)),.007);
+		float trunk=aa(p.z,z_cab_end-.04)*aa(.35,n.y)*aa(abs(ax-.63),.006);
+		col=mix(col,col*.32,clamp(hood_edge+hood_end+trunk,0.0,1.0)*.8);
+		float door_low=sidef*aa(door_z.z,p.z)*aa(p.z,door_z.x)*aa(abs(p.y-(sill_y+.10)),.005);
+		col=mix(col,col*.42,door_low);
+		float handle=sidef*aa(abs(p.z-(door_z.z+.20)),.066)*aa(abs(p.y-(tail_y-.17)),.015);
+		col=mix(col,vec3(.06,.068,.076),handle*.86);
 		float vy = (p.y - (sill_y + 0.1));
 		float vent = sidef * aa(vent_z.y, p.z) * aa(p.z, vent_z.x) * aa(0.0, vy) * aa(vy, 0.035 + (vent_z.x - p.z) * 0.1)
 			* aa(vent_z.y + 0.08, vent_z.x);
@@ -303,7 +326,7 @@ void fragment() {
 	}
 	// Static sky PBR supplies the normal reflected light. On the GT hood an inexpensive
 	// moving canopy silhouette is an approximation, not real-time ray tracing.
-	if (gt_forest && lnrm.y > 0.12 && cabf < 0.5 && lpos.z > z_ws) {
+	if (quality_level>0 && gt_forest && lnrm.y > 0.12 && cabf < 0.5 && lpos.z > z_ws) {
 		vec3 rr = normalize((INV_VIEW_MATRIX * vec4(reflect(-normalize(VIEW), normalize(NORMAL)), 0.0)).xyz);
 		vec2 pos = gt_world_pos.xz + rr.xz * 12.0;
 		float seed = hash13(vec3(floor(pos.x * 0.16), floor(pos.y * 0.16), 8.0));
@@ -316,15 +339,17 @@ void fragment() {
 	ALBEDO = col;
 	METALLIC = met;
 	ROUGHNESS = rough;
-	SPECULAR = 0.6;
+	SPECULAR = finish_type==2 ? .72 : .61;
+	AO = contact_ao;
+	AO_LIGHT_AFFECT = .35;
 	CLEARCOAT = coat;
-	CLEARCOAT_ROUGHNESS = mix(0.05, 0.01, wet) + scratch * 0.35;
+	CLEARCOAT_ROUGHNESS = mix(finish_type==0 ? .095 : .045,.015,wet)+scratch*.33;
 	EMISSION = emit;
 #ifdef GLASS_PASS
 	// 6.0: gerçek cam (iç mekân görünür); kenara doğru yansıma artar (Fresnel)
 	float fr = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0);
-	ALPHA = mix(1.0, mix(0.3, 0.92, fr), glass_m);
-	ALBEDO = mix(ALBEDO, vec3(0.02, 0.025, 0.032), glass_m);
+	ALPHA = mix(1.0, mix(0.34,0.83,fr),glass_m);
+	ALBEDO = mix(ALBEDO,vec3(.028,.046,.055),glass_m);
 	CLEARCOAT = mix(CLEARCOAT, 1.0, glass_m);
 #endif
 }

@@ -746,16 +746,17 @@ func buy_upgrade(part: String, id: String = "") -> bool:
 
 ## Görsel seçenekler (ücretsiz): paint / rim / wing / neon döngüsü
 func cycle_style(key: String, id: String = "") -> void:
-	var n: int = {"paint": PAINTS.size(), "rim": CarCatalog.RIMS.size(), "wing": CarCatalog.WINGS.size(), "neon": CarCatalog.NEONS.size(), "livery": CarCatalog.LIVERIES.size(), "lcolor": CarCatalog.LIVERY_COLORS.size()}[key]
+	var n: int = {"paint": PAINTS.size(), "rim": CarCatalog.RIMS.size(), "wing": CarCatalog.WINGS.size(), "neon": CarCatalog.NEONS.size(), "livery": CarCatalog.LIVERIES.size(), "lcolor": CarCatalog.LIVERY_COLORS.size(), "finish": CarCatalog.FINISHES.size()}[key]
 	var cfg := car_cfg(id)
-	cfg[key] = (int(cfg.get(key, 0)) + 1) % n
+	cfg[key] = (int(cfg.get(key, 1 if key=="finish" else 0)) + 1) % n
 	save_data()
 
 func style_for(id: String = "") -> Dictionary:
 	var cfg := car_cfg(id)
 	return {"paint": PAINTS[int(cfg["paint"]) % PAINTS.size()]["color"], "rim": CarCatalog.RIMS[int(cfg["rim"]) % CarCatalog.RIMS.size()]["color"],
 		"wing": int(cfg["wing"]), "neon": CarCatalog.NEONS[int(cfg["neon"]) % CarCatalog.NEONS.size()]["color"],
-		"livery": int(cfg.get("livery", 0)) % CarCatalog.LIVERIES.size(), "lcolor": CarCatalog.LIVERY_COLORS[int(cfg.get("lcolor", 0)) % CarCatalog.LIVERY_COLORS.size()]["color"]}
+		"livery": int(cfg.get("livery", 0)) % CarCatalog.LIVERIES.size(), "lcolor": CarCatalog.LIVERY_COLORS[int(cfg.get("lcolor", 0)) % CarCatalog.LIVERY_COLORS.size()]["color"],
+		"finish": clampi(int(cfg.get("finish",1)),0,CarCatalog.FINISHES.size()-1)}
 
 ## Yarış ödülü: sıraya ve tur sayısına göre
 func race_reward(position: int, total: int) -> int:

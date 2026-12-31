@@ -173,7 +173,7 @@ static func wheel_specs(body: Dictionary) -> Array:
 
 ## İçe aktarılan dört model ile gövde üreticisinin aks yükseklikleri farklı.
 static func hub_height(body: Dictionary) -> float:
-	return 0.335 if body.get("model", "") in ["meridian", "vanguard", "stormline", "aerion"] else 0.30
+	return 0.335
 
 ## 5.0: tekerlek yarıçapı (SUV'de büyük; fizik ve görsel aynı değeri kullanır)
 static func wheel_r(body: Dictionary) -> float:
@@ -217,6 +217,7 @@ const RIMS := [
 	{"name": "KIRMIZI", "color": Color(0.85, 0.08, 0.1)},
 ]
 const WINGS := ["YOK", "KÜÇÜK", "BÜYÜK"]
+const FINISHES := ["PARLAK", "METALİK", "SEDEFLİ"]
 ## 3.3: kaplamalar ve kaplama renkleri (car_paint.gdshader livery)
 const LIVERIES := ["YOK", "ÇİFT ŞERİT", "YAN ŞERİT", "İKİ RENK", "ALEV", "KARBON KAPUT"]
 const LIVERY_COLORS := [
@@ -325,7 +326,9 @@ static func gt_rival(slot: int, player_stats: Dictionary) -> Dictionary:
 	var v := posmod(slot, GT_IDS.size())
 	var spec := by_id(GT_IDS[v]).duplicate(true)
 	var b: Dictionary = spec["body"]
-	b["model"] = ""  # GT ızgarası: özgün prosedürel gövde (garajdaki GLB değil)
+	b["profile_id"] = GT_IDS[v]
+	b["gt_variant"] = slot
+	b["model"] = ""  # original racing body
 	b.erase("jant")
 	# Differentiated, fictional profiles: cab placement, taper, hood and aero shapes.
 	b["cab"] = [-0.15, -0.25, 0.09, 0.13, -0.06, -0.18][v]
@@ -333,13 +336,13 @@ static func gt_rival(slot: int, player_stats: Dictionary) -> Dictionary:
 	b["cab_len"] = [0.97, 0.88, 1.07, 1.04, 0.93, 1.10][v]
 	b["nose"] = [0.12, 0.05, 0.21, 0.12, -0.04, 0.08][v]
 	b["tail"] = [-0.03, 0.03, 0.12, -0.01, 0.06, 0.02][v]
-	b["head"] = v
-	b["rear"] = v % 5
+	b["head"] = (v+int(slot/6)*2)%6
+	b["rear"] = (v+int(slot/6)) % 5
 	b["fins"] = 4 + v % 4
 	b["splitter"] = 0.42 + 0.06 * float(v)
 	b["wing"] = 2
 	b["vents"] = true
-	b["rim"] = v
+	b["rim"] = (v+int(slot/6))%6
 	var stats: Dictionary = spec["stats"]
 	# Compare within the chosen player's class instead of allowing the 12-car grid to fragment instantly.
 	var rate: float = 0.94 + 0.012 * float(slot % 12)
@@ -352,13 +355,9 @@ static var _original_thumbs := {}
 ## Small graphic authored entirely in code. Each vehicle profile follows its own catalog proportions.
 static func original_thumbnail(car: Dictionary) -> Texture2D:
 	var id := str(car["id"])
-	# 8.9.0: eski araçların garaj resmi (assets/ui/cars/<id>.png) varsa o kullanılır; yoksa kodla çizilen kart
-	var png := "res://assets/ui/cars/%s.png" % id
-	if ResourceLoader.exists(png):
-		return load(png)
 	if _original_thumbs.has(id):
 		return _original_thumbs[id]
-	var b: Dictionary = car["body"]
+	var b: Dictionary = CarBody.quality_body(car["body"])
 	var paint: Color = GameState.PAINTS[int(car.get("paint", 0))]["color"]
 	var top := 46.0 - float(b.get("H", 1.0)) * 16.0
 	var cab := 156.0 + float(b.get("cab", 0.0)) * 22.0

@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 uniform vec3 tint=vec3(.58,.77,1.);
 uniform bool turntable=false;
 uniform bool mirror=false;
+uniform bool premium=false;
 varying vec3 lp;
 void vertex(){lp=VERTEX;}
 float strip(float v,float s){
@@ -44,6 +45,18 @@ void fragment(){
 		color+=tint*(.026*rib-.028)*(1.-mask);
 		color+=tint*(.18*exp(-abs(h-.22)*5.)+.043*exp(-abs(h-4.6)*1.6));
 		color+=tint*(.7*white+.66*upper+.94*vertical);
+	}
+		if(premium){
+		if(turntable){
+			float ring=strip(r-3.18,.016)+strip(r-3.23,.007);
+			color=mix(color,color*vec3(.65,.70,.79),.44);
+			color+=vec3(.60,.68,.75)*ring*.32;
+		}else{
+			float h=p.y+5.0;
+			float pane=strip(fract(a*3.2+.2)-.5,.016)*smoothstep(.18,.5,h)*(1.0-smoothstep(6.3,6.8,h));
+			color=mix(color,vec3(.042,.049,.063),.30);
+			color+=vec3(.64,.72,.80)*pane*.58;
+		}
 	}
 	color=max(color+vec3((grain-.5)*.013),vec3(.0));
 	ALBEDO=OUTPUT_IS_SRGB?color:pow(color,vec3(2.2));

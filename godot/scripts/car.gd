@@ -146,6 +146,7 @@ var _scrape_time := 0.0
 var _skid_dist := 0.0
 var smoke: Array[CPUParticles3D] = []
 var spray: Array[CPUParticles3D] = []
+var dust: Array[CPUParticles3D] = []
 ## 3.0 görsel hasar: çarpma noktalarında göçük/çizik (boya gölgelendiricisinde), 0..1 toplam hasar
 var damage := 0.0
 var _dents := PackedColorArray()
@@ -245,7 +246,7 @@ func _ready() -> void:
 		w.use_as_steering = front_axle
 		w.use_as_traction = not front_axle
 		add_child(w)
-		CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, rim_col, int(body.get("rim", 0)), body)
+		CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, rim_col, int(body.get("rim", 0)), body, is_ai)
 		wheels.append(w)
 	_yer_golge = CarVisual.temas_golgesi(self, body, 0.03)  # 8.8
 	_yer_golge.visibility_range_end = 110.0
@@ -303,8 +304,8 @@ func _build_fx() -> void:
 	for sx: float in [0.95, -0.95]:
 		var s := CPUParticles3D.new()
 		s.emitting = false
-		s.amount = 40
-		s.lifetime = 1.4
+		s.amount = 16 if is_ai else 34
+		s.lifetime = 1.2
 		s.local_coords = false
 		s.direction = Vector3(0, 1, 0)
 		s.spread = 40.0
@@ -332,7 +333,7 @@ func _build_fx() -> void:
 		qm.material = sm
 		s.mesh = qm
 		if GameState.quality >= 2:
-			s.amount = 70
+			s.amount = 28 if is_ai else 52
 		var g := Gradient.new()
 		g.set_color(0, Color(0.8, 0.82, 0.88, 0.0))
 		g.set_color(1, Color(0.55, 0.57, 0.65, 0.0))
@@ -342,6 +343,41 @@ func _build_fx() -> void:
 		s.position = Vector3(sx * _rear_x(), 0.15, _rear_z())
 		add_child(s)
 		smoke.append(s)
+	# Dry verge dust: capped particle material and existing own mist texture.
+	if GameState.quality>=1 and not GameState.low_gpu and role!="traffic":
+		for side:float in [-1.0,1.0]:
+			var d:=CPUParticles3D.new()
+			d.name="TyreDust"
+			d.emitting=false
+			d.amount=10 if is_ai else (22 if GameState.quality>=2 else 14)
+			d.lifetime=.72
+			d.local_coords=false
+			d.direction=Vector3(side*.25,.28,-1)
+			d.spread=28
+			d.initial_velocity_min=1.8
+			d.initial_velocity_max=4.5
+			d.gravity=Vector3(0,.4,0)
+			d.scale_amount_min=.5
+			d.scale_amount_max=1.25
+			var quad:=QuadMesh.new()
+			quad.size=Vector2(.68,.68)
+			var mat:=StandardMaterial3D.new()
+			mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES
+			mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.vertex_color_use_as_albedo=true
+			mat.albedo_texture=FX.mist_texture()
+			mat.albedo_color=Color(.62,.53,.39,.55)
+			quad.material=mat
+			d.mesh=quad
+			var ramp:=Gradient.new()
+			ramp.colors=PackedColorArray([Color(1,1,1,0),Color(1,1,1,.6),Color(1,1,1,0)])
+			ramp.offsets=PackedFloat32Array([0,.22,1])
+			d.color_ramp=ramp
+			d.position=Vector3(side*_rear_x(),.16,_rear_z())
+			d.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(d)
+			dust.append(d)
 	# Yağmurda arka tekerleklerden su sisi (yarışçılar)
 	if GameState.race_weather() == GameState.WEATHER_RAIN and GameState.quality >= 1 and role != "traffic" and not GameState.low_gpu:
 		for sx: float in [0.9, -0.9]:
@@ -1111,13 +1147,18 @@ func _update_audio_state(delta: float) -> void:
 	if frozen:
 		target_rpm = 900.0 + in_throttle * 5600.0
 	rpm = lerpf(rpm, target_rpm, clampf(delta * 9.0, 0.0, 1.0))
+	var cam:=get_viewport().get_camera_3d()
+	var nearby:bool=not is_ai or (cam!=null and cam.global_position.distance_squared_to(global_position)<38.0*38.0)
+	var grounded:=_grounded()
 	for fl in flames:
-		fl.emitting = nitro_active
-	var smoking := drifting or (in_brake > 0.5 and forward_speed > 20.0 and false)
+		fl.emitting=nitro_active and nearby and GameState.quality>=1
+	var smoking:=drifting or (in_handbrake and forward_speed>15.0)
 	for sm in smoke:
-		sm.emitting = smoking and _grounded()
+		sm.emitting=smoking and grounded and nearby and GameState.quality>=1
+	for d in dust:
+		d.emitting=nearby and grounded and cimde>.24 and speed>8.0 and GameState.race_weather()!=GameState.WEATHER_RAIN
 	for sp in spray:
-		sp.emitting = speed > 14.0 and _grounded()
+		sp.emitting = nearby and speed > 14.0 and grounded
 	# Kıvılcım: sürtünme sürerken temas noktasında
 	_scrape_time = maxf(0.0, _scrape_time - delta)
 	impact = maxf(0.0, impact - delta * 2.0)
@@ -1141,7 +1182,7 @@ func _update_audio_state(delta: float) -> void:
 			_skid_dist = 0.6
 	var tail = visual.get("tail")
 	if tail is StandardMaterial3D:
-		tail.emission_energy_multiplier = 4.6 if (in_brake > 0.1 or frozen) else 1.3
+		tail.emission_energy_multiplier = lerpf(tail.emission_energy_multiplier,4.9 if (in_brake > 0.1 or frozen) else 1.35,1.0-exp(-delta*24.0))
 	var bp = visual.get("paint")
 	if bp is ShaderMaterial:
 		bp.set_shader_parameter("brake", 1.0 if (in_brake > 0.1 or frozen) else 0.0)
