@@ -19,6 +19,7 @@ var _rects := {}
 var _wheel_center := Vector2.ZERO
 var _wheel_radius := 100.0
 var _hidden_for_pad := false
+var _last_control := -1
 ## Jiroskop modunda yarışın hesapladığı direksiyon (simit bunu gösterir, dokunmayla dönmez)
 var tilt := 0.0
 ## Formula direksiyonunun ekranı bu aracın gerçek vites, hız ve nitro değerini gösterir
@@ -86,6 +87,10 @@ func _hit(pos: Vector2) -> String:
 func _to_local(p: Vector2) -> Vector2:
 	return get_global_transform_with_canvas().affine_inverse() * p
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		release_all()
+
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
@@ -94,7 +99,7 @@ func _input(event: InputEvent) -> void:
 		var st := event as InputEventScreenTouch
 		var local := _to_local(st.position)
 		if st.pressed:
-			if GameState.control == GameState.CONTROL_WHEEL and _wheel_touch < 0 and _hit(local) == "" and _in_steer_zone(local):
+			if GameState.effective_control() == GameState.CONTROL_WHEEL and _wheel_touch < 0 and _hit(local) == "" and _in_steer_zone(local):
 				_wheel_touch = st.index
 				_wheel_start = local
 				# 5.7.0 (sahip: "orta alt kısmından çevirince terse dönüyor"): simidin üstüne dokunulursa gerçek simit gibi
@@ -187,9 +192,13 @@ func _process(delta: float) -> void:
 		_hidden_for_pad = pad
 		if pad:
 			release_all()
+	var effective: int = GameState.effective_control()
+	if _last_control >= 0 and effective != _last_control:
+		release_all()
+	_last_control = effective
 	_layout()
 	var hedef := _wheel_rot
-	if GameState.control == GameState.CONTROL_TILT:
+	if GameState.effective_control() == GameState.CONTROL_TILT:
 		hedef = tilt * STEER_LOCK
 	elif _wheel_touch < 0:
 		hedef = 0.0
@@ -212,7 +221,7 @@ func _draw_wheel(u: float, font: Font) -> void:
 	var c := _wheel_center
 	var r := _wheel_radius
 	var active := _wheel_touch >= 0
-	if GameState.control == GameState.CONTROL_TILT:
+	if GameState.effective_control() == GameState.CONTROL_TILT:
 		# Jiroskop: simit yalnız gösterge (telefonu yatırınca döner)
 		var fs0 := int(22 * u)
 		var tt := "TELEFONU YATIR"
@@ -244,7 +253,7 @@ func _draw_wheel(u: float, font: Font) -> void:
 		var fs1 := int(20 * u)
 		var hint := "SİMİDİ ÇEVİR  ya da  SOLDA KAYDIR"
 		var hs := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1)
-		if GameState.control == GameState.CONTROL_WHEEL:
+		if GameState.effective_control() == GameState.CONTROL_WHEEL:
 			draw_string(font, c + Vector2(-hs.x * 0.5, -r * 1.2), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1, Color(1, 1, 1, 0.4))
 
 ## Formula direksiyonunun ortasındaki ekran: vites, hız, nitro (o: resimdeki 1 birim kaç piksel)

@@ -535,7 +535,9 @@ Kullanıcı özellikle istemediği sürece başka açıklama yapma.
 - KAYA ve IRONCLAD gövdeleri baştan (CC-BY, `CREDITS.md`; `araclar/arac/ek90.py`): dört kapı, kapı aralıkları, fitilli cam, iç mekân, ızgara, farlar, çift lastik izi. FR-1'in kaputuna taşan cam siyah panel,
   çamurluk içindeki tırtıklı boşluk düzgün.
 - Farlar (`araclar/arac/led.py`): MERIDIAN, VANGUARD, STORMLINE ve AERION'da siyah kapak saydam oldu, içindeki lambalar görünür; onlarda ve PAŞA, GOLIATH, REGENT S'de ince LED gündüz çizgisi.
-- Cam (`cam.gdshaderinc`): koyu füme, içi seçilir, çevreyi yansıtır. Jant (`jant.gdshader`): araca göre koyu ya da elmas kesim fabrika boyası; garajda JANT > ORİJİNAL. Boya: gövde kenarları ışığı ince çizgi olarak tutar
+- Cam (`cam.gdshaderinc`): koyu füme, içi seçilir, çevreyi yansıtır. Jant (`araclar/arac/jant_renk.py`, köşe rengi): araca göre koyu ya da elmas kesim fabrika boyası; garajda JANT > ORİJİNAL. Boya: gövde kenarları ışığı ince çizgi olarak tutar
   (`ao.py` kenar bilgisi, tepe renginin yeşili).
 - Ekran direksiyonu (`araclar/arac/direksiyon.py`): deri, alkantara, karbon, dikiş; dört tasarım GT (ilk gelen), RALLİ, KLASİK, FORMULA (ekranı gerçek vites, hız, nitro gösterir). AYARLAR > EKRAN DİREKSİYONU.
   Boy ve pedal yerleri 8.9.0'daki gibi.
+- KALE ızgarası düz panele oturdu, IRONCLAD'ın gövdesi tekerleğe yaklaştı.
+- Öbür ajanın 8.8.5 denemesinden: AYARLAR'da DİREKSİYON, JİROSKOP, OYUN KOLU üç ayrı düğme; ekrana dokununca kayıtlı seçim silinmez, kol ayrılınca geçici olarak direksiyona dönülür (`steering_modes_qa.gd`, `[kol]` içinde).

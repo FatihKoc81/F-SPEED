@@ -621,12 +621,12 @@ func _read_input() -> void:
 		return
 	var t := hud.touch
 	var steer := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
-	if GameState.control == GameState.CONTROL_TILT:
+	if GameState.effective_control() == GameState.CONTROL_TILT:
 		var tilt := GameState.tilt_steer(get_physics_process_delta_time())
 		_check_tilt_direction(tilt)
 		steer += tilt
 		t.tilt = steer
-	elif GameState.control == GameState.CONTROL_WHEEL:
+	elif GameState.effective_control() == GameState.CONTROL_WHEEL:
 		steer += t.steer
 	t.nitro_dolu = player.nitro
 	player.in_steer = clampf(steer, -1.0, 1.0)

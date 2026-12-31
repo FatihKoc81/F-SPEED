@@ -105,6 +105,8 @@ const CONTROL_WHEEL := 0
 const CONTROL_TILT := 1
 const CONTROL_PAD := 2
 var control: int = CONTROL_PAD
+# Touch is temporary fallback, never overwrites the saved explicit control choice.
+var _touch_override: bool = false
 ## Direksiyon hassasiyeti (sahip: "az çevirince çok dönüyor"): 0 düşük, 1 orta, 2 yüksek
 var steer_sens: int = 1
 ## 5.0: kol analog ölü bölgesi (0 küçük, 1 orta, 2 büyük)
@@ -599,10 +601,12 @@ func _on_joy_changed(_device: int, connected: bool) -> void:
 	if not connected:
 		_release_bridge_pad(_device)
 	var any_pad := connected or Input.get_connected_joypads().size() > 0
-	_set_pad(any_pad)
-	if not any_pad and control == CONTROL_PAD:
-		# Kol ayrıldı: ekran kontrollerine dön (sahip 2026-12-04: "ekranda direksiyon, gaz, fren, nitro, drift yok")
-		control = CONTROL_WHEEL
+	if not any_pad:
+		_set_pad(false)
+		_touch_override = control == CONTROL_PAD
+	elif control == CONTROL_PAD and connected:
+		_touch_override = false
+		_set_pad(true)
 
 func _set_pad(on: bool) -> void:
 	if on != pad_active:
@@ -631,13 +635,12 @@ func _input(event: InputEvent) -> void:
 		elif _native_pad_audit and motion.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]:
 			print("FSPEED_NATIVE_STICK device=%d axis=%d value=%f" % [motion.device, motion.axis, motion.axis_value])
 	if pad_event:
+		_touch_override = false
 		_set_pad(true)
 	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
-		# Ekrana dokununca dokunmatik kontroller geri gelir (kol yine çalışır)
+		# Ekran dokunuşu koldan geri döner; kayıtlı seçim (özellikle OYUN KOLU) değişmez.
+		_touch_override = true
 		_set_pad(false)
-		if control == CONTROL_PAD:
-			control = CONTROL_WHEEL
-			save_data()
 
 ## Bağlı tüm kollarda titreşim (zayıf/güçlü motor 0..1, süre sn)
 func rumble(weak: float, strong: float, duration: float) -> void:
@@ -775,9 +778,21 @@ func control_name() -> String:
 	return ["DİREKSİYON", "JİROSKOP", "OYUN KOLU"][clampi(control, 0, 2)]
 
 ## Ekran direksiyonu / jiroskop / oyun kolu (kol her modda da çalışır)
-func cycle_control() -> void:
-	control = (control + 1) % 3
+func set_control(value: int) -> void:
+	control = clampi(value, CONTROL_WHEEL, CONTROL_PAD)
+	_touch_override = false
+	if control != CONTROL_PAD:
+		_set_pad(false)
 	save_data()
+
+func cycle_control() -> void:
+	set_control((control + 1) % 3)
+
+## The wheel remains usable if a selected gamepad disconnects or the user touches the screen.
+func effective_control() -> int:
+	if control == CONTROL_PAD and (_touch_override or Input.get_connected_joypads().is_empty()):
+		return CONTROL_WHEEL
+	return control
 
 func sens_name() -> String:
 	return ["DÜŞÜK", "ORTA", "YÜKSEK"][clampi(steer_sens, 0, 2)]
@@ -843,7 +858,7 @@ func steer_scale() -> float:
 ## Dokunmatik kontroller gizli mi: OYUN KOLU seçiliyse ya da son girdi koldan geldiyse
 func touch_hidden() -> bool:
 	# 5.6.0 (sahip: "kol bağlı değil, hani gaz, direksiyon"): OYUN KOLU seçili kalsa da kol bağlı değilse ekran kontrolleri görünür
-	return pad_active or (control == CONTROL_PAD and Input.get_connected_joypads().size() > 0)
+	return pad_active or (control == CONTROL_PAD and not _touch_override and Input.get_connected_joypads().size() > 0)
 
 ## Telefonun sağa/sola yatırılma açısı (radyan; sağ taraf aşağı = +). Godot yerçekimini ekran yönüne göre verir:
 ## x ekranın sağı, aşağıyı gösteren vektör. Yerçekimi sensörü yoksa ivmeölçer.
@@ -1057,7 +1072,7 @@ func load_data() -> void:
 	wins = int(cfg.get_value("records", "wins", 0))
 	races = int(cfg.get_value("records", "races", 0))
 	best_escape_heat = int(cfg.get_value("records", "best_escape_heat", 0))
-	control = int(cfg.get_value("settings", "control", CONTROL_WHEEL))
+	control = clampi(int(cfg.get_value("settings", "control", CONTROL_WHEEL)), CONTROL_WHEEL, CONTROL_PAD)
 	if not bool(cfg.get_value("settings", "touch_back", false)):
 		# 2.1.0: kol zorunluluğu kalktı; eski kayıtlar ekran direksiyonuna döner
 		control = CONTROL_WHEEL

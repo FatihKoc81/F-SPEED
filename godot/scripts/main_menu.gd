@@ -36,7 +36,7 @@ var _g_style := {}
 var _g_upg := {}
 var _g_prev: Button
 var _garage_btn: Button
-var _pad_btn: Button
+var _steering_buttons: Array[Button] = []
 var _update_btn: Button
 var _updater: Updater
 var _settings: VBoxContainer
@@ -1130,21 +1130,48 @@ func _build_settings(root: Control) -> void:
 	# altta GÜNCELLEME DENETLE + sürüm ve GERİ yan yana; araç sağda görünür kalır
 	_settings.position = Vector2(40, 18)
 	_settings.size = Vector2(1090, 1040)
-	_settings.add_theme_constant_override("separation", 10)
+	_settings.add_theme_constant_override("separation", 8)
 	_settings.visible = false
 	root.add_child(_settings)
-	var slogo := _icon("logo", 84, 270)
+	var slogo := _icon("logo", 72, 250)
 	slogo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_settings.add_child(slogo)
 	var th := HBoxContainer.new()
 	th.add_theme_constant_override("separation", 14)
 	_settings.add_child(th)
 	th.add_child(_icon("ic_settings", 54))
-	th.add_child(_label("AYARLAR", 56, Color.WHITE, 900, true))
+	th.add_child(_label("AYARLAR", 48, Color.WHITE, 900, true))
+	# Kontrol seçimi üç ayrı düğme (öbür ajanın 8.8.5 denemesinden)
+	var control_row := HBoxContainer.new()
+	control_row.name = "SteeringModeChoices"
+	control_row.add_theme_constant_override("separation", 12)
+	_settings.add_child(control_row)
+	var mode_group := ButtonGroup.new()
+	var mode_names := ["DİREKSİYON", "JİROSKOP", "OYUN KOLU"]
+	var mode_hints := ["DOKUNMATİK", "TELEFON EĞİMİ", "GAMEPAD"]
+	var mode_ids := ["ControlWheel", "ControlGyro", "ControlGamepad"]
+	var mode_icons := ["ic_car", "ic_drift", "ic_race"]
+	for i in range(3):
+		var mode := i
+		var b := _set_button(mode_icons[i])
+		b.name = mode_ids[i]
+		b.text = mode_names[i] + "\n" + mode_hints[i]
+		b.custom_minimum_size = Vector2(354, 72)
+		b.toggle_mode = true
+		b.button_group = mode_group
+		# Seçili olan turuncu kalır; kolla gezinirken kırmızı odakla karışmaz
+		var secili := neon_box(Color(1.0, 0.6, 0.15), 12, Color(0.34, 0.17, 0.02, 0.95), -0.06, 3)
+		secili.content_margin_left = 18
+		b.add_theme_stylebox_override("pressed", secili)
+		b.add_theme_stylebox_override("hover_pressed", secili)
+		b.add_theme_color_override("font_pressed_color", Color(1.0, 0.86, 0.62))
+		b.pressed.connect(func(): GameState.set_control(mode); _refresh())
+		control_row.add_child(b)
+		_steering_buttons.append(b)
 	var grid := GridContainer.new()
-	grid.columns = 3  # 8.10: 19 ayar, taşmasın
+	grid.columns = 3  # 8.10: 18 ayar + üstte üç kontrol düğmesi
 	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
 	_settings.add_child(grid)
 	var mk := func(icon: String, cb: Callable) -> Button:
 		var b := _set_button(icon)
@@ -1156,7 +1183,6 @@ func _build_settings(root: Control) -> void:
 	_laps_btn = mk.call("ic_start", _cycle_laps)
 	_rivals_btn = mk.call("ic_elim", _cycle_rivals)
 	_weather_btn = mk.call("ic_free", func(): GameState.cycle_weather(); _refresh())
-	_pad_btn = mk.call("ic_car", func(): GameState.cycle_control(); _refresh())
 	_quality_btn = mk.call("ic_settings", _cycle_quality)
 	_control_btn = mk.call("ic_drift", func(): GameState.cycle_gearbox(); _refresh())
 	_sens_btn = mk.call("ic_chase", func(): GameState.cycle_sens(); _refresh())
@@ -1192,7 +1218,7 @@ func _build_settings(root: Control) -> void:
 
 func _set_button(icon: String) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(354, 74)
+	b.custom_minimum_size = Vector2(354, 68)
 	b.focus_mode = Control.FOCUS_ALL
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.icon = _tex(icon)
@@ -1287,7 +1313,8 @@ func _refresh() -> void:
 	_track_btn.text = "PİST\n" + GameState.track_name()
 	_tod_btn.text = "SAAT\n" + GameState.tod_name()
 	_quality_btn.text = "GRAFİK\n" + GameState.quality_name()
-	_pad_btn.text = "KONTROL\n" + GameState.control_name()
+	for i in range(_steering_buttons.size()):
+		_steering_buttons[i].set_pressed_no_signal(i == GameState.control)
 	_control_btn.text = "VİTES\n" + GameState.gearbox_name()
 	_sens_btn.text = "HASSASİYET\n" + GameState.sens_name()
 	_dead_btn.text = "ÖLÜ BÖLGE\n" + GameState.dead_name()
