@@ -70,6 +70,12 @@ const PAINTS := [
 
 const RIVAL_NAMES := ["KARTAL", "GÖLGE", "FIRTINA", "TURBO", "ŞİMŞEK", "PUSU", "KIVILCIM", "KUZGUN", "YANKI", "SEHER", "KASIRGA", "BOZKURT"]
 const GT_RIVALS := 12
+const COAST_DRIVERS := [
+	"Mira Vey", "Eren Vel", "Liva Arin", "Ivo Karan", "Tuna Mor", "Nira Vox", "Kora Ekin",
+	"Teo Arel", "Ada Vira", "Lio Kes", "Kuz Lera", "Eda Saren", "Aras Venn", "Erin Tal",
+	"Sena Rov", "Deren Ely", "Aren Vito", "Mavi Sol", "Lina Kor", "Ege Ren"]
+var coast_sprint := false
+var coast_camera := 0
 
 var mode: String = MODE_RACE
 var laps: int = 3
@@ -255,9 +261,14 @@ func race_rivals() -> int:
 		return ELIM_RIVALS
 	if mode == MODE_TIME or mode == MODE_DRIFT:
 		return 0
+	if mode == MODE_RACE and is_coast_track():
+		return COAST_DRIVERS.size()
 	if mode == MODE_RACE and is_gt_track():
 		return GT_RIVALS
 	return int(event().get("rivals", rivals))
+
+func is_coast_track() -> bool:
+	return Track.LAYOUTS[race_track()]["id"] == "sahil_sehri"
 
 func is_gt_track() -> bool:
 	return Track.LAYOUTS[race_track()]["id"] == "gt_forest"
@@ -289,10 +300,14 @@ func record_radar(key: String, kmh: float) -> bool:
 
 ## AYARLAR: varsayılan kamera
 func race_camera_mode() -> int:
+	if is_coast_track():
+		return coast_camera
 	return gt_camera_mode if is_gt_track() else camera_mode
 
 func set_race_camera_mode(value: int) -> void:
-	if is_gt_track():
+	if is_coast_track():
+		coast_camera = clampi(value, 0, ChaseCamera.MODES.size()-1)
+	elif is_gt_track():
 		gt_camera_mode = clampi(value, 0, ChaseCamera.MODES.size()-1)
 	else:
 		camera_mode = clampi(value, 0, ChaseCamera.MODES.size()-1)
@@ -758,9 +773,10 @@ func style_for(id: String = "") -> Dictionary:
 		"livery": int(cfg.get("livery", 0)) % CarCatalog.LIVERIES.size(), "lcolor": CarCatalog.LIVERY_COLORS[int(cfg.get("lcolor", 0)) % CarCatalog.LIVERY_COLORS.size()]["color"]}
 
 ## Yarış ödülü: sıraya ve tur sayısına göre
-func race_reward(position: int, total: int) -> int:
+func race_reward(position: int, total: int, sprint := false) -> int:
+	var credited_laps := 1 if sprint else race_laps()
 	var base := [3000, 1800, 1100, 700, 500, 400]
-	var r := int(base[clampi(position - 1, 0, base.size() - 1)] * (0.6 + 0.4 * race_laps() / 3.0 * (1.0 if total > 1 else 0.3)))
+	var r := int(base[clampi(position - 1, 0, base.size() - 1)] * (0.6 + 0.4 * credited_laps / 3.0 * (1.0 if total > 1 else 0.3)))
 	money += r
 	save_data()
 	return r
@@ -1001,11 +1017,18 @@ func record_lap(t: float) -> bool:
 		return true
 	return false
 
-func record_race(total: float, position: int) -> bool:
+func record_race(total: float, position: int, sprint := false) -> bool:
 	races += 1
 	if position == 1:
 		wins += 1
 	var record := false
+	if sprint:
+		var previous: Array = track_bests.get("sahil_sprint", [0.0, 0.0])
+		record = position == 1 and (previous[1] <= 0.0 or total < previous[1])
+		if record:
+			track_bests["sahil_sprint"] = [0.0, total]
+		save_data()
+		return record
 	var tr := race_track()
 	var b := best_for(tr)
 	if position == 1 and (b[1] <= 0.0 or total < b[1]):
@@ -1058,6 +1081,7 @@ func load_data() -> void:
 	ai_level = int(cfg.get_value("settings", "ai_level", 1))
 	gearbox = int(cfg.get_value("settings", "gearbox", GEARBOX_AUTO))
 	camera_mode = int(cfg.get_value("settings", "camera", 0))
+	coast_camera = clampi(int(cfg.get_value("settings", "coast_camera", 0)), 0, ChaseCamera.MODES.size()-1)
 	gt_camera_mode = clampi(int(cfg.get_value("settings", "gt_camera", 2)),0,ChaseCamera.MODES.size()-1)
 	if not bool(cfg.get_value("settings", "cam_chase", false)):
 		# 3.9.2 (sahip: "oyunda araba yok, tuhaf şeyler var"): araç içi kamerada araba görünmüyordu → arkadan takip
@@ -1113,6 +1137,7 @@ func save_data() -> void:
 	cfg.set_value("settings", "gearbox", gearbox)
 	cfg.set_value("settings", "camera", camera_mode)
 	cfg.set_value("settings", "gt_camera", gt_camera_mode)
+	cfg.set_value("settings", "coast_camera", coast_camera)
 	cfg.set_value("driver", "xp", xp)
 	cfg.set_value("driver", "prec", prec_total)
 	cfg.set_value("driver", "agg", agg_total)

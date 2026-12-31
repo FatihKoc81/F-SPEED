@@ -25,6 +25,9 @@ func _ready() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://shaders/post_fx.gdshader")
 	var smp: int = [0, 4, 6, 7][clampi(_quality(), 0, 3)]
+	if target and target.track and target.track.is_coast():
+		smp = mini(smp, 3)
+		_mat.set_shader_parameter("vignette",.16)
 	_mat.set_shader_parameter("samples", smp)
 	rect.material = _mat
 	add_child(rect)
@@ -54,6 +57,8 @@ func _process(delta: float) -> void:
 	var spd := vel.length()
 	# Pozlama 1/70 sn: kare hızı değişse de bulanıklık aynı kalır
 	var ileri := maxf(vel.dot(-ct.basis.z), 0.0)
+	if target.track and target.track.is_coast():
+		ileri *= 0.22
 	_mat.set_shader_parameter("blur", ileri * (0.0145 + 0.005 * nitro) * clampf((spd - 8.0) / 20.0, 0.0, 1.0))
 	var foe := Vector2(0.5, 0.46)
 	if spd > 6.0:
