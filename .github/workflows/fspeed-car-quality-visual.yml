@@ -1,0 +1,80 @@
+name: F-SPEED genuine car quality comparison (no signing)
+on:
+  push:
+    branches: ['chatgpt/f-speed-araba-kalite']
+    paths:
+      - '.github/workflows/fspeed-car-quality-visual.yml'
+      - 'godot/tools/car_quality_capture.gd'
+      - 'godot/tools/car_quality_capture.tscn'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Checkout exact previous corrected source
+        uses: actions/checkout@v4
+        with:
+          ref: '9c29b86d4f9188ed80e87a4da0baaecfd0905a14'
+          path: before
+          persist-credentials: false
+      - name: Checkout candidate source
+        uses: actions/checkout@v4
+        with:
+          path: after
+          persist-credentials: false
+      - name: Free standard public runner's software renderer
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth mesa-vulkan-drivers
+          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -oq /tmp/godot.zip -d /tmp/godot
+          ln -s /tmp/godot/Godot_v4.8-stable_linux.x86_64 /tmp/godot/godot
+          echo /tmp/godot >> "$GITHUB_PATH"
+      - name: Add identical normal-scene capture harness to both source checkouts
+        run: |
+          set -euo pipefail
+          cp after/godot/tools/car_quality_capture.{gd,tscn} before/godot/tools/
+          mkdir -p "$RUNNER_TEMP/captures-before" "$RUNNER_TEMP/captures-after"
+          echo "BASE $(git -C before rev-parse HEAD)"
+          echo "CANDIDATE $(git -C after rev-parse HEAD)"
+      - name: Import original and candidate Godot projects
+        run: |
+          set -euo pipefail
+          for side in before after; do
+            godot --headless --editor --path "$side/godot" --import --quit > "$RUNNER_TEMP/import-$side.log" 2>&1
+            if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' "$RUNNER_TEMP/import-$side.log"; then exit 1; fi
+            echo "IMPORT OK $side"
+          done
+      - name: Render genuine garage and race scene for both revisions
+        run: |
+          set -euo pipefail
+          for side in before after; do
+            export XDG_DATA_HOME="$RUNNER_TEMP/save-$side"
+            export QA_SHOTS="$RUNNER_TEMP/captures-$side"
+            mkdir -p "$XDG_DATA_HOME"
+            timeout 240 xvfb-run -a -s '-screen 0 1440x900x24' godot --fixed-fps 60 --audio-driver Dummy --rendering-driver vulkan --rendering-method mobile --path "$side/godot" res://tools/car_quality_capture.tscn > "$RUNNER_TEMP/game-$side.log" 2>&1 || { tail -100 "$RUNNER_TEMP/game-$side.log"; exit 1; }
+            grep -E 'GENUINE_CAPTURE|RENDERER|RACE speed' "$RUNNER_TEMP/game-$side.log"
+            if grep -E 'SCRIPT ERROR|SHADER ERROR|Failed to compile' "$RUNNER_TEMP/game-$side.log"; then exit 1; fi
+            test -s "$QA_SHOTS/garage.jpg"
+            test -s "$QA_SHOTS/race.jpg"
+          done
+      - name: Transfer four small genuine JPEGs as indexed checked log bytes (no artifact storage)
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, pathlib, os
+          basedir=pathlib.Path(os.environ["RUNNER_TEMP"])
+          for side in ("before","after"):
+              for scene in ("garage","race"):
+                  name=f"{side}-{scene}.jpg"
+                  data=(basedir/f"captures-{side}"/f"{scene}.jpg").read_bytes()
+                  assert data[:2]==b"\xff\xd8" and data[-2:]==b"\xff\xd9"
+                  assert len(data)<450000
+                  encoded=base64.b64encode(data).decode()
+                  print(f"QSHA|{name}|{hashlib.sha256(data).hexdigest()}|{len(data)}")
+                  for i,p in enumerate(range(0,len(encoded),720)):
+                      print(f"QIMG|{name}|{i:05}|{encoded[p:p+720]}")
+                  print(f"QEND|{name}|{(len(encoded)+719)//720}")
+          PY
