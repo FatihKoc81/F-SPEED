@@ -3,7 +3,7 @@ var output: String
 func _ready()->void: call_deferred("_run")
 func _shot(name:String)->void:
 	RenderingServer.render_loop_enabled=true
-	for frame in 5: await get_tree().process_frame
+	for frame in 2: await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var img:=get_viewport().get_texture().get_image()
 	if img==null or img.is_empty():
@@ -28,6 +28,13 @@ func _run()->void:
 	GameState.car_cfg("stormline")["paint"]=0
 	GameState.car_cfg("stormline")["wing"]=2
 	load("res://scripts/title_screen.gd").shown=true
+	if OS.get_environment("QA_SCENE")=="garage":
+		await _garage()
+		get_tree().quit(0)
+		return
+	await _race()
+	get_tree().quit(0)
+func _garage()->void:
 	var menu:Node=load("res://scenes/MainMenu.tscn").instantiate()
 	add_child(menu)
 	await get_tree().process_frame
@@ -39,8 +46,8 @@ func _run()->void:
 	menu.set_process(false)
 	menu.get("_car_root").rotation.y=-0.68
 	await _shot("garage")
-	menu.queue_free()
-	await get_tree().process_frame
+func _race()->void:
+	RenderingServer.render_loop_enabled=false
 	GameState.mode=GameState.MODE_RACE
 	GameState.career_event=-1
 	GameState.saat=GameState.TOD_DAY
@@ -58,7 +65,7 @@ func _run()->void:
 	for c in race.cars: c.frozen=false
 	race.state="racing"
 	RenderingServer.render_loop_enabled=false
-	for tick in 180:
+	for tick in 30:
 		await get_tree().physics_frame
 	await _shot("race")
 	print("RENDERER ",RenderingServer.get_current_rendering_method()," ",RenderingServer.get_video_adapter_name())
