@@ -38,7 +38,9 @@ func _garage()->void:
 	var menu:Node=load("res://scenes/MainMenu.tscn").instantiate()
 	add_child(menu)
 	await get_tree().process_frame
-	menu.call("_open_garage")
+	menu.get("_home_hits")[0].pressed.emit()
+	await get_tree().process_frame
+	assert(not menu.get("_home").visible and menu.get("_garage").visible)
 	menu.set("_view_idx",CarCatalog.index_of("stormline"))
 	menu.call("_garage_refresh")
 	menu.call("_rebuild_car")
