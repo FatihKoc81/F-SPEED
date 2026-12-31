@@ -17,6 +17,20 @@ def wait(n,pred,seconds=180):
     while True:
         im=shot(n)
         if pred(im):return im
+        # Real emulator run 52866189843 showed the separate Pixel Launcher ANR
+        # overlaying a correctly launched old F-SPEED screen. Dismiss ONLY that
+        # identified system-launcher dialog; never dismiss target-app ANR/crash.
+        w,h=im.size
+        if w>h:
+            r,g,b=im.getpixel((int(w*.5),int(h*.4)))
+            if min(r,g,b)>220 and max(r,g,b)-min(r,g,b)<35:
+                try:
+                    t('shell','uiautomator','dump','/data/local/tmp/fspeed-window.xml',timeout=20)
+                    xml=t('shell','cat','/data/local/tmp/fspeed-window.xml')
+                    if 'Pixel Launcher isn' in xml and 'responding' in xml and 'Close app' in xml:
+                        t('shell','am','force-stop','com.google.android.apps.nexuslauncher')
+                        print('Closed confirmed background Pixel Launcher ANR only',flush=True)
+                except (subprocess.CalledProcessError,subprocess.TimeoutExpired):pass
         assert time.monotonic()<end,'screen not reached '+n
         time.sleep(2)
 # Fixed reference obtained from actual original APK cold-start screenshot in CI 52864963070.
@@ -40,6 +54,8 @@ def package(v):
 def start():
     t('shell','am','force-stop',P)
     t('shell','am','start','-W','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-p',P,timeout=120)
+    # Pixel Launcher may be left in background once the actual app is foreground.
+    t('shell','am','force-stop','com.google.android.apps.nexuslauncher')
 def mode(v,seconds=30):
     end=time.monotonic()+seconds
     while True:
