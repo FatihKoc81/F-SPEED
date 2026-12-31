@@ -722,15 +722,17 @@ var _side_cars: Node3D
 ## gönderdiği resmin kendisidir (marka rozetleri silindi, yanlara geniş ekran için bulanık uzatma eklendi).
 ## Resimdeki GARAJ / KARİYER / OYNA / DRAFT / AYARLAR / ÇIKIŞ düğmelerinin tam üstünde görünmez dokunma alanları vardır;
 ## kolla gezilince seçili düğmenin çevresi parlar. Sol alttaki sürücü seviyesi ve yıldız canlı değerlerle yazılır.
-## 8.9.0: 20:9 ana ekran (sahip isteği): home_bg_209.jpg, bulanık kenar yok, düğme şeridi alt şeride yakın.
-## Eski resim home_bg.jpg (2119x941, iki yanı bulanık dolgu) dosyada duruyor, kullanılmıyor.
-const HOME_PIC_W := 2091.0
-const HOME_PIC_H := 941.0
+## 8.9.0: 20:9 ana ekran 2400x1080 (sahip isteği): home_bg_2400.jpg. Arabalar, logo ve menü asıl orantısında
+## (hiç esnetilmedi); 20:9 oranı gökyüzü ve zemin boşlukları kısılarak elde edildi, bulanık kenar yok.
+## Eski resimler (home_bg.jpg 2119x941 bulanık kenarlı, home_bg_209.jpg 2091x941) dosyada duruyor, kullanılmıyor.
+const HOME_PIC_W := 2400.0
+const HOME_PIC_H := 1080.0
 const HOME_PIC_PAD := 0.0
+const HOME_K := 1.436  # eski resme göre büyütme (yazı ve parlama boyutları)
 ## Resimdeki düğme dikdörtgenleri (asıl resmin piksel koordinatları; x'e HOME_PIC_PAD eklenir)
-const HOME_HITS := [["GARAJ", Rect2(277, 727, 293, 109)], ["KARİYER", Rect2(577, 727, 253, 109)],
-	["OYNA", Rect2(837, 708, 370, 137)], ["DRİFT", Rect2(1213, 727, 230, 109)],
-	["AYARLAR", Rect2(1476, 727, 213, 109)], ["ÇIKIŞ", Rect2(1698, 727, 177, 109)]]
+const HOME_HITS := [["GARAJ", Rect2(215, 807, 376, 139)], ["KARİYER", Rect2(600, 807, 325, 139)],
+	["OYNA", Rect2(934, 783, 474, 175)], ["DRİFT", Rect2(1416, 807, 294, 139)],
+	["AYARLAR", Rect2(1718, 807, 273, 139)], ["ÇIKIŞ", Rect2(1999, 807, 227, 139)]]
 var _home_pic: Control
 var _home_hits: Array = []
 
@@ -750,7 +752,7 @@ func _build_home(root: Control) -> void:
 	_home_pic.size = Vector2(HOME_PIC_W, HOME_PIC_H)
 	_home.add_child(_home_pic)
 	var pic := TextureRect.new()
-	pic.texture = load("res://assets/ui/home/home_bg_209.jpg")
+	pic.texture = load("res://assets/ui/home/home_bg_2400.jpg")
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_SCALE
 	pic.position = Vector2.ZERO
@@ -776,10 +778,10 @@ func _build_home(root: Control) -> void:
 		glow.draw_center = true
 		glow.bg_color = Color(1.0, 0.35, 0.2, 0.10)
 		glow.border_color = Color(1.0, 0.82, 0.62, 0.95) if big else Color(1.0, 0.45, 0.32, 0.95)
-		glow.set_border_width_all(4)
-		glow.set_corner_radius_all(14)
+		glow.set_border_width_all(int(4 * HOME_K))
+		glow.set_corner_radius_all(int(14 * HOME_K))
 		glow.shadow_color = Color(1.0, 0.25, 0.12, 0.6)
-		glow.shadow_size = 18
+		glow.shadow_size = int(18 * HOME_K)
 		glow.anti_aliasing = true
 		b.add_theme_stylebox_override("hover", glow)
 		b.add_theme_stylebox_override("focus", glow)
@@ -798,20 +800,20 @@ func _build_home(root: Control) -> void:
 		b.focus_neighbor_top = b.get_path()
 		b.focus_neighbor_bottom = b.get_path()
 	# Sol alt: resimdeki sürücü kutusunun içine canlı seviye, ilerleme çubuğu ve yıldız sayısı
-	_home_lv = _label("", 25, Color.WHITE, 900, true)
-	_home_lv.position = Vector2(HOME_PIC_PAD + 144, 866)
-	_home_lv.size = Vector2(250, 30)
-	_home_lv.add_theme_constant_override("outline_size", 4)
+	_home_lv = _label("", int(25 * HOME_K), Color.WHITE, 900, true)
+	_home_lv.position = Vector2(HOME_PIC_PAD + 169, 987)
+	_home_lv.size = Vector2(250, 30) * HOME_K
+	_home_lv.add_theme_constant_override("outline_size", int(4 * HOME_K))
 	_home_lv.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_home_pic.add_child(_home_lv)
-	_home_xp = _bar(Vector2(232, 7), Color(1.0, 0.72, 0.12))
-	_home_xp.position = Vector2(HOME_PIC_PAD + 146, 904)
-	_home_xp.size = Vector2(232, 7)
+	_home_xp = _bar(Vector2(232, 7) * HOME_K, Color(1.0, 0.72, 0.12))
+	_home_xp.position = Vector2(HOME_PIC_PAD + 172, 1036)
+	_home_xp.size = Vector2(232, 7) * HOME_K
 	_home_pic.add_child(_home_xp)
-	_home_star = _label("", 27, Color.WHITE, 900, true)
-	_home_star.position = Vector2(HOME_PIC_PAD + 580, 872)
-	_home_star.size = Vector2(120, 34)
-	_home_star.add_theme_constant_override("outline_size", 4)
+	_home_star = _label("", int(27 * HOME_K), Color.WHITE, 900, true)
+	_home_star.position = Vector2(HOME_PIC_PAD + 605, 994)
+	_home_star.size = Vector2(120, 34) * HOME_K
+	_home_star.add_theme_constant_override("outline_size", int(4 * HOME_K))
 	_home_star.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_home_pic.add_child(_home_star)
 	# 8.8: arkadaşlarla çevrim içi yarış (F-SPEED Chroma'dan)
