@@ -354,7 +354,9 @@ func _place_camera() -> void:
 		# 7.1: araç sol menü ile sağ sütun arasındaki boşluğun ortasında
 		# 8.6: uzun ve yüksek araçta kamera biraz geri çekilir
 		var gov: Dictionary = CarCatalog.by_id(_shown_car_id())["body"]
-		var k := maxf(float(gov["L"]), 0.98) + maxf(float(gov["H"]) - 1.1, 0.0) * 0.35
+		var boy := maxf(float(gov["L"]), 0.98)
+		# 8.10: altı tekerli uzun kamyonetler de ekranı doldursun
+		var k := minf(boy, 1.36) + maxf(boy - 1.36, 0.0) * 0.35 + maxf(float(gov["H"]) - 1.1, 0.0) * 0.35
 		# 8.7: araç daha büyük ve SEÇ düğmesinin üstünde durur
 		var hedef := Vector3(1.88, -0.12 + 0.10 * (k - 1.0), -0.4)
 		_cam.position = hedef + Vector3(-1.30, 1.42, 7.9) * k
