@@ -22,6 +22,8 @@ Original geometry, wheel designs and materials generated in code for FK GAME, al
 - 71 assertions at each Low/Medium/High, all 213 passed: 27 unique owned IDs; all five actual garage GLB loads, visible Body and selected quality tier; four physical wheels, explicit distance LOD, emissive brake material; each actual Race player, hood anchor and wheels.
 - Existing GT scenario Medium 22 checks PASS, 12 rivals physically advanced.
 - Headless mode only, no actual Android emulator/phone or FPS. Godot may emit inherited release-of-resources warnings during shutdown; no play-frame script errors seen.
-- The branch's screenshot-only CI uses standard free public GitHub-hosted Ubuntu; read-only contents and no publish/artifact storage/signing. Screenshot records are only software-rendered desktop game views, not device performance.
+- The branch's screenshot-only CI uses Godot 4.8 (4.3 import is blocked by the inherited developer tool `native_render_qa.gd` and its `RenderingServer.get_current_rendering_method()` API) and standard free public GitHub-hosted Ubuntu; read-only contents and no publish/artifact storage/signing. Screenshot records are only software-rendered desktop game views, not device performance.
 
 Offline GLB comparison script `tools/render_opening_models.py` reproduces the actual generated geometry separately using Blender/Cycles; its wheels/lights are renderer approximations and must not be mislabelled as Godot/gameplay screenshots. Reference image has overlapping cars plus perspective and cinematic reflections. The new images are not pixel-identical and rear views cannot be verified against the reference photo.
+
+Final refined model surfaces are tessellated against actual lofts, so lamps and fascia follow body curvature. The five final GLB assets were rerendered offline after two iterations. Final unsigned resource PCK export passed (246,541,120 bytes); this is not an Android AAB/APK.

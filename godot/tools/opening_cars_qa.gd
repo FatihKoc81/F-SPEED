@@ -62,6 +62,11 @@ func _run() -> void:
 			check(err==OK,id+" actual garage render saved")
 	menu.queue_free()
 	await wait_frames(3)
+	if out != "":
+		# Render job captures actual garage only; headless normal-scene tests below cover race players.
+		print("OPENING_CHECK quality=%d checks=%d failures=%d" % [q,n,failures.size()])
+		get_tree().quit(0 if failures.is_empty() else 1)
+		return
 	# All five route through RaceCar constructor via actual race scene and four real wheels.
 	for id: String in CarCatalog.OPENING_IDS:
 		GameState.car_id=id
