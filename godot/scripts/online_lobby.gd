@@ -56,7 +56,7 @@ func _ready() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	var backdrop := TextureRect.new()
-	backdrop.texture=load("res://assets/ui/backdrops/race.jpg")
+	backdrop.texture=load("res://assets/ui/home/gt_home.svg")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	backdrop.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -78,7 +78,7 @@ func _ready() -> void:
 	badge.clip_text=true
 	badge.size.x=680
 	var img := TextureRect.new()
-	img.texture=load("res://assets/ui/cars/%s.png" % model.id)
+	img.texture=CarCatalog.original_thumbnail(model)
 	img.position=Vector2(35,319)
 	img.size=Vector2(684,302)
 	img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE

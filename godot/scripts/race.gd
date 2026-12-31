@@ -70,7 +70,7 @@ func _ready() -> void:
 		_spawn_cars()
 	camera = ChaseCamera.new()
 	camera.target = player
-	camera.mode = clampi(GameState.camera_mode, 0, ChaseCamera.MODES.size() - 1)
+	camera.mode = clampi(GameState.race_camera_mode(), 0, ChaseCamera.MODES.size() - 1)
 	add_child(camera)
 	camera.make_current()
 	camera.snap()
@@ -323,6 +323,7 @@ func _build_rain() -> void:
 func _spawn_cars() -> void:
 	var rivals := GameState.race_rivals() if GameState.mode == GameState.MODE_RACE or GameState.mode == GameState.MODE_ELIM else 0
 	var total := rivals + 1
+	var gt := GameState.is_gt_track() and GameState.mode == GameState.MODE_RACE
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var names: Array = GameState.RIVAL_NAMES.duplicate()
@@ -336,13 +337,20 @@ func _spawn_cars() -> void:
 		var is_player := slot == total - 1 # oyuncu en arkadan başlar
 		var car := RaceCar.new()
 		var color: Color = GameState.paint_color() if is_player else rival_colors[slot % rival_colors.size()]
-		var spec: Dictionary = GameState.car() if is_player else CarCatalog.rival_car(GameState.car_stats(), rng)
+		var spec: Dictionary = GameState.car() if is_player else (CarCatalog.gt_rival(slot, GameState.car_stats()) if gt else CarCatalog.rival_car(GameState.car_stats(), rng))
 		var stats: Dictionary = GameState.car_stats() if is_player else spec["stats"]
 		var style: Dictionary = GameState.style_for() if is_player else {"wing": int(spec["body"]["wing"]), "livery": rng.randi_range(0, CarCatalog.LIVERIES.size() - 1), "lcolor": CarCatalog.LIVERY_COLORS[rng.randi_range(0, CarCatalog.LIVERY_COLORS.size() - 1)]["color"]}
+		if gt:
+			style = style.duplicate()
+			style["gt_number"] = 81 if is_player else slot + 11
+			style["gt_sponsor"] = "FK GAME" if is_player else CarCatalog.GT_SPONSORS[slot % CarCatalog.GT_SPONSORS.size()]
+			style["wing"] = int(style.get("wing", 2)) if is_player else 2
+			style["livery"] = 1 + slot % 4 if not is_player else 1
+			style["lcolor"] = Color.WHITE if slot % 3 != 1 else Color(0.07,0.12,0.19)
 		car.setup(track, color, not is_player, "SEN" if is_player else names[slot % names.size()], spec, stats, style)
 		car.name = "Player" if is_player else "Rival%d" % slot
 		# 7.6: rakipler yolun izin verdiği hıza yakın sürer (eskiden 0,90-0,99 ve sıraya göre düşüyordu)
-		car.ai_skill = 1.0 if is_player else rng.randf_range(0.97, 1.03) - slot * 0.008
+		car.ai_skill = 1.0 if is_player else rng.randf_range(0.97, 1.03) - (slot % 4 if gt else slot) * 0.008
 		if not is_player:
 			car.ai_rubber = [0.55, 1.0, 1.25][clampi(GameState.ai_level, 0, 2)] if GameState.career_event < 0 else 1.0
 		if not is_player and GameState.career_event < 0:
@@ -353,8 +361,8 @@ func _spawn_cars() -> void:
 		if is_player:
 			car.manual = GameState.gearbox == GameState.GEARBOX_MANUAL
 		var row := slot / 2
-		var lateral := -3.6 if slot % 2 == 0 else 3.6
-		car.lane = lateral * 0.6
+		var lateral := (-2.25 if slot % 2 == 0 else 2.25) if gt else (-3.6 if slot % 2 == 0 else 3.6)
+		car.lane = lateral if gt else lateral * 0.6
 		add_child(car)
 		var idx := track.widx(-5 - row * 6)
 		car.global_transform = track.transform_at(idx, lateral, 0.55)
@@ -665,8 +673,7 @@ func _check_tilt_direction(tilt: float) -> void:
 
 func _cycle_camera() -> void:
 	camera.cycle_mode()
-	GameState.camera_mode = camera.mode
-	GameState.save_data()
+	GameState.set_race_camera_mode(camera.mode)
 	hud.flash(ChaseCamera.MODE_NAMES[camera.mode], Color.WHITE, 0.7, "KAMERA")
 
 var _prev_speed := 0.0

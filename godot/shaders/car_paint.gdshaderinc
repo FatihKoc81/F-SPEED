@@ -15,6 +15,8 @@ uniform int livery = 0;
 uniform vec4 livery_color : source_color = vec4(1.0);
 uniform vec4 body_box = vec4(1.0, 0.1, 1.2, 2.2);
 varying vec3 lnrm;
+varying vec3 gt_world_pos;
+uniform bool gt_forest = false;
 // 4.3 tek parça gövde (CarBody): COLOR.r = kabin; camlar, farlar, stoplar, hava girişleri, kapı çizgileri yüzeye çizilir
 uniform bool detailed = false;
 uniform float z_ws = 0.98;      // ön cam tabanı
@@ -56,6 +58,7 @@ float hash13(vec3 p) {
 
 void vertex() {
 	lpos = VERTEX;
+	gt_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	lnrm = NORMAL;
 	cabf = COLOR.r;
 	cabd = UV2.x;
@@ -297,6 +300,18 @@ void fragment() {
 		col = mix(col, vec3(0.02, 0.021, 0.024), sill);
 		met = mix(met, 0.3, sill);
 		rough = mix(rough, 0.4, sill);
+	}
+	// Static sky PBR supplies the normal reflected light. On the GT hood an inexpensive
+	// moving canopy silhouette is an approximation, not real-time ray tracing.
+	if (gt_forest && lnrm.y > 0.12 && cabf < 0.5 && lpos.z > z_ws) {
+		vec3 rr = normalize((INV_VIEW_MATRIX * vec4(reflect(-normalize(VIEW), normalize(NORMAL)), 0.0)).xyz);
+		vec2 pos = gt_world_pos.xz + rr.xz * 12.0;
+		float seed = hash13(vec3(floor(pos.x * 0.16), floor(pos.y * 0.16), 8.0));
+		float top = 0.34 + 0.29 * seed + 0.09 * sin(pos.x * 0.9) * cos(pos.y * 0.64);
+		float canopy = (1.0 - smoothstep(top - 0.1, top + 0.08, rr.y)) * smoothstep(-0.12, 0.10, rr.y);
+		float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);
+		col *= 1.0 - canopy * (0.13 + fresnel * 0.26);
+		emit += vec3(0.33, 0.39, 0.29) * (1.0 - canopy) * 0.055 * fresnel;
 	}
 	ALBEDO = col;
 	METALLIC = met;

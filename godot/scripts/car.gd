@@ -1238,6 +1238,17 @@ func cockpit_eye() -> Vector3:
 	var top: float = CarVisual._section_at(CarVisual.cabin_sections(body), -0.4 + cab)[2]
 	return Vector3(0.38 * body.get("W", 1.0), (top - 0.2) * maxf(body.get("H", 1.0), 0.95) - CarVisual.VISUAL_DROP, (-0.42 + cab) * body.get("L", 1.0))
 
+## Hood camera is ahead of windscreen and above the actual generated deck (body scale included).
+var _hood_anchor := Vector3.ZERO
+func hood_eye() -> Vector3:
+	if _hood_anchor != Vector3.ZERO:
+		return _hood_anchor
+	var b: Dictionary = car_spec.get("body", {})
+	var cb := CarBody.new(b)
+	var z := cb.zb + 0.12
+	_hood_anchor = Vector3(0, cb.top_at(z, 0.0).x * cb.hs + 0.36 - CarVisual.VISUAL_DROP, z * cb.L)
+	return _hood_anchor
+
 ## Yolun bu anda istediği dönüş (-1..1, + = sağ); jiroskop yönünü otomatik bulmak için
 func road_steer() -> float:
 	if track_idx < 0:
@@ -1302,7 +1313,8 @@ func _ai_drive(delta: float) -> void:
 	if track.is_world():
 		# 8.6: gündüz pistlerinde ideal çizgi izlenir (şerit payı kadar yanında), çime taşılmaz
 		var kenar := track.road_w * 0.5 - 1.7
-		lat = clampf(track.ideal[ti] * 0.72 + _ai_lane_target * 0.28 + _ai_avoid, -kenar, kenar)
+		var hold := 0.62 if track.layout["id"] == "gt_forest" and race_time < 5.5 else 0.28
+		lat = clampf(track.ideal[ti] * (1.0 - hold) + _ai_lane_target * hold + _ai_avoid, -kenar, kenar)
 		var simdi := track.lateral_offset(global_position, track_idx)
 		if absf(simdi) > kenar:
 			lat -= signf(simdi) * (absf(simdi) - kenar) * 2.0
@@ -1352,7 +1364,7 @@ func _ai_drive(delta: float) -> void:
 			if track.is_world():
 				# 8.6: takip mesafesi araç boyundan uzun; hızla yaklaşırken erken keser, arkadan vurup fırlatmaz
 				var kapanma := maxf(speed - other.speed, 0.0)
-				if speed > 16.0 and ah > 2.0 and ah < 9.0 + kapanma * 1.3 and absf(rel2.dot(global_transform.basis.x)) < 1.9:
+				if (speed > 16.0 or track.layout["id"] == "gt_forest") and ah > 2.0 and ah < 9.0 + kapanma * 1.3 and absf(rel2.dot(global_transform.basis.x)) < 1.9:
 					vmax = minf(vmax, other.speed + (ah - 5.8) * 0.8)
 					takip = true
 				continue

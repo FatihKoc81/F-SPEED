@@ -10,6 +10,7 @@ const ACCENT := Color(1.0, 0.2, 0.14)
 const TRACK_INFO := {"merkez": "Gökdelenler · dar sokak pisti", "kiyi": "Sahil yolu · deniz ve uçurum", "liman": "Konteyner limanı · vinçler",
 	"havalimani": "Uçaklar · hangarlar · geniş pist", "otoban": "Hız ovali · uzun düzlükler",
 	"samandere": "Şelale yolu · 2,32 km",
+	"gt_forest": "GT yarışı · 2,32 km · 12 rakip",
 	"akcakoca": "Karadeniz kıyısı · çam ormanı",
 	"koru": "Orman pisti · tribün ve çim", "daglar": "Dağ otoyolu · 5,9 km, uçurumlar"}
 ## sıra: GameState.TOD_* değeri
@@ -74,7 +75,7 @@ func setup(m: Node) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_center_children.call_deferred()
 	var backdrop := TextureRect.new()
-	backdrop.texture = load("res://assets/ui/backdrops/race.jpg")
+	backdrop.texture = load("res://assets/ui/home/gt_home.svg")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -183,7 +184,7 @@ func _outline(l: Label) -> void:
 	l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.02, 0.9))
 	l.add_theme_constant_override("outline_size", 10)
 
-const SIRA := ["samandere", "koru", "akcakoca", "merkez", "daglar", "kiyi", "liman", "otoban", "havalimani"]
+const SIRA := ["gt_forest", "samandere", "koru", "akcakoca", "merkez", "daglar", "kiyi", "liman", "otoban", "havalimani"]
 func _sirali() -> Array:
 	var o := []
 	for ad: String in SIRA:
@@ -243,6 +244,8 @@ func _changed() -> void:
 	_paint(_tods, GameState.saat)
 	_paint(_weathers, GameState.weather)
 	_sum.text = "%s  ·  %s  ·  %s" % [GameState.track_name(), TODS[GameState.saat][0], WEATHERS[GameState.weather][0]]
+	if GameState.is_gt_track() and _mode == GameState.MODE_RACE:
+		_sum.text += "  ·  12 GT rakibi"
 	_scroll.ensure_control_visible.call_deferred(_tracks[GameState.track_id])
 
 func _paint(arr: Array, sel: int) -> void:

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2119" height="941" viewBox="0 0 2119 941">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101d32"/><stop offset=".52" stop-color="#4d6573"/><stop offset=".75" stop-color="#bd9580"/><stop offset="1" stop-color="#152331"/></linearGradient>
+    <linearGradient id="road" x2="0" y2="1"><stop stop-color="#5d6b76"/><stop offset=".45" stop-color="#2b3541"/><stop offset="1" stop-color="#101722"/></linearGradient>
+    <linearGradient id="paint" x2="0" y2="1"><stop stop-color="#ffe7a1"/><stop offset=".28" stop-color="#b88639"/><stop offset=".55" stop-color="#efce77"/><stop offset="1" stop-color="#5f4321"/></linearGradient>
+    <linearGradient id="glass" x2="0.2" y2="1"><stop stop-color="#354f60"/><stop offset=".48" stop-color="#182439"/><stop offset="1" stop-color="#090e18"/></linearGradient>
+    <linearGradient id="fade" x2="0" y2="1"><stop stop-color="#030811" stop-opacity="0"/><stop offset=".7" stop-color="#030811" stop-opacity=".77"/><stop offset="1" stop-color="#030811"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#e8b97a" stop-opacity=".45"/><stop offset="1" stop-color="#e8b97a" stop-opacity="0"/></radialGradient>
+    <g id="pine"><path d="M0 0L-20 48 -9 44 -27 88 -14 81 -35 127 -7 120 -7 143 7 143 7 120 35 127 14 81 27 88 9 44 20 48Z" fill="currentColor"/></g>
+    <g id="gt"><ellipse cx="0" cy="155" rx="349" ry="28" fill="#071019" opacity=".8"/><path d="M-296 72Q-280 -12 -204 -39L-117 -116 Q0 -170 117 -116L204 -39Q280 -12 296 72L325 145 -319 145Z" fill="url(#paint)" stroke="#392b19" stroke-width="4"/><path d="M-185 -45L-113 -111Q0 -145 113 -111L185 -45Q0 -60 -185 -45Z" fill="url(#glass)" stroke="#ac946a" stroke-width="3"/><path d="M-225 -27Q-135 -28 -75 7L-58 70 -264 66Z M225 -27Q135 -28 75 7L58 70 264 66Z" fill="#402b1b" opacity=".52"/><path d="M-89 -30L89 -30 120 28 75 51 -75 51 -120 28Z" fill="#151c25" stroke="#e8cb92" stroke-width="5"/><path d="M-280 70L-105 58 -127 92 -279 111Z M280 70L105 58 127 92 279 111Z" fill="#0b141e" stroke="#d3ecf7" stroke-width="8"/><path d="M-293 128L-114 106 -82 140 -275 140Z M293 128L114 106 82 140 275 140Z" fill="#0b1219"/><path d="M-92 100L92 100 125 143 -125 143Z" fill="#141c24" stroke="#767877" stroke-width="3"/><path d="M-325 145L325 145 315 160 -315 160Z" fill="#0b0f16"/><path d="M-49 -28L-25 -28 -20 70 -45 70Z M49 -28L25 -28 20 70 45 70Z" fill="#f5f4e4"/><path d="M-260 -44L-335 -51 -335 -29 -265 -24Z M260 -44L335 -51 335 -29 265 -24Z" fill="#33404a"/></g>
+  </defs>
+  <rect width="2119" height="941" fill="url(#sky)"/><ellipse cx="1180" cy="292" rx="720" ry="258" fill="url(#light)"/>
+  <path d="M0 310L171 172 303 250 494 111 610 264 740 180 905 283 1070 165 1234 275 1360 150 1560 257 1765 127 1890 226 2119 138V570H0Z" fill="#303f4a"/>
+  <path d="M0 326L178 263 312 344 527 219 696 386 882 269 1090 370 1290 251 1500 351 1720 244 2119 320V620H0Z" fill="#263b40"/>
+  <g color="#20342e" opacity=".88"><use href="#pine" x="72" y="230"/><use href="#pine" x="178" y="260"/><use href="#pine" x="290" y="275"/><use href="#pine" x="430" y="290"/><use href="#pine" x="550" y="284"/><use href="#pine" x="1650" y="285"/><use href="#pine" x="1760" y="247"/><use href="#pine" x="1890" y="230"/><use href="#pine" x="2040" y="210"/></g>
+  <path d="M820 386Q1030 359 1265 386L2119 941H0Z" fill="#20372b"/>
+  <path d="M872 385Q1050 356 1230 386L2119 941H0Z" fill="url(#road)"/>
+  <path d="M870 385L0 941M1230 385L2119 941" stroke="#c5c9c4" stroke-width="12" fill="none"/>
+  <path d="M778 422L0 935M1335 423L2119 935" stroke="#677580" stroke-width="22" fill="none"/>
+  <path d="M788 420L0 930M1325 421L2119 931" stroke="#b5bac0" stroke-width="6" fill="none"/>
+  <g opacity=".55"><path d="M998 377L960 510 885 587M1122 377L1160 510 1235 587" fill="none" stroke="#f2e6cb" stroke-width="7"/></g>
+  <use href="#gt" transform="translate(604 453) scale(.55)" opacity=".66"/><use href="#gt" transform="translate(1515 460) scale(.55)" opacity=".66"/>
+  <use href="#gt" transform="translate(1060 470) scale(1.13)"/>
+  <rect x="0" y="630" width="2119" height="311" fill="url(#fade)"/>
+  <rect x="250" y="833" width="570" height="77" rx="13" fill="#080f1b" stroke="#525e65" stroke-width="2"/>
+  <path d="M286 846L304 866 286 888 268 866Z" fill="#c89755"/><path d="M625 851l8 17 19 2-14 13 4 18-17-10-17 10 3-18-13-13 18-2Z" fill="#e6c886"/>
+</svg>

@@ -349,12 +349,9 @@ static func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot
 	return mi
 
 ## 6.0: Blender'da üretilen 3B model (tools/make_cars.py → assets/cars/<id>.glb). Yoksa eski kod gövdesi kullanılır.
-static func model_path(body: Dictionary) -> String:
-	var id := String(body.get("model", ""))
-	if id == "":
-		return ""
-	var p := "res://assets/cars/%s.glb" % id
-	return p if ResourceLoader.exists(p) else ""
+static func model_path(_body: Dictionary) -> String:
+	# 8.9.0: explicitly use only the original procedural geometry, no legacy real-car meshes.
+	return ""
 
 static var _mat_cache := {}
 
@@ -680,8 +677,9 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	body_mi.name = "Body"
 	# 6.0: iç mekânlı araçta (oyuncu, garaj) kabin ayrı ağ: camlar gerçekten saydam, içi görünür
 	var with_int: bool = with_lights or bool(style.get("interior", false))
-	var rings := 110 if hi else (56 if lo else 84)
-	var dn := 28 if hi else (14 if lo else 22)
+	var lightweight := bool(style.get("lod", false))
+	var rings := (48 if lo else 64) if lightweight else (110 if hi else (56 if lo else 84))
+	var dn := (12 if lo else 16) if lightweight else (28 if hi else (14 if lo else 22))
 	body_mi.mesh = cb.build_mesh(rings, dn, 1 if with_int else 0)
 	body_mi.material_override = paint
 	root.add_child(body_mi)
@@ -951,7 +949,20 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		rear.position = Vector3(0, 0.6, -2.6)
 		root.add_child(rear)
 		lights["rear"] = rear
+	# Physical decals are original designs and follow the same surface as the body.
+	if style.has("gt_number"):
+		_gt_decals(root, cb, int(style["gt_number"]), str(style.get("gt_sponsor", "FK GAME")))
+		paint.set_shader_parameter("gt_forest", true)
+		paint.set_shader_parameter("roughness", 0.115)
+		paint.set_shader_parameter("metallic", 0.72)
+		paint.set_shader_parameter("flake", 0.18)
+		if glass_mat:
+			glass_mat.set_shader_parameter("gt_forest", true)
 	root.scale = Vector3(body.get("W", 1.0), cb.hs, body.get("L", 1.0))
+	if lod:
+		for child in root.get_children():
+			if child is MeshInstance3D and child.name not in ["Body", "BodyLow"] and child.mesh is CylinderMesh:
+				child.visibility_range_end = LOD_FAR
 	var sc := root.scale
 	var ex_scaled: Array[Vector3] = []
 	for e in exhausts:
@@ -1307,19 +1318,9 @@ static func _fren(wheel: Node3D, rr: float, side: float, geri := 0.0) -> void:
 static var _jant_cache := {}
 
 ## 8.7: assets/cars/jant/jant_<ad>.glb içindeki jant ağı (lastik yarıçapı 1, dış yüz +x); yoksa null
-static func _jant_mesh(ad: String) -> Mesh:
-	if ad == "":
-		return null
-	if not _jant_cache.has(ad):
-		var m: Mesh = null
-		var p := "res://assets/cars/jant/jant_%s.glb" % ad
-		if ResourceLoader.exists(p):
-			var n: Node = (load(p) as PackedScene).instantiate()
-			for q in n.find_children("*", "MeshInstance3D", true, false):
-				m = (q as MeshInstance3D).mesh
-			n.free()
-		_jant_cache[ad] = m
-	return _jant_cache[ad]
+static func _jant_mesh(_ad: String) -> Mesh:
+	# Original rim generator below; never import rims from recognizable legacy models.
+	return null
 
 static var _rim_cache := {}
 
@@ -1403,3 +1404,30 @@ static func _lathe(prof: Array, segs: int, mat: Material, inward := false) -> Me
 	mi.mesh = st.commit()
 	mi.material_override = mat
 	return mi
+
+## 8.9: original sponsor and grid numbers (shared OFL font, no external image).
+static func _gt_decal(root: Node3D, text: String, pos: Vector3, rot: Vector3, size: float, shade: Color) -> void:
+	var sign := Label3D.new()
+	sign.text = text
+	sign.font_size = 64
+	sign.font = load("res://assets/fonts/BarlowCondensed-BoldItalic.ttf")
+	sign.pixel_size = size / 64.0
+	sign.outline_size = 5
+	sign.outline_modulate = Color(0.025, 0.03, 0.035, 0.96)
+	sign.modulate = shade
+	sign.position = pos
+	sign.rotation = rot
+	sign.shaded = true
+	sign.double_sided = false
+	sign.alpha_cut = Label3D.ALPHA_CUT_DISCARD
+	sign.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sign.visibility_range_end = 48.0
+	root.add_child(sign)
+
+static func _gt_decals(root: Node3D, cb: CarBody, number: int, sponsor: String) -> void:
+	var z := 1.42
+	var hood_y := cb.top_at(z, 0.0).x + 0.018
+	var slope := atan2(cb.top_at(z+0.09, 0.0).x-cb.top_at(z-0.09, 0.0).x, 0.18)
+	_gt_decal(root, "%02d" % number, Vector3(0.0, hood_y, z), Vector3(-PI*0.5-slope, 0, PI), 0.36, Color.WHITE)
+	_gt_decal(root, sponsor, Vector3(0, cb.deck_center(-2.14)-0.16, -2.295), Vector3(0, PI, 0), 0.10, Color.WHITE)
+	_gt_decal(root, "%02d" % number, Vector3(0.58, cb.deck_center(-2.14)-0.12, -2.29), Vector3(0, PI, 0), 0.13, Color(1, 0.87, 0.36))

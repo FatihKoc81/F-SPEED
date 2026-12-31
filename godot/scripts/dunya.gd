@@ -178,6 +178,8 @@ static func kur(t: Track, q: int) -> void:
 	_kenar(t, id, q)
 	if id == "samandere":
 		preload("res://scripts/samandere.gd").build(t, q, veri(id))
+		if t.layout["id"] == "gt_forest":
+			preload("res://scripts/forest_gt.gd").build(t, q)
 	if GameState.race_tod() == GameState.TOD_NIGHT:
 		_lamba_isigi(t, id)
 
@@ -340,6 +342,13 @@ static func _kenar(t: Track, id: String, q: int) -> void:
 	for i in range(0, a.size(), 6):
 		if q == 0 and (i / 6) % 2 == 1:
 			continue  # DÜŞÜK: yarısı
+		if t.layout["id"] == "gt_forest":
+			var p := Vector3(a[i], a[i+1], a[i+2])
+			if p.distance_squared_to(t.points[0]) < 85.0 * 85.0:
+				var idx := t.nearest_index(p, 0, 48)
+				var lat := t.lateral_offset(p, idx)
+				if (idx < 19 or idx > t.count() - 19) and lat > 7.5 and lat < 19.0:
+					continue
 		var k := Vector3i(floori(a[i] / h), floori(a[i + 2] / h), int(a[i + 5]))
 		if not hucre.has(k):
 			hucre[k] = PackedInt32Array()
@@ -438,7 +447,11 @@ static func ortam(ana: Node) -> WorldEnvironment:
 	var g: Array = veri(id)["gunes"]
 	var yon := Vector3(g[0], g[1], g[2]).normalized()
 	var saat := GameState.race_tod()
-	var ay := saat_ayari(AYAR.get(id, AYAR["koru"]), saat)
+	var ay := saat_ayari(AYAR.get(id, AYAR["koru"]), saat).duplicate()
+	var gt_cloud: bool = lay["id"] == "gt_forest" and saat == GameState.TOD_DAY
+	if gt_cloud:
+		ay.merge({"gunes": 1.55, "gunes_renk_isik": Color(0.92,0.96,1.0), "ortam": 0.95,
+			"poz": 1.12, "pus": 0.00145, "pus_renk": Color(0.57,0.62,0.65), "doygun": 1.04}, true)
 	if saat == GameState.TOD_DUSK:  # alçak güneş, aynı yönden
 		yon = Vector3(yon.x, 0, yon.z).normalized() * cos(deg_to_rad(13.0)) + Vector3.UP * sin(deg_to_rad(13.0))
 	elif saat == GameState.TOD_NIGHT:
@@ -446,6 +459,8 @@ static func ortam(ana: Node) -> WorldEnvironment:
 	var e := Environment.new()
 	var sky := Sky.new()
 	sky.sky_material = _sm("gok", {"doku": _tx("gok_%s.jpg" % ay.get("gok_ad", id)), "gunes_yon": yon, "kayma": float(ay["az"]) / 360.0 - atan2(yon.x, -yon.z) / TAU, "kuvvet": ay["gok"], "doygun": ay["doygun"], "ufuk": ay["ufuk"], "yer": ay["yer"], "gunes_renk": ay["gunes_renk"], "gok_ton": ay.get("gok_ton", Vector3.ONE), "saat": [2, 1, 0][saat]})
+	if gt_cloud:
+		sky.sky_material.set_shader_parameter("kapali", 0.61)
 	sky.radiance_size = Sky.RADIANCE_SIZE_256 if GameState.quality >= 2 else Sky.RADIANCE_SIZE_128
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky

@@ -48,6 +48,8 @@ const LAYOUTS := [
 	# 8.8: Karadeniz kıyısı; pist çizgisi F-SPEED Chroma 9.6.0'dan, dünya araclar/dunya/pistler.py akcakoca
 	{"id": "akcakoca", "name": "AKÇAKOCA", "theme": "dunya", "dunya": "akcakoca", "points": []},
 	{"id": "samandere", "name": "SAMANDERE", "theme": "dunya", "dunya": "samandere", "points": []},
+	# Preserve the sunny original and add a dedicated GT configuration of its fictional course.
+	{"id": "gt_forest", "name": "SİS KORUSU GT", "theme": "dunya", "dunya": "samandere", "points": []},
 ]
 var layout: Dictionary = LAYOUTS[0]
 var CONTROL_POINTS: Array = LAYOUTS[0]["points"]

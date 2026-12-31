@@ -317,3 +317,57 @@ static func rival_car(player_stats: Dictionary, rng: RandomNumberGenerator) -> D
 		sorted.sort_custom(func(a, b): return absf(perf(a["stats"]) - p * 1.03) < absf(perf(b["stats"]) - p * 1.03))
 		pool = sorted.slice(0, 4)
 	return pool[rng.randi_range(0, pool.size() - 1)]
+
+## GT cars use the authored body generator only. Grid identity and style remain independent of garage data.
+const GT_IDS := ["meridian", "vanguard", "stormline", "aerion", "norvex", "asteron9r"]
+const GT_SPONSORS := ["FK GAME", "VELKORA", "ARVETIQ", "NORDAVO", "SOLVYRA", "MIRAXON", "ZENTHARA", "KELVION", "TREVORA", "ORVYNE", "DYNAXEL", "FENRIVO"]
+static func gt_rival(slot: int, player_stats: Dictionary) -> Dictionary:
+	var v := posmod(slot, GT_IDS.size())
+	var spec := by_id(GT_IDS[v]).duplicate(true)
+	var b: Dictionary = spec["body"]
+	# Differentiated, fictional profiles: cab placement, taper, hood and aero shapes.
+	b["cab"] = [-0.15, -0.25, 0.09, 0.13, -0.06, -0.18][v]
+	b["cab_h"] = [0.93, 0.84, 0.82, 0.88, 0.91, 0.96][v]
+	b["cab_len"] = [0.97, 0.88, 1.07, 1.04, 0.93, 1.10][v]
+	b["nose"] = [0.12, 0.05, 0.21, 0.12, -0.04, 0.08][v]
+	b["tail"] = [-0.03, 0.03, 0.12, -0.01, 0.06, 0.02][v]
+	b["head"] = v
+	b["rear"] = v % 5
+	b["fins"] = 4 + v % 4
+	b["splitter"] = 0.42 + 0.06 * float(v)
+	b["wing"] = 2
+	b["vents"] = true
+	b["rim"] = v
+	var stats: Dictionary = spec["stats"]
+	# Compare within the chosen player's class instead of allowing the 12-car grid to fragment instantly.
+	var rate: float = 0.94 + 0.012 * float(slot % 12)
+	stats["top"] = clampf(float(player_stats.get("top", 80.0)) * rate, 52.0, 96.0)
+	stats["kw"] = clampf(float(player_stats.get("kw", 420.0)) * rate, 240.0, 700.0)
+	stats["power"] = clampf(float(player_stats.get("power", 10500.0)) * rate, 7300.0, 14500.0)
+	return spec
+
+static var _original_thumbs := {}
+## Small graphic authored entirely in code. Each vehicle profile follows its own catalog proportions.
+static func original_thumbnail(car: Dictionary) -> Texture2D:
+	var id := str(car["id"])
+	if _original_thumbs.has(id):
+		return _original_thumbs[id]
+	var b: Dictionary = car["body"]
+	var paint: Color = GameState.PAINTS[int(car.get("paint", 0))]["color"]
+	var top := 46.0 - float(b.get("H", 1.0)) * 16.0
+	var cab := 156.0 + float(b.get("cab", 0.0)) * 22.0
+	var box := float(b.get("box", 0.0))
+	var back := 70.0 - box * 18.0
+	var outline := "M 20 93 Q 24 75 60 70 L %.1f 66 Q %.1f %.1f %.1f %.1f L %.1f %.1f Q %.1f 48 232 69 Q 290 66 302 86 L 306 105 L 20 105 Z" % [back, back+12, top, cab-28, top, cab+18, top+1, cab+43]
+	var color := "#" + paint.to_html(false)
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="330" height="142" viewBox="0 0 330 142"><defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#e7e9e5"/><stop offset=".18" stop-color="%s"/><stop offset=".82" stop-color="%s"/><stop offset="1" stop-color="#131921"/></linearGradient></defs><ellipse cx="165" cy="118" rx="146" ry="8" fill="#18202b" opacity=".55"/><path d="%s" fill="url(#a)" stroke="#111a22" stroke-width="2"/><path d="M %.1f 62 L %.1f %.1f L %.1f %.1f L 228 66 Z" fill="#334753" stroke="#9fb4b9" stroke-width="1.4"/><path d="M40 76 L294 76" stroke="#ffffff" opacity=".4"/><path d="M285 83 L304 87" stroke="#e6f4ff" stroke-width="4"/><path d="M22 85 L38 82" stroke="#ff424e" stroke-width="4"/><path d="M55 103 L273 103" stroke="#151a20" stroke-width="5"/>' % [color,color,outline,back+4,back+20,top+6,cab+16,top+6]
+	var wheel_x := [76.0, 255.0, 127.0] if b.get("six", false) else [76.0,255.0]
+	for x in wheel_x:
+		svg += '<circle cx="%s" cy="102" r="23" fill="#111417" stroke="#56606a" stroke-width="2"/><circle cx="%s" cy="102" r="14" fill="#9caab4" stroke="#232c33" stroke-width="5"/><circle cx="%s" cy="102" r="5" fill="#26333a"/>' % [x,x,x]
+	svg += '</svg>'
+	var image := Image.new()
+	if image.load_svg_from_string(svg) != OK:
+		return null
+	var texture := ImageTexture.create_from_image(image)
+	_original_thumbs[id] = texture
+	return texture

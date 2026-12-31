@@ -129,8 +129,7 @@ func _card(i: int, car: Dictionary, cat: String) -> Button:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(bg)
-	var path := "res://assets/ui/cars/%s.png" % car["id"]
-	var car_tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	var car_tex: Texture2D = CarCatalog.original_thumbnail(car)
 	var rf := TextureRect.new()
 	rf.texture = car_tex
 	rf.flip_v = true

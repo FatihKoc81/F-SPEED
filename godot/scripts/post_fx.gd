@@ -10,6 +10,12 @@ var _t := 0.0
 var _onceki := Basis.IDENTITY
 var _donme := Vector2.ZERO
 
+# Standalone SceneTree capture tools can preload this class before autoload symbol
+# analysis; resolve the real singleton only when on the tree.
+func _quality() -> int:
+	var state := get_node_or_null("/root/GameState")
+	return int(state.get("quality")) if state else 0
+
 func _ready() -> void:
 	layer = 1
 	process_priority = 100 # kameradan sonra
@@ -18,11 +24,11 @@ func _ready() -> void:
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://shaders/post_fx.gdshader")
-	var smp: int = [0, 5, 7, 9][clampi(GameState.quality, 0, 3)]
+	var smp: int = [0, 4, 6, 7][clampi(_quality(), 0, 3)]
 	_mat.set_shader_parameter("samples", smp)
 	rect.material = _mat
 	add_child(rect)
-	visible = GameState.quality > 0
+	visible = _quality() > 0
 
 func impact(amount: float) -> void:
 	_flash = maxf(_flash, clampf(amount, 0.0, 1.0))
@@ -33,7 +39,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	var nitro := 1.0 if target.nitro_active else 0.0
 	_flash = maxf(0.0, _flash - delta * 3.5)
-	_mat.set_shader_parameter("aberr", nitro * (1.0 if GameState.quality >= 2 else 0.0))
+	_mat.set_shader_parameter("aberr", nitro * (1.0 if _quality() >= 2 else 0.0))
 	_mat.set_shader_parameter("lines", maxf(nitro * 0.8, clampf((target.speed - 70.0) / 25.0, 0.0, 1.0) * 0.4))
 	_mat.set_shader_parameter("flash", _flash)
 	_mat.set_shader_parameter("time_s", _t)
@@ -87,4 +93,9 @@ func _process(delta: float) -> void:
 			var c := (lo + hi) * 0.5
 			var h := (hi - lo) * 0.5
 			a = Vector4(c.x, c.y, h.x, h.y)
+	elif mod == 2:
+		# Mask the hood's broad lower silhouette without blurring sponsor numbers.
+		a = Vector4(0.5, 1.01, 0.62, 0.30)
+		_mat.set_shader_parameter("lines", 0.0)
+		_mat.set_shader_parameter("aberr", 0.0)
 	_mat.set_shader_parameter("arac", a)

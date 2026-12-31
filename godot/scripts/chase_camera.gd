@@ -15,7 +15,7 @@ const MODES := [
 	# 8.6: örnek videolardan ölçüldü (araç ekran genişliğinin ~%24'ü, ufuk %45): dar açı + biraz geriden = çevre büyük durur
 	{"back": 6.2, "up": 1.78, "look_up": 0.98, "fov": 52.0}, # 4.1: alçak, yakın (araba ekranın alt ortasında büyük)
 	{"back": 8.8, "up": 2.75, "look_up": 1.15, "fov": 52.0},
-	{"back": -0.35, "up": 1.12, "look_up": 1.05, "fov": 74.0},
+	{"back": 0.0, "up": 0.0, "look_up": 0.0, "fov": 66.0},
 	{"back": 0.0, "up": 0.0, "look_up": 0.0, "fov": 70.0}, # 3: araç içi (sürücü koltuğu)
 ]
 const MODE_NAMES := ["YAKIN", "UZAK", "KAPUT", "ARAÇ İÇİ"]
@@ -39,6 +39,10 @@ func snap() -> void:
 		return
 	var m: Dictionary = MODES[mode]
 	var b := target.global_transform.basis
+	if mode == 2:
+		_set_hood(0.0, b, target.speed, Vector3.ZERO)
+		_fwd = b.z.normalized()
+		return
 	var pay := _boy_payi()
 	global_position = target.global_position - b.z * (float(m["back"]) + pay * 1.3) + Vector3.UP * (float(m["up"]) + pay * 1.1)
 	_fwd = Vector3(b.z.x, 0, b.z.z).normalized()
@@ -99,8 +103,8 @@ func _physics_process(delta: float) -> void:
 		fov = lerpf(fov, 70.0 + clampf(spd / 75.0, 0.0, 1.0) * 6.0, clampf(delta * 3.0, 0.0, 1.0))
 		return
 	if mode == 2:
-		global_position = target.global_position - b.z * back + b.y * up
-		_look = target.global_position + b.z * 20.0 + b.y * 0.9
+		_set_hood(delta, b, spd, _g)
+		return
 	else:
 		var desired: Vector3 = target.global_position - _fwd * back + Vector3.UP * up
 		global_position = global_position.lerp(desired, clampf(delta * 18.0, 0.0, 1.0))
@@ -118,3 +122,17 @@ func _physics_process(delta: float) -> void:
 		look_at(_look + jitter * 3.0, Vector3.UP.rotated((_look - global_position).normalized(), _yat if mode < 3 else 0.0))
 	var target_fov: float = float(m["fov"]) + h01 * 11.0 + (6.0 if target.nitro_active else 0.0)
 	fov = lerpf(fov, target_fov, clampf(delta * 3.0, 0.0, 1.0))
+
+## A hood-fixed view keeps the actual paint near the lower frame, avoids speed-dependent camera drift.
+func _set_hood(delta: float, b: Basis, spd: float, accel: Vector3) -> void:
+	var eye := target.hood_eye()
+	_sn += delta * (12.0 + spd * 0.41)
+	var speed01 := clampf(spd / 80.0, 0.0, 1.0)
+	var shake := 0.004 + speed01 * speed01 * 0.017 + target.sarsinti * 0.029 + _hit * 0.038
+	var motion := Vector3(_gur.get_noise_1d(_sn * 8.0), _gur.get_noise_1d(71.0 + _sn * 10.0), 0) * shake
+	global_position = target.to_global(eye + motion)
+	# Aimed slightly down relative to the chassis: the road crest follows the car naturally.
+	_look = target.to_global(eye + Vector3(clampf(-accel.x * 0.012, -0.18, 0.18), -1.14, 18.0))
+	look_at(_look, b.y.rotated(b.z.normalized(), clampf(accel.x * 0.0018, -0.026, 0.026)))
+	var wanted := 66.0 + speed01 * 10.0 + (2.0 if target.nitro_active else 0.0)
+	fov = wanted if delta <= 0.0 else lerpf(fov, wanted, 1.0 - exp(-delta * 5.0))

@@ -21,11 +21,15 @@ static func _batch(t: Track, mesh: Mesh, positions: Array[Transform3D], dist: fl
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
 	mm.instance_count = positions.size()
+	var origin := positions[0].origin
 	for i in positions.size():
-		mm.set_instance_transform(i, positions[i])
+		var instance := positions[i]
+		instance.origin -= origin
+		mm.set_instance_transform(i, instance)
 	var node := MultiMeshInstance3D.new()
 	node.name = tag
 	node.multimesh = mm
+	node.position = origin
 	node.visibility_range_end = dist
 	if not shadows:
 		node.cast_shadow = OFF
@@ -60,7 +64,8 @@ static func _rails(t: Track, q: int) -> void:
 	# Rolled W-section reflects narrow bands of sky even in the low preset.
 	var profile := PackedVector2Array([Vector2(.09,.40),Vector2(0,.47),Vector2(.08,.57),
 		Vector2(0,.68),Vector2(.10,.77),Vector2(.18,.77)])
-	var indices := PackedInt32Array([0,1,2,1,3,2])
+	var stride := profile.size()
+	var indices := PackedInt32Array([0,1,stride,1,stride+1,stride])
 	for start in range(0,t.count(),SPAN):
 		var poles: Array[Transform3D] = []
 		var signs: Array[Transform3D] = []
@@ -69,6 +74,7 @@ static func _rails(t: Track, q: int) -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var end := mini(start + SPAN, t.count())
 		var offset := 0
+		var origin := t.points[start]
 		for side: float in [-1.0, 1.0]:
 			for sample in range(start,end+1):
 				var i := t.widx(sample)
@@ -78,10 +84,10 @@ static func _rails(t: Track, q: int) -> void:
 					var pt := profile[k]
 					var dir := profile[mini(k+1, profile.size()-1)]-profile[maxi(k-1,0)]
 					st.set_normal((-out*dir.y + UP*dir.x).normalized())
-					st.add_vertex(p + out*pt.x + UP*pt.y)
+					st.add_vertex(p + out*pt.x + UP*pt.y - origin)
 					if k < profile.size()-1 and sample < end:
 						for idx in indices:
-							st.add_index(offset+(idx%2)+int(idx/2)*profile.size())
+							st.add_index(offset+idx)
 					offset += 1
 				if sample == end:
 					continue
@@ -99,7 +105,8 @@ static func _rails(t: Track, q: int) -> void:
 						signs.append(Transform3D(aim,p+out*.23+UP*1.42))
 						poles.append(Transform3D(basis,p+out*.27+UP*1.03))
 		var id := str(start)
-		_surface(t, st.commit(),steel,"Rail"+id,310.0 if q == 0 else 460.0,q>0)
+		var rail := _surface(t, st.commit(),steel,"Rail"+id,310.0 if q == 0 else 460.0,q>0)
+		rail.position = origin
 		_batch(t,post,poles,180.0 if q == 0 else 260.0,"Posts"+id,q>=2)
 		_batch(t,sign_mesh,signs,250.0,"Bend"+id)
 		_batch(t,stud,markers,155.0,"Stud"+id)

@@ -3,8 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://fspeed.cfg"
 ## Uygulama sürümü: export_presets.cfg'deki version/code ve version/name ile aynı olmalı (build_android.sh denetler)
-const VERSION_CODE := 105
-const VERSION_NAME := "8.8.4"
+const VERSION_CODE := 106
+const VERSION_NAME := "8.9.0"
 ## Oyunun adı (sahip 2026-12-04: "F-SPEED kalsın", parlama yok)
 const GAME_NAME := "F-SPEED"
 
@@ -68,7 +68,8 @@ const PAINTS := [
 	{"name": "Obsidyen", "color": Color("#161925")},
 ]
 
-const RIVAL_NAMES := ["KARTAL", "GÖLGE", "FIRTINA", "TURBO", "ŞİMŞEK"]
+const RIVAL_NAMES := ["KARTAL", "GÖLGE", "FIRTINA", "TURBO", "ŞİMŞEK", "PUSU", "KIVILCIM", "KUZGUN", "YANKI", "SEHER", "KASIRGA", "BOZKURT"]
+const GT_RIVALS := 12
 
 var mode: String = MODE_RACE
 var laps: int = 3
@@ -132,6 +133,7 @@ const GEARBOX_MANUAL := 1
 var gearbox: int = GEARBOX_AUTO
 ## Son kullanılan kamera (varsayılan ARAÇ İÇİ: kask kamerası)
 var camera_mode: int = 0
+var gt_camera_mode: int = 2 # GT starts in hood view; old course preference stays unchanged.
 var xp: int = 0
 var prec_total: int = 0
 var agg_total: int = 0
@@ -253,7 +255,12 @@ func race_rivals() -> int:
 		return ELIM_RIVALS
 	if mode == MODE_TIME or mode == MODE_DRIFT:
 		return 0
+	if mode == MODE_RACE and is_gt_track():
+		return GT_RIVALS
 	return int(event().get("rivals", rivals))
+
+func is_gt_track() -> bool:
+	return Track.LAYOUTS[race_track()]["id"] == "gt_forest"
 
 ## Pist kimliği (hayalet/drift rekoru dosya anahtarı)
 func track_key() -> String:
@@ -281,9 +288,18 @@ func record_radar(key: String, kmh: float) -> bool:
 # ---- Müzik ------------------------------------------------------------------------------------------------
 
 ## AYARLAR: varsayılan kamera
-func cycle_camera_default() -> void:
-	camera_mode = (camera_mode + 1) % ChaseCamera.MODES.size()
+func race_camera_mode() -> int:
+	return gt_camera_mode if is_gt_track() else camera_mode
+
+func set_race_camera_mode(value: int) -> void:
+	if is_gt_track():
+		gt_camera_mode = clampi(value, 0, ChaseCamera.MODES.size()-1)
+	else:
+		camera_mode = clampi(value, 0, ChaseCamera.MODES.size()-1)
 	save_data()
+
+func cycle_camera_default() -> void:
+	set_race_camera_mode((race_camera_mode()+1)%ChaseCamera.MODES.size())
 
 func music_name() -> String:
 	return ["KAPALI", "DÜŞÜK", "ORTA", "YÜKSEK"][clampi(music_vol, 0, 3)]
@@ -1042,6 +1058,7 @@ func load_data() -> void:
 	ai_level = int(cfg.get_value("settings", "ai_level", 1))
 	gearbox = int(cfg.get_value("settings", "gearbox", GEARBOX_AUTO))
 	camera_mode = int(cfg.get_value("settings", "camera", 0))
+	gt_camera_mode = clampi(int(cfg.get_value("settings", "gt_camera", 2)),0,ChaseCamera.MODES.size()-1)
 	if not bool(cfg.get_value("settings", "cam_chase", false)):
 		# 3.9.2 (sahip: "oyunda araba yok, tuhaf şeyler var"): araç içi kamerada araba görünmüyordu → arkadan takip
 		camera_mode = 0
@@ -1095,6 +1112,7 @@ func save_data() -> void:
 	cfg.set_value("settings", "ai_level", ai_level)
 	cfg.set_value("settings", "gearbox", gearbox)
 	cfg.set_value("settings", "camera", camera_mode)
+	cfg.set_value("settings", "gt_camera", gt_camera_mode)
 	cfg.set_value("driver", "xp", xp)
 	cfg.set_value("driver", "prec", prec_total)
 	cfg.set_value("driver", "agg", agg_total)

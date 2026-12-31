@@ -127,7 +127,9 @@ func _process(delta: float) -> void:
 				_ayarla(_kes[i], sqrt(wk * (1.0 - _y)) * 0.42 * ic, perde, delta)
 	var yerde := car._grounded()
 	var v := clampf(hiz / 75.0, 0.0, 1.3)
-	_ayarla(_kat["ruzgar"], v * v * 0.55, 0.75 + v * 0.55, delta)
+	var cam := get_viewport().get_camera_3d()
+	var hood: bool = cam is ChaseCamera and cam.mode == 2
+	_ayarla(_kat["ruzgar"], v * v * (0.72 if hood else 0.55), 0.75 + v * 0.55, delta)
 	_ayarla(_kat["yol"], (clampf(hiz / 30.0, 0.0, 1.0) * 0.38 * (1.0 - car.cimde)) if yerde else 0.0, 0.7 + v * 0.6, delta)
 	_ayarla(_kat["cim"], (car.cimde * clampf(hiz / 16.0, 0.0, 1.0) * 0.75) if yerde else 0.0, 0.8 + v * 0.5, delta)
 	_ayarla(_kat["bordur"], clampf((car.sarsinti - car.cimde * 0.9) * 1.3, 0.0, 1.0) * 0.6 if yerde else 0.0, clampf(hiz / 26.0, 0.5, 2.2), delta)
