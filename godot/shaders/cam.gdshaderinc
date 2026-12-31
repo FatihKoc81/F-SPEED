@@ -25,7 +25,8 @@ void fragment() {
 		vec3 rw = normalize((INV_VIEW_MATRIX * vec4(reflect(-v, n), 0.0)).xyz);
 		vec3 rl = normalize(transpose(mat3(MODEL_MATRIX)) * rw);
 		y = vernik_cevre(rw, rl, lpos, length(fwidth(rw)));
-		y /= 1.0 + dot(y, vec3(0.33)) * 0.62;  // düz yan cam ışık kutusunu olduğu gibi yansıtıp bembeyaz olmasın
+		// dik yan cam ufuktaki ışık şeridini olduğu gibi yansıtıp sütlü durmasın; eğik ön camın parlaması kalır
+		y /= 1.0 + dot(y, vec3(0.33)) * (0.45 + 2.2 * smoothstep(0.30, 0.04, abs(rw.y)));
 	}
 #ifdef SAYDAM
 	ALPHA = clamp(mix(koyu, 1.0, fr * 1.4), 0.0, 1.0);
