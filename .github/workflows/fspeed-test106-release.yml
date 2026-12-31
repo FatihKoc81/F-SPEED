@@ -1,0 +1,61 @@
+name: Publish F-SPEED 8.8.5 Test, verified native settings and upgrade
+on:
+  push:
+    branches: [candidate/fspeed-test106-release]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact source artifact, native settings and upgrade proof, reconstruct signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p qa
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/52867278784 > qa/native-run.json
+          gh api repos/$GITHUB_REPOSITORY/actions/jobs/163663608141/logs > qa/native-log.txt
+          python - <<'PY'
+          import json
+          r=json.load(open('qa/native-run.json'))
+          assert r['head_sha']=='4343b58c03f3bea2b26365303933d85e8dd091ec' and r['status']=='completed'
+          s=open('qa/native-log.txt').read()
+          assert 'PASS exact original Test 8.8.1 -> 8.8.5 in-place upgrade same UID, first install time and private data' in s
+          assert 'PASS Android actual settings taps for all three choices and Gamepad survives restart' in s
+          assert 'AssertionError: ordinary UI never entered race' in s
+          PY
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/18287327925 > qa/artifact.json
+          python - <<'PY'
+          import json
+          a=json.load(open('qa/artifact.json'))
+          assert a['id']==18287327925 and not a['expired']
+          assert a['digest']=='sha256:4ede535a905f4899b08cc70e88fc2f4985f6bd68f2de87ee11acd8858e622039'
+          assert a['workflow_run']['id']==52863713850
+          assert a['workflow_run']['head_sha']=='9274d358099e6f15bc4aeffbd1d2c1a30f83a38b'
+          PY
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/18287327925/zip > qa/unsigned.zip
+          echo '4ede535a905f4899b08cc70e88fc2f4985f6bd68f2de87ee11acd8858e622039  qa/unsigned.zip' | sha256sum -c
+          unzip -p qa/unsigned.zip F-SPEED-Test106-CONFIGURED-UNSIGNED.apk > qa/unsigned.apk
+          echo '89ffc7bf57cbf7b0e0dd73a2ac93ca2293db30502ef9edabdf608796ac8a7aa3  qa/unsigned.apk' | sha256sum -c
+          echo 'bef748c2408738d625e1a44918ba2eeb8136115365a92a843ea8886145cb2c3f  qa-patches/fspeed106-signed.zst' | sha256sum -c
+          zstd -q --long=28 --patch-from=qa/unsigned.apk -d qa-patches/fspeed106-signed.zst -o F-SPEED.apk
+          echo '1ae95e189b60b36d35df45f6bcbb591a58a96a0f2884bc968da1750384062b84  F-SPEED.apk' | sha256sum -c
+          test "$(stat -c %s F-SPEED.apk)" = 242607160
+      - name: Publish separately labelled provisional TEST, no Play or latest change
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view fspeed8-gamepadtest-v8.8.5 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Release exists; refusing overwrite'; exit 1
+          fi
+          gh release create fspeed8-gamepadtest-v8.8.5 F-SPEED.apk --repo "$GITHUB_REPOSITORY" --target 9274d358099e6f15bc4aeffbd1d2c1a30f83a38b --title 'F-SPEED 8.8.5 Test' --notes 'Test: independent Direksiyon / Jiroskop / Oyun Kolu choices, saved setting and touch steering. Exact Android upgrade/data and all three settings taps passed. Godot race controls passed; Android emulated race did not produce the expected racing audit in time (graphics fence timeouts). Not a complete physical-device race verification. Same Test package and original signer. No Play update.' --latest=false --prerelease
+          curl -fsSL --retry 3 https://github.com/FatihKoc81/F-SPEED/releases/download/fspeed8-gamepadtest-v8.8.5/F-SPEED.apk --output qa/public.apk --write-out 'Public HTTP %{http_code}\n'
+          cmp F-SPEED.apk qa/public.apk
+          sha256sum qa/public.apk
