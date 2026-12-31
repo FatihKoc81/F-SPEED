@@ -254,11 +254,11 @@ func _draw_ekran(o: float, font: Font) -> void:
 		var g := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string(font, Vector2(x * o - g * 0.5, -y * o + fs * 0.34), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, renk)
 	var mavi := Color(0.47, 0.75, 1.0)
-	yaz.call(arac.gear_name(), 0.0, 0.195, 0.24, Color.WHITE)
+	yaz.call(arac.gear_name(), 0.0, 0.195, 0.21, Color.WHITE)
 	yaz.call("HIZ", -0.195, 0.285, 0.055, mavi)
-	yaz.call(str(int(round(arac.kmh()))), -0.195, 0.205, 0.10, Color.WHITE)
+	yaz.call(str(int(round(arac.kmh()))), -0.20, 0.205, 0.092, Color.WHITE)
 	yaz.call("NİTRO", 0.195, 0.285, 0.055, mavi)
-	yaz.call("%%%d" % int(round(clampf(arac.nitro_tank, 0.0, 1.0) * 100.0)), 0.195, 0.205, 0.085, Color(0.4, 0.95, 0.55))
+	yaz.call("%%%d" % int(round(clampf(arac.nitro_tank, 0.0, 1.0) * 100.0)), 0.205, 0.205, 0.070, Color(0.4, 0.95, 0.55))
 
 static var _resimler := {}
 ## Küçülürken tırtıklanmasın: resim ara boylarıyla (mipmap) bir kez hazırlanır
