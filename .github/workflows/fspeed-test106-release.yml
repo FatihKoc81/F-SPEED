@@ -20,7 +20,7 @@ jobs:
           set -euo pipefail
           mkdir -p qa
           gh api repos/$GITHUB_REPOSITORY/actions/runs/52867278784 > qa/native-run.json
-          gh api repos/$GITHUB_REPOSITORY/actions/jobs/163663608141/logs > qa/native-log.txt
+          gh api --allow-escape-sequences repos/$GITHUB_REPOSITORY/actions/jobs/163663608141/logs > qa/native-log.txt
           python - <<'PY'
           import json
           r=json.load(open('qa/native-run.json'))
