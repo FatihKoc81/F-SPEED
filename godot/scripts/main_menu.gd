@@ -725,10 +725,10 @@ var _side_cars: Node3D
 const HOME_PIC_W := 2119.0
 const HOME_PIC_H := 941.0
 const HOME_PIC_PAD := 224.0
-## Resimdeki düğme dikdörtgenleri (asıl resmin piksel koordinatları; x'e HOME_PIC_PAD eklenir)
-const HOME_HITS := [["GARAJ", Rect2(150, 695, 262, 97)], ["KARİYER", Rect2(418, 695, 226, 97)],
-	["OYNA", Rect2(650, 678, 330, 122)], ["DRİFT", Rect2(986, 695, 205, 97)],
-	["AYARLAR", Rect2(1196, 695, 190, 97)], ["ÇIKIŞ", Rect2(1392, 695, 158, 97)]]
+## Resimdeki düğme dikdörtgenleri (asıl resmin piksel koordinatları; x'e HOME_PIC_PAD eklenir). 8.9.0: şerit 26 px aşağı (sahip isteği)
+const HOME_HITS := [["GARAJ", Rect2(150, 721, 262, 97)], ["KARİYER", Rect2(418, 721, 226, 97)],
+	["OYNA", Rect2(650, 704, 330, 122)], ["DRİFT", Rect2(986, 721, 205, 97)],
+	["AYARLAR", Rect2(1196, 721, 190, 97)], ["ÇIKIŞ", Rect2(1392, 721, 158, 97)]]
 var _home_pic: Control
 var _home_hits: Array = []
 
