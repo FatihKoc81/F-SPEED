@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://d16gfu30ddom0"
+path.s3tc="res://.godot/imported/kaya_rock_moss_set_01.jpg-7471e3d877590ff8ff1e7c711d742571.s3tc.ctex"
+path.etc2="res://.godot/imported/kaya_rock_moss_set_01.jpg-7471e3d877590ff8ff1e7c711d742571.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/kaya_rock_moss_set_01.jpg"
+dest_files=["res://.godot/imported/kaya_rock_moss_set_01.jpg-7471e3d877590ff8ff1e7c711d742571.s3tc.ctex", "res://.godot/imported/kaya_rock_moss_set_01.jpg-7471e3d877590ff8ff1e7c711d742571.etc2.ctex"]
 
 [params]
 

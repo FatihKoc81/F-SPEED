@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ioic5ew0bsej"
+path.bptc="res://.godot/imported/cam.png-ae31ddae519a02d5290ed5a746b02ea4.bptc.ctex"
+path.astc="res://.godot/imported/cam.png-ae31ddae519a02d5290ed5a746b02ea4.astc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/cam.png"
+dest_files=["res://.godot/imported/cam.png-ae31ddae519a02d5290ed5a746b02ea4.bptc.ctex", "res://.godot/imported/cam.png-ae31ddae519a02d5290ed5a746b02ea4.astc.ctex"]
 
 [params]
 

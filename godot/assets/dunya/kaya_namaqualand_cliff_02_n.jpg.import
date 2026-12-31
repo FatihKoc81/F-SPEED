@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://d071amdmshgug"
+path.s3tc="res://.godot/imported/kaya_namaqualand_cliff_02_n.jpg-614ad7f045394ee91f1fc03dfac70002.s3tc.ctex"
+path.etc2="res://.godot/imported/kaya_namaqualand_cliff_02_n.jpg-614ad7f045394ee91f1fc03dfac70002.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/kaya_namaqualand_cliff_02_n.jpg"
+dest_files=["res://.godot/imported/kaya_namaqualand_cliff_02_n.jpg-614ad7f045394ee91f1fc03dfac70002.s3tc.ctex", "res://.godot/imported/kaya_namaqualand_cliff_02_n.jpg-614ad7f045394ee91f1fc03dfac70002.etc2.ctex"]
 
 [params]
 

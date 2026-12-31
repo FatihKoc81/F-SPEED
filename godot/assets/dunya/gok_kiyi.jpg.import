@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://w68n636yg8ci"
+path.bptc="res://.godot/imported/gok_kiyi.jpg-75019b746a4212a83a3aec80457859c9.bptc.ctex"
+path.astc="res://.godot/imported/gok_kiyi.jpg-75019b746a4212a83a3aec80457859c9.astc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/gok_kiyi.jpg"
+dest_files=["res://.godot/imported/gok_kiyi.jpg-75019b746a4212a83a3aec80457859c9.bptc.ctex", "res://.godot/imported/gok_kiyi.jpg-75019b746a4212a83a3aec80457859c9.astc.ctex"]
 
 [params]
 

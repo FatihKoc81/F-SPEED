@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cnu1tmndcorfh"
+path.bptc="res://.godot/imported/gok_daglar.jpg-17621b8ed6eb4b4d8af18d4872015586.bptc.ctex"
+path.astc="res://.godot/imported/gok_daglar.jpg-17621b8ed6eb4b4d8af18d4872015586.astc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/gok_daglar.jpg"
+dest_files=["res://.godot/imported/gok_daglar.jpg-17621b8ed6eb4b4d8af18d4872015586.bptc.ctex", "res://.godot/imported/gok_daglar.jpg-17621b8ed6eb4b4d8af18d4872015586.astc.ctex"]
 
 [params]
 

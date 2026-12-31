@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://lnnef45655r1"
+path.s3tc="res://.godot/imported/cakil_n.jpg-2d66bc4171cb406033872dfc92d89ecd.s3tc.ctex"
+path.etc2="res://.godot/imported/cakil_n.jpg-2d66bc4171cb406033872dfc92d89ecd.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/cakil_n.jpg"
+dest_files=["res://.godot/imported/cakil_n.jpg-2d66bc4171cb406033872dfc92d89ecd.s3tc.ctex", "res://.godot/imported/cakil_n.jpg-2d66bc4171cb406033872dfc92d89ecd.etc2.ctex"]
 
 [params]
 

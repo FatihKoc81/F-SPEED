@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cpeowrcr5j543"
+path.s3tc="res://.godot/imported/kaya.jpg-f1296f74c8da8cd7d225276cdc30486e.s3tc.ctex"
+path.etc2="res://.godot/imported/kaya.jpg-f1296f74c8da8cd7d225276cdc30486e.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/kaya.jpg"
+dest_files=["res://.godot/imported/kaya.jpg-f1296f74c8da8cd7d225276cdc30486e.s3tc.ctex", "res://.godot/imported/kaya.jpg-f1296f74c8da8cd7d225276cdc30486e.etc2.ctex"]
 
 [params]
 

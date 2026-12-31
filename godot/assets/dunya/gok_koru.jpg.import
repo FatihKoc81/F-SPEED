@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://buc1hr44o7dgf"
+path.bptc="res://.godot/imported/gok_koru.jpg-b2e52fbb3f5e780a7f204253f5cb2361.bptc.ctex"
+path.astc="res://.godot/imported/gok_koru.jpg-b2e52fbb3f5e780a7f204253f5cb2361.astc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/gok_koru.jpg"
+dest_files=["res://.godot/imported/gok_koru.jpg-b2e52fbb3f5e780a7f204253f5cb2361.bptc.ctex", "res://.godot/imported/gok_koru.jpg-b2e52fbb3f5e780a7f204253f5cb2361.astc.ctex"]
 
 [params]
 

@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ccmriqglfeuko"
+path.s3tc="res://.godot/imported/kaya_rock_face_01_n.jpg-dd1dc304e56ea4a79ba2bfe493badca4.s3tc.ctex"
+path.etc2="res://.godot/imported/kaya_rock_face_01_n.jpg-dd1dc304e56ea4a79ba2bfe493badca4.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/kaya_rock_face_01_n.jpg"
+dest_files=["res://.godot/imported/kaya_rock_face_01_n.jpg-dd1dc304e56ea4a79ba2bfe493badca4.s3tc.ctex", "res://.godot/imported/kaya_rock_face_01_n.jpg-dd1dc304e56ea4a79ba2bfe493badca4.etc2.ctex"]
 
 [params]
 

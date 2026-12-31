@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cr8t18vuqcjun"
+path.bptc="res://.godot/imported/gok_acik.jpg-b2e6ed75351dfdb0b6c3b84e2db4d1b2.bptc.ctex"
+path.astc="res://.godot/imported/gok_acik.jpg-b2e6ed75351dfdb0b6c3b84e2db4d1b2.astc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/gok_acik.jpg"
+dest_files=["res://.godot/imported/gok_acik.jpg-b2e6ed75351dfdb0b6c3b84e2db4d1b2.bptc.ctex", "res://.godot/imported/gok_acik.jpg-b2e6ed75351dfdb0b6c3b84e2db4d1b2.astc.ctex"]
 
 [params]
 

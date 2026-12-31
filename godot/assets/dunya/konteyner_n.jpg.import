@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cky4t30j7374i"
+path.s3tc="res://.godot/imported/konteyner_n.jpg-43f69221afb6f470b4c69af5f512d08e.s3tc.ctex"
+path.etc2="res://.godot/imported/konteyner_n.jpg-43f69221afb6f470b4c69af5f512d08e.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/konteyner_n.jpg"
+dest_files=["res://.godot/imported/konteyner_n.jpg-43f69221afb6f470b4c69af5f512d08e.s3tc.ctex", "res://.godot/imported/konteyner_n.jpg-43f69221afb6f470b4c69af5f512d08e.etc2.ctex"]
 
 [params]
 

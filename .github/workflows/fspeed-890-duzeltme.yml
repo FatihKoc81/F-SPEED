@@ -61,16 +61,16 @@ jobs:
           cp godot/export_presets.cfg /tmp/presets.orig
           # 1) AAB (yalnız boyut ölçümü; yüklenmez)
           sed -i 's|^package/signed=.*|package/signed=false|' godot/export_presets.cfg
-          godot --headless --path godot --export-release Android "$PWD/out/F-SPEED-8.9.0-unsigned.aab"
+          godot --headless --path godot --export-release "Google Play" "$PWD/out/F-SPEED-8.9.0-unsigned.aab"
           # 2) ARM APK (telefon)
           sed -i 's|^gradle_build/export_format=.*|gradle_build/export_format=0|' godot/export_presets.cfg
-          godot --headless --path godot --export-release Android "$PWD/out/raw.apk"
+          godot --headless --path godot --export-release "Google Play" "$PWD/out/raw.apk"
           python3 araclar/ekran_ayari.py out/raw.apk out/cfg.apk
           "$bt/zipalign" -f -p 4 out/cfg.apk out/F-SPEED-8.9.0-unsigned.apk
           rm out/raw.apk out/cfg.apk
           # 3) x86_64 APK (yalnız sanal telefon denemesi, aynı kaynak)
           sed -i 's|^architectures/armeabi-v7a=.*|architectures/armeabi-v7a=false|; s|^architectures/arm64-v8a=.*|architectures/arm64-v8a=false|; s|^architectures/x86_64=.*|architectures/x86_64=true|' godot/export_presets.cfg
-          godot --headless --path godot --export-release Android "$PWD/out/raw.apk"
+          godot --headless --path godot --export-release "Google Play" "$PWD/out/raw.apk"
           python3 araclar/ekran_ayari.py out/raw.apk out/cfg.apk
           "$bt/zipalign" -f -p 4 out/cfg.apk out/F-SPEED-8.9.0-x86-QA-unsigned.apk
           rm out/raw.apk out/cfg.apk

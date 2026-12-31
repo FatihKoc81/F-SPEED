@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b7r2bbvbancaw"
+path.s3tc="res://.godot/imported/cim_n.jpg-15eaa51baa1899336c25df7b355e4ba8.s3tc.ctex"
+path.etc2="res://.godot/imported/cim_n.jpg-15eaa51baa1899336c25df7b355e4ba8.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/cim_n.jpg"
+dest_files=["res://.godot/imported/cim_n.jpg-15eaa51baa1899336c25df7b355e4ba8.s3tc.ctex", "res://.godot/imported/cim_n.jpg-15eaa51baa1899336c25df7b355e4ba8.etc2.ctex"]
 
 [params]
 

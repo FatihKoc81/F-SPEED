@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://jti0hq06anrr"
+path.s3tc="res://.godot/imported/kabuk.jpg-231d0c6f1a2bdb12b6fc301b4f82665c.s3tc.ctex"
+path.etc2="res://.godot/imported/kabuk.jpg-231d0c6f1a2bdb12b6fc301b4f82665c.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/kabuk.jpg"
+dest_files=["res://.godot/imported/kabuk.jpg-231d0c6f1a2bdb12b6fc301b4f82665c.s3tc.ctex", "res://.godot/imported/kabuk.jpg-231d0c6f1a2bdb12b6fc301b4f82665c.etc2.ctex"]
 
 [params]
 

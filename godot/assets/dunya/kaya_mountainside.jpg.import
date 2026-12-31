@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ct8dvoe31pco7"
+path.s3tc="res://.godot/imported/kaya_mountainside.jpg-11227edbe98dca755648bd415ee1d960.s3tc.ctex"
+path.etc2="res://.godot/imported/kaya_mountainside.jpg-11227edbe98dca755648bd415ee1d960.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/kaya_mountainside.jpg"
+dest_files=["res://.godot/imported/kaya_mountainside.jpg-11227edbe98dca755648bd415ee1d960.s3tc.ctex", "res://.godot/imported/kaya_mountainside.jpg-11227edbe98dca755648bd415ee1d960.etc2.ctex"]
 
 [params]
 

@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://guy6k0rbkt1x"
+path.bptc="res://.godot/imported/gurultu.png-518452620130d64a325c85076e8190c9.bptc.ctex"
+path.astc="res://.godot/imported/gurultu.png-518452620130d64a325c85076e8190c9.astc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/gurultu.png"
+dest_files=["res://.godot/imported/gurultu.png-518452620130d64a325c85076e8190c9.bptc.ctex", "res://.godot/imported/gurultu.png-518452620130d64a325c85076e8190c9.astc.ctex"]
 
 [params]
 

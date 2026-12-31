@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://okrltx2p1hw5"
+path.bptc="res://.godot/imported/yaprak.png-517b89b5f9e3e6d9e3003e21005898c0.bptc.ctex"
+path.astc="res://.godot/imported/yaprak.png-517b89b5f9e3e6d9e3003e21005898c0.astc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/yaprak.png"
+dest_files=["res://.godot/imported/yaprak.png-517b89b5f9e3e6d9e3003e21005898c0.bptc.ctex", "res://.godot/imported/yaprak.png-517b89b5f9e3e6d9e3003e21005898c0.astc.ctex"]
 
 [params]
 

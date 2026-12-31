@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cw2yhd51hrbqy"
+path.s3tc="res://.godot/imported/cephe5_n.jpg-4d1e0f97856dbba5efe70cb229d04303.s3tc.ctex"
+path.etc2="res://.godot/imported/cephe5_n.jpg-4d1e0f97856dbba5efe70cb229d04303.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/cephe5_n.jpg"
+dest_files=["res://.godot/imported/cephe5_n.jpg-4d1e0f97856dbba5efe70cb229d04303.s3tc.ctex", "res://.godot/imported/cephe5_n.jpg-4d1e0f97856dbba5efe70cb229d04303.etc2.ctex"]
 
 [params]
 

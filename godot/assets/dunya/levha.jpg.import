@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b46f0ujti6emj"
+path.s3tc="res://.godot/imported/levha.jpg-76bc4a2669876d41249ef8e3833cf4ce.s3tc.ctex"
+path.etc2="res://.godot/imported/levha.jpg-76bc4a2669876d41249ef8e3833cf4ce.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/levha.jpg"
+dest_files=["res://.godot/imported/levha.jpg-76bc4a2669876d41249ef8e3833cf4ce.s3tc.ctex", "res://.godot/imported/levha.jpg-76bc4a2669876d41249ef8e3833cf4ce.etc2.ctex"]
 
 [params]
 

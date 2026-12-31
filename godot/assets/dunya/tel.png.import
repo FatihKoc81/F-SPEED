@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b5v72ift7urgp"
+path.s3tc="res://.godot/imported/tel.png-ed538ba2d6745c46e6e3376c05c62a86.s3tc.ctex"
+path.etc2="res://.godot/imported/tel.png-ed538ba2d6745c46e6e3376c05c62a86.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/tel.png"
+dest_files=["res://.godot/imported/tel.png-ed538ba2d6745c46e6e3376c05c62a86.s3tc.ctex", "res://.godot/imported/tel.png-ed538ba2d6745c46e6e3376c05c62a86.etc2.ctex"]
 
 [params]
 

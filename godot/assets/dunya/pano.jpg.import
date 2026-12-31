@@ -2,10 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bbfkb1clym3j"
+path.s3tc="res://.godot/imported/pano.jpg-9f1d6938638624586c9edece86332649.s3tc.ctex"
+path.etc2="res://.godot/imported/pano.jpg-9f1d6938638624586c9edece86332649.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/dunya/pano.jpg"
+dest_files=["res://.godot/imported/pano.jpg-9f1d6938638624586c9edece86332649.s3tc.ctex", "res://.godot/imported/pano.jpg-9f1d6938638624586c9edece86332649.etc2.ctex"]
 
 [params]
 
