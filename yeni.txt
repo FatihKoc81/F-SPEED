@@ -1,0 +1,11 @@
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+YUKLE surum=8.10.0 kalite=0 pist=0 kurulum=1376 ms ilk3kare=20988 ms kare=854 ms cizim=1046 ucgen=254191 bellek=244 MB
+YUKLE surum=8.10.0 kalite=0 pist=5 kurulum=503 ms ilk3kare=12440 ms kare=1104 ms cizim=927 ucgen=304221 bellek=245 MB
+YUKLE surum=8.10.0 kalite=2 pist=0 kurulum=484 ms ilk3kare=47365 ms kare=4755 ms cizim=1372 ucgen=710993 bellek=387 MB
+YUKLE surum=8.10.0 kalite=2 pist=5 kurulum=462 ms ilk3kare=47140 ms kare=8581 ms cizim=1313 ucgen=935008 bellek=383 MB
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2284)
+ERROR: 2 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:604)
