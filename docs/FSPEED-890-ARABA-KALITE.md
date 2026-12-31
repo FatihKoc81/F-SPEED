@@ -83,12 +83,34 @@ godot --headless --path godot --export-pack "Google Play" /tmp/FSPEED-890-origin
 There is no physical Android, emulator, SDK/export template or available
 GPU/Xvfb on the local workspace. No APK/AAB, real-device FPS or GPU visual
 claim is made. The independent branch-restricted read-only free standard
-public CI job renders actual before/after garage and race (same scene, selected
-car and weather), using software Vulkan, without signing, credentials, uploading
-to Play or storing charged artifacts. Its genuine four screenshots are
-transferred only as checked JPEG byte chunks in job logs. Software rendering
-results do not establish Android performance. No racing pose screenshots are
-manufactured from SVG or mockups, and no 30/60 FPS promise is made.
+public CI jobs rendered actual before/after garage and race (same scene, selected
+car and weather), using Godot 4.8 OpenGL compatibility / Mesa 25.2.8 llvmpipe,
+without signing, credentials, uploading to Play or storing charged artifacts.
+An initial software Vulkan run captured the garage but timed out on race;
+separate software OpenGL scene captures succeeded. The four genuine 1200x540
+JPEGs were reconstructed from indexed job log bytes with exact SHA-256 and
+length validation, inspected as images. The final garage capture invokes the
+actual main-menu Garage button and verifies that the home overlay is hidden.
+Race capture: both revisions report 13 cars and identical player speed
+2.6687374115 internal units (10 km/h displayed); grid appearance/order varies
+with random rival selection. The local physics test is not an FPS benchmark.
+Software rendering does not establish Android performance, and no 30/60 FPS
+promise is made.
+
+- Race before/after CI success: https://github.com/FatihKoc81/F-SPEED/actions/runs/53044104878
+- Garage before/after CI success: https://github.com/FatihKoc81/F-SPEED/actions/runs/53044600824
+- Prior failed Vulkan evidence: https://github.com/FatihKoc81/F-SPEED/actions/runs/53043106952
+- Exact baseline source: `9c29b86d4f9188ed80e87a4da0baaecfd0905a14`.
+- Tested runtime content is identical in candidate `f597205bcd0f4b36097e4e5e37cbe16b4af5ed63`
+  and `9a4439c7ee42879e0f6dc3bf3a6e5d8277eac09d`; only QA changed.
+- The pre-existing race HUD has a partially overlapping driver/position label
+  at this size in both screenshots; not modified by this vehicle-only work.
+- New geometry is procedural, not a high-poly scanned or handcrafted
+  photoreal asset; screenshots are the actual rendered quality. The old licensed
+  imported Stormline mesh was more sculpted than the new authored procedural
+  body in the garage comparison. New lights, finish, wheel and race detailing
+  are real but this is not a claim that every view is visually superior; a later
+  original high-poly sculpting pass is still needed for top-tier realism.
 
 Unsigned local resource export result: 187,142,616 bytes, SHA-256
 `23c6107c6d8497c2acfb9e7a143c24e2733041d0b719244b6df3f042fbade443`.
