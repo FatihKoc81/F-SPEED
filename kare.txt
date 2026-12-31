@@ -1,0 +1,20 @@
+Applications Graphics Acceleration Info:
+Uptime: 602169 Realtime: 602169
+
+** Graphics info for pid 5389 [com.fatihkoc.fspeed.sekiz] **
+
+Stats since: 77932410494ns
+Total frames rendered: 11
+Janky frames: 9 (81.82%)
+Janky frames (legacy): 11 (100.00%)
+50th percentile: 109ms
+90th percentile: 900ms
+95th percentile: 1550ms
+99th percentile: 1550ms
+Number Missed Vsync: 6
+Number High input latency: 4
+Number Slow UI thread: 6
+Number Slow bitmap uploads: 2
+Number Slow issue draw commands: 9
+Number Frame deadline missed: 9
+Number Frame deadline missed (legacy): 9
