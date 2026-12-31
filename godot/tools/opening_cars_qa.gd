@@ -33,6 +33,8 @@ func _run() -> void:
 		GameState.car_id=id
 		menu.call("_open_garage")
 		await wait_frames(4)
+		var selected_card = menu.get("_g_cards")[CarCatalog.index_of(id)][0]
+		check(selected_card.get_child(1) is TextureRect and selected_card.get_child(1).texture != null, id+" actual small garage card image loaded")
 		var first: Node = menu.get("_car_root").get_child(0)
 		var model: Node = first.get_child(0).get_child(0)
 		check(menu.call("_shown_car_id")==id and model.scene_file_path==CarVisual.model_path(CarCatalog.by_id(id).body), id+" real garage loads original GLB")
