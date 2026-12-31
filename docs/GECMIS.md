@@ -540,4 +540,5 @@ Kullanıcı özellikle istemediği sürece başka açıklama yapma.
 - Ekran direksiyonu (`araclar/arac/direksiyon.py`): deri, alkantara, karbon, dikiş; dört tasarım GT (ilk gelen), RALLİ, KLASİK, FORMULA (ekranı gerçek vites, hız, nitro gösterir). AYARLAR > EKRAN DİREKSİYONU.
   Boy ve pedal yerleri 8.9.0'daki gibi.
 - KALE ızgarası düz panele oturdu, IRONCLAD'ın gövdesi tekerleğe yaklaştı.
+- Doğrulama: oyun denetimi, kol + iki kol + kontrol seçimi, internet yarışı (koparma dahil), sürüş ve kare yükü 8.9.0 ile aynı, sanal telefonda açılış ve yarış başlangıcı geçti. APK derlendi ve aynı anahtarla imzalandı. Gerçek telefonda denenmedi, yayınlanmadı.
 - Öbür ajanın 8.8.5 denemesinden: AYARLAR'da DİREKSİYON, JİROSKOP, OYUN KOLU üç ayrı düğme; ekrana dokununca kayıtlı seçim silinmez, kol ayrılınca geçici olarak direksiyona dönülür (`steering_modes_qa.gd`, `[kol]` içinde).
