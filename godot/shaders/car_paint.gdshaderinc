@@ -327,7 +327,7 @@ void fragment() {
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 kisik = yansima == 1 ? vec3(0.62, 0.78, 1.0) : mix(y_ufuk, y_ust, 0.45) * 0.55;
 		float kn = smoothstep(0.25, 0.85, kenarf) * coat * golge;
-		emit += (kisik * 0.55 + col * 1.2 * dot(kisik, vec3(0.33))) * kn * (0.10 + 0.55 * smoothstep(-0.1, 0.9, nw.y)) * (0.45 + 0.75 * (1.0 - bak));
+		emit += (kisik * 0.55 + col * 1.2 * dot(kisik, vec3(0.33))) * kn * (0.06 + 0.36 * smoothstep(-0.1, 0.9, nw.y)) * (0.45 + 0.75 * (1.0 - bak));
 		rough = clamp(rough + yay * 0.5, 0.0, 1.0);
 	}
 	EMISSION = emit;

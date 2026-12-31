@@ -48,7 +48,10 @@ def bozkir(A,c,T):
     P=I.yuz(A,[0.,.1],[.92,.92],-1); arka.plaka(A,.985,I.PLAKA['bozkir'],z=float(np.nanmin(P))-.006 if np.abs(P).max()<5 else None)
 def kale(A,c,T):
     I=_i(); at(A,[(-.60,.60,.58,.93,1.9,2.6)],('chrome','satin','trim','mesh','black','led','housing'))
-    K=Ortu(A,I.yuz,.61,lambda x: .632+.30*np.clip(x-.05,0,1)**1.9,lambda x: .900-.03*x,pay=.011,maks=5,yum=3,nx=48,ny=30); K.levha('black',0.,nx=48,ny=14)
+    K=Ortu(A,I.yuz,.61,lambda x: .632+.30*np.clip(x-.05,0,1)**1.9,lambda x: .900-.03*x,pay=.011,maks=5,yum=3,nx=48,ny=30)
+    # panel yüzeyi sökülen ızgaranın çukurunu izliyordu: üst ve alt kenar arasında düz gerilir
+    uc=[np.polyfit(K.gx**2,K.Z[np.clip(np.round((f(K.gx)-K.gy[0])/(K.gy[1]-K.gy[0])).astype(int),0,len(K.gy)-1),np.arange(len(K.gx))],2) for f in (K.alt,K.ust)]; t=np.clip((K.gy[:,None]-K.alt(K.gx))/(K.ust(K.gx)-K.alt(K.gx)),0,1); K.Z=np.polyval(uc[0],K.gx**2)*(1-t)+np.polyval(uc[1],K.gx**2)*t+.004
+    K.levha('black',0.,nx=48,ny=14)
     K.serit('drl',[(0,.878),(.30,.872),(.600,.860)],.0085,.004,.007); K.serit('chrome',[(0,.648),(.20,.660),(.40,.712),(.59,.790)],.006,.003,.006)
     for j,y in enumerate((.700,.733,.766,.799,.832)):   # kenara doğru sıklaşan ışık noktaları
         for i in range(9):

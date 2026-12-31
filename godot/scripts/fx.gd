@@ -163,14 +163,14 @@ static func studyo_doku() -> ImageTexture:
 	im.fill_rect(Rect2i(0, 262, 1024, 250), Color(0.006, 0.008, 0.013))
 	for i in 70:  # duvarın alt yarısında ufka doğru hafif mavi aydınlık
 		im.fill_rect(Rect2i(0, 190 + i, 1024, 1), Color(0.030, 0.062, 0.125) * pow(i / 70.0, 2.0) * 1.5)
-	for k: Array in [[40, 66, 360, 20, 17.0], [548, 66, 360, 20, 16.0], [150, 30, 720, 9, 9.0], [0, 246, 1024, 8, 5.2], [0, 257, 1024, 18, 0.12]]:
+	for k: Array in [[40, 66, 360, 20, 17.0], [548, 66, 360, 20, 16.0], [150, 30, 720, 9, 9.0], [0, 246, 1024, 8, 3.4], [0, 257, 1024, 18, 0.12]]:
 		for i in k[3]:
 			var g := sin(PI * (i + 0.5) / k[3])
 			im.fill_rect(Rect2i(k[0], k[1] + i, k[2], 1), Color(0.92, 1.0, 1.10) * (k[4] * minf(1.0, g * 1.5)))
 	for n in 8:
 		var x := 52 + n * 128
 		for j in 120:
-			var g2 := 4.4 * pow(j / 120.0, 1.7)
+			var g2 := 2.0 * pow(j / 120.0, 1.7)
 			im.fill_rect(Rect2i(x, 136 + j, 6, 1), Color(0.72, 0.90, 1.15) * g2)
 	im.generate_mipmaps()
 	_studyo_doku = ImageTexture.create_from_image(im)

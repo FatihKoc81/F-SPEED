@@ -3,7 +3,7 @@ Hava girişleri, cam altları, çamurluk içleri ve panel araları kararır; oyu
 import sys, json, struct, numpy as np, glt, sahne
 SAYDAM=('glass','clear')
 # far ışığının merkezi (|x|, y, z); yazılmayanlar led/drl parçalarından bulunur
-FAR=dict(trailforge=(.53,.96,1.93),kaya=(.63,.74,2.02),ironclad=(.80,1.09,2.84),goliath=(.68,.98,2.76),pasa=(.68,.90,2.37),bozkir=(.74,.88,2.14),kale=(.76,.84,2.06),asteron9r=(.69,.62,1.84),heritage72=(.72,.57,2.09),atmaca=(.70,.85,2.04))
+FAR=dict(trailforge=(.53,.96,1.93),kaya=(.63,.74,2.02),ironclad=(.80,.89,2.84),goliath=(.68,.98,2.76),pasa=(.68,.90,2.37),bozkir=(.74,.88,2.14),kale=(.76,.84,2.06),asteron9r=(.69,.62,1.84),heritage72=(.72,.57,2.09),atmaca=(.70,.85,2.04))
 def isiklar(ps,mats,ad):
     """HL (far) ve TL (stop) düğümleri: oyunda parıltı buraya konur"""
     o={}

@@ -501,7 +501,7 @@ static func jant_malzeme(renk: Color, id: String, model := true) -> StandardMate
 	var key := "jant%s%s" % [str(f), model]
 	if not _mat_cache.has(key):
 		var kesim: bool = f[1] > 0.5 and model
-		var m := _std(f[2] if f.size() > 2 and kesim else (Color(0.80, 0.82, 0.86) if kesim else f[0]), 1.0 if kesim else 0.62, 0.22 if kesim else 0.30, 0.0 if kesim else 1.0)
+		var m := _std(f[2] if f.size() > 2 and kesim else (Color(0.80, 0.82, 0.86) if kesim else f[0]), 0.85 if kesim else 0.62, 0.22 if kesim else 0.30, 0.0 if kesim else 1.0)
 		m.vertex_color_use_as_albedo = kesim
 		_mat_cache[key] = m
 	return _mat_cache[key]

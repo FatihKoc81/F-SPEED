@@ -221,6 +221,7 @@ def ironclad(kl):
 def ironclad_yaz(kl):
     B,T=ironclad(kl); B.alt=B.dolu=None; V=govde(B); print('iron',T,V.min(0).round(2),V.max(0).round(2)); B.eye=(.38,1.62,.35); B.ex=[(.75,.45,-2.9)]
     if 'iron_son' in globals(): iron_son(B,T)
+    B.p={k:[(np.asarray(P)-[0,.20,0],N,I) for P,N,I in l] for k,l in B.p.items()}; B.eye=(.38,1.42,.35); B.ex=[(.75,.25,-2.9)]   # çamurluk boşluğu kapansın diye gövde alçalır
     n=B.yaz(f'{kl}/ironclad.glb'); print('ucgen',n,'mb',round(os.path.getsize(f'{kl}/ironclad.glb')/1e6,2),'L',round(T['aks']/2.71,4))
 def isik_bari(A,y,z,x,n=8,h=.030):
     """tavan önünde ince LED bar: siyah kasa, göz göz mercek"""
