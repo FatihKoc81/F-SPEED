@@ -164,19 +164,43 @@ def cabin(b,c,d):
 # Raised fascia along its measured front silhouette. All original headlight and grille shapes.
 def fascia(b,c,d):
  id=c['id'];z=c['body'][0][0]+.008;hw=c['body'][0][1]
+ # Project onto the actual constructed body surface in model units. This avoids
+ # lamp lenses and fascia strips clipping through sloped fenders between sections.
+ verts,faces=b.data['paint:Body'];tri=[]
+ for f in faces:
+  for k in range(1,len(f)-1):
+   p,q,r=[verts[i] for i in (f[0],f[k],f[k+1])]
+   if max(p[2],q[2],r[2]) < c['body'][0][0]-.90:continue
+   den=(q[1]-r[1])*(p[0]-r[0])+(r[0]-q[0])*(p[1]-r[1])
+   if abs(den)>1e-8:tri.append((p,q,r,den))
  def surface_z(x,y):
-  # Follow the swept nose: central nose extends farther than the flanks.
-  for q in range(76):
-   zz=z-.016-q*.012
-   w,lo,hi=interp(c['body'],zz)
-   h=(y-lo)/max(.01,hi-lo)
-   # width at the corresponding side/shoulder height, approximating the loft section.
-   lim=(.75+.25*min(1,max(0,h)*3))*w
-   if h>.78:lim*= max(.45,1-(h-.78)*1.95)
-   if .02<=h<=1.02 and abs(x)<lim+.02:return zz+.025
-  return z-.55
- def poly(k,a,depth=0):b.poly(k,[(x,y,surface_z(x,y)+depth) for x,y in a])
- def line(k,a,r=.015,dep=.035):b.path(k,[(x,y,surface_z(x,y)+dep) for x,y in a],r,8 if d>0 else 5)
+  best=None
+  for p,q,r,den in tri:
+   aa=((q[1]-r[1])*(x-r[0])+(r[0]-q[0])*(y-r[1]))/den
+   bb=((r[1]-p[1])*(x-r[0])+(p[0]-r[0])*(y-r[1]))/den
+   cc=1-aa-bb
+   if min(aa,bb,cc)>=-1e-5:
+    zz=aa*p[2]+bb*q[2]+cc*r[2]
+    best=zz if best is None else max(best,zz)
+  if best is not None:return best+.009
+  # Outside the actual face: use nearby surface instead of leaving loose geometry.
+  return min(max(v[2] for v in verts if abs(v[0]-x)<.10) if any(abs(v[0]-x)<.10 for v in verts) else z-.4,z-.05)
+ def poly(k,a,depth=0):
+  # Tessellate projected panel, not a flat decal crossing a curved body.
+  ctr=(sum(p[0] for p in a)/len(a),sum(p[1] for p in a)/len(a))
+  def proj(t):return (t[0],t[1],surface_z(*t)+depth)
+  def sub(p,q,r,lev):
+   if lev==0:b.poly(k,[proj(p),proj(q),proj(r)]);return
+   m=lambda x,y:((x[0]+y[0])/2,(x[1]+y[1])/2)
+   pq,qr,rp=m(p,q),m(q,r),m(r,p)
+   for x,y,z in [(p,pq,rp),(pq,q,qr),(rp,qr,r),(pq,qr,rp)]:sub(x,y,z,lev-1)
+  for p,q in zip(a,a[1:]+a[:1]):sub(ctr,p,q,1 if d>0 else 0)
+ def line(k,a,r=.015,dep=.035):
+  pts=[]
+  for p,q in zip(a,a[1:]):
+   for i in range(5 if d>0 else 2):
+    t=i/(5 if d>0 else 2);x=(1-t)*p[0]+t*q[0];y=(1-t)*p[1]+t*q[1];pts.append((x,y,surface_z(x,y)+dep))
+  x,y=a[-1];pts.append((x,y,surface_z(x,y)+dep));b.path(k,pts,r,8 if d>0 else 5)
  def mirror(a,sig):return[(sig*x,y) for x,y in a]
  if id=='fk_rook':
   # squared offroad face; 4 broad segmented slots instead of recognizable narrow grille design.
@@ -199,8 +223,8 @@ def fascia(b,c,d):
    for s in [-1,1]:
     poly('carbon',mirror([(.40,.12),(.93,.13),(1.01,.43),(.64,.42)],s),.042)
     line('satin',mirror([(.43,.14),(.88,.15),(.97,.39),(.67,.41)],s),.009)
-    poly('housing',mirror([(.50,.49),(.98,.59),(1.025,.68),(.78,.66),(.48,.54)],s),.032)
-    line('drl',mirror([(.52,.53),(.65,.56),(.76,.59),(.88,.60),(.98,.64)],s),.019,.06)
+    poly('housing',mirror([(.46,.48),(.94,.56),(.98,.665),(.81,.645),(.52,.565)],s),.022)
+    line('drl',mirror([(.49,.515),(.62,.54),(.73,.55),(.86,.57),(.945,.625)],s),.014,.043)
     if d>0:
      for p in [.66,.79,.91]:poly('led',mirror([(p,.545+(p-.66)*.25),(p+.04,.55+(p-.66)*.25),(p+.055,.58+(p-.66)*.25),(p+.01,.585+(p-.66)*.25)],s),.065)
    b.mesh('carbon',[(-.96,.10,z-.23),(-.84,.10,z+.035),(.84,.10,z+.035),(.96,.10,z-.23),(-.96,.055,z-.23),(-.84,.055,z+.035),(.84,.055,z+.035),(.96,.055,z-.23)],[(0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(0,3,7,4)])
