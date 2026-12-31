@@ -1,0 +1,55 @@
+name: Samandere graphics check
+on:
+  push:
+    branches: ['chatgpt/f-speed-grafik']
+    paths:
+      - .github/workflows/samandere-check.yml
+      - godot/export_presets.cfg
+      - godot/tools/samandere_test.gd
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Godot Mobile with software Vulkan
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth mesa-vulkan-drivers
+          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -oq /tmp/g.zip -d /tmp/g
+          ln -s /tmp/g/Godot_v4.8-stable_linux.x86_64 /tmp/g/godot
+          echo /tmp/g >> "$GITHUB_PATH"
+      - name: Import project, including all legacy tracks
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path godot --import --quit > /tmp/import.log 2>&1
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' /tmp/import.log; then exit 1; fi
+      - name: Capture real gameplay frames on the new circuit
+        env:
+          BOY: 1200x540
+          BOLUM: yaris
+          PIST: '8'
+          KALITE: '1'
+          ANLAR: '6,8,9,13,25'
+          TEMIZ: '8'
+          KAMERA: '0'
+        run: |
+          set -euo pipefail
+          mkdir -p shots
+          export CEKIM="$PWD/shots"
+          xvfb-run -a -s '-screen 0 1440x900x24' godot --fixed-fps 60 --audio-driver Dummy --rendering-driver vulkan --rendering-method mobile --path godot --script res://tools/cekim.gd 2>&1 | tee /tmp/frames.log
+          test -s shots/yaris_8.jpg
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|Failed to compile' /tmp/frames.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Samandere-frames
+          path: shots/*.jpg
+          if-no-files-found: error
+          retention-days: 3
