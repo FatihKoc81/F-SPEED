@@ -62,12 +62,17 @@ static func golge_uzakligi() -> float:
 	return [55.0, 65.0, 90.0, 120.0, 140.0][clampi(GameState.quality, 0, 4)]
 
 static func malzemeler(id: String) -> Dictionary:
-	var gu := golge_uzakligi() if GameState.quality > 0 else 0.5
+	var gu := golge_uzakligi() if GameState.quality > 0 and not GameState.low_gpu else 0.5
 	var gr := _tx("gurultu.png")
 	var ay: Dictionary = AYAR.get(id, AYAR["koru"])
 	var otoyol := bool(ay.get("otoyol", false))
 	var m := {}
 	m["yol"] = _sm("yol", {"doku": _tx("asfalt.jpg"), "doku_n": _tx("asfalt_n.jpg"), "gur": gr, "yari": float(veri(id)["en"]) * 0.5, "cizgi": 1 if otoyol else 0, "golge_uzak": gu, "ucuz": GameState.quality < 1})
+	if id == "samandere":
+		m["yol"].set_shader_parameter("cizgi", 2)
+		m["yol"].set_shader_parameter("ton", Vector3(3.55, 3.94, 4.42))
+		m["yol"].set_shader_parameter("puruz", 0.57)
+		m["yol"].set_shader_parameter("ucuz", GameState.quality == 0 or GameState.low_gpu)
 	var z := {"cim": _tx("cim.jpg"), "cim_n": _tx("cim_n.jpg"), "cakil": _tx("cakil.jpg"), "kuru": _tx("kuru.jpg"), "gur": gr, "golge_uzak": gu}
 	m["kenar"] = _sm("zemin", z)
 	m["arazi"] = _sm("zemin", z)
@@ -127,6 +132,8 @@ static func agac_malzemeleri() -> Dictionary:
 
 static func kur(t: Track, q: int) -> void:
 	var id := str(t.layout["dunya"])
+	if id == "samandere" and GameState.low_gpu:
+		q = 0
 	var m := malzemeler(id)
 	t.road_mat = m["yol"]
 	var sahne: Node3D = (load(K + id + ".glb") as PackedScene).instantiate()
@@ -169,6 +176,8 @@ static func kur(t: Track, q: int) -> void:
 	_agaclar(t, id, q, sahne)
 	_kayalar(t, id, q)
 	_kenar(t, id, q)
+	if id == "samandere":
+		preload("res://scripts/samandere.gd").build(t, q, veri(id))
 	if GameState.race_tod() == GameState.TOD_NIGHT:
 		_lamba_isigi(t, id)
 
@@ -416,6 +425,8 @@ static func hava(ana: Node, env: WorldEnvironment, t: Track, yagmur: bool) -> vo
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.45, 0.48, 0.52) * k
 	e.fog_density *= 2.6 if yagmur else 9.0
+	if t.layout["id"] == "samandere":
+		e.fog_density = minf(e.fog_density, 0.006 if yagmur else 0.012)
 	e.fog_sky_affect = 0.25 if yagmur else 0.85
 	if yagmur and t.road_mat:
 		t.road_mat.set_shader_parameter("islak", 1.0)
@@ -514,6 +525,10 @@ const _GUNDUZ := {"gok_ad": "koru", "az": 214.2, "gok": 0.95, "doygun": 1.32, "u
 
 static var AYAR := {
 	"koru": _GUNDUZ,
+	"samandere": _birles({"kaya_ton": Vector3(1.13, 1.20, 1.22), "kaya_gri": 0.62,
+		"tas_ton": Vector3(0.86, 0.97, 0.98), "gok": 0.90, "doygun": 1.12, "ortam": 0.78,
+		"gunes": 3.25, "gunes_renk_isik": Color(1.0, 0.925, 0.81),
+		"pus": 0.00325, "pus_renk": Color(0.69, 0.79, 0.82), "poz": 0.94}),
 	"daglar": {"gok_ad": "koru", "otoyol": true, "kuruluk": 0.62, "kuru_ton": Vector3(0.86, 0.70, 0.42), "kaya_ton": Vector3(1.35, 1.25, 1.15), "tas_ton": Vector3(1.75, 1.15, 0.68),
 		"az": 214.2, "gok": 0.88, "doygun": 1.40, "gok_ton": Vector3(0.84, 1.08, 1.04), "ufuk": Vector3(0.70, 0.80, 0.86), "yer": Vector3(0.20, 0.16, 0.10), "gunes_renk": Vector3(1.0, 0.90, 0.72),
 		"gunes_renk_isik": Color(1.0, 0.88, 0.70), "gunes": 3.6, "ortam": 0.80, "poz": 0.92, "pus_renk": Color(0.66, 0.71, 0.76), "pus": 0.0007},
