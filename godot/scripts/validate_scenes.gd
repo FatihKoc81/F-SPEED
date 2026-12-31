@@ -28,7 +28,7 @@ func _fail(failures: Array) -> void:
 		printerr("FAIL: ", f)
 	quit(1)
 
-func _has_visible_glb_body(node: Node) -> bool:
+func _has_visible_original_body(node: Node) -> bool:
 	if node == null:
 		return false
 	var body := node.find_child("Body", true, false) as MeshInstance3D
@@ -48,7 +48,7 @@ func _run() -> void:
 	for i in 5:
 		await process_frame
 	var home_car_root := menu.get("_car_root") as Node3D
-	if not _has_visible_glb_body(home_car_root):
+	if not _has_visible_original_body(home_car_root):
 		_fail(["Ana menüde oyuncu aracının görünür 3B Body modeli yok"])
 		return
 	# 8.4: açılış ekranı sahibin resmi; 6 dokunma alanı resmin içinde ve ekranın içinde olmalı
@@ -93,7 +93,7 @@ func _run() -> void:
 		var spec: Dictionary = CarCatalog.CARS[i]
 		var vis := home_car_root.get_child(0) as Node3D
 		var wheels := 6 if spec.body.get("six", false) else 4
-		if menu.call("_shown_car_id") != spec.id or not vis.is_visible_in_tree() or not _has_visible_glb_body(vis):
+		if menu.call("_shown_car_id") != spec.id or not vis.is_visible_in_tree() or not _has_visible_original_body(vis):
 			_fail(["Garajda 3B model açılmadı: " + str(spec.id)])
 			return
 		var model := vis.find_child("Body",true,false)
@@ -186,10 +186,10 @@ func _run() -> void:
 	if race.cars.size() != 4:
 		failures.append("Araç sayısı 4 değil: %d" % race.cars.size())
 	for race_car in race.cars:
-		if not bool(race_car.visual.get("model", false)):
-			failures.append("Yarış aracı GLB modelini kullanmıyor: %s" % race_car.name)
-		elif not _has_visible_glb_body(race_car):
-			failures.append("Yarış aracı sahnesinde görünür GLB gövdesi yok: %s" % race_car.name)
+		if bool(race_car.visual.get("model",false)) or CarVisual.model_path(race_car.car_spec.body)!="":
+			failures.append("Yarış aracında eski ithal model etkin: %s" % race_car.name)
+		elif not _has_visible_original_body(race_car):
+			failures.append("Yarış aracı sahnesinde özgün 3B gövde yok: %s" % race_car.name)
 	if race.hud == null or race.hud.speedo == null or race.hud.touch == null:
 		failures.append("HUD kurulmadı")
 	if failures.size() > 0:
@@ -308,8 +308,7 @@ func _run() -> void:
 			failures.append("Özgün 3B gövde eksik: %s"%car_id)
 	if loaded_car_models!=CarCatalog.CARS.size():
 		failures.append("Özgün 3B doğrulaması eksik: %d/%d"%[loaded_car_models,CarCatalog.CARS.size()])
-	# Prosedürel ArrayMesh gövdeleri headless dummy renderer'da yüzey sorgusu hatası üretiyor.
-	# GLB dosyaları ise artık tek tek yüklenip MeshInstance3D içerdikleri doğrulanıyor.
+	# Original source silhouettes and actual non-empty body meshes were checked above.
 	gst.garage = old_garage
 	gst.money = old_money
 	gst.car_id = old_car

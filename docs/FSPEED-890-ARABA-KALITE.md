@@ -89,3 +89,14 @@ to Play or storing charged artifacts. Its genuine four screenshots are
 transferred only as checked JPEG byte chunks in job logs. Software rendering
 results do not establish Android performance. No racing pose screenshots are
 manufactured from SVG or mockups, and no 30/60 FPS promise is made.
+
+Unsigned local resource export result: 187,142,616 bytes, SHA-256
+`23c6107c6d8497c2acfb9e7a143c24e2733041d0b719244b6df3f042fbade443`.
+Export entries inspected: 492, nine required world JSON files, home image and
+new brake/tire shaders present; no legacy car/rim/card assets or tools.
+
+The inherited long `--script res://scripts/validate_scenes.gd` standalone
+entry still reports autoload compile errors (`GameState` in track/car) on the
+local Godot 4.8 executable. Its old GLB-specific assertions were updated to
+the original model criterion, but no successful full legacy suite is claimed.
+Use the successful normal-scene `car_quality_validation.tscn` entry above.
