@@ -724,16 +724,16 @@ var _side_cars: Node3D
 ## kolla gezilince seçili düğmenin çevresi parlar. Sol alttaki sürücü seviyesi ve yıldız canlı değerlerle yazılır.
 ## 8.9.0: 20:9 ana ekran 2400x1080 (sahip isteği): home_bg_2400.jpg. Arabalar, logo ve menü asıl orantısında
 ## (hiç esnetilmedi); 20:9 oranı gökyüzü ve zemin boşlukları kısılarak elde edildi, bulanık kenar yok.
-## v2: menü şeridi alt şeride yakın, logonun altındaki düz kesik çizgi yok.
-## Eski resimler (home_bg.jpg, home_bg_209.jpg, home_bg_2400.jpg) dosyada duruyor, kullanılmıyor.
+## v4 (sahip seçimi): v2 düzeni, menü şeridi alt şeride neredeyse değiyor; logonun altındaki düz kesik çizgi yok.
+## Eski resimler (home_bg.jpg, home_bg_209.jpg, home_bg_2400.jpg, home_bg_2400_v2.jpg) dosyada duruyor, kullanılmıyor.
 const HOME_PIC_W := 2400.0
 const HOME_PIC_H := 1080.0
 const HOME_PIC_PAD := 0.0
 const HOME_K := 1.436  # eski resme göre büyütme (yazı ve parlama boyutları)
 ## Resimdeki düğme dikdörtgenleri (asıl resmin piksel koordinatları; x'e HOME_PIC_PAD eklenir)
-const HOME_HITS := [["GARAJ", Rect2(215, 830, 376, 139)], ["KARİYER", Rect2(600, 830, 325, 139)],
-	["OYNA", Rect2(934, 806, 474, 175)], ["DRİFT", Rect2(1416, 830, 294, 139)],
-	["AYARLAR", Rect2(1718, 830, 273, 139)], ["ÇIKIŞ", Rect2(1999, 830, 227, 139)]]
+const HOME_HITS := [["GARAJ", Rect2(215, 833, 376, 139)], ["KARİYER", Rect2(600, 833, 325, 139)],
+	["OYNA", Rect2(934, 809, 474, 175)], ["DRİFT", Rect2(1416, 833, 294, 139)],
+	["AYARLAR", Rect2(1718, 833, 273, 139)], ["ÇIKIŞ", Rect2(1999, 833, 227, 139)]]
 var _home_pic: Control
 var _home_hits: Array = []
 
@@ -753,7 +753,7 @@ func _build_home(root: Control) -> void:
 	_home_pic.size = Vector2(HOME_PIC_W, HOME_PIC_H)
 	_home.add_child(_home_pic)
 	var pic := TextureRect.new()
-	pic.texture = load("res://assets/ui/home/home_bg_2400_v2.jpg")
+	pic.texture = load("res://assets/ui/home/home_bg_2400_v4.jpg")
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_SCALE
 	pic.position = Vector2.ZERO
