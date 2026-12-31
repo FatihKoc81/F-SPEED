@@ -153,8 +153,33 @@ const CARS := [
 		"stats": {"kw": 960.0, "top": 108.333, "power": 18800.0, "grip": 1.34, "steer": 1.06, "nitro": 1.8, "mass": 2100.0, "aero": 0.4, "tank": 1.6},
 		"body": {"model": "norvexe", "jant": "norvexe", "jr": 0.80, "L": 1.0953, "W": 1.018, "H": 0.9, "ws": 1.173, "bl": 4.62, "cab": 0.0, "cab_h": 0.9, "nose": 0.0, "tail": 0.0, "wing": 1,
 			"box": 0.0, "doors": 2, "head": 0, "rear": 0, "grille": 0, "rim": 4, "ex": 0, "fins": 0, "splitter": 0.0,
-			"eng": {"cyl": 0, "pitch": 1.25, "growl": 0.3}}}
+			"eng": {"cyl": 0, "pitch": 1.25, "growl": 0.3}}},
+	# 8.9.0 / 106: opening-art inspired FK GAME original models, appended to preserve all existing indexes.
+	{"id": "fk_rook", "paint": 5, "name": "FK ROOK X4", "class": "A", "price": 0,
+		"desc": "Kare gövdeli siyah arazi aracı. Uzun süspansiyon, büyük lastik, dört bölmeli özgün ızgara ve tavan LED barı.",
+		"stats": {"kw": 365.0, "top": 66.0, "power": 11000.0, "grip": 1.05, "steer": 0.88, "nitro": 1.15, "mass": 2450.0},
+		"body": {"model": "fk_rook", "opening": true, "L": 1.03, "W": 0.99, "H": 1.45, "ws": 1.28, "bl": 4.81, "cab": 0.0, "cab_h": 1.45, "box": 1.0, "doors": 4, "wing": 0, "head": 1, "rear": 1, "rim": 2, "grille": 1, "ex": 1, "eng": {"cyl": 8, "pitch": 0.78, "growl": 1.0}}},
+	{"id": "fk_noir", "paint": 5, "name": "FK NOIR RS", "class": "S", "price": 0,
+		"desc": "Uzun, basık, siyah dört kapılı GT sedan. İnce LED farlar ve sade yatay ızgara.",
+		"stats": {"kw": 430.0, "top": 82.0, "power": 11200.0, "grip": 1.2, "steer": 1.02, "nitro": 1.3, "mass": 1780.0},
+		"body": {"model": "fk_noir", "opening": true, "L": 1.12, "W": 0.93, "H": 1.08, "ws": 1.0, "bl": 5.06, "cab": -0.12, "cab_h": 1.08, "box": 0.30, "doors": 4, "wing": 0, "head": 4, "rear": 4, "rim": 3, "grille": 1, "ex": 1, "eng": {"cyl": 8, "pitch": 1.0, "growl": 0.8}}},
+	{"id": "fk_rubra", "paint": 0, "name": "FK RUBRA VX", "class": "X", "price": 0,
+		"desc": "Açılışın kırmızı süper otomobili. Sivri burun, üç bölmeli LED farlar, büyük geometrik hava girişleri ve siyah ayırıcı.",
+		"stats": {"kw": 660.0, "top": 96.0, "power": 14500.0, "grip": 1.32, "steer": 1.10, "nitro": 1.65, "mass": 1460.0, "aero": 0.58},
+		"body": {"model": "fk_rubra", "opening": true, "L": 0.99, "W": 1.03, "H": 0.90, "ws": 0.98, "bl": 4.77, "cab": -0.12, "cab_h": 0.9, "box": 0.0, "doors": 2, "wing": 0, "head": 2, "rear": 2, "rim": 4, "grille": 0, "ex": 1, "eng": {"cyl": 10, "pitch": 1.35, "growl": 0.7}}},
+	{"id": "fk_azuron", "paint": 10, "name": "FK AZURON GT", "class": "S", "price": 0,
+		"desc": "Lacivert kaslı spor coupe. Uzun kaput, omuz çizgisi, ince farlar ve geniş hava kanalları.",
+		"stats": {"kw": 490.0, "top": 88.0, "power": 12300.0, "grip": 1.24, "steer": 1.08, "nitro": 1.4, "mass": 1610.0},
+		"body": {"model": "fk_azuron", "opening": true, "L": 1.01, "W": 0.98, "H": 1.0, "ws": 1.0, "bl": 4.76, "cab": -0.12, "cab_h": 1.0, "box": 0.0, "doors": 2, "wing": 0, "head": 0, "rear": 2, "rim": 0, "grille": 1, "ex": 1, "eng": {"cyl": 8, "pitch": 1.15, "growl": 0.7}}},
+	{"id": "fk_citadel", "paint": 5, "name": "FK CITADEL LX", "class": "A", "price": 0,
+		"desc": "Büyük siyah lüks SUV. Geniş krom çerçeve, dikey LED ışıklar ve uzun dingil mesafesi.",
+		"stats": {"kw": 472.0, "top": 72.0, "power": 12600.0, "grip": 1.08, "steer": 0.86, "nitro": 1.22, "mass": 2860.0},
+		"body": {"model": "fk_citadel", "opening": true, "L": 1.19, "W": 1.04, "H": 1.38, "ws": 1.16, "bl": 5.31, "cab": -0.12, "cab_h": 1.38, "box": 1.0, "doors": 4, "wing": 0, "head": 4, "rear": 4, "rim": 1, "grille": 1, "ex": 1, "eng": {"cyl": 8, "pitch": 0.8, "growl": 0.85}}}
+
 ]
+
+const STARTER_ID := "fk_rubra"
+const OPENING_IDS := ["fk_rook", "fk_noir", "fk_rubra", "fk_azuron", "fk_citadel"]
 
 ## 7.8: tekerlek konumları [x çarpanı (W), z (metre)]; 6x6 araçlarda (body.six) arka aksın önüne üçüncü aks eklenir
 ## (tools/make_cars.py axles() ile aynı). Yarış fiziği, menü ve küçük görseller hep bunu kullanır.
@@ -251,7 +276,7 @@ const CATEGORIES := ["HYPER", "SUPER", "GT", "LÜKS", "SUV", "OFF-ROAD"]
 const CATEGORY_COLORS := {"HYPER": Color(1.0, 0.2, 0.16), "SUPER": Color(1.0, 0.6, 0.12), "GT": Color(0.3, 0.65, 1.0),
 	"LÜKS": Color(0.8, 0.6, 1.0), "SUV": Color(0.35, 0.9, 0.55), "OFF-ROAD": Color(0.85, 0.7, 0.4)}
 const _CATEGORY := {"meridian": "SUPER", "vanguard": "GT", "stormline": "HYPER", "aerion": "SUPER", "heritage72": "GT", "regents": "LÜKS", "zevran": "SUPER", "asteron9r": "HYPER", "fr1": "HYPER", "trailforge": "SUV", "ironclad": "OFF-ROAD", "goliath": "OFF-ROAD", "norvex": "HYPER", "riva58": "GT", "grandtour": "LÜKS",
-	"kaya": "SUV", "hunkar": "LÜKS", "pasa": "LÜKS", "atmaca": "SUV", "bozkir": "OFF-ROAD", "kale": "LÜKS", "norvexe": "HYPER"}
+	"kaya": "SUV", "hunkar": "LÜKS", "pasa": "LÜKS", "atmaca": "SUV", "bozkir": "OFF-ROAD", "kale": "LÜKS", "norvexe": "HYPER", "fk_rook": "OFF-ROAD", "fk_noir": "LÜKS", "fk_rubra": "SUPER", "fk_azuron": "GT", "fk_citadel": "SUV"}
 
 static func category(id: String) -> String:
 	return _CATEGORY.get(id, "GT")

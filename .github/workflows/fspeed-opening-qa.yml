@@ -1,0 +1,52 @@
+name: F-SPEED opening cars (read-only visual QA)
+on:
+  push:
+    branches: ['chatgpt/f-speed-acilis-arabalari']
+    paths:
+      - 'godot/scripts/car*.gd'
+      - 'godot/assets/cars/fk_*.glb'
+      - 'godot/tools/opening_cars_qa.*'
+      - '.github/workflows/fspeed-opening-qa.yml'
+permissions:
+  contents: read
+jobs:
+  garage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Set up official Godot and virtual display
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth mesa-utils
+          curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -oq /tmp/g.zip -d /tmp/g
+          ln -s /tmp/g/Godot_v4.3-stable_linux.x86_64 /tmp/g/godot
+          echo /tmp/g >> "$GITHUB_PATH"
+      - name: Import and inspect game scenes
+        env:
+          XDG_DATA_HOME: /tmp/opening-qa-state
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path godot --import --quit > /tmp/import.log 2>&1
+          if grep -E 'SCRIPT ERROR|SHADER ERROR' /tmp/import.log; then exit 1; fi
+          mkdir -p /tmp/qa-shots
+          OPENING_Q=2 OPENING_SHOTS=/tmp/qa-shots LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x720x24' godot --resolution 960x540 --rendering-method gl_compatibility --audio-driver Dummy --path godot res://tools/opening_cars_qa.tscn > /tmp/garage.log 2>&1
+          grep 'OPENING_CHECK' /tmp/garage.log
+          grep -q 'failures=0' /tmp/garage.log
+          if grep -E 'SCRIPT ERROR|SHADER ERROR' /tmp/garage.log; then exit 1; fi
+      - name: Five tiny screenshot records (no artifact storage or uploads)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, hashlib, pathlib
+          files=sorted(pathlib.Path('/tmp/qa-shots').glob('*.jpg'))
+          assert len(files)==5
+          for f in files:
+              raw=f.read_bytes(); assert len(raw)>1000
+              print('OPENING_IMAGE',f.stem,len(raw),hashlib.sha256(raw).hexdigest())
+              data=base64.b64encode(raw).decode()
+              for idx in range(0,len(data),2400): print(f'OPENING_JPEG {f.stem} {idx//2400} {data[idx:idx+2400]}')
+          PY

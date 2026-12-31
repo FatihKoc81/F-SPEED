@@ -474,8 +474,13 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 	# en büyük geçerli araç ağını Body kabul et.
 	var body_mesh: MeshInstance3D = null
 	var body_volume := 0.0
+	var opening: bool = body.get("opening", false)
+	var quality := clampi(_q(), 0, 2)
+	var primary_tier := "Mid" if quality == 0 else "Near"
 	for candidate in scene.find_children("*", "MeshInstance3D", true, false):
 		var cm := candidate as MeshInstance3D
+		if opening and String(cm.name) != "Body_" + primary_tier:
+			continue
 		if cm.mesh == null:
 			continue
 		var cb := cm.mesh.get_aabb()
@@ -484,6 +489,8 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 			body_volume = volume
 			body_mesh = cm
 	if body_mesh != null:
+		if opening:
+			body_mesh.set_meta("opening_tier", primary_tier)
 		body_mesh.name = "Body"
 	for n in scene.find_children("*", "", true, false):
 		if n is MeshInstance3D:
@@ -493,6 +500,22 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 				continue
 			mi.visible = true
 			var nm := String(mi.name)
+			if opening:
+				var tier := String(mi.get_meta("opening_tier", nm.get_slice("_", nm.get_slice_count("_") - 1)))
+				var near_end: float = [0.0, 16.0, 30.0][quality]
+				var mid_end: float = [23.0, 40.0, 65.0][quality]
+				# Near/mid/far have independently authored geometry. Garage/player use selected primary;
+				# opponent tiers are mutually exclusive even at a quality boundary.
+				if not lod:
+					mi.visible = tier == primary_tier
+				else:
+					mi.visible = tier != "Near" or quality > 0
+					mi.visibility_range_begin = 0.0 if tier == "Near" else near_end if tier == "Mid" else mid_end
+					mi.visibility_range_end = near_end if tier == "Near" else mid_end if tier == "Mid" else 0.0
+					mi.visibility_range_begin_margin = 0.0
+					mi.visibility_range_end_margin = 0.0
+				if not with_int and (nm.begins_with("Seat_") or nm.begins_with("Interior_")):
+					mi.visible = false
 			if nm.begins_with("Wing"):
 				mi.visible = (nm == "Wing1" and wing == 1) or (nm == "Wing2" and wing == 2)
 			if nm == "Interior" and not with_int:
@@ -521,10 +544,10 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 				aabb = mi.mesh.get_aabb()
 				if lod:
 					mi.lod_bias = 0.6
-			elif lod and nm != "Body":
+			elif lod and nm != "Body" and not opening:
 				mi.visibility_range_end = LOD_FAR
 				mi.visibility_range_end_margin = 4.0
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if nm == "Body" or nm.begins_with("Wing") \
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if nm == "Body" or (opening and (nm.begins_with("Body_") or nm.begins_with("Cabin_"))) or nm.begins_with("Wing") \
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif n is Node3D:
 			var nm2 := String(n.name)
@@ -538,6 +561,10 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 	paint.set_shader_parameter("livery", int(style.get("livery", 0)))
 	paint.set_shader_parameter("livery_color", style.get("lcolor", Color.WHITE))
 	paint.set_shader_parameter("detailed", false)
+	if opening:
+		paint.set_shader_parameter("flake", 0.48)
+		paint.set_shader_parameter("metallic", 0.62)
+		paint.set_shader_parameter("roughness", 0.15)
 	var steering: Node3D = null
 	if sw_mesh:
 		var tilt := Node3D.new()
@@ -1212,10 +1239,11 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 	barrel.metallic = 0.8
 	barrel.roughness = 0.4
 	var side := 1.0 if left else -1.0
-	var w := 0.26
+	var opening: bool = body.get("opening", false)
+	var w := 0.33 if opening and float(body.get("box", 0.0)) >= 1.0 else 0.28 if opening else 0.26
 	# 8.7: gerçek jant modeli (body.jant); jr = jant / lastik yarıçapı. Yoksa eski çizilmiş kollar
 	var jant := _jant_mesh(String(body.get("jant", "")))
-	var rr := radius * (float(body.get("jr", 0.8)) if jant else 0.79)
+	var rr := radius * (float(body.get("jr", 0.8)) if jant else 0.68 if opening and float(body.get("box", 0.0)) >= 1.0 else 0.84 if opening else 0.79)
 	var segs := 40 if _q() >= 2 else 28
 	# Lastik: kesit (eksen x, yarıçap r) etrafında döndürülür
 	var ym := (rr + radius) * 0.5  # yanağın en şişkin yeri
@@ -1226,6 +1254,20 @@ static func build_wheel(wheel: Node3D, radius: float, left: bool, rim_color: Col
 			prof.append_array([Vector2(w * (gx + 0.028), radius), Vector2(w * (gx + 0.02), radius - 0.009), Vector2(w * (gx - 0.02), radius - 0.009), Vector2(w * (gx - 0.028), radius)])
 	prof.append_array([Vector2(-w * 0.41, radius - 0.002), Vector2(-w * 0.47, radius - 0.014), Vector2(-w * 0.5, lerpf(ym, radius, 0.45)), Vector2(-w * 0.505, lerpf(rr, ym, 0.6)), Vector2(-w * 0.46, rr)])
 	wheel.add_child(_lathe(prof, segs, rubber))
+	if opening and float(body.get("box", 0.0)) >= 1.0 and _q() >= 1:
+		var blocks := SurfaceTool.new()
+		blocks.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var bm := BoxMesh.new()
+		bm.size = Vector3(w * 0.32, 0.022, 0.055)
+		for k in 28:
+			var a := TAU * float(k) / 28.0
+			for side_x: float in [-1.0, 1.0]:
+				var angle := a + side_x * 0.035
+				blocks.append_from(bm, 0, Transform3D(Basis(Vector3.RIGHT, angle) * Basis(Vector3.UP, 0.23 * side_x), Vector3(side_x * w * 0.27, cos(angle) * radius, sin(angle) * radius)))
+		var tread := MeshInstance3D.new()
+		tread.mesh = blocks.commit()
+		tread.material_override = rubber
+		wheel.add_child(tread)
 	# Jant namlusu (içi koyu) ve dış dudak
 	wheel.add_child(_lathe([Vector2(w * 0.46, rr), Vector2(-w * 0.46, rr)], segs, barrel, true))
 	if jant:

@@ -79,7 +79,7 @@ var paint_index: int = 0
 ## Deneme için (sahip 2026-11-29: "başlangıçta tüm arabaları alacak param olsun"); 7.0: 32 aracın toplamı 4,56 milyon
 const START_MONEY := 5000000
 var money: int = START_MONEY
-var car_id: String = "meridian"
+var car_id: String = CarCatalog.STARTER_ID
 var garage := {}
 var _tv_tuned := false
 const DEFAULT_QUALITY := 0
@@ -671,7 +671,7 @@ func unlock_all_cars() -> void:
 			cfg["owned"] = true
 			changed = true
 	if not owns(car_id):
-		car_id = CarCatalog.CARS[0]["id"]
+		car_id = CarCatalog.STARTER_ID
 		changed = true
 	if changed:
 		save_data()
@@ -681,7 +681,7 @@ func car_cfg(id: String = "") -> Dictionary:
 		id = car_id
 	if not garage.has(id):
 		var car := CarCatalog.by_id(id)
-		garage[id] = {"owned": id == CarCatalog.CARS[0]["id"], "paint": int(car.get("paint", CarCatalog.index_of(id))) % PAINTS.size(), "rim": 0,
+		garage[id] = {"owned": id == CarCatalog.STARTER_ID or id in CarCatalog.OPENING_IDS or id == CarCatalog.CARS[0]["id"], "paint": int(car.get("paint", CarCatalog.index_of(id))) % PAINTS.size(), "rim": (1 if id == "fk_rook" or id == "fk_rubra" else 0),
 			"wing": int(car["body"]["wing"]), "neon": 0, "motor": 0, "nitro": 0, "lastik": 0}
 	return garage[id]
 
@@ -1052,7 +1052,7 @@ func load_data() -> void:
 		# eski kayıt: tek rengi başlangıç aracına aktar
 		car_cfg(car_id)["paint"] = paint_index
 	if not owns(car_id):
-		car_id = CarCatalog.CARS[0]["id"]
+		car_id = CarCatalog.STARTER_ID
 	steer_sens = int(cfg.get_value("settings", "steer_sens", 1))
 	pad_dead = int(cfg.get_value("settings", "pad_dead", 1))
 	ai_level = int(cfg.get_value("settings", "ai_level", 1))
