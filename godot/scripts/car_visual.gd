@@ -349,9 +349,13 @@ static func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot
 	return mi
 
 ## 6.0: Blender'da üretilen 3B model (tools/make_cars.py → assets/cars/<id>.glb). Yoksa eski kod gövdesi kullanılır.
-static func model_path(_body: Dictionary) -> String:
-	# 8.9.0: explicitly use only the original procedural geometry, no legacy real-car meshes.
-	return ""
+static func model_path(body: Dictionary) -> String:
+	# 8.9.0: GT yarış gövdeleri prosedürel (model ""), garajdaki eski araçlar GLB modelini kullanır.
+	var id := String(body.get("model", ""))
+	if id == "":
+		return ""
+	var p := "res://assets/cars/%s.glb" % id
+	return p if ResourceLoader.exists(p) else ""
 
 static var _mat_cache := {}
 
@@ -1318,9 +1322,19 @@ static func _fren(wheel: Node3D, rr: float, side: float, geri := 0.0) -> void:
 static var _jant_cache := {}
 
 ## 8.7: assets/cars/jant/jant_<ad>.glb içindeki jant ağı (lastik yarıçapı 1, dış yüz +x); yoksa null
-static func _jant_mesh(_ad: String) -> Mesh:
-	# Original rim generator below; never import rims from recognizable legacy models.
-	return null
+static func _jant_mesh(ad: String) -> Mesh:
+	if ad == "":
+		return null
+	if not _jant_cache.has(ad):
+		var m: Mesh = null
+		var p := "res://assets/cars/jant/jant_%s.glb" % ad
+		if ResourceLoader.exists(p):
+			var n: Node = (load(p) as PackedScene).instantiate()
+			for q in n.find_children("*", "MeshInstance3D", true, false):
+				m = (q as MeshInstance3D).mesh
+			n.free()
+		_jant_cache[ad] = m
+	return _jant_cache[ad]
 
 static var _rim_cache := {}
 

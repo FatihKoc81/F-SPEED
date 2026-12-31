@@ -41,10 +41,14 @@ func _run() -> void:
 	check(preview != null and preview.get_width()>0,"original card texture created")
 	var verified := 0
 	for spec in CarCatalog.CARS:
-		var body: Dictionary = spec["body"]
-		if CarVisual.model_path(body) == "" and CarCatalog.original_thumbnail(spec) != null:
+		if CarVisual.model_path(spec["body"]) != "" and CarCatalog.original_thumbnail(spec) != null:
 			verified += 1
-	check(verified==CarCatalog.CARS.size(),"all %d catalog entries original geometry/card route" % verified)
+	check(verified==CarCatalog.CARS.size(),"all %d garage cars keep their GLB model and card" % verified)
+	var gt_original := 0
+	for slot in 12:
+		if CarVisual.model_path(CarCatalog.gt_rival(slot, GameState.car_stats())["body"]) == "":
+			gt_original += 1
+	check(gt_original==12,"12 GT rivals use original procedural bodies")
 	# No shell '--script': this scene instantiates actual menu then actual race.
 	var menu : Node = load("res://scenes/MainMenu.tscn").instantiate()
 	add_child(menu)
@@ -89,7 +93,7 @@ func _run() -> void:
 	cam.snap()
 	var local: Vector3 = race.player.to_local(cam.global_position)
 	var eye: Vector3 = race.player.hood_eye()
-	check(local.distance_to(eye)<0.10 and local.z>0.30,"camera is physically over generated hood")
+	check(local.distance_to(eye)<0.10 and local.z>0.30,"camera is physically over the hood (%s)" % str(eye))
 	check(race.post_fx.visible==(GameState.quality>0),"post-processing tier switch")
 	# Advance real physics, no fake sprites or position scripts.
 	race.player.autopilot = true

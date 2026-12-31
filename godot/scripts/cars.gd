@@ -325,6 +325,8 @@ static func gt_rival(slot: int, player_stats: Dictionary) -> Dictionary:
 	var v := posmod(slot, GT_IDS.size())
 	var spec := by_id(GT_IDS[v]).duplicate(true)
 	var b: Dictionary = spec["body"]
+	b["model"] = ""  # GT ızgarası: özgün prosedürel gövde (garajdaki GLB değil)
+	b.erase("jant")
 	# Differentiated, fictional profiles: cab placement, taper, hood and aero shapes.
 	b["cab"] = [-0.15, -0.25, 0.09, 0.13, -0.06, -0.18][v]
 	b["cab_h"] = [0.93, 0.84, 0.82, 0.88, 0.91, 0.96][v]
@@ -350,6 +352,10 @@ static var _original_thumbs := {}
 ## Small graphic authored entirely in code. Each vehicle profile follows its own catalog proportions.
 static func original_thumbnail(car: Dictionary) -> Texture2D:
 	var id := str(car["id"])
+	# 8.9.0: eski araçların garaj resmi (assets/ui/cars/<id>.png) varsa o kullanılır; yoksa kodla çizilen kart
+	var png := "res://assets/ui/cars/%s.png" % id
+	if ResourceLoader.exists(png):
+		return load(png)
 	if _original_thumbs.has(id):
 		return _original_thumbs[id]
 	var b: Dictionary = car["body"]

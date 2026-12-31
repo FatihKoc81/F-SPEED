@@ -1,0 +1,171 @@
+name: F-SPEED 8.9.0 düzeltme (imzasız APK + sanal telefon, yayın yapmaz)
+# Yalnız claude/f-speed-890-duzeltme dalı. Sürüm/release yayımlamaz, imza anahtarı ve Secrets kullanmaz.
+on:
+  push:
+    branches: ["claude/f-speed-890-duzeltme"]
+    paths:
+      - "godot/**"
+      - ".github/workflows/fspeed-890-duzeltme.yml"
+permissions:
+  contents: read
+concurrency:
+  group: fspeed-890-duzeltme
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Godot 4.3 ve dışa aktarım şablonları
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -oq /tmp/g.zip -d /tmp/g
+          sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o /tmp/templates.tpz
+          unzip -oq /tmp/templates.tpz -d /tmp
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          cp /tmp/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 11076708
+          accept-android-sdk-licenses: true
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+      - name: İçe aktarım, sahne doğrulaması ve GT doğrulaması
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path godot --import --quit
+          godot --headless --editor --path godot --quit
+          set +e
+          timeout 1200 godot --headless --fixed-fps 120 --path godot --script res://scripts/validate_scenes.gd > validate.log 2>&1
+          set -e
+          grep -v 'mesh_get_surface_count\|Parameter "m" is null' validate.log | tail -60
+          grep -q "VALIDATION OK" validate.log
+          for q in 0 1 2; do
+            GT_QUALITY=$q timeout 600 godot --headless --fixed-fps 60 --path godot res://tools/gt_validation.tscn > gt-$q.log 2>&1 || true
+            grep "GT_CHECK" gt-$q.log
+            grep -q "failed=0" gt-$q.log
+          done
+      - name: İmzasız ARM telefon APK'sı, x86_64 sanal telefon kopyası ve boyut ölçümü için AAB
+        run: |
+          set -euo pipefail
+          python3 godot/tools/install_android_gamepad_bridge.py godot "$HOME/.local/share/godot/export_templates/4.3.stable/android_source.zip"
+          mkdir -p ~/.config/godot out
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.tres
+          bt="$ANDROID_HOME/build-tools/34.0.0"
+          cp godot/export_presets.cfg /tmp/presets.orig
+          # 1) AAB (yalnız boyut ölçümü; yüklenmez)
+          sed -i 's|^package/signed=.*|package/signed=false|' godot/export_presets.cfg
+          godot --headless --path godot --export-release Android "$PWD/out/F-SPEED-8.9.0-unsigned.aab"
+          # 2) ARM APK (telefon)
+          sed -i 's|^gradle_build/export_format=.*|gradle_build/export_format=0|' godot/export_presets.cfg
+          godot --headless --path godot --export-release Android "$PWD/out/raw.apk"
+          python3 araclar/ekran_ayari.py out/raw.apk out/cfg.apk
+          "$bt/zipalign" -f -p 4 out/cfg.apk out/F-SPEED-8.9.0-unsigned.apk
+          rm out/raw.apk out/cfg.apk
+          # 3) x86_64 APK (yalnız sanal telefon denemesi, aynı kaynak)
+          sed -i 's|^architectures/armeabi-v7a=.*|architectures/armeabi-v7a=false|; s|^architectures/arm64-v8a=.*|architectures/arm64-v8a=false|; s|^architectures/x86_64=.*|architectures/x86_64=true|' godot/export_presets.cfg
+          godot --headless --path godot --export-release Android "$PWD/out/raw.apk"
+          python3 araclar/ekran_ayari.py out/raw.apk out/cfg.apk
+          "$bt/zipalign" -f -p 4 out/cfg.apk out/F-SPEED-8.9.0-x86-QA-unsigned.apk
+          rm out/raw.apk out/cfg.apk
+          cp /tmp/presets.orig godot/export_presets.cfg
+          "$bt/aapt" dump badging out/F-SPEED-8.9.0-unsigned.apk | head -3 | tee out/badging.txt
+          grep -F "package: name='com.fatihkoc.fspeed' versionCode='106' versionName='8.9.0'" out/badging.txt
+          if "$bt/apksigner" verify out/F-SPEED-8.9.0-unsigned.apk; then echo "Beklenmeyen imza"; exit 1; fi
+          python3 - <<'PY' | tee out/boyut.txt
+          import zipfile, os
+          for f in ["out/F-SPEED-8.9.0-unsigned.aab", "out/F-SPEED-8.9.0-unsigned.apk"]:
+              z = zipfile.ZipFile(f)
+              comp = sum(i.compress_size for i in z.infolist())
+              print(f"{os.path.basename(f)}: dosya {os.path.getsize(f)/1e6:.1f} MB, sıkıştırılmış içerik {comp/1e6:.1f} MB")
+              big = sorted(z.infolist(), key=lambda i: -i.compress_size)[:8]
+              for i in big:
+                  print(f"   {i.filename}: {i.compress_size/1e6:.1f} MB")
+          PY
+          sha256sum out/*.apk out/*.aab | tee out/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fspeed-890-imzasiz
+          path: |
+            out/F-SPEED-8.9.0-unsigned.apk
+            out/F-SPEED-8.9.0-unsigned.aab
+            out/boyut.txt
+            out/badging.txt
+            out/sha256.txt
+            validate.log
+            gt-*.log
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fspeed-890-x86-qa
+          path: out/F-SPEED-8.9.0-x86-QA-unsigned.apk
+          retention-days: 3
+
+  sanal_telefon:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: fspeed-890-x86-qa, path: qa-in }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 11076708
+          accept-android-sdk-licenses: true
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+      - name: Yalnız bu iş için geçici deneme imzası
+        run: |
+          set -euo pipefail
+          mkdir -p qa evidence
+          sdk="$ANDROID_HOME/build-tools/34.0.0"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/qa.jks" -storepass android -keypass android -alias qa -dname "CN=Disposable QA Only" -keyalg RSA -keysize 2048 -validity 2
+          "$sdk/apksigner" sign --ks "$RUNNER_TEMP/qa.jks" --ks-pass pass:android --key-pass pass:android --out qa/F-SPEED-QA.apk qa-in/F-SPEED-8.9.0-x86-QA-unsigned.apk
+          sudo chmod a+rw /dev/kvm
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          cat > qa/run.sh <<'SH'
+          set -eu
+          adb install -r qa/F-SPEED-QA.apk
+          adb logcat -c
+          adb shell am start -W -n com.fatihkoc.fspeed/com.godot.game.GodotApp
+          sleep 45
+          adb exec-out screencap -p > evidence/01-ana-ekran.png
+          # OYNA (ekran ortası alt) -> yarış ortamı -> başla: koordinatlar yatay 1080p varsayımıyla
+          adb shell input keyevent KEYCODE_ENTER || true
+          sleep 20
+          adb exec-out screencap -p > evidence/02-sonraki.png
+          adb shell input keyevent KEYCODE_ENTER || true
+          sleep 60
+          adb exec-out screencap -p > evidence/03-yaris.png
+          adb shell pidof com.fatihkoc.fspeed > evidence/pid.txt || echo "UYGULAMA KAPANDI" > evidence/pid.txt
+          adb logcat -d > evidence/logcat.txt
+          adb shell dumpsys gfxinfo com.fatihkoc.fspeed > evidence/gfxinfo.txt || true
+          grep -E "FATAL EXCEPTION|SIGSEGV|SIGABRT|Fatal signal" evidence/logcat.txt > evidence/coku.txt || true
+          cat evidence/pid.txt
+          test ! -s evidence/coku.txt
+          grep -qv "KAPANDI" evidence/pid.txt
+          SH
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -memory 6144 -cores 4 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash qa/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fspeed-890-sanal-telefon
+          path: evidence/
+          retention-days: 14

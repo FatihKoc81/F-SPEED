@@ -748,21 +748,13 @@ func _build_home(root: Control) -> void:
 	_home_pic.size = Vector2(HOME_PIC_W, HOME_PIC_H)
 	_home.add_child(_home_pic)
 	var pic := TextureRect.new()
-	pic.texture = load("res://assets/ui/home/gt_home.svg")
+	pic.texture = load("res://assets/ui/home/home_bg.jpg")
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_SCALE
 	pic.position = Vector2.ZERO
 	pic.size = Vector2(HOME_PIC_W, HOME_PIC_H)
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_home_pic.add_child(pic)
-	var mark := TextureRect.new()
-	mark.texture = load("res://assets/ui/logo.png")
-	mark.position = Vector2(725,42)
-	mark.size = Vector2(670,175)
-	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_home_pic.add_child(mark)
 	var calls := [func(): _home_open(_open_garage), func(): _home_open(_open_career), _go_play,
 		func(): _home_open(func(): _start(GameState.MODE_DRIFT)), func(): _home_open(_open_settings), func(): get_tree().quit()]
 	var clear := StyleBoxEmpty.new()
@@ -774,19 +766,9 @@ func _build_home(root: Control) -> void:
 		b.name = "Hit_" + str(HOME_HITS[i][0])
 		b.focus_mode = Control.FOCUS_ALL
 		b.tooltip_text = HOME_HITS[i][0]
-		b.text = HOME_HITS[i][0]
-		b.add_theme_font_override("font", menu_font(800))
-		b.add_theme_font_size_override("font_size", 37 if big else 29)
-		b.add_theme_color_override("font_color", Color(0.93,0.95,0.98))
-		b.add_theme_color_override("font_hover_color", Color.WHITE)
 		b.position = Vector2(r.position.x + HOME_PIC_PAD, r.position.y)
 		b.size = r.size
-		var normal := StyleBoxFlat.new()
-		normal.bg_color = Color(0.67,0.055,0.065,0.93) if big else Color(0.035,0.065,0.09,0.92)
-		normal.border_color = Color(1.0,0.35,0.25) if big else Color(0.35,0.50,0.61)
-		normal.set_border_width_all(2)
-		normal.set_corner_radius_all(14)
-		b.add_theme_stylebox_override("normal", normal)
+		b.add_theme_stylebox_override("normal", clear)
 		b.add_theme_stylebox_override("disabled", clear)
 		var glow := StyleBoxFlat.new()
 		glow.draw_center = true
@@ -1217,7 +1199,7 @@ func _build_settings(root: Control) -> void:
 	back.pressed.connect(_close_settings)
 	brow.add_child(back)
 	# 8.2: CC-BY lisanslı hazır 3D model(ler) için yazar ve lisans bilgisi (lisans şartı)
-	var credits := _label("8.9.0: özgün prosedürel araç, jant ve GT kaplaması · FK GAME. Dünya doku/ağaç/kaya: önceki CC0 kaynaklar (Poly Haven, ambientCG). Barlow Condensed: SIL OFL. Motor ve pist sesleri: özgün sentez. Önceki 3D araç kaynakları arşivde, bu sürümde oyuna yüklenmez.", 16, Color(0.7, 0.74, 0.82), 700, false)
+	var credits := _label("3D modeller (değiştirildi; ayrıntı assets/cars/CREDITS.md). CC-BY-4.0: MERIDIAN VX8 Vertex_Bro · VANGUARD Z6 Randomness · STORMLINE GT3 Dave Love SketchFab · HERITAGE 72 Nick Broad · MONTARA GT Martin Trafas · SPORTCLASSIC ve FR-1 SINNIK · GRAND TOUR ve HÜNKÂR Jagguz_wrld · ASTERON 9R Karol Miklas · RIVA 58 Kristian LaGrange · YILDIRIM E Eric Chadwick / Darmstadt Graphics Group (Khronos) · TRAILFORGE Nieve5677 · KALE E Futurealiti. CC-BY-SA-4.0: ATMACA, PAŞA, BOZKIR, GOLIATH, IRONCLAD Ken Davie, BadKarma. CC0: REGENT S Mike Pan. Sketchfab Standard: AERION NX KOElkast1007 · GT rakip gövdeleri, jantları ve sponsorları özgün (FK GAME). Dünya doku/ağaç/kaya CC0 (Poly Haven, ambientCG). Barlow Condensed: SIL OFL.", 16, Color(0.7, 0.74, 0.82), 700, false)
 	credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	credits.custom_minimum_size = Vector2(1086, 0)
 	_settings.add_child(credits)

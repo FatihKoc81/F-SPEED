@@ -75,7 +75,7 @@ func setup(m: Node) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_center_children.call_deferred()
 	var backdrop := TextureRect.new()
-	backdrop.texture = load("res://assets/ui/home/gt_home.svg")
+	backdrop.texture = load("res://assets/ui/backdrops/race.jpg")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED

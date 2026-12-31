@@ -1243,11 +1243,24 @@ var _hood_anchor := Vector3.ZERO
 func hood_eye() -> Vector3:
 	if _hood_anchor != Vector3.ZERO:
 		return _hood_anchor
+	if bool(visual.get("model", false)):
+		# 8.9.0: GLB gövdeli (eski) araçlar için ayrı kaput noktası
+		_hood_anchor = _model_hood_eye()
+		return _hood_anchor
 	var b: Dictionary = car_spec.get("body", {})
 	var cb := CarBody.new(b)
 	var z := cb.zb + 0.12
 	_hood_anchor = Vector3(0, cb.top_at(z, 0.0).x * cb.hs + 0.36 - CarVisual.VISUAL_DROP, z * cb.L)
 	return _hood_anchor
+
+## GLB gövdeli (eski) araçlar: sabit kaput noktası, ön camın önünde (görüntüyle denendi)
+func _model_hood_eye() -> Vector3:
+	var b: Dictionary = car_spec.get("body", {})
+	var h: float = float(b.get("H", 1.0))
+	if h >= 1.1:  # arazi/SUV: uzun kaput, yüksek gövde
+		return Vector3(0, 1.12 * minf(h, 1.6) - CarVisual.VISUAL_DROP, 1.15 * float(b.get("L", 1.0)))
+	# alçak spor gövdeler: ön camın önünde, kaputun ~0,3 m üstü
+	return Vector3(0, 1.05 - CarVisual.VISUAL_DROP, 1.15 * float(b.get("L", 1.0)))
 
 ## Yolun bu anda istediği dönüş (-1..1, + = sağ); jiroskop yönünü otomatik bulmak için
 func road_steer() -> float:

@@ -96,8 +96,8 @@ func _run() -> void:
 		if menu.call("_shown_car_id") != spec.id or not vis.is_visible_in_tree() or not _has_visible_glb_body(vis):
 			_fail(["Garajda 3B model açılmadı: " + str(spec.id)])
 			return
-		var model := vis.find_child("Body", true, false)
-		if model == null or CarVisual.model_path(spec.body) != "" or vis.get_child_count() < wheels + 1:
+		var model := vis.get_child(0).get_child(0)
+		if model.scene_file_path != CarVisual.model_path(spec.body) or vis.get_child_count() < wheels + 1:
 			_fail(["Yanlış model veya eksik tekerlek: " + str(spec.id)])
 			return
 		for j in wheels:
@@ -297,17 +297,26 @@ func _run() -> void:
 				failures.append("Araç gövde ölçüsü geçersiz: %s / %s" % [car_id, body_key])
 		if str(c.get("class", "")) not in ["D", "C", "B", "A", "S", "X"]:
 			failures.append("Araç sınıfı geçersiz: %s" % car_id)
-		if CarCatalog.original_thumbnail(c) == null:
-			failures.append("Özgün araç kartı eksik: %s" % car_id)
-		if CarVisual.model_path(body) != "":
-			failures.append("Eski ithal model etkin: %s" % car_id)
-		var generated := CarBody.new(body).build_mesh(48,12)
-		if generated != null and generated.get_surface_count() > 0:
-			loaded_car_models += 1
+		var thumb_file := "res://assets/ui/cars/%s.png" % car_id
+		if not ResourceLoader.exists(thumb_file):
+			failures.append("Araç garaj görseli eksik: %s" % car_id)
+		var model_file := CarVisual.model_path(c["body"])
+		if model_file == "":
+			failures.append("Araç modeli eksik: %s" % c["id"])
+			continue
+		var packed_model := load(model_file) as PackedScene
+		if packed_model == null:
+			failures.append("Araç GLB dosyası PackedScene olarak yüklenemedi: %s" % c["id"])
+			continue
+		var model_root := packed_model.instantiate()
+		var model_meshes := model_root.find_children("*", "MeshInstance3D", true, false)
+		if model_meshes.is_empty():
+			failures.append("Araç modelinde MeshInstance3D yok: %s" % c["id"])
 		else:
-			failures.append("Özgün 3B gövde eksik: %s" % car_id)
+			loaded_car_models += 1
+		model_root.free()
 	if loaded_car_models != CarCatalog.CARS.size():
-		failures.append("Özgün 3B doğrulaması eksik: %d/%d" % [loaded_car_models, CarCatalog.CARS.size()])
+		failures.append("Araç GLB doğrulaması eksik: %d/%d" % [loaded_car_models, CarCatalog.CARS.size()])
 	# Prosedürel ArrayMesh gövdeleri headless dummy renderer'da yüzey sorgusu hatası üretiyor.
 	# GLB dosyaları ise artık tek tek yüklenip MeshInstance3D içerdikleri doğrulanıyor.
 	gst.garage = old_garage

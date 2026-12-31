@@ -113,3 +113,10 @@ problem in `PostFX`; the new regular-scene test avoids it, and `PostFX` now
 looks up the autoload only while on the tree. Actual screenshot output remains
 untested without a working renderer. No CI dispatch; the branch commit uses
 `[skip ci]` to avoid unnecessary inherited workflow runs.
+
+## Claude düzeltmesi (claude/f-speed-890-duzeltme)
+- Sahip isteği (2026-12-31): eski 22 araç (GLB modeller, garaj resimleri, jantlar) geri geldi; GT rakipleri özgün prosedürel gövdede kaldı.
+- Ana ekran sahibin resmine (home_bg.jpg + görünmez düğmeler) ve yarış arka planına (race.jpg) döndü.
+- `validate_scenes.gd` 8.8.4 haline döndü (ChatGPT dalında "Yarış aracı GLB modelini kullanmıyor" ile düşüyordu).
+- Kaput kamerası GLB araçlarda sabit noktadan (ön camın önü); prosedürel GT gövdelerinde ChatGPT'nin hesabı.
+- `.github/workflows/fspeed-890-duzeltme.yml`: imzasız APK/AAB + x86_64 sanal telefon denemesi; release yayımlamaz.

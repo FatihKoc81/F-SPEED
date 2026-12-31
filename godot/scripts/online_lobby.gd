@@ -56,7 +56,7 @@ func _ready() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	var backdrop := TextureRect.new()
-	backdrop.texture=load("res://assets/ui/home/gt_home.svg")
+	backdrop.texture=load("res://assets/ui/backdrops/race.jpg")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	backdrop.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
