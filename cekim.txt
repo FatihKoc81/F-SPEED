@@ -1,0 +1,79 @@
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+
+SCRIPT ERROR: Compile Error: Identifier not found: GameState
+          at: GDScript::reload (res://scripts/post_fx.gd:21)
+SCRIPT ERROR: Compile Error: 
+          at: GDScript::reload (res://tools/cekim.gd:-1)
+ERROR: Failed to load script "res://tools/cekim.gd" with error "Compilation failed".
+   at: load (modules/gdscript/gdscript.cpp:2936)
+CEKIM g_meridian
+CEKIM o_meridian
+CEKIM a_meridian
+CEKIM g_vanguard
+CEKIM o_vanguard
+CEKIM a_vanguard
+CEKIM g_stormline
+CEKIM o_stormline
+CEKIM a_stormline
+CEKIM g_aerion
+CEKIM o_aerion
+CEKIM a_aerion
+CEKIM g_heritage72
+CEKIM o_heritage72
+CEKIM a_heritage72
+CEKIM g_regents
+CEKIM o_regents
+CEKIM a_regents
+CEKIM g_zevran
+CEKIM o_zevran
+CEKIM a_zevran
+CEKIM g_asteron9r
+CEKIM o_asteron9r
+CEKIM a_asteron9r
+CEKIM g_fr1
+CEKIM o_fr1
+CEKIM a_fr1
+CEKIM g_trailforge
+CEKIM o_trailforge
+CEKIM a_trailforge
+CEKIM g_ironclad
+CEKIM o_ironclad
+CEKIM a_ironclad
+CEKIM g_goliath
+CEKIM o_goliath
+CEKIM a_goliath
+CEKIM g_norvex
+CEKIM o_norvex
+CEKIM a_norvex
+CEKIM g_riva58
+CEKIM o_riva58
+CEKIM a_riva58
+CEKIM g_grandtour
+CEKIM o_grandtour
+CEKIM a_grandtour
+CEKIM g_kaya
+CEKIM o_kaya
+CEKIM a_kaya
+CEKIM g_hunkar
+CEKIM o_hunkar
+CEKIM a_hunkar
+CEKIM g_pasa
+CEKIM o_pasa
+CEKIM a_pasa
+CEKIM g_atmaca
+CEKIM o_atmaca
+CEKIM a_atmaca
+CEKIM g_bozkir
+CEKIM o_bozkir
+CEKIM a_bozkir
+CEKIM g_kale
+CEKIM o_kale
+CEKIM a_kale
+CEKIM g_norvexe
+CEKIM o_norvexe
+CEKIM a_norvexe
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2284)
+ERROR: 2 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:604)
