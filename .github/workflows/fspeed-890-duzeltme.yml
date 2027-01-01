@@ -2,7 +2,7 @@ name: F-SPEED 8.9.0 düzeltme (imzasız APK + sanal telefon, yayın yapmaz)
 # Yalnız claude/f-speed-890-duzeltme dalı. Sürüm/release yayımlamaz, imza anahtarı ve Secrets kullanmaz.
 on:
   push:
-    branches: ["claude/f-speed-890-duzeltme"]
+    branches: ["claude/denetim-araba-kalite-e8814ee"]
     paths:
       - "godot/**"
       - ".github/workflows/fspeed-890-duzeltme.yml"
