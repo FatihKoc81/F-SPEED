@@ -34,4 +34,4 @@ func _run() -> void:
 	if not seen:
 		var marker := FileAccess.open("user://render_qa_phase", FileAccess.WRITE)
 		marker.store_string("medium")
-	print("FSPEED RENDER NATIVE PASS ", "restart" if seen else "fresh", " renderer=", RenderingServer.get_current_rendering_method(), " 3Dscale=", root.scaling_3d_scale, " viewport=", root.get_visible_rect().size, " UI=", root.content_scale_size)
+	print("FSPEED RENDER NATIVE PASS ", "restart" if seen else "fresh", " renderer=", RenderingServer.get_video_adapter_name(), " 3Dscale=", root.scaling_3d_scale, " viewport=", root.get_visible_rect().size, " UI=", root.content_scale_size)

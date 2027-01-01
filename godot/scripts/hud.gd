@@ -60,7 +60,7 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
-	var coast := GameState.is_coast_track()
+	var corner_layout := GameState.is_coast_track() or GameState.is_alpine()
 	# Sol üst: sıra ve tur
 	var tl_card := _card(ORANGE)
 	tl_card.position = Vector2(36, 28)
@@ -69,7 +69,10 @@ func _ready() -> void:
 	tl.add_theme_constant_override("separation", 0)
 	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tl_card.add_child(tl)
-	tl.add_child(_label("POZİSYON", 18, Color(0.7, 0.75, 0.85), 800))
+	var ranking := _label("POZİSYON", 18, Color(0.7, 0.75, 0.85), 800)
+	tl.add_child(ranking)
+	if corner_layout and GameState.mode == GameState.MODE_DRIFT:
+		tl_card.visible = false
 	var pos_row := HBoxContainer.new()
 	pos_row.add_theme_constant_override("separation", 6)
 	tl.add_child(pos_row)
@@ -109,7 +112,7 @@ func _ready() -> void:
 	rehber_yazi.visible = false
 	tc.add_child(rehber_yazi)
 
-	if coast:
+	if corner_layout:
 		tc_card.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 		tc_card.offset_left = -360
 		tc_card.offset_right = -40
@@ -137,7 +140,7 @@ func _ready() -> void:
 	top_right.alignment = BoxContainer.ALIGNMENT_END
 	top_right.add_theme_constant_override("separation", 16)
 	root.add_child(top_right)
-	if coast:
+	if corner_layout:
 		top_right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 		top_right.offset_left = -635
 		top_right.offset_right = -380
@@ -254,7 +257,7 @@ func _ready() -> void:
 	touch = TouchControls.new()
 	touch.visible = TouchControls.should_show()
 	root.add_child(touch)
-	if coast:
+	if corner_layout:
 		# Keep the outer corners for the steering wheel and throttle on touch devices.
 		mm_bg.visible = false
 		prof_card.visible = false
@@ -517,7 +520,7 @@ func reopen_results() -> void:
 func _process(_d: float) -> void:
 	if player == null or not is_instance_valid(player):
 		return
-	if player.track.is_coast():
+	if player.track.is_coast() or player.track.is_alpine():
 		var buttons := touch.visible and not GameState.touch_hidden()
 		minimap.position.x = 455 if buttons else 32
 		speedo.position.x = speedo.get_parent().size.x - (862 if buttons else 369)
@@ -566,7 +569,7 @@ func standings() -> Array:
 
 func _update_board(order: Array) -> void:
 	# 5.2 (sahip görseli): her satır kart; oyuncu satırı kırmızı, sağda oyuncuya göre fark (sn)
-	var shown := mini(5,order.size()) if player.track.is_coast() else order.size()
+	var shown := mini(5, order.size())
 	var start := clampi(order.find(player)-2,0,order.size()-shown)
 	while _board.get_child_count() < shown:
 		var row := PanelContainer.new()

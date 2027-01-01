@@ -220,6 +220,10 @@ static func _fireworks(t: Track, q: int) -> void:
 		var data := []
 		var color := []
 		var center := Vector3(52.+fposmod(k*71.,92.),51.+float(k%3)*10.,-258.+k*86.)
+		if k == 0:
+			center = Vector3(58.,39.,-284.)
+		elif k == 2:
+			center = Vector3(115.,48.,-336.)
 		for j in 36+22*q:
 			var angle := j*2.39996
 			var h := rng.randf_range(-1.,1.)

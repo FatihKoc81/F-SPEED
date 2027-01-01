@@ -460,7 +460,7 @@ static func hava(ana: Node, env: WorldEnvironment, t: Track, yagmur: bool) -> vo
 static func ortam(ana: Node) -> WorldEnvironment:
 	var lay: Dictionary = Track.LAYOUTS[GameState.race_track()]
 	var id := str(lay["dunya"])
-	var g: Array = veri(id)["gunes"]
+	var g: Array = [0.19, 0.21, -1.0] if id == "nivalis" else veri(id)["gunes"]
 	var yon := Vector3(g[0], g[1], g[2]).normalized()
 	var saat := GameState.race_tod()
 	var ay := saat_ayari(AYAR.get(id, AYAR["koru"]), saat).duplicate()
@@ -513,6 +513,20 @@ static func ortam(ana: Node) -> WorldEnvironment:
 		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		e.ambient_light_color = Color(0.37, 0.41, 0.54)
 		e.ambient_light_energy = 0.62
+	if id == "nivalis":
+		e.adjustment_contrast = 1.02
+		e.adjustment_saturation = 0.97
+		if saat != GameState.TOD_NIGHT:
+			e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+			e.ambient_light_color = Color(0.66,0.76,0.96)
+			e.ambient_light_energy = 0.78
+			e.fog_light_color = Color(0.67,0.72,0.84)
+			e.fog_density = 0.00104
+			e.tonemap_exposure = 0.86
+			ay["gunes"] = 1.78
+			ay["gunes_renk_isik"] = Color(1.0,0.79,0.67)
+			sky.sky_material.set_shader_parameter("saat", 1)
+			sky.sky_material.set_shader_parameter("gunes_renk", Vector3(1.0,0.76,0.53))
 	if id == "sahil_sehri" and RenderingServer.get_rendering_device() == null:
 		e.adjustment_contrast = 1.015
 		e.adjustment_saturation = 0.95

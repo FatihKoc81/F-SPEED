@@ -82,6 +82,8 @@ func _ready() -> void:
 	add_child(post_fx)
 	if GameState.race_weather() == GameState.WEATHER_RAIN:
 		_build_rain()
+	elif GameState.race_weather() == GameState.WEATHER_SNOW:
+		preload("res://scripts/nivalis.gd").snowfall(camera, GameState.quality)
 	elif GameState.race_weather() == GameState.WEATHER_FOG and GameState.is_world_track():
 		Dunya.hava(self, env, track, false)
 	elif GameState.race_weather() == GameState.WEATHER_FOG and env:
@@ -171,7 +173,7 @@ func _on_intro_done() -> void:
 ## Tanıtım yazıları: [üst etiket, başlık, alt satır]
 func _intro_texts() -> Array:
 	var tr := GameState.track_name(GameState.race_track()) + " PİSTİ"
-	var cond := "%s  ·  %s" % [GameState.tod_name(GameState.race_tod()), ["AÇIK HAVA", "YAĞMUR", "SİS"][clampi(GameState.race_weather(), 0, 2)]]
+	var cond := "%s  ·  %s" % [GameState.tod_name(GameState.race_tod()), GameState.WEATHER_NAMES[GameState.race_weather()]]
 	var ev := GameState.event()
 	if not ev.is_empty():
 		var kind: String = {"race": "YARIŞ", "duel": "DÜELLO", "time": "ZAMANA KARŞI"}.get(ev["type"], "YARIŞ")
@@ -332,7 +334,9 @@ func _spawn_cars() -> void:
 	var coast := track.is_coast() and GameState.mode == GameState.MODE_RACE
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var names: Array = GameState.COAST_DRIVERS.duplicate() if coast else GameState.RIVAL_NAMES.duplicate()
+	# Share the light rival meshes on large grids, keeping the player's original car.
+	var crowded := coast or (not gt and rivals > 6)
+	var names: Array = GameState.COAST_DRIVERS.duplicate() if crowded else GameState.RIVAL_NAMES.duplicate()
 	names.shuffle()
 	var rival_colors: Array = []
 	for i in GameState.PAINTS.size():
@@ -343,10 +347,10 @@ func _spawn_cars() -> void:
 		var is_player := slot == total - 1 # oyuncu en arkadan başlar
 		var car := RaceCar.new()
 		var color: Color = GameState.paint_color() if is_player else rival_colors[slot % rival_colors.size()]
-		var spec: Dictionary = GameState.car() if is_player else (CarCatalog.gt_rival(slot, GameState.car_stats()) if gt or coast else CarCatalog.rival_car(GameState.car_stats(), rng))
+		var spec: Dictionary = GameState.car() if is_player else (CarCatalog.gt_rival(slot, GameState.car_stats()) if gt or crowded else CarCatalog.rival_car(GameState.car_stats(), rng))
 		var stats: Dictionary = GameState.car_stats() if is_player else spec["stats"]
 		var style: Dictionary = GameState.style_for() if is_player else {"wing": int(spec["body"]["wing"]), "livery": rng.randi_range(0, CarCatalog.LIVERIES.size() - 1), "lcolor": CarCatalog.LIVERY_COLORS[rng.randi_range(0, CarCatalog.LIVERY_COLORS.size() - 1)]["color"]}
-		if coast and not is_player:
+		if crowded and not is_player:
 			style["coast_body"] = slot % CarCatalog.GT_IDS.size()
 			style["livery"] = 0 if slot % 4 else 1
 		if gt:
@@ -359,7 +363,7 @@ func _spawn_cars() -> void:
 		car.setup(track, color, not is_player, "SEN" if is_player else names[slot % names.size()], spec, stats, style)
 		car.name = "Player" if is_player else "Rival%d" % slot
 		# 7.6: rakipler yolun izin verdiği hıza yakın sürer (eskiden 0,90-0,99 ve sıraya göre düşüyordu)
-		car.ai_skill = 1.0 if is_player else rng.randf_range(0.97, 1.03) - (slot % 4 if gt or coast else slot) * 0.008
+		car.ai_skill = 1.0 if is_player else rng.randf_range(0.97, 1.03) - (slot % 4 if gt or crowded else slot) * 0.008
 		if not is_player:
 			car.ai_rubber = [0.55, 1.0, 1.25][clampi(GameState.ai_level, 0, 2)] if GameState.career_event < 0 else 1.0
 		if not is_player and GameState.career_event < 0:
@@ -457,7 +461,7 @@ func _build_chase_hud() -> void:
 	_chase_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_chase_label.add_theme_constant_override("outline_size", 10)
 	_chase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_chase_label.position = Vector2(560, 200)
+	_chase_label.position = Vector2((get_viewport().get_visible_rect().size.x - 800.) * .5, 200.)
 	_chase_label.size = Vector2(800, 120)
 	layer.add_child(_chase_label)
 
@@ -566,7 +570,6 @@ func _process(delta: float) -> void:
 			elif GameState.mode == GameState.MODE_ELIM:
 				_update_elim(delta)
 			elif GameState.mode == GameState.MODE_DRIFT:
-				drift.tick(delta)
 				_update_drift_label()
 		"finished":
 			pass
@@ -800,8 +803,8 @@ func _player_finished() -> void:
 		lines.append_array(_achievement_lines())
 		if order.size() > 1:
 			var names := []
-			var first := clampi(pos - 3, 0, order.size() - 5) if track.is_coast() and order.size() > 5 else 0
-			var last := mini(first + 5, order.size()) if track.is_coast() else order.size()
+			var first := clampi(pos - 3, 0, order.size() - 5) if order.size() > 5 else 0
+			var last := mini(first + 5, order.size()) if order.size() > 5 else order.size()
 			for i in range(first, last):
 				names.append("%d. %s" % [i + 1, order[i].driver_name])
 			lines.append("  ".join(names))
@@ -819,10 +822,7 @@ func _setup_modes() -> void:
 			ghost.setup(track, GameState.track_key(), GameState.car().get("body", {}), GameState.style_for())
 			_build_chase_hud()
 		GameState.MODE_DRIFT:
-			drift = DriftScore.new()
-			add_child(drift)
-			drift.bind(player)
-			drift.combo_banked.connect(func(p, m): hud.add_points("DRİFT KOMBO ×%d" % m, p, false))
+			drift = points.slide
 			drift.combo_lost.connect(func(): hud.flash("KOMBO KAYBI!", Color(1.0, 0.3, 0.25), 0.8))
 			_build_chase_hud()
 		GameState.MODE_ELIM:
@@ -874,9 +874,9 @@ func _track_stats(delta: float) -> void:
 	GameState.total_km += player.speed * delta / 1000.0
 
 func _update_drift_label() -> void:
-	var t := "DRİFT  %s" % GameState.format_money(drift.score)
+	var t := "TOPLAM  %s" % GameState.format_money(drift.score)
 	if drift.combo > 0.0:
-		t += "\nKOMBO  %s  ×%d" % [GameState.format_money(int(drift.combo)), drift.mult]
+		t = "DRİFT +%d\n%d°   ·   %.1f sn   ·   ×%d" % [int(drift.combo), roundi(absf(rad_to_deg(player.slip_angle))), drift.duration, drift.mult]
 	_chase_label.text = t
 	_chase_label.add_theme_color_override("font_color", AGG_COLORS[clampi(drift.mult - 1, 0, 4)])
 

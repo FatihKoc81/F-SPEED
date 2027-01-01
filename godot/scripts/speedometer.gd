@@ -63,7 +63,7 @@ func _draw() -> void:
 	var us := small.get_string_size(u, HORIZONTAL_ALIGNMENT_LEFT, -1, ss)
 	draw_string(small, c + Vector2(-us.x * 0.5, r * 0.4), u, HORIZONTAL_ALIGNMENT_LEFT, -1, ss, Color(0.7, 0.76, 0.85))
 	var g := car.gear_name()
-	if car.track != null and car.track.is_coast():
+	if car.track != null and (car.track.is_coast() or car.track.is_alpine()):
 		draw_circle(c + Vector2(0,-r*0.6), r*0.213, Color(0.03,0.05,0.08,0.94))
 		draw_string(big,c + Vector2(-r*0.25,-r*0.49),g,HORIZONTAL_ALIGNMENT_CENTER,r*0.5,int(r*0.325),Color(1,0.56,0.28))
 		return

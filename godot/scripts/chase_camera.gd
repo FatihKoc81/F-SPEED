@@ -79,8 +79,8 @@ func _physics_process(delta: float) -> void:
 	var hv := Vector3(target.linear_velocity.x, car_fwd.y * spd, target.linear_velocity.z)
 	if mode < 2 and spd > 8.0 and hv.normalized().dot(car_fwd) > 0.3:
 		# 8.7: kayışta kamera aracın gittiği yöne bakar, araba yan döner (örnek otoyol videosu); toplanınca yumuşakça arkaya geçer
-		var kay := smoothstep(0.03, 0.12, absf(target.kay_aci)) if target.kay_w > 0.2 else target.drift_amount * 0.7
-		aim = car_fwd.slerp(hv.normalized(), 0.90 * kay).normalized()
+		var kay := smoothstep(0.045, 0.27, absf(target.slip_angle))
+		aim = car_fwd.slerp(hv.normalized(), minf(0.74 * kay, 0.36 / maxf(absf(target.slip_angle), 0.01))).normalized()
 	_fwd = _fwd.slerp(aim, clampf(delta * 7.0, 0.0, 1.0)).normalized()
 	var h01 := clampf(spd / 78.0, 0.0, 1.0)
 	# 8.6: gazda araç öne atılır, frende kameraya yaklaşır; hız arttıkça açı genişler ama araç boyu aynı kalır

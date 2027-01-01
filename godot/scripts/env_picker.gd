@@ -10,14 +10,15 @@ const ACCENT := Color(1.0, 0.2, 0.14)
 const TRACK_INFO := {"merkez": "Gökdelenler · dar sokak pisti", "kiyi": "Sahil yolu · deniz ve uçurum", "liman": "Konteyner limanı · vinçler",
 	"havalimani": "Uçaklar · hangarlar · geniş pist", "otoban": "Hız ovali · uzun düzlükler",
 	"samandere": "Şelale yolu · 2,32 km",
+	"nivalis": "Kar geçidi · buzlu göl",
 	"sahil_sehri": "Veyra · sahil, tepe ve çarşı",
 	"gt_forest": "GT yarışı · 2,32 km · 12 rakip",
 	"akcakoca": "Karadeniz kıyısı · çam ormanı",
 	"koru": "Orman pisti · tribün ve çim", "daglar": "Dağ otoyolu · 5,9 km, uçurumlar"}
 ## sıra: GameState.TOD_* değeri
 const TODS := [["GECE", "Ay ışığı ve farlar", Color(0.05, 0.08, 0.2)], ["GÜN BATIMI", "Alçak güneş", Color(0.42, 0.16, 0.06)], ["GÜNDÜZ", "Açık gök", Color(0.10, 0.27, 0.42)]]
-const WEATHERS := [["AÇIK", "Kuru asfalt, tam yol tutuş", Color(0.06, 0.12, 0.2)], ["YAĞMUR", "Islak yol, yansımalar, su sisi", Color(0.08, 0.12, 0.17)],
-	["SİS", "Kısa görüş, far hüzmeleri", Color(0.15, 0.16, 0.18)]]
+const WEATHERS := [["AÇIK", "Açık gökyüzü", Color(0.06, 0.12, 0.2)], ["YAĞMUR", "Islak yol · su sisi", Color(0.08, 0.12, 0.17)],
+	["SİS", "Kısa görüş", Color(0.15, 0.16, 0.18)], ["KAR", "Kar yağışı · az tutuş", Color(0.09, 0.20, 0.32)]]
 
 class TrackIcon extends Control:
 	var pts: Array = []
@@ -134,7 +135,7 @@ func setup(m: Node) -> void:
 			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			b.add_child(r)
 		var ic := TrackIcon.new()
-		ic.pts = Dunya.cizgi(str(lay["dunya"])) if lay.has("dunya") else lay["points"]
+		ic.pts = Dunya.cizgi(str(lay["dunya"])) if lay.has("dunya") and lay["id"] != "nivalis" else lay["points"]
 		ic.col = Color.WHITE if ResourceLoader.exists(res) else Color(0.35, 0.8, 1.0)
 		ic.position = Vector2(186, 98) if ResourceLoader.exists(res) else Vector2(20, 16)
 		ic.size = Vector2(104, 96) if ResourceLoader.exists(res) else Vector2(300, 180)
@@ -156,8 +157,8 @@ func setup(m: Node) -> void:
 		_tods.append(b)
 	_section("HAVA", Vector2(784, 530))
 	for i in WEATHERS.size():
-		var b := _tile(Vector2(784 + i * 362, 576), Vector2(340, 170), WEATHERS[i][2])
-		_resim(b, ["acik", "yagmur", "sis"][i % 3])
+		var b := _tile(Vector2(784 + i * 272, 576), Vector2(256, 170), WEATHERS[i][2])
+		_resim(b, ["acik", "yagmur", "sis", "kar"][i])
 		_tile_text(b, WEATHERS[i][0], WEATHERS[i][1], 70)
 		var ii := i
 		b.pressed.connect(func(): GameState.weather = ii; _changed())
@@ -193,7 +194,7 @@ func _outline(l: Label) -> void:
 	l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.02, 0.9))
 	l.add_theme_constant_override("outline_size", 10)
 
-const SIRA := ["gt_forest", "sahil_sehri", "samandere", "koru", "akcakoca", "merkez", "daglar", "kiyi", "liman", "otoban", "havalimani"]
+const SIRA := ["gt_forest", "sahil_sehri", "nivalis", "samandere", "koru", "akcakoca", "merkez", "daglar", "kiyi", "liman", "otoban", "havalimani"]
 func _sirali() -> Array:
 	var o := []
 	for ad: String in SIRA:
@@ -207,7 +208,7 @@ func _sirali() -> Array:
 
 ## Kutunun içine kenar payı bırakarak resim koyar (saat ve hava kutuları)
 func _resim(b: Button, ad: String) -> void:
-	var res := "res://assets/ui/pist/hava_%s.jpg" % ad
+	var res := "res://assets/ui/pist/nivalis.jpg" if ad == "kar" else "res://assets/ui/pist/hava_%s.jpg" % ad
 	if not ResourceLoader.exists(res):
 		return
 	var r := TextureRect.new()
@@ -262,6 +263,9 @@ func _changed() -> void:
 		_sum.text += "  ·  %s  ·  %d rakip" % [format_text, GameState.COAST_DRIVERS.size()]
 	if GameState.is_gt_track() and _mode == GameState.MODE_RACE:
 		_sum.text += "  ·  12 GT rakibi"
+	elif not coast and _mode == GameState.MODE_RACE:
+		var count := maxi(10, GameState.rivals) if GameState.is_alpine() else GameState.rivals
+		_sum.text += "  ·  %d rakip" % count
 	_reveal_selected.call_deferred()
 
 func _reveal_selected() -> void:

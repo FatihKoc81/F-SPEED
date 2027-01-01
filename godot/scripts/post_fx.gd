@@ -25,8 +25,8 @@ func _ready() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://shaders/post_fx.gdshader")
 	var smp: int = [0, 4, 6, 7][clampi(_quality(), 0, 3)]
-	if target and target.track and target.track.is_coast():
-		smp = mini(smp, 3)
+	if target and target.track and (target.track.is_coast() or target.track.is_alpine()):
+		smp = 0  # avoid low-sample moiré on wire, spray and palm edges
 		_mat.set_shader_parameter("vignette",.16)
 	_mat.set_shader_parameter("samples", smp)
 	rect.material = _mat

@@ -79,7 +79,8 @@ var coast_camera := 0
 
 var mode: String = MODE_RACE
 var laps: int = 3
-var rivals: int = 3
+var rivals: int = 8
+var drift_assist := true
 var paint_index: int = 0
 ## Garaj (1. aşama): para, seçili araç ve araç başına ayarlar/parçalar
 ## Deneme için (sahip 2026-11-29: "başlangıçta tüm arabaları alacak param olsun"); 7.0: 32 aracın toplamı 4,56 milyon
@@ -95,7 +96,8 @@ var quality: int = DEFAULT_QUALITY # 0 düşük, 1 orta, 2 yüksek, 3 ultra
 const WEATHER_CLEAR := 0
 const WEATHER_RAIN := 1
 const WEATHER_FOG := 2  # 3.4: yoğun sis (görüş kısa, far hüzmesi belirgin)
-const WEATHER_NAMES := ["AÇIK", "YAĞMUR", "SİS"]
+const WEATHER_SNOW := 3
+const WEATHER_NAMES := ["AÇIK", "YAĞMUR", "SİS", "KAR"]
 var weather: int = WEATHER_CLEAR
 ## 3.0: günün saati (GECE / GÜN BATIMI) ve pist seçimi; pist rekorları pist başına
 const TOD_NIGHT := 0
@@ -265,7 +267,12 @@ func race_rivals() -> int:
 		return COAST_DRIVERS.size()
 	if mode == MODE_RACE and is_gt_track():
 		return GT_RIVALS
-	return int(event().get("rivals", rivals))
+	if mode == MODE_RACE and is_alpine():
+		return clampi(rivals, 10, 20)
+	return clampi(rivals, 1, 20)
+
+func is_alpine() -> bool:
+	return Track.LAYOUTS[race_track()]["id"] == "nivalis"
 
 func is_coast_track() -> bool:
 	return Track.LAYOUTS[race_track()]["id"] == "sahil_sehri"
@@ -794,10 +801,10 @@ func quality_name() -> String:
 	return ["DÜŞÜK", "ORTA", "YÜKSEK", "ULTRA", "MAKSİMUM"][clampi(quality, 0, 4)]
 
 func weather_name() -> String:
-	return WEATHER_NAMES[clampi(weather, 0, 2)]
+	return WEATHER_NAMES[clampi(weather, 0, WEATHER_SNOW)]
 
 func cycle_weather() -> void:
-	weather = (weather + 1) % 3
+	weather = (weather + 1) % WEATHER_NAMES.size()
 	save_data()
 
 func control_name() -> String:
@@ -1057,7 +1064,9 @@ func load_data() -> void:
 	ayna = bool(cfg.get_value("settings", "ayna", true))
 	ideal_cizgi = bool(cfg.get_value("settings", "ideal_cizgi", false))
 	tilt_invert = bool(cfg.get_value("settings", "tilt_invert", false))
-	weather = int(cfg.get_value("settings", "weather", WEATHER_CLEAR))
+	weather = clampi(int(cfg.get_value("settings", "weather", WEATHER_CLEAR)), 0, WEATHER_SNOW)
+	rivals = clampi(int(cfg.get_value("settings", "rivals", 8)), 1, 20)
+	drift_assist = bool(cfg.get_value("settings", "drift_assist", true))
 	tod = int(cfg.get_value("settings", "tod", TOD_NIGHT))
 	saat = clampi(int(cfg.get_value("settings", "saat", TOD_DAY)), 0, 2)
 	track_id = clampi(int(cfg.get_value("settings", "track", 0)), 0, Track.LAYOUTS.size() - 1)
@@ -1122,6 +1131,8 @@ func save_data() -> void:
 	cfg.set_value("settings", "ideal_cizgi", ideal_cizgi)
 	cfg.set_value("settings", "tilt_invert", tilt_invert)
 	cfg.set_value("settings", "weather", weather)
+	cfg.set_value("settings", "rivals", rivals)
+	cfg.set_value("settings", "drift_assist", drift_assist)
 	cfg.set_value("settings", "tod", tod)
 	cfg.set_value("settings", "saat", saat)
 	cfg.set_value("settings", "track", track_id)

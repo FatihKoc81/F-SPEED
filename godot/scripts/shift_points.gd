@@ -23,8 +23,7 @@ var _in_corner := false
 var _corner_dirty := false
 var _corner_entry := 0.0
 var _draft_time := 0.0
-var _drift_score := 0.0
-var _drift_gap := 0.0
+var slide: DriftScore
 var _lap_clean := true
 var _rel := {}             # yarışçı -> +1 önde / -1 arkada
 var _near := {}            # trafik -> önündeydi mi
@@ -37,6 +36,10 @@ func bind(p: RaceCar, racers: Array, rest: Array, tr: Track) -> void:
 	cars = racers
 	others = rest
 	track = tr
+	slide = DriftScore.new()
+	add_child(slide)
+	slide.bind(player)
+	slide.combo_banked.connect(func(value: int, _mult: int): award("DRİFT", value, false))
 	player.gear_shifted.connect(_on_shift)
 	player.lap_completed.connect(_on_lap)
 
@@ -65,9 +68,7 @@ func _flush() -> void:
 	if _draft_time >= 1.0:
 		award("DRAFT", int(_draft_time * 40.0), false)
 	_draft_time = 0.0
-	if _drift_score >= 30.0:
-		award("DRİFT", int(_drift_score), false)
-	_drift_score = 0.0
+	slide.bank()
 
 func tick(delta: float, racing: bool) -> void:
 	if player == null or not racing or player.is_finished:
@@ -89,16 +90,7 @@ func tick(delta: float, racing: bool) -> void:
 		if _draft_time >= 1.0:
 			award("DRAFT", int(_draft_time * 40.0), false)
 		_draft_time = 0.0
-	# Drift
-	if player.drifting:
-		_drift_score += player.drift_amount * player.speed * delta * 2.0
-		_drift_gap = 0.0
-	elif _drift_score > 0.0:
-		_drift_gap += delta
-		if _drift_gap > 0.4:
-			if _drift_score >= 30.0 and player.wall_time <= 0.0:
-				award("DRİFT", int(_drift_score), false)
-			_drift_score = 0.0
+	slide.tick(delta)
 	_corners()
 	_overtakes()
 	_near_misses()

@@ -12,6 +12,7 @@ var _dead_btn: Button
 var _ai_btn: Button
 var _assist_btn: Button
 var _kayma_btn: Button
+var _drift_help: Button
 var _ayna_btn: Button
 var _cizgi_btn: Button
 var _laps_btn: Button
@@ -1200,6 +1201,9 @@ func _build_settings(root: Control) -> void:
 	_update_btn = _g_btn("GÜNCELLEME DENETLE  ·  SÜRÜM %s" % GameState.VERSION_NAME, 22, Vector2(470, 70), Color(0.35, 0.6, 1.0))
 	_update_btn.pressed.connect(func(): _updater.check_manual())
 	brow.add_child(_update_btn)
+	_drift_help = _g_btn("", 22, Vector2(306, 70), Color(0.25, 0.84, 0.90))
+	_drift_help.pressed.connect(func(): GameState.drift_assist = not GameState.drift_assist; GameState.save_data(); _refresh())
+	brow.add_child(_drift_help)
 	var back := _g_btn("‹  GERİ", 28, Vector2(226, 70), Color(0.75, 0.8, 0.9))
 	back.pressed.connect(_close_settings)
 	brow.add_child(back)
@@ -1301,7 +1305,8 @@ func _menu_button(text: String, size_px: int, min_size: Vector2, accent: Color) 
 
 func _refresh() -> void:
 	_laps_btn.text = "TUR\n%d" % GameState.laps
-	_rivals_btn.text = "RAKİP\n%d" % GameState.race_rivals()
+	_rivals_btn.text = "NORMAL YARIŞ\n%d RAKİP" % GameState.rivals
+	_drift_help.text = "DRİFT YARDIMI  " + ("AÇIK" if GameState.drift_assist else "KAPALI")
 	_weather_btn.text = "HAVA\n" + GameState.weather_name()
 	_track_btn.text = "PİST\n" + GameState.track_name()
 	_tod_btn.text = "SAAT\n" + GameState.tod_name()
@@ -1367,7 +1372,8 @@ func _cycle_laps() -> void:
 	_refresh()
 
 func _cycle_rivals() -> void:
-	GameState.rivals = (GameState.rivals % 5) + 1
+	GameState.rivals = (GameState.rivals % 20) + 1
+	GameState.save_data()
 	_refresh()
 
 # ---- Garaj ------------------------------------------------------------------------------------------------

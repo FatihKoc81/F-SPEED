@@ -50,6 +50,12 @@ const LAYOUTS := [
 	{"id": "samandere", "name": "SAMANDERE", "theme": "dunya", "dunya": "samandere", "points": []},
 	# Preserve the sunny original and add a dedicated GT configuration of its fictional course.
 	{"id": "gt_forest", "name": "SİS KORUSU GT", "theme": "dunya", "dunya": "samandere", "points": []},
+	{"id": "nivalis", "name": "NİVALİS GEÇİDİ", "theme": "dunya", "dunya": "nivalis", "points": [
+		Vector2(0,0), Vector2(0,-122), Vector2(30,-205), Vector2(74,-282), Vector2(86,-377),
+		Vector2(54,-468), Vector2(69,-554), Vector2(151,-619), Vector2(282,-627), Vector2(380,-564),
+		Vector2(391,-440), Vector2(499,-371), Vector2(588,-437), Vector2(666,-414), Vector2(682,-317),
+		Vector2(593,-214), Vector2(426,-181), Vector2(362,-88), Vector2(430,4), Vector2(411,108),
+		Vector2(292,177), Vector2(222,254), Vector2(93,284), Vector2(-9,222), Vector2(0,119)]},
 	{"id": "sahil_sehri", "name": "SAHİL ŞEHRİ", "theme": "dunya", "dunya": "sahil_sehri", "points": []},
 ]
 # Offline Quick Race sets this only when the sprint is selected.
@@ -86,6 +92,10 @@ var wet := 0.3
 func build(quality: int = 2, layout_index: int = 0) -> void:
 	layout = LAYOUTS[clampi(layout_index, 0, LAYOUTS.size() - 1)]
 	CONTROL_POINTS = layout["points"]
+	if is_alpine():
+		_compute_samples()
+		preload("res://scripts/nivalis.gd").build(self, 0 if GameState.low_gpu else quality)
+		return
 	if layout.has("dunya"):
 		Dunya.yol_verisi(self)
 		Dunya.kur(self, quality)
@@ -116,6 +126,28 @@ func count() -> int:
 
 func is_world() -> bool:
 	return layout.has("dunya")
+
+const DRY := 1.0
+const WET := 0.74
+const SNOW := 0.48
+const ICE := 0.23
+
+func is_alpine() -> bool:
+	return layout["id"] == "nivalis"
+
+func on_ice(idx: int) -> bool:
+	# Same centreline samples drive the road shader, tires and AI.
+	return is_alpine() and idx >= 0 and idx >= ice_start and idx < ice_end
+
+var ice_start := -1
+var ice_end := -1
+
+func grip_at(idx: int, weather: int) -> float:
+	if on_ice(idx):
+		return ICE
+	if is_alpine() or weather == GameState.WEATHER_SNOW:
+		return SNOW
+	return WET if weather == GameState.WEATHER_RAIN else DRY
 
 func is_coast() -> bool:
 	return layout["id"] == "sahil_sehri"

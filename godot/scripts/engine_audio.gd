@@ -136,7 +136,8 @@ func _process(delta: float) -> void:
 	var kay := clampf(car.drift_amount * 1.15, 0.0, 1.0)
 	if car.in_brake > 0.85 and hiz > 14.0:
 		kay = maxf(kay, 0.22)
-	_ayarla(_kat["lastik"], (kay * 0.5 * (1.0 - car.cimde)) if yerde else 0.0, 0.88 + v * 0.22 + kay * 0.08, delta)
+	var winter := car.road_grip <= Track.SNOW
+	_ayarla(_kat["lastik"], (kay * (0.28 if winter else 0.5) * (1.0 - car.cimde)) if yerde else 0.0, (0.63 if winter else 0.88) + v * 0.22 + kay * 0.08, delta)
 	_ayarla(_kat["nitro"], 0.5 if car.nitro_active else 0.0, 1.0 + v * 0.3, delta)
 	# Çarpma: ani şiddet artışında bir kez
 	_carpma_bekle -= delta

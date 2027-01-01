@@ -38,6 +38,9 @@ func _has_visible_glb_body(node: Node) -> bool:
 	return bounds.size.x > 0.5 and bounds.size.y > 0.15 and bounds.size.z > 1.0
 
 func _run() -> void:
+	# SceneTree --script starts before autoload symbols exist. Load these after startup.
+	var catalog = load("res://scripts/cars.gd")
+	var visuals = load("res://scripts/car_visual.gd")
 	var failures: Array = []
 	var menu_ps := load("res://scenes/MainMenu.tscn") as PackedScene
 	if menu_ps == null:
@@ -87,28 +90,28 @@ func _run() -> void:
 		_fail(["Garaj: alttaki karta gelince üstteki araç değişmedi (%d yerine %d)" % [int(menu.get("_view_idx")), target]])
 		return
 	# Fotoğraf yalnız kartta kalmalı. Gerçek modeli ve tüm aksları kontrol et.
-	for i in CarCatalog.CARS.size():
+	for i in catalog.CARS.size():
 		(gcards[i][0] as Control).grab_focus()
 		await process_frame
-		var spec: Dictionary = CarCatalog.CARS[i]
+		var spec: Dictionary = catalog.CARS[i]
 		var vis := home_car_root.get_child(0) as Node3D
 		var wheels := 6 if spec.body.get("six", false) else 4
 		if menu.call("_shown_car_id") != spec.id or not vis.is_visible_in_tree() or not _has_visible_glb_body(vis):
 			_fail(["Garajda 3B model açılmadı: " + str(spec.id)])
 			return
 		var model := vis.get_child(0).get_child(0)
-		if model.scene_file_path != CarVisual.model_path(spec.body) or vis.get_child_count() < wheels + 1:
+		if model.scene_file_path != visuals.model_path(spec.body) or vis.get_child_count() < wheels + 1:
 			_fail(["Yanlış model veya eksik tekerlek: " + str(spec.id)])
 			return
 		for j in wheels:
 			var wheel := vis.get_child(j + 1) as Node3D
-			if wheel.get_child_count() == 0 or not is_equal_approx(wheel.position.y, CarCatalog.wheel_r(spec.body)):
+			if wheel.get_child_count() == 0 or not is_equal_approx(wheel.position.y, catalog.wheel_r(spec.body)):
 				_fail(["Tekerlek yere oturmadı: " + str(spec.id)])
 				return
 			if spec.id == "aerion" and absf(wheel.position.z - (1.11 if j < 2 else -1.54)) > 0.02:
 				_fail(["Aerion NX aks hizası bozuk"])
 				return
-	print("GARAGE FLEET OK: ", CarCatalog.CARS.size())
+	print("GARAGE FLEET OK: ", catalog.CARS.size())
 	# 8.4.1: dokunmatikte şerit kartları odak almaz (şerit kaymaz/kaynamaz), dokunuş seçer
 	var gs_t = root.get_node("GameState")
 	gs_t.pad_active = false
@@ -262,14 +265,14 @@ func _run() -> void:
 	var old_money: int = gst.money
 	var old_car: String = gst.car_id
 	var old_garage: Dictionary = gst.garage.duplicate(true)
-	var buy_id: String = CarCatalog.CARS[1]["id"]
+	var buy_id: String = catalog.CARS[1]["id"]
 	gst.garage.erase(buy_id)
-	gst.money = int(CarCatalog.CARS[1]["price"]) + 50000
+	gst.money = int(catalog.CARS[1]["price"]) + 50000
 	if not gst.buy_car(buy_id) or gst.car_id != buy_id or gst.money != 50000:
 		failures.append("Garaj: araç satın alma çalışmıyor")
 	if not gst.buy_upgrade("motor") or int(gst.car_cfg()["motor"]) != 1:
 		failures.append("Garaj: motor parçası alınamıyor")
-	if gst.car_stats()["power"] <= CarCatalog.by_id(buy_id)["stats"]["power"]:
+	if gst.car_stats()["power"] <= catalog.by_id(buy_id)["stats"]["power"]:
 		failures.append("Garaj: motor parçası gücü artırmıyor")
 	# 4.4: eski kayıt kimlikleri yeni filoya taşınır
 	gst.garage = {"boga": {"owned": true, "motor": 2}, "kivilcim": {"owned": true}}
@@ -277,11 +280,11 @@ func _run() -> void:
 	gst._migrate_fleet()
 	if gst.car_id != "vanguard" or not gst.owns("vanguard") or int(gst.car_cfg("vanguard")["motor"]) != 2 or gst.garage.has("boga"):
 		failures.append("Garaj: eski kayıt yeni filoya taşınmadı")
-	if CarCatalog.CARS.size() != 22:
-		failures.append("Araç filosu tam 22 değil: %d" % CarCatalog.CARS.size())
+	if catalog.CARS.size() != 22:
+		failures.append("Araç filosu tam 22 değil: %d" % catalog.CARS.size())
 	var loaded_car_models := 0
 	var catalog_ids := {}
-	for c in CarCatalog.CARS:
+	for c in catalog.CARS:
 		var car_id := str(c.get("id", ""))
 		if car_id.is_empty() or catalog_ids.has(car_id):
 			failures.append("Araç kataloğunda boş/tekrarlanan kimlik: %s" % car_id)
@@ -300,7 +303,7 @@ func _run() -> void:
 		var thumb_file := "res://assets/ui/cars/%s.png" % car_id
 		if not ResourceLoader.exists(thumb_file):
 			failures.append("Araç garaj görseli eksik: %s" % car_id)
-		var model_file := CarVisual.model_path(c["body"])
+		var model_file: String = visuals.model_path(c["body"])
 		if model_file == "":
 			failures.append("Araç modeli eksik: %s" % c["id"])
 			continue
@@ -315,15 +318,15 @@ func _run() -> void:
 		else:
 			loaded_car_models += 1
 		model_root.free()
-	if loaded_car_models != CarCatalog.CARS.size():
-		failures.append("Araç GLB doğrulaması eksik: %d/%d" % [loaded_car_models, CarCatalog.CARS.size()])
+	if loaded_car_models != catalog.CARS.size():
+		failures.append("Araç GLB doğrulaması eksik: %d/%d" % [loaded_car_models, catalog.CARS.size()])
 	# Prosedürel ArrayMesh gövdeleri headless dummy renderer'da yüzey sorgusu hatası üretiyor.
 	# GLB dosyaları ise artık tek tek yüklenip MeshInstance3D içerdikleri doğrulanıyor.
 	gst.garage = old_garage
 	gst.money = old_money
 	gst.car_id = old_car
 	gst.save_data()
-	print("GARAGE OK: satın alma, parça, %d/%d 3D model ve garaj görseli" % [loaded_car_models, CarCatalog.CARS.size()])
+	print("GARAGE OK: satın alma, parça, %d/%d 3D model ve garaj görseli" % [loaded_car_models, catalog.CARS.size()])
 	if absf(gst.tilt_steer(0.016)) > 0.01:
 		failures.append("Jiroskop sensörsüz ortamda sıfır vermiyor")
 	# Oyun kolu testi: gerçek joypad olayları (RT gaz, sol analog sağa), Start ile duraklat/devam
@@ -513,7 +516,10 @@ func _run() -> void:
 			continue
 		tr_race.player.autopilot = true
 		var top := 0.0
-		for f4 in Engine.physics_ticks_per_second * int(maxf(95.0, tk.length / 42.0 + 25.0)):
+		# The frozen pass has a 45 m/s straight limit and a slower 296 m lake.
+		var alpine: bool = tk.is_alpine()
+		var seconds := 195 if alpine else int(maxf(95.0, tk.length / 42.0 + 25.0))
+		for f4 in Engine.physics_ticks_per_second * seconds:
 			await physics_frame
 			top = maxf(top, tr_race.player.kmh())
 		var line := "TRACK %s: %d örnek, %.0f m, %d bina, oyuncu en iyi tur %.2f s, en yüksek %.0f km/s" % [tname, tk.count(), tk.length, tk.building_count, tr_race.player.best_lap, top]
@@ -524,7 +530,7 @@ func _run() -> void:
 			if c.global_transform.basis.y.dot(Vector3.UP) < 0.5:
 				failures.append("%s: %s devrik" % [tname, c.driver_name])
 		print(line)
-		if tr_race.player.best_lap <= 0.0 or tr_race.player.best_lap > maxf(90.0, tk.length / 45.0):
+		if tr_race.player.best_lap <= 0.0 or tr_race.player.best_lap > (180.0 if alpine else maxf(90.0, tk.length / 45.0)):
 			failures.append("%s: tur süresi beklenmedik %.2f" % [tname, tr_race.player.best_lap])
 		tr_race.queue_free()
 		await process_frame
@@ -589,7 +595,7 @@ func _run() -> void:
 	print("PHOTO: kamera %s, S/B %s, mesafe %s, geri %s" % [str(photo_cam_ok), str(bw_ok), str(d_ok), str(back_ok)])
 	if not (photo_cam_ok and bw_ok and d_ok and back_ok):
 		failures.append("Fotoğraf modu çalışmıyor")
-	if Achievements.met("photo", gs) != (gs.photos >= 1):
+	if load("res://scripts/achievements.gd").met("photo", gs) != (gs.photos >= 1):
 		failures.append("Fotoğrafçı başarımı yanlış")
 	tt.queue_free()
 	await process_frame
@@ -615,6 +621,8 @@ func _run() -> void:
 	dcar.drifting = true
 	dcar.speed = 25.0
 	dcar.drift_amount = 0.8
+	dcar.slip_angle = deg_to_rad(32.0)
+	dcar.frozen = false
 	for i in 300:
 		ds.tick(1.0 / 60.0)
 	var m_peak: int = ds.mult

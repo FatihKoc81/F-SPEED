@@ -46,7 +46,7 @@ func _process(_d: float) -> void:
 func _draw() -> void:
 	if track == null or _poly.size() < 2:
 		return
-	if track.is_coast():
+	if track.is_coast() or track.is_alpine():
 		draw_polyline(_poly, Color(0.01,0.03,0.06,.87), 13.0, true)
 		if track.sprint_end >= 0:
 			draw_circle(_poly[-1],11.,Color("#ff5e36"))
@@ -54,12 +54,17 @@ func _draw() -> void:
 	else:
 		draw_polyline(_poly, Color(1, 1, 1, 0.16), 14.0, true)
 	draw_polyline(_poly, Color(0.85, 0.9, 1.0, 0.85), 4.0, true)
+	if track.is_alpine():
+		var lake := PackedVector2Array()
+		for i in range(track.ice_start, track.ice_end, 4):
+			lake.append(_map(track.points[i]))
+		draw_polyline(lake, Color(.18,.86,1.), 5.5, true)
 	var s := _map(track.points[0])
 	draw_circle(s, 7, Color(1, 1, 1))
 	for c in cars:
 		if not is_instance_valid(c) or c == player or (track.sprint_end >= 0 and c.is_finished):
 			continue
-		draw_circle(_map(c.global_position), 5 if track.is_coast() else 8, Color(0.2, 0.85, 1.0))
+		draw_circle(_map(c.global_position), 5 if track.is_coast() or track.is_alpine() else 8, Color(0.2, 0.85, 1.0))
 	if player and is_instance_valid(player):
 		var p := _map(player.global_position)
 		var f := player.global_transform.basis.z

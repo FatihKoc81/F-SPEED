@@ -15,3 +15,15 @@
 | Pist seçim resmi | Sahil Şehri yarışında arayüz kapatılarak alınmış Godot görüntüsü. |
 
 Gönderilen hedef kolaj sadece kıyas için kullanıldı. Oyun paketine referans fotoğraf, dış oyun haritası, marka amblemi veya lisanslı oyun içeriği eklenmedi.
+
+## Nivalis Geçidi ve kayma efektleri
+
+| İçerik | Üretim ve kullanım |
+| --- | --- |
+| Geçit, pist çizgisi, dağ silueti, donmuş göl, kıyı şeridi, kırmızı sınır dikmeleri, turuncu oklar ve FK GAME bayrakları | FK GAME için hazırlanan özgün geometri ve desenler. Kaynak `scripts/nivalis.gd` ve `shaders/dunya/nivalis_*.gdshader`. |
+| Çamlar, kaya, gökyüzü ve yüzey ayrıntıları | Depodaki dünya kitaplığından yeniden kullanılan ağaç modeli ve dokular. Mevcut CC0 kaynakları ve projenin kendi dokuları geçerli. Yeni dış model veya doku indirilmedi. |
+| Kar yağışı, tekerden kalkan kar, buz yansımaları, lastik izi ve Veyra gece efektleri | Projenin kendi Godot kodu, mevcut parçacık ve yüzey kaynakları. |
+| Pist ve hava seçimi görseli | `assets/ui/pist/nivalis.jpg` oyun motorunda Nivalis yarışından alınan görüntüden kesildi. Hedef kolajdan piksel alınmadı. |
+| Araç ve lastik sesi | Mevcut sentezler, bkz. [ses kaynakları](../ses/KAYNAK.md). Yeni ses veya müzik yok. |
+
+Bu eklemeler mevcut otomobillerin lisans ve atıf koşullarını değiştirmez. Önceden eklenmiş modellerin listesi [otomobil kaynaklarında](../cars/CREDITS.md) korunuyor.

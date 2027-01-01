@@ -130,6 +130,8 @@ func _build_split() -> void:
 		cam.make_current()
 		cam.snap()
 		local_cameras.append(cam)
+		if GameState.race_weather() == GameState.WEATHER_SNOW:
+			preload("res://scripts/nivalis.gd").snowfall(cam, 0)
 		var label := _label_local("OYUNCU %d" % (i + 1), 35, COLORS[i])
 		pane.add_child(label)
 		label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
