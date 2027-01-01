@@ -7,7 +7,8 @@ var _count := 0
 var _next := 0
 
 func _ready() -> void:
-	var n: int = [180, 500, 900, 1400][clampi(GameState.quality, 0, 3)]
+	var winter := GameState.is_alpine() or GameState.race_weather() == GameState.WEATHER_SNOW
+	var n: int = ([360, 780, 1200, 1600] if winter else [180, 500, 900, 1400])[clampi(GameState.quality, 0, 3)]
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.instance_count = n
@@ -16,8 +17,7 @@ func _ready() -> void:
 	q.size = Vector2(0.24, 0.5)
 	q.orientation = PlaneMesh.FACE_Y
 	var m := StandardMaterial3D.new()
-	var winter := GameState.is_alpine() or GameState.race_weather() == GameState.WEATHER_SNOW
-	m.albedo_color = Color(0.15, 0.27, 0.38, 0.38) if winter else Color(0.0, 0.0, 0.0, 0.55)
+	m.albedo_color = Color(0.22, 0.34, 0.49, 0.50) if winter else Color(0.0, 0.0, 0.0, 0.55)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.roughness = 0.9
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

@@ -336,6 +336,8 @@ func _spawn_cars() -> void:
 	rng.randomize()
 	# Share the light rival meshes on large grids, keeping the player's original car.
 	var crowded := coast or (not gt and rivals > 6)
+	var coast_pool := CarCatalog.CARS.filter(func(c): return c["id"] != GameState.car_id)
+	coast_pool.shuffle()
 	var names: Array = GameState.COAST_DRIVERS.duplicate() if crowded else GameState.RIVAL_NAMES.duplicate()
 	names.shuffle()
 	var rival_colors: Array = []
@@ -347,10 +349,13 @@ func _spawn_cars() -> void:
 		var is_player := slot == total - 1 # oyuncu en arkadan başlar
 		var car := RaceCar.new()
 		var color: Color = GameState.paint_color() if is_player else rival_colors[slot % rival_colors.size()]
-		var spec: Dictionary = GameState.car() if is_player else (CarCatalog.gt_rival(slot, GameState.car_stats()) if gt or crowded else CarCatalog.rival_car(GameState.car_stats(), rng))
+		var spec: Dictionary = GameState.car() if is_player else (coast_pool[slot % coast_pool.size()] if coast else (CarCatalog.gt_rival(slot, GameState.car_stats()) if gt or crowded else CarCatalog.rival_car(GameState.car_stats(), rng)))
 		var stats: Dictionary = GameState.car_stats() if is_player else spec["stats"]
 		var style: Dictionary = GameState.style_for() if is_player else {"wing": int(spec["body"]["wing"]), "livery": rng.randi_range(0, CarCatalog.LIVERIES.size() - 1), "lcolor": CarCatalog.LIVERY_COLORS[rng.randi_range(0, CarCatalog.LIVERY_COLORS.size() - 1)]["color"]}
-		if crowded and not is_player:
+		if coast and not is_player:
+			style["coast_catalog"] = true
+			style["livery"] = 0
+		elif crowded and not is_player:
 			style["coast_body"] = slot % CarCatalog.GT_IDS.size()
 			style["livery"] = 0 if slot % 4 else 1
 		if gt:

@@ -128,7 +128,7 @@ func is_world() -> bool:
 	return layout.has("dunya")
 
 const DRY := 1.0
-const WET := 0.74
+const WET := 0.86 # Moderate 14% reduction in available grip on wet pavement.
 const SNOW := 0.48
 const ICE := 0.23
 

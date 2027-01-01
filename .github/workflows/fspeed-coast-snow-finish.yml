@@ -1,0 +1,178 @@
+name: F-SPEED Veyra-Nivalis (unsigned validation)
+on:
+  push:
+    branches: ["chatgpt/f-speed-sahil-kar-drift"]
+    paths:
+      - "godot/**"
+      - ".github/workflows/fspeed-coast-snow-finish.yml"
+permissions:
+  contents: read
+concurrency:
+  group: fspeed-coast-snow-finish
+  cancel-in-progress: true
+jobs:
+  render:
+    name: Renderer track ${{ matrix.track }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        track: [0, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: current
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: f6e6346c3e295451a6178efd4b39826d3aacecfb
+          path: baseline
+          persist-credentials: false
+      - name: Godot 4.3, virtual display and software Vulkan
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers libgl1-mesa-dri
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -oq /tmp/g.zip -d /tmp/g
+          sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+      - name: Actual Godot screenshots and draw/primitive/FPS sample
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          cp current/godot/tools/coast_snow_finish_qa.{gd,tscn} baseline/godot/tools/
+          for rev in baseline current; do
+            XDG_DATA_HOME="$(mktemp -d)" godot --headless --path "$rev/godot" --editor --import --quit > "evidence/$rev-import.log" 2>&1
+            ! grep -qE 'SCRIPT ERROR|Parse Error' "evidence/$rev-import.log"
+            flag=0; if [ "$rev" = baseline ]; then flag=1; fi
+            for quality in 0 1; do
+              env XDG_DATA_HOME="$(mktemp -d)" SHOT_DIR="$PWD/evidence" FS_QA_KIND=render FS_QA_BASELINE="$flag" FS_QA_TRACK=${{ matrix.track }} FS_QA_QUALITY="$quality"                 timeout 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --path "$rev/godot" --rendering-method mobile --rendering-driver vulkan --audio-driver Dummy --resolution 1280x720 --fixed-fps 60 res://tools/coast_snow_finish_qa.tscn                 > "evidence/$rev-${{ matrix.track }}-$quality.log" 2>&1 || { tail -100 "evidence/$rev-${{ matrix.track }}-$quality.log"; exit 1; }
+              grep -E 'FINISH_QA.*failures=0|RENDER_METRIC' "evidence/$rev-${{ matrix.track }}-$quality.log"
+            done
+          done
+          if [ "${{ matrix.track }}" = 11 ]; then
+            env XDG_DATA_HOME="$(mktemp -d)" SHOT_DIR="$PWD/evidence" FS_QA_KIND=render FS_QA_NIGHT=1 FS_QA_TRACK=11 FS_QA_QUALITY=1               timeout 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --path current/godot --rendering-method mobile --rendering-driver vulkan --audio-driver Dummy --resolution 1280x720 --fixed-fps 60 res://tools/coast_snow_finish_qa.tscn > evidence/current-night.log 2>&1
+            grep -E 'FINISH_QA.*failures=0|RENDER_METRIC' evidence/current-night.log
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fspeed-render-track-${{ matrix.track }}
+          path: evidence
+          retention-days: 14
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: current, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { ref: f6e6346c3e295451a6178efd4b39826d3aacecfb, path: baseline, persist-credentials: false }
+      - name: Godot 4.3 and official export templates
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -oq /tmp/g.zip -d /tmp/g
+          sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o /tmp/templates.tpz
+          unzip -oq /tmp/templates.tpz -d /tmp
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          cp /tmp/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 11076708
+          accept-android-sdk-licenses: true
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+      - name: Compare identical unsigned ARM APK exports, no key or secret
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.config/godot evidence
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.tres
+          bt="$ANDROID_HOME/build-tools/34.0.0"
+          for rev in baseline current; do
+            pushd "$rev"
+            XDG_DATA_HOME="$HOME/.local/share" godot --headless --path godot --editor --import --quit > "../evidence/$rev-android-import.log" 2>&1
+            ! grep -qE 'SCRIPT ERROR|Parse Error' "../evidence/$rev-android-import.log"
+            python3 godot/tools/install_android_gamepad_bridge.py godot "$HOME/.local/share/godot/export_templates/4.3.stable/android_source.zip"
+            sed -i 's|^gradle_build/export_format=.*|gradle_build/export_format=0|;s|^package/signed=.*|package/signed=false|' godot/export_presets.cfg
+            godot --headless --path godot --export-release "Google Play" "$PWD/../evidence/$rev-raw.apk" > "../evidence/$rev-android-build.log" 2>&1
+            python3 araclar/ekran_ayari.py "../evidence/$rev-raw.apk" "../evidence/$rev-cfg.apk"
+            "$bt/zipalign" -f -p 4 "../evidence/$rev-cfg.apk" "../evidence/$rev-unsigned.apk"
+            "$bt/aapt" dump badging "../evidence/$rev-unsigned.apk" | head -3 | tee "../evidence/$rev-badging.txt" || true
+            grep -F "package: name='com.fatihkoc.fspeed' versionCode='106' versionName='8.9.0'" "../evidence/$rev-badging.txt"
+            if "$bt/apksigner" verify "../evidence/$rev-unsigned.apk"; then echo "unexpected signature"; exit 1; fi
+            popd
+          done
+          python3 - <<'PY' | tee evidence/size.txt
+          from pathlib import Path
+          a=Path("evidence/baseline-unsigned.apk").stat().st_size
+          b=Path("evidence/current-unsigned.apk").stat().st_size
+          print(f"APK_BASELINE={a} APK_CURRENT={b} DELTA={b-a}")
+          assert b-a <= 20_000_000, "20 MB growth limit"
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fspeed-coast-snow-unsigned
+          path: |
+            evidence/current-unsigned.apk
+            evidence/*.txt
+            evidence/*.log
+          retention-days: 14
+  physics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: current, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { ref: '512145bba41b4772ac0a87dd6f994c4bebd89510', path: legacy, persist-credentials: false }
+      - name: Godot 4.3
+        run: |
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -oq /tmp/g.zip -d /tmp/g
+          sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+      - name: Original 512145b steering/braking/throttle trace comparison
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          cp current/godot/tools/classic_trace.{gd,tscn} legacy/godot/tools/
+          for rev in legacy current; do
+            XDG_DATA_HOME="$(mktemp -d)" godot --headless --path "$rev/godot" --editor --import --quit > "evidence/$rev-physics-import.log" 2>&1
+            ! grep -qE 'SCRIPT ERROR|Parse Error' "evidence/$rev-physics-import.log"
+            XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 --path "$rev/godot" res://tools/classic_trace.tscn > "evidence/$rev-trace.log" 2>&1
+            grep CLASSIC_TRACE "evidence/$rev-trace.log"
+          done
+          python3 - <<'PY' | tee evidence/classic-compare.txt
+          import json
+          from pathlib import Path
+          def read(p):
+              out={}
+              for l in Path(p).read_text().splitlines():
+                  if l.startswith("CLASSIC_TRACE "):
+                      _, car, frame, arr=l.split(" ",3)
+                      out[(car,frame)] = json.loads(arr)
+              return out
+          a,b=read("evidence/legacy-trace.log"),read("evidence/current-trace.log")
+          assert a.keys()==b.keys() and len(a)==12
+          # Control and wheel coefficients exact; allow minor physics integration drift.
+          maxima=[max(abs(a[k][i]-b[k][i]) for k in a) for i in range(9)]
+          print("max delta (km/h, lat, target, weight, steer, tyre, yaw, x, z)",maxima)
+          assert all(d<=lim for d,lim in zip(maxima,[1.0,.4,.03,.06,.025,.03,.15,.8,.8]))
+          PY
+      - name: Vehicle body and new snow/steering safety smoke
+        run: |
+          set -euo pipefail
+          for track in 10 11; do
+            XDG_DATA_HOME="$(mktemp -d)" FS_QA_KIND=smoke FS_QA_TRACK="$track" godot --headless --fixed-fps 60 --path current/godot res://tools/coast_snow_finish_qa.tscn > "evidence/smoke-$track.log" 2>&1
+            grep -E 'FINISH_QA.*failures=0' "evidence/smoke-$track.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fspeed-classic-regression
+          path: evidence
+          retention-days: 14

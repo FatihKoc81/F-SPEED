@@ -462,6 +462,7 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 	var paint := paint_material(color)
 	var with_int: bool = with_lights or bool(style.get("interior", false))
 	var lod: bool = style.get("lod", false)
+	var coast_catalog := bool(style.get("coast_catalog", false))
 	var wing: int = int(style.get("wing", body.get("wing", 1)))
 	var tail_mat := _glow(Color(0.88, 0.0, 0.015), 1.0)  # 8.7: 2.4'te ton eşleme kırmızıyı turuncuya çeviriyordu
 	var glass := _glass_mat(with_int)
@@ -520,12 +521,14 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 			if nm == "Body":
 				aabb = mi.mesh.get_aabb()
 				if lod:
-					mi.lod_bias = 0.6
+					mi.lod_bias = (0.23 if _q() == 0 else 0.38) if coast_catalog else 0.6
 			elif lod and nm != "Body":
-				mi.visibility_range_end = LOD_FAR
+				mi.visibility_range_end = (20.0 if _q() == 0 else 30.0) if coast_catalog else LOD_FAR
 				mi.visibility_range_end_margin = 4.0
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if nm == "Body" or nm.begins_with("Wing") \
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if coast_catalog and _q() == 0:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif n is Node3D:
 			var nm2 := String(n.name)
 			if nm2.begins_with("EX_"):
@@ -676,6 +679,27 @@ static func coast_wheel(wheel: Node3D, radius: float, left: bool, design: int, c
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = (14.+7.*_q()) if part else (96.+30.*_q())
 		wheel.add_child(mi)
+
+# Coast grid: real rim when available, cached lightweight rubber and bounded detail distance.
+static func catalog_race_wheel(wheel: Node3D, radius: float, left: bool, color: Color, body: Dictionary) -> void:
+	coast_wheel(wheel, radius, left, int(body.get("rim", 0)), color)
+	var mesh := _jant_mesh(String(body.get("jant", "")))
+	if mesh == null:
+		return
+	var fallback := wheel.get_child(1) as MeshInstance3D
+	fallback.visible = false
+	var rim := MeshInstance3D.new()
+	rim.name = "Jant"
+	rim.mesh = mesh
+	rim.material_override = Track.pbr(color,.23,.9)
+	rim.transform = Transform3D(Basis(Vector3.UP, 0.0 if left else PI) * Basis.from_scale(Vector3(.13/.37, radius, radius)), Vector3.ZERO)
+	rim.lod_bias = 0.3
+	rim.visibility_range_end = 16.0 if _q() == 0 else 23.0
+	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wheel.add_child(rim)
+	fallback.visible = true
+	fallback.visibility_range_begin = rim.visibility_range_end
+	fallback.visibility_range_end = 38.0 if _q() == 0 else 48.0
 
 static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionary = {}, style: Dictionary = {}) -> Dictionary:
 	var mp := model_path(body)

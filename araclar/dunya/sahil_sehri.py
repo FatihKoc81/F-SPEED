@@ -289,16 +289,38 @@ def blocks():
         x = -34 if abs(z) < 76 else -27
         floors = int(rng.integers(8,17))
         base = np.array([float(x),1.28,float(z)])
-        bina(scene, base, east, 29, 19, floors*3.3+4.4, int(rng.choice([0,1])), rng)
-        cream = [( .74,.61,.47,1),(.69,.71,.72,1),(.64,.5,.33,1)][count%3]
+        tones = [(1.00,.84,.68,1),(.81,.95,1.,1),(1.,.91,.77,1),
+                 (.80,.91,.82,1),(.93,.80,.82,1),(1.,1.,.91,1)]
+        tint = tones[count%len(tones)]
+        bina(scene, base, east, 29, 19, floors*3.3+4.4, int(rng.choice([0,1])), rng, facade_tint=tint)
+        cream = [( .83,.73,.57,1),(.83,.86,.89,1),(.71,.58,.47,1),
+                 (.66,.76,.67,1),(.82,.62,.57,1)][count%5]
         for off in (-14,0,14):
-            box(base+east*10.2+south*off+up*(floors*1.65+2.4),
-                (.72,floors*1.65+2.4,.42),cream)
+            box(base+east*9.77+south*off+up*(floors*1.65+2.4),
+                (.36,floors*1.65+2.4,.28),cream)
+        # Individual balconies, recessed glass doors with real sill and vertical rails.
+        # Group detail by town cell; no extra per-window draw calls.
         for j in range(floors):
             p = base + east*10.35 + up*(4.48+j*3.3)
-            box(p, (1.25,.14,14.7),cream,mat="terrace")
-            box(p+up*.62+east*1.13,(.07,.4,14.42),(.068,.151,.18,1),mat="terrace")
-            box(p+up*1.06+east*1.13,(.095,.053,14.46),white,mat="terrace")
+            for i, off in enumerate((-10.8,-3.6,3.6,10.8)):
+                c = p+south*off
+                w = (2.73 if (count+j+i)%3 else 3.05)
+                projection = (1.16 if (count+i)%3 else .89)
+                box(c, (projection,.13,w),cream,mat="terrace")
+                glasspos=c-east*.78+up*1.28
+                box(glasspos,(.04,.92,1.23),(.14,.21,.27,1),mat="glassdetail",faces="X")
+                # Framing mullions, balcony edge cap and three rail uprights.
+                box(glasspos+up*.99,(.065,.046,1.29),white,mat="terrace")
+                box(glasspos+south*1.29,(.065,.99,.045),cream,mat="terrace")
+                box(glasspos-south*1.29,(.065,.99,.045),cream,mat="terrace")
+                box(glasspos,(.065,.99,.038),cream,mat="terrace")
+                box(c+up*1.03+east*(projection-.05),(.075,.045,w),white,mat="terrace")
+                box(c+up*.46+east*(projection-.05),(.045,.36,w),(.15,.27,.29,1),mat="balconyglass",faces="X")
+                for k in (-w,-w/2,0.,w/2,w):
+                    box(c+up*.54+east*(projection-.04)+south*k,(.046,.50,.042),cream,mat="terrace")
+                if (count+j+i)%5 == 0:
+                    box(c+up*.28+south*(w-.42),(.24,.17,.38),(.30,.16,.09,1),mat="terrace")
+                    box(c+up*.51+south*(w-.42),(.28,.20,.42),(.18,.33,.10,1),mat="terrace")
         count += 1
     # Tight inner streets with shop fronts. Check all corners against the road.
     occupied = []

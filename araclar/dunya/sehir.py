@@ -4,11 +4,11 @@ from yapi import *; from gur import ss,fbm; import esya as E
 from esya import GRI,KOYU,BEYAZ,KIRMIZI,PU
 CEPHE=[('cephe0',19.,19.8,6),('cephe1',19.,19.8,6),('cephe2',38.,40.,12),('cephe3',28.,28.,8),('cephe4',30.,36.,10),('cephe5',38.,40.,12)] # ad, döşeme en, boy, kat
 def don(x): x=np.array(x,float); x[1]=0; return x/np.linalg.norm(x)
-def bina(G,c,on,w,dp,h,tip,r,dukkan=True):
+def bina(G,c,on,w,dp,h,tip,r,dukkan=True,facade_tint=None):
     """c taban orta, on: cephenin baktığı yön"""
     on=don(on); x=np.cross((0,1,0),on); ad,tw,th,nk=CEPHE[tip]; kat=th/nk; alt=4.4 if dukkan else 0.; k=max(2,round((h-alt)/kat)); H=k*kat; y0=alt; M=lambda u,y,v: yer(c+x*u+on*v+[0,y,0],x)
     for d_,g,o in ((on,w,dp/2),(-on,w,dp/2),(x,dp,w/2),(-x,dp,w/2)):
-        X=np.cross((0,1,0),d_); p=c+d_*o+[0,y0,0]; n=max(1,round(g/(tw/6)))*(tw/6)/tw; o0=r.integers(6)/6; v0=r.integers(nk)/nk; P,N,U,I=dort(p-X*g/2,p+X*g/2,p+X*g/2+[0,H,0],p-X*g/2+[0,H,0],(o0,v0+H/th),(o0+n,v0+H/th),(o0+n,v0),(o0,v0)); G.ek(ad,P,N,U,I,yer=c)
+        X=np.cross((0,1,0),d_); p=c+d_*o+[0,y0,0]; n=max(1,round(g/(tw/6)))*(tw/6)/tw; o0=r.integers(6)/6; v0=r.integers(nk)/nk; P,N,U,I=dort(p-X*g/2,p+X*g/2,p+X*g/2+[0,H,0],p-X*g/2+[0,H,0],(o0,v0+H/th),(o0+n,v0+H/th),(o0+n,v0),(o0,v0)); G.ek(ad,P,N,U,I,C=facade_tint,yer=c)
     cr=[(.55,.53,.49,1),(.42,.42,.43,1),(.62,.62,.62,1),(.30,.29,.28,1)][r.integers(4)]
     if dukkan:
         G.ek('cambina',*kutu(M(0,alt/2,0),(w/2-.25,alt/2,dp/2-.25),yuz='xXzZ'),yer=c); n=max(2,int(w/6))

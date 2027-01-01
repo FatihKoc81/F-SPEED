@@ -20,13 +20,15 @@ static func materials(m: Dictionary) -> void:
 		"sig": Vector3(0.039,0.44,0.48), "derin": Vector3(0.008,0.092,0.18)})
 	m["rail"] = Dunya._sm("renk", {"gur": Dunya._tx("gurultu.png"), "ton": Vector3(.34,.36,.37)})
 	m["terrace"] = m["renk"]
+	m["glassdetail"] = Dunya._sm("renk", {"gur":Dunya._tx("gurultu.png"),"puruz":.16,"metal":.38,"kir":.05})
+	m["balconyglass"] = Dunya._sm("renk", {"gur":Dunya._tx("gurultu.png"),"puruz":.26,"metal":.24,"kir":.08})
 	var fabric := StandardMaterial3D.new()
 	fabric.cull_mode = BaseMaterial3D.CULL_DISABLED
 	fabric.vertex_color_use_as_albedo = true
 	m["fabric"] = fabric
 	for i in [0,1,2,4,5]:
 		var base := "cephe%d" % i
-		m[base] = Dunya._sm("cephe", {"doku": Dunya._tx(base+".jpg"), "doku_n": Dunya._tx(base+"_n.jpg"),
+		m[base] = Dunya._sm("sahil_cephe", {"doku": Dunya._tx(base+".jpg"), "doku_n": Dunya._tx(base+"_n.jpg"),
 			"doku_r": Dunya._tx(base+"_r.jpg"), "golge_uzak": Dunya.golge_uzakligi(),
 			"gece": 1.25 if night else 0.0})
 
@@ -38,16 +40,19 @@ static func build(t: Track, scene: Node3D, q: int) -> void:
 	for mi: MeshInstance3D in scene.find_children("*","MeshInstance3D",true,false):
 		var kind := mi.name.get_slice("_",0)
 		match kind:
-			"pano","seyirci","terrace":
+			"pano","terrace","glassdetail","balconyglass":
 				mi.visibility_range_end = near_range
+			"seyirci":
+				mi.visible = false # replaced by 3D bodies in _spectators()
 			"renk","cambina","promenade","fabric","rail","yol":
 				mi.visibility_range_end = far_range
 			"cephe0","cephe1","cephe2","cephe4","cephe5":
 				mi.visibility_range_end = far_range+205.0
-		if q == 0 or kind in ["rail","promenade","sand","fabric"]:
+		if q == 0 or kind in ["rail","promenade","sand","fabric","glassdetail","balconyglass","terrace"]:
 			mi.cast_shadow = OFF
 	_palms(t,scene,q)
 	_pedestrians(t,q)
+	_spectators(t,q)
 	_sign(t,"SahilStart","FK GAME    /    VEYRA",t.points[0]+Vector3(0,7.0,.61),Vector3.BACK,.015,265.)
 	for i in range(4):
 		var txt: String = ["VEYRIX   •   FK GAME","F-SPEED   /   VEYRA","FK GAME   RACING","KORVYRA   •   FK GAME"][i]
@@ -143,36 +148,68 @@ static func _palms(t: Track, scene: Node3D, q: int) -> void:
 
 # One lightweight vertex-animated pedestrian mesh with separate shoulders,
 # arms, hips, legs, shoes, hair and head. Per-instance pace offset and shirt.
-static func _body_part(st: SurfaceTool, pivot: Vector3, size: Vector3, color: Color, joint := Vector2.ZERO) -> void:
-	for band in 4:
-		for slice in 7:
+static func _body_part(st: SurfaceTool, pivot: Vector3, size: Vector3, color: Color, joint := Vector2.ZERO, rings := 4, slices := 7) -> void:
+	for band in rings:
+		for slice in slices:
 			for idx: int in [0,1,2,1,3,2]:
-				var a := (slice + idx%2)*TAU/7.0
-				var b := (band + int(idx/2))*PI/4.0
+				var a := (slice + idx%2)*TAU/float(slices)
+				var b := (band + int(idx/2))*PI/float(rings)
 				var v := Vector3(cos(a)*sin(b),cos(b),sin(a)*sin(b))
 				st.set_normal((v/size).normalized())
 				st.set_color(color)
 				st.set_uv(joint)
 				st.add_vertex(pivot+size*v)
 
-static func _pedestrians(t: Track, q: int) -> void:
+static func _person_mesh(low: bool) -> Mesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var skin := Color(.55,.31,.19)
-	var dark := Color(.029,.045,.073)
-	_body_part(st,Vector3(0,1.18,0),Vector3(.23,.39,.145),Color(1,1,1,0))
-	_body_part(st,Vector3(0,1.61,0),Vector3(.122,.165,.13),skin)
-	_body_part(st,Vector3(0,1.7,-.02),Vector3(.13,.103,.129),Color(.044,.028,.02))
-	for s: int in [-1,1]:
-		_body_part(st,Vector3(.105*s,.51,0),Vector3(.092,.49,.11),dark,Vector2(s,.92))
-		_body_part(st,Vector3(.105*s,.072,.06),Vector3(.088,.068,.16),Color(.63,.61,.54),Vector2(s,.92))
-		_body_part(st,Vector3(.243*s,1.14,0),Vector3(.058,.355,.07),skin,Vector2(-s,1.43))
+	var skin := Color(.62,.40,.27)
+	var dark := Color(.057,.077,.12)
+	var r := 3 if low else 5
+	var d := 5 if low else 8
+	_body_part(st,Vector3(0,1.19,0),Vector3(.23,.34,.137),Color(1,1,1,0),Vector2.ZERO,r,d)
+	_body_part(st,Vector3(0,.9,.002),Vector3(.18,.17,.109),dark,Vector2.ZERO,r,d)
+	_body_part(st,Vector3(0,1.52,0),Vector3(.070,.10,.075),skin,Vector2.ZERO,r,d)
+	_body_part(st,Vector3(0,1.64,.013),Vector3(.115,.158,.116),skin,Vector2.ZERO,r,d)
+	_body_part(st,Vector3(0,1.715,-.028),Vector3(.119,.105,.120),Color(.050,.031,.022),Vector2.ZERO,r,d)
+	for side: int in [-1,1]:
+		_body_part(st,Vector3(.105*side,.56,0),Vector3(.090,.37,.108),dark,Vector2(side,.91),r,d)
+		_body_part(st,Vector3(.105*side,.18,0),Vector3(.068,.20,.076),dark,Vector2(side,.91),r,d)
+		_body_part(st,Vector3(.105*side,.062,.07),Vector3(.08,.062,.146),Color(.66,.65,.59),Vector2(side,.91),r,d)
+		_body_part(st,Vector3(.235*side,1.28,0),Vector3(.075,.16,.075),Color(1.,1.,1.,0.),Vector2(-side,1.42),r,d)
+		_body_part(st,Vector3(.263*side,1.06,.015),Vector3(.045,.16,.05),skin,Vector2(-side,1.42),r,d)
+		_body_part(st,Vector3(.269*side,.89,.02),Vector3(.049,.08,.05),skin,Vector2(-side,1.42),r,d)
 	st.index()
-	var mesh := st.commit()
+	return st.commit()
+
+static func _spectators(t: Track,q: int) -> void:
+	var mesh := _person_mesh(true)
+	var material := Dunya._sm("sahil_walk",{"spectator":true})
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 81736
+	var shirts := [Color("#deb945"),Color("#c84245"),Color("#4d7baf"),Color("#dce3d8"),Color("#477664"),Color("#685b91"),Color("#a58b70")]
+	for k in 4:
+		var center: float = [-42.,-14.,14.,42.][k]
+		var poses := []
+		var data := []
+		for row in 7:
+			for col in (15 if q == 0 else 23):
+				if (row*13+col*7+k)%19 == 0:
+					continue
+				var pos := Vector3(-11.85-row*.93,2.8+row*.52+.025,center+lerpf(-12.9,12.9,float(col)/(14. if q == 0 else 22.)))
+				var body_size := rng.randf_range(.78,1.04)
+				var orient := Basis(Vector3.UP,PI*.5+rng.randf_range(-.10,.10)).scaled(Vector3.ONE*body_size)
+				poses.append(Transform3D(orient,pos))
+				var colr: Color = shirts[rng.randi_range(0,shirts.size()-1)]
+				data.append(Color(rng.randf_range(0.,60.),colr.r,colr.g,colr.b))
+		_batch(t,"Spectators"+str(k),mesh,material,poses,data,[],0.,[96.,145.,210.][q],false)
+
+static func _pedestrians(t: Track, q: int) -> void:
+	var mesh := _person_mesh(q==0)
 	var material := Dunya._sm("sahil_walk")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 81176
-	var palette := [Color("#fac04c"),Color("#f57354"),Color("#12a4be"),Color("#54488d"),Color.WHITE,dark]
+	var palette := [Color("#fac04c"),Color("#f57354"),Color("#12a4be"),Color("#54488d"),Color.WHITE,Color(.057,.077,.12)]
 	for block in range(-4,11):
 		for s: int in [-1,1]:
 			if s < 0 and absi(block) <= 2:
@@ -183,10 +220,10 @@ static func _pedestrians(t: Track, q: int) -> void:
 			for j in 3+q*2:
 				var size := rng.randf_range(.86,1.12)
 				var b := Basis.looking_at(-t.tangents[idx],Vector3.UP).scaled(Vector3.ONE*size)
-				var base := t.points[idx]+t.rights[idx]*s*(t.wall_at(idx,s)+2.65+float(j%3)*.67)
-				tr.append(Transform3D(b,base+Vector3.UP*.13))
+				var base := t.points[idx]+t.rights[idx]*s*(t.wall_at(idx,s)+2.65+float(j%3)*.69)
+				tr.append(Transform3D(b,base+Vector3.UP*.13+t.tangents[idx]*((j/3)*1.45)))
 				var col: Color = palette[rng.randi_range(0,palette.size()-1)]
-				data.append(Color(rng.randf_range(0.,60.),col.r,col.g,col.b))
+				data.append(Color(fposmod(float(j)*7.3+block*17.2+float(s)*11.0,60.0),col.r,col.g,col.b))
 			_batch(t,"Walkers%d_%d" % [block,s],mesh,material,tr,data,[],0.,[70.,112.,155.][q],q>0,17.)
 
 static func _lamps(t: Track, q: int) -> void:

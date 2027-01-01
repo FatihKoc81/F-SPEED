@@ -12,7 +12,7 @@ void vertex(){
 }
 void fragment(){
 	vec4 leaf = texture(atlas,UV);
-	if (leaf.a < .36) discard;
+	if (leaf.a < .28) discard;
 	float l = dot(leaf.rgb,vec3(.22,.64,.14));
 	float band = 0.;
 	float fleck = 0.;
@@ -22,6 +22,6 @@ void fragment(){
 	}
 	float cap = smoothstep(.06,.31,l*(OUTPUT_IS_SRGB ? 0.67 : 2.74)+.022*band+.023*fleck);
 	if (near_tree) cap = clamp(cap+.07,0.,1.);
-	vec3 fir = mix(vec3(.039,.084,.103),vec3(.67,.77,.89),cap*.92);
+	vec3 fir = mix(vec3(.053,.13,.129),vec3(.73,.83,.94),cap*.90);
 	ALBEDO = fir * light * tint;
 }

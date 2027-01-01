@@ -51,7 +51,7 @@ func _run() -> void:
 func _case(kind: String, throttle: float) -> Vector4:
 	GameState.drift_assist = not kind.begins_with("manual")
 	GameState.weather = GameState.WEATHER_RAIN if kind == "wet" else GameState.WEATHER_CLEAR
-	road.layout = Track.LAYOUTS[10] if kind in ["snow", "ice"] else Track.LAYOUTS[0]
+	road.layout = Track.LAYOUTS[10] if kind in ["snow", "ice"] else Track.LAYOUTS[11]
 	road.ice_start = 0
 	road.ice_end = road.count() if kind == "ice" else 0
 	var p := RaceCar.new()

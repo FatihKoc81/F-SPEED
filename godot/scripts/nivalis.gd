@@ -199,15 +199,49 @@ static func _lake_and_ridges(t: Track, q: int, snow: ShaderMaterial, rng: Random
 static func _fir_card() -> ArrayMesh:
 	# Two crossed evergreen cutouts from the existing distant-tree atlas.
 	var st := _triangles()
-	for d: Vector3 in [Vector3.RIGHT,Vector3.FORWARD]:
+	for d: Vector3 in [Vector3.RIGHT,Vector3.FORWARD,Vector3(.707,0.,.707)]:
 		var a := d * 4.4
 		_quad(st,-a, -a+Vector3.UP*13., a, a+Vector3.UP*13., Vector2(.668,.493),Vector2(.832,.006))
 	st.generate_normals()
 	return st.commit()
 
+# Reuse the original evergreen atlas and vertex attributes. Add rotated branch
+# volume to the same mesh surface (not another material draw per tree).
+static func _fuller_fir(original: Mesh) -> ArrayMesh:
+	var combined := ArrayMesh.new()
+	for n in original.get_surface_count():
+		var arr := original.surface_get_arrays(n)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+		var ii: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var verts := PackedVector3Array()
+		var nn := PackedVector3Array()
+		var uu := PackedVector2Array()
+		var idx := PackedInt32Array()
+		for k in 3:
+			var rot := Basis(Vector3.UP, k*PI/3.)
+			var shift := Vector3(.12*k,-.18*k,-.08*k)
+			var start := verts.size()
+			for j in v.size():
+				verts.append(rot*v[j]+shift)
+				nn.append(rot*normals[j])
+				uu.append(uv[j])
+			for j in ii:
+				idx.append(start+j)
+		var new_arr := []
+		new_arr.resize(Mesh.ARRAY_MAX)
+		new_arr[Mesh.ARRAY_VERTEX] = verts
+		new_arr[Mesh.ARRAY_NORMAL] = nn
+		new_arr[Mesh.ARRAY_TEX_UV] = uu
+		new_arr[Mesh.ARRAY_INDEX] = idx
+		combined.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,new_arr)
+		combined.surface_set_material(n,original.surface_get_material(n))
+	return combined
+
 static func _forest(t: Track,q: int,rng: RandomNumberGenerator) -> void:
 	var lib := (load("res://assets/dunya/agac.glb") as PackedScene).instantiate()
-	var fir: Mesh = lib.find_child("cam_a",true,false).mesh.duplicate()
+	var fir: Mesh = _fuller_fir(lib.find_child("cam_a",true,false).mesh)
 	var night := GameState.race_tod() == GameState.TOD_NIGHT
 	var tint := Vector3(.18,.25,.45) if night else Vector3(.82,.9,1.)
 	for s in fir.get_surface_count():
@@ -242,7 +276,7 @@ static func _forest(t: Track,q: int,rng: RandomNumberGenerator) -> void:
 		var data: Array = cells[key]
 		var tag := str(forests.get_child_count())
 		Props._batch(forests,"Pine"+tag,fir,null,data[0],data[1],[],0.,cut,q>0)
-		Props._batch(forests,"Grove"+tag,card,far_mat,data[0],data[1],[],cut,265. if q == 0 else 365.+q*97.,false)
+		Props._batch(forests,"Grove"+tag,card,far_mat,data[0],data[1],[],cut,285. if q == 0 else 365.+q*97.,false)
 		if q > 0 and Vector2(key).distance_to(Vector2(LAKE.x,LAKE.z)/72.) < 4.4:
 			var mirrored := Props._batch(forests,"Mirror"+tag,card,far_mat,data[0],data[1],[],0.,420.,false)
 			mirrored.scale.y = -1.
@@ -251,8 +285,8 @@ static func _tree(cells: Dictionary,p: Vector3,rng: RandomNumberGenerator) -> vo
 	var key := Vector2i(floori(p.x/72.),floori(p.z/72.))
 	if not cells.has(key):
 		cells[key] = [[],[]]
-	var size := rng.randf_range(.62,1.40)
-	cells[key][0].append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*size),p))
+	var size := rng.randf_range(.76,1.42)
+	cells[key][0].append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3(size*1.13,size,size*1.13)),p))
 	cells[key][1].append(Color(rng.randf(),0.,0.,0.))
 
 static func _markers(t: Track,q: int) -> void:

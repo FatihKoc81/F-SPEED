@@ -50,3 +50,5 @@ XDG_DATA_HOME="$(mktemp -d)" SAHIL_Q=1 SAHIL_NIGHT=1 SAHIL_SPRINT=1 godot --head
 Otomatik sürüş denemelerinde kayıtların etkilenmemesi için ayrı kullanıcı dizini kullanın. `--fixed-fps` sadece simülasyon adımını belirler. Ekran görüntüsü için görüntü sunucusu açıkken `--headless` seçeneğini kaldırıp `SHOT_DIR` değerini mevcut bir mutlak dizine ayarlayın. `SAHIL_PAD=1` ekrandaki dokunmatik düğmeleri gizler. `SAHIL_BENCH=1` aynı görüntülü çalıştırmada 5 ısınma karesinin ardından 20 çizimin duvar saati süresini ölçer. Test sahnesi mobil paketin dışında kalır.
 
 Paket **com.fatihkoc.fspeed**, sürüm **106 / 8.9.0**. [Varlıklar ve kullanım koşulları](../godot/assets/dunya/KAYNAKLAR.md).
+
+1 Ocak 2027 güncellemesi: yeni Veyra 3B seyirci, cephe ve balkon ayrıntıları, gerçek katalog rakip modelleri. Fiziğin eski kuru/yardımlı davranışı ve paket kimliği korunur; bkz. [Nivalis ve sürüş](NIVALIS-DRIFT.md).

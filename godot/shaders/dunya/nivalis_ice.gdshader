@@ -9,11 +9,11 @@ void fragment(){
 	vec3 fine = texture(grain, p * vec2(.082,.49)).rgb;
 	float vein = 1. - smoothstep(.001,.014,abs(frost.b-.51 + .018*fine.g));
 	float cloud = smoothstep(.34,.82,frost.g)*.38 + vein*.22;
-	ALBEDO = mix(vec3(.055,.21,.3),vec3(.68,.87,.97),cloud);
+	ALBEDO = mix(vec3(.055,.24,.36),vec3(.58,.86,.97),cloud);
 	ROUGHNESS = .085 + cloud*.4 + fine.g*.05;
 	METALLIC = .22;
 	EMISSION = vec3(.016,.097,.158);
 	SPECULAR = .48;
 	NORMAL = normalize(NORMAL + (fine-.5)*.028 + (frost-.5)*.034);
-	ALPHA = mirror ? .63 + cloud*.59 : .98;
+	ALPHA = mirror ? .51 + cloud*.58 : .97;
 }
