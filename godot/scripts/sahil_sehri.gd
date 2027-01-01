@@ -146,44 +146,58 @@ static func _palms(t: Track, scene: Node3D, q: int) -> void:
 		a.custom_aabb = bounds
 		b.custom_aabb = bounds
 
-# One lightweight vertex-animated pedestrian mesh with separate shoulders,
-# arms, hips, legs, shoes, hair and head. Per-instance pace offset and shirt.
-static func _body_part(st: SurfaceTool, pivot: Vector3, size: Vector3, color: Color, joint := Vector2.ZERO, rings := 4, slices := 7) -> void:
-	for band in rings:
-		for slice in slices:
+# Cross sections run from feet to head: height, half width, depth and forward offset.
+# Shared rings keep knees, elbows and shoulders continuous, with no collapsed poles.
+static func _profile(st: SurfaceTool, x: float, sections: Array, colors: Array,
+		sides: int, joint := Vector2.ZERO) -> void:
+	for band in range(sections.size()-1):
+		var lo: Vector4 = sections[band]
+		var hi: Vector4 = sections[band+1]
+		for slice in sides:
 			for idx: int in [0,1,2,1,3,2]:
-				var a := (slice + idx%2)*TAU/float(slices)
-				var b := (band + int(idx/2))*PI/float(rings)
-				var v := Vector3(cos(a)*sin(b),cos(b),sin(a)*sin(b))
-				st.set_normal((v/size).normalized())
-				st.set_color(color)
+				var a := (slice+idx%2)*TAU/sides
+				var row := lo if idx < 2 else hi
+				var normal := Vector3(cos(a)*row.z, 0., sin(a)*row.y)
+				normal.y = -(normal.x*cos(a)*(hi.y-lo.y)+normal.z*(sin(a)*(hi.z-lo.z)+hi.w-lo.w))/(hi.x-lo.x)
+				st.set_normal(normal.normalized())
+				st.set_color(colors[mini(band,colors.size()-1)])
 				st.set_uv(joint)
-				st.add_vertex(pivot+size*v)
+				st.add_vertex(Vector3(x+cos(a)*row.y,row.x,row.w+sin(a)*row.z))
 
 static func _person_mesh(low: bool) -> Mesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var skin := Color(.62,.40,.27)
+	var skin := Color(.70,.46,.30,.75)
 	var dark := Color(.057,.077,.12)
-	var r := 3 if low else 5
-	var d := 5 if low else 8
-	_body_part(st,Vector3(0,1.19,0),Vector3(.23,.34,.137),Color(1,1,1,0),Vector2.ZERO,r,d)
-	_body_part(st,Vector3(0,.9,.002),Vector3(.18,.17,.109),dark,Vector2.ZERO,r,d)
-	_body_part(st,Vector3(0,1.52,0),Vector3(.070,.10,.075),skin,Vector2.ZERO,r,d)
-	_body_part(st,Vector3(0,1.64,.013),Vector3(.115,.158,.116),skin,Vector2.ZERO,r,d)
-	_body_part(st,Vector3(0,1.715,-.028),Vector3(.119,.105,.120),Color(.050,.031,.022),Vector2.ZERO,r,d)
+	var shirt := Color(1,1,1,0)
+	var hair := Color(.050,.031,.022)
+	var shoes := Color(.62,.63,.60)
+	var sides := 4 if low else 7
+	var torso := [Vector4(.81,.17,.108,0),Vector4(.96,.18,.115,0),
+		Vector4(1.37,.224,.129,.008),Vector4(1.46,.071,.072,0)]
+	if not low:
+		torso.insert(2,Vector4(1.08,.158,.106,0))
+	_profile(st,0.,torso,[dark,shirt],sides)
+	_profile(st,0.,[Vector4(1.45,.065,.064,0),Vector4(1.54,.071,.087,.024),
+		Vector4(1.69,.118,.127,.009),Vector4(1.78,.083,.103,-.018),
+		Vector4(1.81,.001,.001,0)],[skin,skin,hair],sides)
 	for side: int in [-1,1]:
-		_body_part(st,Vector3(.105*side,.56,0),Vector3(.090,.37,.108),dark,Vector2(side,.91),r,d)
-		_body_part(st,Vector3(.105*side,.18,0),Vector3(.068,.20,.076),dark,Vector2(side,.91),r,d)
-		_body_part(st,Vector3(.105*side,.062,.07),Vector3(.08,.062,.146),Color(.66,.65,.59),Vector2(side,.91),r,d)
-		_body_part(st,Vector3(.235*side,1.28,0),Vector3(.075,.16,.075),Color(1.,1.,1.,0.),Vector2(-side,1.42),r,d)
-		_body_part(st,Vector3(.263*side,1.06,.015),Vector3(.045,.16,.05),skin,Vector2(-side,1.42),r,d)
-		_body_part(st,Vector3(.269*side,.89,.02),Vector3(.049,.08,.05),skin,Vector2(-side,1.42),r,d)
+		var leg := [Vector4(.01,.075,.14,.065),Vector4(.12,.058,.073,0),
+			Vector4(.48,.073,.075,.025),Vector4(.90,.098,.113,0)]
+		var arm := [Vector4(.79,.022,.027,.09),Vector4(1.10,.052,.054,-.006),
+			Vector4(1.22,.07,.067,0),Vector4(1.38,.074,.083,0),Vector4(1.425,.014,.02,0)]
+		if not low:
+			leg.insert(1,Vector4(.068,.077,.145,.065))
+			arm.insert(1,Vector4(.87,.049,.057,.079))
+			arm.insert(2,Vector4(.945,.035,.04,.045))
+		_profile(st,.094*side,leg,[shoes,dark] if low else [shoes,shoes,dark],sides,Vector2(side,.91))
+		_profile(st,.232*side,arm,[skin,skin,shirt] if low else [skin,skin,skin,skin,shirt],sides,Vector2(-side,1.38))
 	st.index()
 	return st.commit()
 
 static func _spectators(t: Track,q: int) -> void:
-	var mesh := _person_mesh(true)
+	var far_mesh := _person_mesh(true)
+	var near_mesh := _person_mesh(false)
 	var material := Dunya._sm("sahil_walk",{"spectator":true})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 81736
@@ -202,7 +216,12 @@ static func _spectators(t: Track,q: int) -> void:
 				poses.append(Transform3D(orient,pos))
 				var colr: Color = shirts[rng.randi_range(0,shirts.size()-1)]
 				data.append(Color(rng.randf_range(0.,60.),colr.r,colr.g,colr.b))
-		_batch(t,"Spectators"+str(k),mesh,material,poses,data,[],0.,[96.,145.,210.][q],false)
+		var cut: float = [23.,34.,48.][q]
+		var near_group := _batch(t,"Spectators"+str(k),near_mesh,material,poses,data,[],0.,cut,false)
+		var far_group := _batch(t,"StandCrowd"+str(k),far_mesh,material,poses,data,[],cut,[96.,145.,210.][q],false)
+		var bounds := near_group.multimesh.get_aabb().grow(.65)
+		near_group.custom_aabb = bounds
+		far_group.custom_aabb = bounds
 
 static func _pedestrians(t: Track, q: int) -> void:
 	var mesh := _person_mesh(q==0)

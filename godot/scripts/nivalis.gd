@@ -114,7 +114,7 @@ static func _corridor(t: Track, snow: ShaderMaterial) -> void:
 				b.y += _bank(k,x,b)
 				c.y += _bank(i,z,c)
 				d.y += _bank(k,z,d)
-			_quad(deck if road else banks,a,b,c,d,Vector2(x,i*2.),Vector2(z,k*2.))
+			_quad(deck if road else banks,a,b,c,d,Vector2(x,i*2.),Vector2(z,(i+1)*2.))
 	for st: SurfaceTool in [deck,banks]:
 		st.index()
 		st.generate_normals()
@@ -197,10 +197,10 @@ static func _lake_and_ridges(t: Track, q: int, snow: ShaderMaterial, rng: Random
 	_mesh(t,"Shore",base.commit(),snow)
 
 static func _fir_card() -> ArrayMesh:
-	# Two crossed evergreen cutouts from the existing distant-tree atlas.
+	# Three evenly spaced evergreen cutouts from the existing distant-tree atlas.
 	var st := _triangles()
-	for d: Vector3 in [Vector3.RIGHT,Vector3.FORWARD,Vector3(.707,0.,.707)]:
-		var a := d * 4.4
+	for plane in 3:
+		var a := Vector3.RIGHT.rotated(Vector3.UP,plane*PI/3.) * 4.4
 		_quad(st,-a, -a+Vector3.UP*13., a, a+Vector3.UP*13., Vector2(.668,.493),Vector2(.832,.006))
 	st.generate_normals()
 	return st.commit()
@@ -271,12 +271,17 @@ static func _forest(t: Track,q: int,rng: RandomNumberGenerator) -> void:
 			continue
 		pt.y = _height(pt)-2.7
 		_tree(cells,pt,rng)
-	var cut: float = [20.,40.,57.,74.][q]
+	# Batches cover 72 m tiles. The LOD is evaluated at the batch centre.
+	var cut: float = [40.,55.,66.,80.][q]
 	for key: Vector2i in cells:
 		var data: Array = cells[key]
 		var tag := str(forests.get_child_count())
-		Props._batch(forests,"Pine"+tag,fir,null,data[0],data[1],[],0.,cut,q>0)
-		Props._batch(forests,"Grove"+tag,card,far_mat,data[0],data[1],[],cut,285. if q == 0 else 365.+q*97.,false)
+		var pine := Props._batch(forests,"Pine"+tag,fir,null,data[0],data[1],[],0.,cut,q>0)
+		var grove := Props._batch(forests,"Grove"+tag,card,far_mat,data[0],data[1],[],cut,285. if q == 0 else 365.+q*97.,false)
+		# Identical bounds prevent a gap or double draw as the camera crosses the switch.
+		var limits := pine.multimesh.get_aabb().merge(grove.multimesh.get_aabb())
+		pine.custom_aabb = limits
+		grove.custom_aabb = limits
 		if q > 0 and Vector2(key).distance_to(Vector2(LAKE.x,LAKE.z)/72.) < 4.4:
 			var mirrored := Props._batch(forests,"Mirror"+tag,card,far_mat,data[0],data[1],[],0.,420.,false)
 			mirrored.scale.y = -1.

@@ -8,23 +8,30 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: fspeed-coast-snow-finish
-  cancel-in-progress: true
+  group: fspeed-coast-snow-finish-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   render:
-    name: Renderer track ${{ matrix.track }}
+    name: Renderer ${{ matrix.rev }} group ${{ matrix.track }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        track: [0, 10, 11]
+        include:
+          - { track: 0, rev: current }
+          - { track: 5, rev: current }
+          - { track: 10, rev: current }
+          - { track: 11, rev: current }
+          - { track: 10, rev: baseline }
+          - { track: 11, rev: baseline }
     steps:
       - uses: actions/checkout@v4
         with:
           path: current
           persist-credentials: false
       - uses: actions/checkout@v4
+        if: matrix.rev == 'baseline'
         with:
           ref: f6e6346c3e295451a6178efd4b39826d3aacecfb
           path: baseline
@@ -37,28 +44,12 @@ jobs:
           curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip
           unzip -oq /tmp/g.zip -d /tmp/g
           sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
-      - name: Actual Godot screenshots and draw/primitive/FPS sample
-        run: |
-          set -euo pipefail
-          mkdir -p evidence
-          cp current/godot/tools/coast_snow_finish_qa.{gd,tscn} baseline/godot/tools/
-          for rev in baseline current; do
-            XDG_DATA_HOME="$(mktemp -d)" godot --headless --path "$rev/godot" --editor --import --quit > "evidence/$rev-import.log" 2>&1
-            ! grep -qE 'SCRIPT ERROR|Parse Error' "evidence/$rev-import.log"
-            flag=0; if [ "$rev" = baseline ]; then flag=1; fi
-            for quality in 0 1; do
-              env XDG_DATA_HOME="$(mktemp -d)" SHOT_DIR="$PWD/evidence" FS_QA_KIND=render FS_QA_BASELINE="$flag" FS_QA_TRACK=${{ matrix.track }} FS_QA_QUALITY="$quality"                 timeout 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --path "$rev/godot" --rendering-method mobile --rendering-driver vulkan --audio-driver Dummy --resolution 1280x720 --fixed-fps 60 res://tools/coast_snow_finish_qa.tscn                 > "evidence/$rev-${{ matrix.track }}-$quality.log" 2>&1 || { tail -100 "evidence/$rev-${{ matrix.track }}-$quality.log"; exit 1; }
-              grep -E 'FINISH_QA.*failures=0|RENDER_METRIC' "evidence/$rev-${{ matrix.track }}-$quality.log"
-            done
-          done
-          if [ "${{ matrix.track }}" = 11 ]; then
-            env XDG_DATA_HOME="$(mktemp -d)" SHOT_DIR="$PWD/evidence" FS_QA_KIND=render FS_QA_NIGHT=1 FS_QA_TRACK=11 FS_QA_QUALITY=1               timeout 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --path current/godot --rendering-method mobile --rendering-driver vulkan --audio-driver Dummy --resolution 1280x720 --fixed-fps 60 res://tools/coast_snow_finish_qa.tscn > evidence/current-night.log 2>&1
-            grep -E 'FINISH_QA.*failures=0|RENDER_METRIC' evidence/current-night.log
-          fi
+      - name: Race screenshots and frame counters
+        run: bash current/godot/tools/render_tracks.sh "${{ matrix.track }}" "${{ matrix.rev }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fspeed-render-track-${{ matrix.track }}
+          name: fspeed-render-${{ matrix.rev }}-${{ matrix.track }}
           path: evidence
           retention-days: 14
   android:
@@ -163,6 +154,16 @@ jobs:
           print("max delta (km/h, lat, target, weight, steer, tyre, yaw, x, z)",maxima)
           assert all(d<=lim for d,lim in zip(maxima,[1.0,.4,.03,.06,.025,.03,.15,.8,.8]))
           PY
+      - name: Clean time trial on every circuit and tyre response
+        run: |
+          set -euo pipefail
+          for track in {0..11}; do
+            XDG_DATA_HOME="$(mktemp -d)" FS_QA_KIND=lap FS_QA_TRACK="$track" godot --headless --fixed-fps 60 --path current/godot res://tools/coast_snow_finish_qa.tscn > "evidence/lap-$track.log" 2>&1
+            grep -E '^LAP_DONE|^FINISH_QA' "evidence/lap-$track.log"
+            grep -qE '^FINISH_QA.*failures=0' "evidence/lap-$track.log"
+          done
+          XDG_DATA_HOME="$(mktemp -d)" godot --headless --fixed-fps 60 --path current/godot res://tools/slide_matrix.tscn > evidence/slides.log 2>&1
+          grep '^SLIDE_MATRIX failed=0' evidence/slides.log
       - name: Vehicle body and new snow/steering safety smoke
         run: |
           set -euo pipefail

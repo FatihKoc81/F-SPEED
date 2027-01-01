@@ -117,6 +117,7 @@ func _run() -> void:
 	p.autopilot = true
 	var captured := {}
 	var complete := false
+	var crossed_start := false
 	var max_ticks := 60 * 125
 	for f in max_ticks:
 		await get_tree().physics_frame
@@ -139,8 +140,13 @@ func _run() -> void:
 				if car.is_ai and car.speed > 2.0:
 					moving += 1
 			check(moving == 20,"all 20 moving")
-			check(p.coast_times[t.count()] > 0.0, "start timing point")
 			check(race.hud._board.get_child_count() == 5,"five-row leaderboard")
+		# Twenty different cars can delay the back row. Validate timing on the
+		# first actual crossing, independent of the grid's acceleration.
+		if not crossed_start and p.lap > 0:
+			crossed_start = true
+			var stamp := p.coast_times[t.count()]
+			check(stamp > 0. and absf(stamp-p.race_time) < .05,"start timing point")
 		if f % 600 == 0:
 			print("SIM ",f," idx ",p.track_idx," speed ",roundi(p.kmh())," lap ",p.lap," gates ",p.sprint_checkpoint)
 		if not bench and not shots.is_empty() and race.state == "racing":
@@ -179,6 +185,7 @@ func _run() -> void:
 			complete = true
 			break
 	if not bench and OS.get_environment("SHORT") != "1":
+		check(crossed_start, "start line crossed")
 		check(complete and race.state == "finished", "player completed format")
 		check(p.sprint_checkpoint == 5 and p.best_lap == 0.0 if sprint else p.lap == 2 and p.best_lap > 0., "correct completion rules")
 		var count := 0

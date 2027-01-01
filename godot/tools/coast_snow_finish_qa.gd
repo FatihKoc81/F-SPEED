@@ -18,6 +18,8 @@ func check(result: bool, label: String) -> void:
 	print("PASS " if result else "FAIL ",label)
 
 func _run() -> void:
+	# Same catalog shuffle in both quality presets. Do not alter the game's RNG.
+	seed(810106)
 	GameState.quality = q
 	GameState.career_event = -1
 	GameState.track_id = course
@@ -34,11 +36,13 @@ func _run() -> void:
 	GameState.ayna = false
 	race = (load("res://scenes/Race.tscn") as PackedScene).instantiate()
 	race.skip_intro = true
+	race.process_mode = Node.PROCESS_MODE_PAUSABLE
 	if not output.is_empty():
 		RenderingServer.render_loop_enabled = false
 	add_child(race)
 	var t: Track = race.track
 	var p: RaceCar = race.player
+	check(is_equal_approx(get_viewport().scaling_3d_scale, .60 if q == 0 else .80),"3D quality scale")
 	check(t.count() > 200, "sampled route"); check(t.count() == t.target_speed.size(),"speed samples")
 	if not is_baseline:
 		check(bool(p.call("classic_dry_assist")) == (course < 10),"classic assisted dry routing")
@@ -55,7 +59,13 @@ func _run() -> void:
 				var source: Dictionary = CarCatalog.by_id(id)
 				check(not ids.has(id) and ai.car_spec["body"]["model"] == source["body"]["model"] and not str(source["body"]["model"]).is_empty(),"garage body "+id)
 				var vis: Node = ai._vis.find_child("Body",true,false)
-				check(vis != null and (vis is MeshInstance3D) and not ai.car_style.has("coast_body"),"real model "+id)
+				var source_path := CarVisual.model_path(source["body"])
+				var real_mesh := false
+				for node in ai._vis.find_children("*","Node3D",true,false):
+					if not source_path.is_empty() and node.scene_file_path == source_path:
+						real_mesh = true
+						break
+				check(real_mesh and vis is MeshInstance3D and vis.mesh != null and not ai.car_style.has("coast_body"),"real model "+id)
 				ids[id] = true
 		check(ids.size()==20 and not ids.has(GameState.car_id),"20 unique actual non-player garage cars")
 		check(t.find_child("Spectators*",true,false) != null and t.find_child("Walkers*",true,false) != null,"3D crowd and walking bodies")
@@ -74,15 +84,27 @@ func _run() -> void:
 				break
 			if i%3600==0:
 				print("ADVANCE ",course," ",i," ",p.track_idx," lap ",p.lap," speed ",p.kmh())
-		check(complete and p.best_lap>0.,"full lap")
+		check(complete and p.lap>=2 and p.best_lap>0. and p.wall_contacts==0,"clean full lap")
 		print("LAP_DONE track=",course," id=",t.layout["id"]," lap=",p.lap," seconds=",p.best_lap," walls=",p.wall_contacts," runtime_ms=",Time.get_ticks_msec()-start)
-	elif job == "render":
+	elif job == "render" or job == "route":
+		var gantry := false
 		for i in 60*155:
 			await get_tree().physics_frame
 			if race.state != "racing":
 				continue
+			if course == 11 and not gantry and p.race_time > 2.75:
+				gantry = true
+				await _capture("stand")
+				shots += 1
 			if not got_grid and p.race_time > 4.3:
 				got_grid = true
+				if course == 10 and not is_baseline:
+					var powder_cars := 0
+					for car in race.cars:
+						if car.is_ai and car.smoke.size() == 2 and car.smoke[0].emitting:
+							powder_cars += 1
+					check(p.smoke[0].emitting and powder_cars>0 and race.skid_marks.multimesh.visible_instance_count>0,"snow powder and tyre marks")
+				print("GRID track=",course," cars=",race.cars.size()," scale=",get_viewport().scaling_3d_scale)
 				await _capture("grid")
 				shots += 1
 				if course < 10:
@@ -99,7 +121,7 @@ func _run() -> void:
 					shots += 1
 					break
 			elif course == 11:
-				if not got_pass and p.race_time > 7.0:
+				if not got_pass and p.lap >= 1 and p.track_idx >= 60:
 					got_pass = true
 					await _capture("boulevard")
 					shots += 1
@@ -133,23 +155,31 @@ func _run() -> void:
 	get_tree().quit(1 if failures else 0)
 
 func _capture(label: String) -> void:
+	print("POSE ",label," idx=",race.player.track_idx," time=",race.player.race_time," kmh=",race.player.kmh())
+	if job == "route":
+		return
 	RenderingServer.render_loop_enabled = true
-	# Fixed simulation is disabled only during the render benchmark so timing is wall time.
+	# Hold exactly the same race pose for the entire 12-frame measurement.
 	get_tree().paused = true
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var warmup := 4
 	for f in warmup:
 		await RenderingServer.frame_post_draw
-	var start := Time.get_ticks_usec()
 	var draws := 0.
 	var tris := 0.
+	var visible_draws := 0.
+	var visible_tris := 0.
+	var shadow_tris := 0.
+	var view := get_viewport().get_viewport_rid()
 	for f in 12:
 		await RenderingServer.frame_post_draw
 		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		tris += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
-	var fps := 12000000.0/maxf(float(Time.get_ticks_usec()-start),1.)
+		visible_draws += RenderingServer.viewport_get_render_info(view,RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+		visible_tris += RenderingServer.viewport_get_render_info(view,RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+		shadow_tris += RenderingServer.viewport_get_render_info(view,RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW,RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
 	var name := "%s-t%d-q%d-%s%s" % ["baseline" if is_baseline else "current",course,q,label,"-night" if is_night else ""]
-	print("RENDER_METRIC ", name," fps=",fps," draws=",draws/12.," triangles=",tris/12.," adapter=",RenderingServer.get_video_adapter_name()," view=",get_viewport().size)
+	print("RENDER_METRIC ", name," draws=",draws/12.," primitives=",tris/12.," visible_draws=",visible_draws/12.," visible_triangles=",visible_tris/12.," shadow_triangles=",shadow_tris/12.," adapter=",RenderingServer.get_video_adapter_name()," view=",get_viewport().size)
 	check(draws>0 and tris>0,"actual rendered frame stats")
 	var img := get_viewport().get_texture().get_image()
 	check(img != null and img.save_png(output.path_join(name+".png"))==OK,"captured "+name)

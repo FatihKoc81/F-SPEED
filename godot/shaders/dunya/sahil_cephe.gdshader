@@ -16,7 +16,7 @@ void fragment() {
 	ROUGHNESS = clamp(r.r, 0.06, 1.0);
 	METALLIC = r.g * 0.75;
 	if (gece > 0.0) {
-		float cam = smoothstep(0.34, 0.16, r.r); // cam pürüzsüz
+		float cam = 1.0 - smoothstep(0.16, 0.34, r.r); // cam pürüzsüz
 		vec2 oda = floor(UV * vec2(6.0, 6.0));
 		float yan = step(0.70, zar(oda));
 		EMISSION = mix(vec3(1.0, 0.72, 0.40), vec3(0.75, 0.86, 1.0), step(0.7, zar(oda + 5.3))) * cam * yan * gece * (0.18 + 0.52 * zar(oda + 2.1));

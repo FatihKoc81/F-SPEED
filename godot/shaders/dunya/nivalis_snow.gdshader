@@ -30,13 +30,20 @@ void fragment(){
 		snow = mix(rock, snow, cover);
 	} else if (piste) {
 		float edge = abs(UV.x);
-		float path = abs(edge - 3.3 + .11*(noise.g-.5) + .18*sin(UV.y*.047));
+		// World-space meander keeps the tyre channels continuous over the lap seam.
+		float path = abs(edge - 3.3 + .11*(noise.g-.5) + .18*sin(dot(u,vec2(.039,.047))));
 		float wheel = 1.0 - smoothstep(.11,.44,abs(path-.89));
 		float shoulder = 1.0 - smoothstep(.08,.20,abs(abs(path-.89)-.38));
 		float swept = 1.0-smoothstep(6.2,8.,edge);
 		float packed = swept*(.14+.43*wheel+.065*sin(11.*path + .6*noise.r));
 		snow = mix(snow,vec3(.22,.34,.53),clamp(packed + islak*.18,0.,1.));
 		drift *= .90 + .13 * smoothstep(0.0,1.,noise.b)+.09*shoulder;
+		// Broad, blue shadows beside the snow banks also work without shadow maps.
+		float shade = smoothstep(3.0,8.75,edge+.78*(noise.g-.5))*(.12+.18*broad);
+		snow *= vec3(1.)-shade*vec3(1.0,.81,.54);
+	} else {
+		float occlusion = (1.-smoothstep(.38,.98,incline))*(.23+.14*noise.r);
+		snow *= vec3(1.)-occlusion*vec3(.91,.76,.48);
 	}
 	ALBEDO = snow * drift;
 	ROUGHNESS = .88 - islak * .29;
