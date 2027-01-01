@@ -1,7 +1,7 @@
 name: F-SPEED Play105 configured unsigned bundle validation
 on:
   push:
-    branches: ['candidate/fspeed-play-presence105-configured']
+    branches: ['candidate/fspeed-play-presence105-configured', 'claude/sayim-izinsiz']
 permissions:
   contents: read
 jobs:
