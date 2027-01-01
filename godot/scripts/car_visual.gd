@@ -540,7 +540,7 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 	if coast_catalog and body_mesh != null and _q() <= 1:
 		# Screen-door swaps use the same GLB's imported LOD indices. Far trim
 		# is batched into six material groups, not another generic car shell.
-		var variants := preload("res://scripts/catalog_rival_lod.gd").variants(body_mesh.mesh,_q()==0)
+		var variants := preload("res://scripts/catalog_rival_lod.gd").variants(body_mesh.mesh,_q()==0,model_path(body))
 		var overrides: Array[Material] = []
 		for si in body_mesh.mesh.get_surface_count():
 			overrides.append(body_mesh.get_surface_override_material(si))

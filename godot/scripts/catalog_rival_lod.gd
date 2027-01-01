@@ -83,8 +83,10 @@ static func _surface(m: ArrayMesh, data: Array, mat: Material, name: String) -> 
 	if mat != null:
 		m.surface_set_material(index,mat)
 
-static func variants(source: Mesh, low: bool) -> Array:
-	var key := str(source.get_instance_id())+":"+str(low)
+static func variants(source: Mesh, low: bool, model_id: String) -> Array:
+	# Stable GLB path bounds the cache across repeated races where the source
+	# resource can be released and reloaded with another instance ID.
+	var key := model_id+":"+str(low)
 	if _cache.has(key):
 		return _cache[key]
 	var near := ArrayMesh.new()
