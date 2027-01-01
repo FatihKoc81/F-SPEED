@@ -649,6 +649,34 @@ static func _has_valid_model_body(scene: Node) -> bool:
 			return true
 	return false
 
+# Six original rival profiles share immutable meshes. Paint, brake state,
+# wheel transforms, suspension and contact bodies stay per-car.
+static var _coast_bodies := {}
+static var _coast_wheels := {}
+static func _coast_shell(cb: CarBody, profile: int, rings: int, deck: int) -> Mesh:
+	var key := Vector3i(profile,rings,deck)
+	if not _coast_bodies.has(key):
+		_coast_bodies[key] = cb.build_mesh(rings,deck)
+	return _coast_bodies[key]
+
+static func coast_wheel(wheel: Node3D, radius: float, left: bool, design: int, color: Color) -> void:
+	var side := 1.0 if left else -1.0
+	var key := Vector3i(roundi(radius*1000.),int(side),design)
+	if not _coast_wheels.has(key):
+		var profile := [Vector2(.1,0),Vector2(.1,.74*radius),Vector2(.13,.83*radius),
+			Vector2(.121,.96*radius),Vector2(.09,radius),Vector2(-.09,radius),
+			Vector2(-.121,.96*radius),Vector2(-.13,.83*radius),Vector2(-.1,.74*radius),Vector2(-.1,0)]
+		var tire := _lathe(profile,18,null)
+		_coast_wheels[key] = [tire.mesh, _rim_face(design,radius*.76,side,side*.115)]
+		tire.free()
+	for part in 2:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _coast_wheels[key][part]
+		mi.material_override = Track.pbr(color,.31,.75) if part else Track.pbr(Color(.055,.056,.068),.82,.0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = (14.+7.*_q()) if part else (96.+30.*_q())
+		wheel.add_child(mi)
+
 static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionary = {}, style: Dictionary = {}) -> Dictionary:
 	var mp := model_path(body)
 	if mp != "":
@@ -684,7 +712,11 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	var lightweight := bool(style.get("lod", false))
 	var rings := (48 if lo else 64) if lightweight else (110 if hi else (56 if lo else 84))
 	var dn := (12 if lo else 16) if lightweight else (28 if hi else (14 if lo else 22))
-	body_mi.mesh = cb.build_mesh(rings, dn, 1 if with_int else 0)
+	var coast := int(style.get("coast_body",-1))
+	if coast >= 0:
+		body_mi.mesh = _coast_shell(cb,coast,rings,dn)
+	else:
+		body_mi.mesh = cb.build_mesh(rings, dn, 1 if with_int else 0)
 	body_mi.material_override = paint
 	root.add_child(body_mi)
 	# 4.4 LOD (rakip/trafik araçları): uzakta düşük çözünürlüklü gövde, küçük parçalar gizlenir
@@ -694,7 +726,7 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 		body_mi.visibility_range_end_margin = 4.0
 		var low := MeshInstance3D.new()
 		low.name = "BodyLow"
-		low.mesh = cb.build_mesh(34, 9)
+		low.mesh = _coast_shell(cb,coast,24,7) if coast >= 0 else cb.build_mesh(34, 9)
 		low.material_override = paint
 		low.visibility_range_begin = LOD_FAR
 		low.visibility_range_begin_margin = 4.0
@@ -726,6 +758,12 @@ static func build(root: Node3D, color: Color, with_lights: bool, body: Dictionar
 	paint.set_shader_parameter("rear_style", int(body.get("rear", 0)))
 	paint.set_shader_parameter("grille_style", int(body.get("grille", 0)))
 	paint.set_shader_parameter("hood_vents", bool(body.get("vents", false)))
+	if coast >= 0:
+		# The paint shader already provides headlamps, intakes and brake LEDs.
+		# Do not repeat end-surface searches or draw the sub-pixel accessory meshes.
+		root.scale = Vector3(body.get("W",1.),cb.hs,body.get("L",1.))
+		var exhausts: Array[Vector3] = [Vector3(0,.28,-2.31)*root.scale]
+		return {"paint":paint, "exhausts":exhausts, "lights":{}}
 	var glass_mat: ShaderMaterial = null
 	if with_int:
 		glass_mat = paint.duplicate() as ShaderMaterial

@@ -50,7 +50,10 @@ const LAYOUTS := [
 	{"id": "samandere", "name": "SAMANDERE", "theme": "dunya", "dunya": "samandere", "points": []},
 	# Preserve the sunny original and add a dedicated GT configuration of its fictional course.
 	{"id": "gt_forest", "name": "SİS KORUSU GT", "theme": "dunya", "dunya": "samandere", "points": []},
+	{"id": "sahil_sehri", "name": "SAHİL ŞEHRİ", "theme": "dunya", "dunya": "sahil_sehri", "points": []},
 ]
+# Offline Quick Race sets this only when the sprint is selected.
+var sprint_end := -1
 var layout: Dictionary = LAYOUTS[0]
 var CONTROL_POINTS: Array = LAYOUTS[0]["points"]
 
@@ -114,6 +117,12 @@ func count() -> int:
 func is_world() -> bool:
 	return layout.has("dunya")
 
+func is_coast() -> bool:
+	return layout["id"] == "sahil_sehri"
+
+func half_width_at(idx: int) -> float:
+	return wall_at(idx, 1.0) - 0.52 if is_coast() else road_w * 0.5
+
 ## Örnekteki bariyer uzaklığı (side: +1 sağ, -1 sol)
 func wall_at(idx: int, side: float) -> float:
 	if wall_r.is_empty():
@@ -124,7 +133,7 @@ func wall_at(idx: int, side: float) -> float:
 func surface_at(idx: int, lat: float) -> int:
 	if wall_r.is_empty():
 		return 0
-	var a := absf(lat) - road_w * 0.5
+	var a := absf(lat) - half_width_at(idx)
 	if a < 0.0:
 		return 0
 	var k := kerb_r if lat > 0.0 else kerb_l

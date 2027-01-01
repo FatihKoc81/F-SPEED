@@ -62,6 +62,9 @@ func _ready() -> void:
 	track.name = "Track"
 	add_child(track)
 	track.build(GameState.quality, GameState.race_track())
+	if track.is_coast() and not net_mode and GameState.mode == GameState.MODE_RACE and GameState.coast_sprint:
+		track.sprint_end = int(Dunya.veri("sahil_sehri")["sprint"])
+		preload("res://scripts/sahil_sehri.gd").finish_gate(track)
 	skid_marks = SkidMarks.new()
 	add_child(skid_marks)
 	if net_mode:
@@ -97,7 +100,7 @@ func _ready() -> void:
 	var lapped: bool = GameState.mode in [GameState.MODE_RACE, GameState.MODE_TIME, GameState.MODE_DRIFT]
 	var laps := GameState.race_laps() if lapped else 0
 	hud.bind(player, cars, track, maxi(laps, 1), GameState.MODE_RACE if lapped else GameState.MODE_FREE)
-	if not net_mode and GameState.mode in [GameState.MODE_RACE, GameState.MODE_TIME, GameState.MODE_FREE, GameState.MODE_ELIM]:
+	if not net_mode and track.sprint_end < 0 and GameState.mode in [GameState.MODE_RACE, GameState.MODE_TIME, GameState.MODE_FREE, GameState.MODE_ELIM]:
 		rehber = ViraRehberi.new()
 		add_child(rehber)
 		rehber.kur(track, player, hud.rehber_yazi, GameState.mode in [GameState.MODE_RACE, GameState.MODE_TIME])
@@ -183,6 +186,8 @@ func _intro_texts() -> Array:
 		return ["ELEME", tr, "HER %d SN SONUNCU ELENİR  ·  %s" % [int(GameState.ELIM_INTERVAL), cond]]
 	if GameState.mode == GameState.MODE_FREE:
 		return ["SERBEST SÜRÜŞ", tr, "TRAFİK  ·  " + cond]
+	if track.sprint_end >= 0:
+		return ["NOKTADAN NOKTAYA", "SAHİL ŞEHRİ", "2,41 KM  ·  VEYRA ÇARŞISI  ·  " + cond]
 	return ["HIZLI YARIŞ", tr, "%d TUR  ·  %d RAKİP  ·  %s" % [GameState.race_laps(), GameState.race_rivals(), cond]]
 
 ## Bitiş sinematiği: sürüş arayüzü gizlenir, araç çevresinde dönen kamera; yarışta kısa ağır çekim
@@ -324,9 +329,10 @@ func _spawn_cars() -> void:
 	var rivals := GameState.race_rivals() if GameState.mode == GameState.MODE_RACE or GameState.mode == GameState.MODE_ELIM else 0
 	var total := rivals + 1
 	var gt := GameState.is_gt_track() and GameState.mode == GameState.MODE_RACE
+	var coast := track.is_coast() and GameState.mode == GameState.MODE_RACE
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var names: Array = GameState.RIVAL_NAMES.duplicate()
+	var names: Array = GameState.COAST_DRIVERS.duplicate() if coast else GameState.RIVAL_NAMES.duplicate()
 	names.shuffle()
 	var rival_colors: Array = []
 	for i in GameState.PAINTS.size():
@@ -337,9 +343,12 @@ func _spawn_cars() -> void:
 		var is_player := slot == total - 1 # oyuncu en arkadan başlar
 		var car := RaceCar.new()
 		var color: Color = GameState.paint_color() if is_player else rival_colors[slot % rival_colors.size()]
-		var spec: Dictionary = GameState.car() if is_player else (CarCatalog.gt_rival(slot, GameState.car_stats()) if gt else CarCatalog.rival_car(GameState.car_stats(), rng))
+		var spec: Dictionary = GameState.car() if is_player else (CarCatalog.gt_rival(slot, GameState.car_stats()) if gt or coast else CarCatalog.rival_car(GameState.car_stats(), rng))
 		var stats: Dictionary = GameState.car_stats() if is_player else spec["stats"]
 		var style: Dictionary = GameState.style_for() if is_player else {"wing": int(spec["body"]["wing"]), "livery": rng.randi_range(0, CarCatalog.LIVERIES.size() - 1), "lcolor": CarCatalog.LIVERY_COLORS[rng.randi_range(0, CarCatalog.LIVERY_COLORS.size() - 1)]["color"]}
+		if coast and not is_player:
+			style["coast_body"] = slot % CarCatalog.GT_IDS.size()
+			style["livery"] = 0 if slot % 4 else 1
 		if gt:
 			style = style.duplicate()
 			style["gt_number"] = 81 if is_player else slot + 11
@@ -350,7 +359,7 @@ func _spawn_cars() -> void:
 		car.setup(track, color, not is_player, "SEN" if is_player else names[slot % names.size()], spec, stats, style)
 		car.name = "Player" if is_player else "Rival%d" % slot
 		# 7.6: rakipler yolun izin verdiği hıza yakın sürer (eskiden 0,90-0,99 ve sıraya göre düşüyordu)
-		car.ai_skill = 1.0 if is_player else rng.randf_range(0.97, 1.03) - (slot % 4 if gt else slot) * 0.008
+		car.ai_skill = 1.0 if is_player else rng.randf_range(0.97, 1.03) - (slot % 4 if gt or coast else slot) * 0.008
 		if not is_player:
 			car.ai_rubber = [0.55, 1.0, 1.25][clampi(GameState.ai_level, 0, 2)] if GameState.career_event < 0 else 1.0
 		if not is_player and GameState.career_event < 0:
@@ -363,8 +372,13 @@ func _spawn_cars() -> void:
 		var row := slot / 2
 		var lateral := (-2.25 if slot % 2 == 0 else 2.25) if gt else (-3.6 if slot % 2 == 0 else 3.6)
 		car.lane = lateral if gt else lateral * 0.6
+		if coast:
+			row = slot / 3
+			lateral = [-4.5, 4.5, 0.0][slot % 3]
+			car.lane = lateral
+			car.sprint_completed.connect(_on_sprint)
 		add_child(car)
-		var idx := track.widx(-5 - row * 6)
+		var idx := track.widx(-5 - row * (5 if coast else 6))
 		car.global_transform = track.transform_at(idx, lateral, 0.55)
 		car.skid = skid_marks
 		car.track_idx = idx
@@ -751,6 +765,10 @@ func _on_lap(car: RaceCar, lap_time: float) -> void:
 		_final_lap_shown = true
 		get_tree().create_timer(1.6).timeout.connect(func(): hud.flash("SON TUR!", Color(1.0, 0.4, 0.15), 1.4))
 
+func _on_sprint(car: RaceCar) -> void:
+	if car == player and state == "racing":
+		_player_finished()
+
 func _player_finished() -> void:
 	if net_mode:
 		_net_bitir()
@@ -758,14 +776,16 @@ func _player_finished() -> void:
 	state = "finished"
 	var order := hud.standings()
 	var pos := order.find(player) + 1
-	var record := GameState.record_race(player.finish_time, pos)
-	var reward := GameState.race_reward(pos, order.size())
+	var record := GameState.record_race(player.finish_time, pos, track.sprint_end >= 0)
+	var reward := GameState.race_reward(pos, order.size(), track.sprint_end >= 0)
 	var title := "%d. OLDUN!" % pos if pos > 1 else "KAZANDIN!"
 	if order.size() <= 1:
 		title = "BİTTİ!"
 	_finish_cinematic(title, true)
 	get_tree().create_timer(2.8, true, false, true).timeout.connect(func():
 		var lines := ["Toplam süre  %s  ·  En iyi tur  %s" % [GameState.format_time(player.finish_time), GameState.format_time(player.best_lap)]]
+		if track.sprint_end >= 0:
+			lines[0] = "Veyra Çarşısı  ·  2,41 km  ·  " + GameState.format_time(player.finish_time)
 		if rehber and not rehber.ozet.is_empty():
 			lines.append(rehber.ozet)
 		var pts := points.total()
@@ -780,7 +800,9 @@ func _player_finished() -> void:
 		lines.append_array(_achievement_lines())
 		if order.size() > 1:
 			var names := []
-			for i in order.size():
+			var first := clampi(pos - 3, 0, order.size() - 5) if track.is_coast() and order.size() > 5 else 0
+			var last := mini(first + 5, order.size()) if track.is_coast() else order.size()
+			for i in range(first, last):
 				names.append("%d. %s" % [i + 1, order[i].driver_name])
 			lines.append("  ".join(names))
 		_show_results(title, "\n".join(lines)))

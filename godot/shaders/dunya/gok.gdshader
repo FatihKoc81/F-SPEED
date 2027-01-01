@@ -10,6 +10,7 @@ uniform vec3 ufuk = vec3(0.72, 0.80, 0.88);
 uniform vec3 yer = vec3(0.16, 0.18, 0.12);
 uniform vec3 gok_ton = vec3(1.0);
 uniform float kapali = 0.0; // yağmur ve siste kapalı gök
+uniform bool sahil_gecesi = false;
 uniform int saat = 0; // 0 gündüz, 1 gün batımı, 2 gece
 float zar(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void sky() {
@@ -57,5 +58,9 @@ void sky() {
 	else if (saat == 2) { c += gunes_renk * (smoothstep(0.99990, 0.99994, m) * 1.6 + pow(m, 900.0) * 0.14 + pow(m, 40.0) * 0.03); }
 	else { c += gunes_renk * (smoothstep(0.99985, 0.99995, m) * 8.0 + pow(m, 900.0) * 1.2 + pow(m, 60.0) * 0.22 + pow(m, 8.0) * 0.07); }
 	c = mix(c, yer, smoothstep(0.0, -0.06, d.y));
+	if (sahil_gecesi) {
+		// Preserve the deep blue horizon in the Compatibility renderer.
+		c += mix(vec3(.069,.128,.212),vec3(.019,.037,.092),smoothstep(.0,.42,el));
+	}
 	COLOR = c;
 }

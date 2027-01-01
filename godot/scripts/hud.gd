@@ -60,6 +60,7 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
+	var coast := GameState.is_coast_track()
 	# Sol üst: sıra ve tur
 	var tl_card := _card(ORANGE)
 	tl_card.position = Vector2(36, 28)
@@ -108,6 +109,17 @@ func _ready() -> void:
 	rehber_yazi.visible = false
 	tc.add_child(rehber_yazi)
 
+	if coast:
+		tc_card.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		tc_card.offset_left = -360
+		tc_card.offset_right = -40
+		tc_card.offset_top = 26
+		tc_card.custom_minimum_size = Vector2(320,0)
+		_lap_label.reparent(tc)
+		tc.move_child(_lap_label,0)
+		_lap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_best_label.visible = false
+		_pos_label.add_theme_font_size_override("font_size",67)
 	if DikizAynasi.acik():
 		ayna = DikizAynasi.new()
 		root.add_child(ayna)
@@ -125,6 +137,11 @@ func _ready() -> void:
 	top_right.alignment = BoxContainer.ALIGNMENT_END
 	top_right.add_theme_constant_override("separation", 16)
 	root.add_child(top_right)
+	if coast:
+		top_right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		top_right.offset_left = -635
+		top_right.offset_right = -380
+		top_right.offset_top = 26
 	var cam_btn := _button("KAMERA", 22, Vector2(140, 72))
 	cam_btn.pressed.connect(func(): camera_pressed.emit())
 	top_right.add_child(cam_btn)
@@ -237,6 +254,27 @@ func _ready() -> void:
 	touch = TouchControls.new()
 	touch.visible = TouchControls.should_show()
 	root.add_child(touch)
+	if coast:
+		# Keep the outer corners for the steering wheel and throttle on touch devices.
+		mm_bg.visible = false
+		prof_card.visible = false
+		minimap.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+		minimap.offset_left = 455 if touch.visible else 32
+		minimap.offset_top = -328
+		minimap.size = Vector2(300,300)
+		speedo.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		speedo.offset_left = -862 if touch.visible else -369
+		speedo.offset_top = -365
+		speedo.size = Vector2(340,272)
+		_draft_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		_draft_label.offset_left = -148
+		_draft_label.offset_top = -78
+		_draft_label.size = Vector2(296,48)
+		_gear_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		_gear_hint.offset_left = -135
+		_gear_hint.offset_top = -117
+		_gear_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_gear_hint.size = Vector2(270,45)
 
 	_pause_panel = _make_panel("DURAKLATILDI", [["DEVAM", func(): resume_pressed.emit()], ["FOTOĞRAF MODU", func(): photo_pressed.emit()], ["YENİDEN BAŞLA", func(): restart_pressed.emit()], ["ANA MENÜ", func(): menu_pressed.emit()]])
 	if RaceNet.phase == "loading":  # 8.8: çevrim içi yarış durmaz
@@ -479,6 +517,10 @@ func reopen_results() -> void:
 func _process(_d: float) -> void:
 	if player == null or not is_instance_valid(player):
 		return
+	if player.track.is_coast():
+		var buttons := touch.visible and not GameState.touch_hidden()
+		minimap.position.x = 455 if buttons else 32
+		speedo.position.x = speedo.get_parent().size.x - (862 if buttons else 369)
 	var shown_lap := clampi(player.lap, 1, total_laps)
 	if race_mode == GameState.MODE_FREE:
 		_lap_label.text = "TUR %d" % maxi(player.lap, 1)
@@ -487,6 +529,11 @@ func _process(_d: float) -> void:
 	_time_label.text = GameState.format_time(player.race_time) if player.race_time > 0.0 else "0:00.00"
 	var lt := player.race_time - player.lap_start if player.lap > 0 else 0.0
 	_lap_time_label.text = "TUR  " + GameState.format_time(lt) if lt > 0.0 else "TUR  0:00.00"
+	if player.track.sprint_end >= 0:
+		var progress := clampf(float(player.track_idx)/player.track.sprint_end,0.,1.) if player.lap > 0 else 0.
+		var meters := roundi((1.0-progress)*player.track.sprint_end*player.track.length/player.track.count())
+		_lap_label.text = "SPRİNT  ·  %%%d" % int(progress*100)
+		_lap_time_label.text = "FİNİŞE  %d m" % meters
 	var best := player.best_lap
 	var rec: float = GameState.best_for(GameState.race_track())[0]
 	if rec > 0.0 and (best <= 0.0 or rec < best):
@@ -519,7 +566,9 @@ func standings() -> Array:
 
 func _update_board(order: Array) -> void:
 	# 5.2 (sahip görseli): her satır kart; oyuncu satırı kırmızı, sağda oyuncuya göre fark (sn)
-	while _board.get_child_count() < order.size():
+	var shown := mini(5,order.size()) if player.track.is_coast() else order.size()
+	var start := clampi(order.find(player)-2,0,order.size()-shown)
+	while _board.get_child_count() < shown:
 		var row := PanelContainer.new()
 		row.custom_minimum_size = Vector2(300, 0)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -542,21 +591,23 @@ func _update_board(order: Array) -> void:
 	var v := maxf(absf(player.linear_velocity.length()), 25.0)
 	for i in _board.get_child_count():
 		var row: PanelContainer = _board.get_child(i)
-		row.visible = i < order.size()
+		row.visible = i < shown
 		if not row.visible:
 			continue
-		var c: RaceCar = order[i]
+		var c: RaceCar = order[start+i]
 		var me := c == player
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.78, 0.07, 0.06, 0.88) if me else Color(0.02, 0.025, 0.035, 0.62)
-		sb.content_margin_left = 12
-		sb.content_margin_right = 12
-		sb.content_margin_top = 2
-		sb.content_margin_bottom = 2
-		sb.skew = Vector2(-0.12, 0)
-		row.add_theme_stylebox_override("panel", sb)
+		if not row.has_meta("player_row") or row.get_meta("player_row") != me:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.78, 0.07, 0.06, 0.88) if me else Color(0.02, 0.025, 0.035, 0.62)
+			sb.content_margin_left = 12
+			sb.content_margin_right = 12
+			sb.content_margin_top = 2
+			sb.content_margin_bottom = 2
+			sb.skew = Vector2(-0.12, 0)
+			row.add_theme_stylebox_override("panel", sb)
+			row.set_meta("player_row",me)
 		var hb: HBoxContainer = row.get_child(0)
-		(hb.get_child(0) as Label).text = str(i + 1)
+		(hb.get_child(0) as Label).text = str(start + i + 1)
 		(hb.get_child(1) as Label).text = "Sen" if me else c.driver_name
 		var gl: Label = hb.get_child(2)
 		if me:
@@ -564,6 +615,16 @@ func _update_board(order: Array) -> void:
 		elif c.is_finished and not player.is_finished:
 			gl.text = "BİTİRDİ"
 		else:
-			var gap := (pp - c.progress()) * 2.0 / v
-			gl.text = "%s%.3f" % ["+" if gap >= 0.0 else "-", absf(gap)]
+			var gap := (pp - c.progress()) * player.track.length / player.track.count() / v
+			if player.track.is_coast():
+				# Use the last common timing point. Grid rows may not yet share one.
+				var point := int(minf(pp,c.progress()))
+				if c.is_finished and player.is_finished:
+					gap = c.finish_time - player.finish_time
+				elif point >= 0 and point < mini(c.coast_times.size(),player.coast_times.size()):
+					var opp := c.coast_times[point]
+					var mine := player.coast_times[point]
+					if opp > 0.0 and mine > 0.0:
+						gap = opp - mine
+			gl.text = ("%s%.2f s" if player.track.is_coast() else "%s%.3f") % ["+" if gap >= 0.0 else "-", absf(gap)]
 			gl.add_theme_color_override("font_color", Color(0.55, 1.0, 0.6) if gap >= 0.0 else Color(1.0, 0.75, 0.5))

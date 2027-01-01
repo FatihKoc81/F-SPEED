@@ -10,6 +10,7 @@ const ACCENT := Color(1.0, 0.2, 0.14)
 const TRACK_INFO := {"merkez": "Gökdelenler · dar sokak pisti", "kiyi": "Sahil yolu · deniz ve uçurum", "liman": "Konteyner limanı · vinçler",
 	"havalimani": "Uçaklar · hangarlar · geniş pist", "otoban": "Hız ovali · uzun düzlükler",
 	"samandere": "Şelale yolu · 2,32 km",
+	"sahil_sehri": "Veyra · sahil, tepe ve çarşı",
 	"gt_forest": "GT yarışı · 2,32 km · 12 rakip",
 	"akcakoca": "Karadeniz kıyısı · çam ormanı",
 	"koru": "Orman pisti · tribün ve çim", "daglar": "Dağ otoyolu · 5,9 km, uçurumlar"}
@@ -57,6 +58,7 @@ var _tods: Array = []
 var _scroll: ScrollContainer
 var _weathers: Array = []
 var _go: Button
+var _formats: Array = []
 
 ## 5.7.0 (sahip: "açılışta her şey sola kayık"): 1920 genişliğinde kurulan içerik geniş telefon ekranında ortalanır
 var _dx := 0.0
@@ -172,6 +174,13 @@ func setup(m: Node) -> void:
 	_go.position = Vector2(1340, 922)
 	_go.pressed.connect(func(): GameState.save_data(); launch.emit())
 	add_child(_go)
+	for i in 2:
+		var b := _tile(Vector2(412 + i * 448, 917), Vector2(426, 102), Color(0.025, 0.07, 0.12))
+		_tile_text(b, "TUR YARIŞI" if i == 0 else "NOKTADAN NOKTAYA",
+			"2,87 km  ·  kapalı pist" if i == 0 else "2,41 km  ·  çarşı finişi", 9)
+		var sprint := i == 1
+		b.pressed.connect(func(): GameState.coast_sprint = sprint; _changed())
+		_formats.append(b)
 
 func _section(t: String, p: Vector2) -> void:
 	var l: Label = menu._label(t, 26, ACCENT, 900, true)
@@ -184,7 +193,7 @@ func _outline(l: Label) -> void:
 	l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.02, 0.9))
 	l.add_theme_constant_override("outline_size", 10)
 
-const SIRA := ["gt_forest", "samandere", "koru", "akcakoca", "merkez", "daglar", "kiyi", "liman", "otoban", "havalimani"]
+const SIRA := ["gt_forest", "sahil_sehri", "samandere", "koru", "akcakoca", "merkez", "daglar", "kiyi", "liman", "otoban", "havalimani"]
 func _sirali() -> Array:
 	var o := []
 	for ad: String in SIRA:
@@ -240,13 +249,24 @@ func open(mode: String, title: String) -> void:
 	_go.grab_focus()
 
 func _changed() -> void:
+	var coast: bool = Track.LAYOUTS[GameState.track_id]["id"] == "sahil_sehri" and _mode == GameState.MODE_RACE
+	for button in _formats:
+		button.visible = coast
+	_paint(_formats, int(GameState.coast_sprint))
 	_paint(_tracks, GameState.track_id)
 	_paint(_tods, GameState.saat)
 	_paint(_weathers, GameState.weather)
 	_sum.text = "%s  ·  %s  ·  %s" % [GameState.track_name(), TODS[GameState.saat][0], WEATHERS[GameState.weather][0]]
+	if coast:
+		var format_text := "Noktadan noktaya" if GameState.coast_sprint else "%d tur" % GameState.laps
+		_sum.text += "  ·  %s  ·  %d rakip" % [format_text, GameState.COAST_DRIVERS.size()]
 	if GameState.is_gt_track() and _mode == GameState.MODE_RACE:
 		_sum.text += "  ·  12 GT rakibi"
-	_scroll.ensure_control_visible.call_deferred(_tracks[GameState.track_id])
+	_reveal_selected.call_deferred()
+
+func _reveal_selected() -> void:
+	# A second tap may change the selection before containers finish layout.
+	_scroll.ensure_control_visible(_tracks[GameState.track_id])
 
 func _paint(arr: Array, sel: int) -> void:
 	for i in arr.size():

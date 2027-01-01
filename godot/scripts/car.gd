@@ -33,6 +33,11 @@ const SHIFT_TIME := 0.24
 var rubber_ref: Node3D = null
 var ai_rubber := 1.0
 var ai_boost := 1.0
+signal sprint_completed(car: RaceCar)
+var sprint_checkpoint := 0
+# First crossing time per 2.05 m route sample, with a distinct slot per lap.
+# At most 39 kB per car in a five-lap race, never allocated in free roam.
+var coast_times := PackedFloat32Array()
 @export var lane := 0.0
 
 var track: Track
@@ -157,6 +162,8 @@ var _scrape_acc := 0.0
 
 func setup(p_track: Track, color: Color, ai: bool, name_text: String, spec: Dictionary = {}, stats: Dictionary = {}, style: Dictionary = {}) -> void:
 	track = p_track
+	if track != null and track.is_coast() and GameState.mode == GameState.MODE_RACE:
+		coast_times.resize((clampi(GameState.race_laps(),1,5)+2)*track.count())
 	paint = color
 	is_ai = ai
 	driver_name = name_text
@@ -245,7 +252,10 @@ func _ready() -> void:
 		w.use_as_steering = front_axle
 		w.use_as_traction = not front_axle
 		add_child(w)
-		CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, rim_col, int(body.get("rim", 0)), body)
+		if car_style.has("coast_body"):
+			CarVisual.coast_wheel(w, w.wheel_radius, spec[0] > 0, int(body.get("rim", 0)), rim_col)
+		else:
+			CarVisual.build_wheel(w, CarCatalog.wheel_r(body), spec[0] > 0, rim_col, int(body.get("rim", 0)), body)
 		wheels.append(w)
 	_yer_golge = CarVisual.temas_golgesi(self, body, 0.03)  # 8.8
 	_yer_golge.visibility_range_end = 110.0
@@ -260,7 +270,8 @@ func _ready() -> void:
 		for l in vis.find_children("*", "Light3D", true, false):  # gündüz far/neon ışığı yok
 			l.visible = false
 	if GameState.quality >= 1 and not GameState.low_gpu and not gunduz:
-		FX.add_car_lights(self, vis, 1.0 if rain else 0.3, true)
+		if not car_style.has("coast_body"):
+			FX.add_car_lights(self, vis, 1.0 if rain else 0.3, true)
 	if role == "police":
 		_build_siren(H)
 	_ai_lane_target = lane
@@ -272,7 +283,10 @@ func _build_fx() -> void:
 		f.emitting = false
 		f.amount = 18
 		f.lifetime = 0.16
-		f.local_coords = false
+		f.local_coords = car_style.has("coast_body")
+		if f.local_coords:
+			f.lifetime = .095
+			f.amount = 9
 		f.direction = Vector3(0, 0, -1)
 		f.spread = 6.0
 		f.initial_velocity_min = 9.0
@@ -898,7 +912,7 @@ func _yol_payi() -> void:
 		return
 	var ileri := global_position + linear_velocity * 0.7
 	var la := -kay_yon * track.lateral_offset(ileri, track.nearest_index(ileri, track_idx, 40))
-	var yari := track.road_w * 0.5
+	var yari := track.half_width_at(track_idx)
 	_kay_dis = smoothstep(yari - 2.6, yari + 0.8, la)
 	_kay_icer = smoothstep(yari - 2.2, yari + 0.8, -la)
 
@@ -1153,7 +1167,9 @@ func _update_progress(delta: float) -> void:
 	var prev := track_idx
 	track_idx = track.nearest_index(global_position, track_idx, 30)
 	var n := track.count()
-	if prev >= 0:
+	if track.sprint_end >= 0:
+		_sprint_progress(prev, n)
+	elif prev >= 0:
 		if prev > n * 0.75 and track_idx < n * 0.25:
 			if halfway or lap == 0:
 				_cross_line()
@@ -1163,11 +1179,40 @@ func _update_progress(delta: float) -> void:
 			halfway = true
 	if not frozen and not is_finished:
 		race_time += delta
+		if not coast_times.is_empty() and track_idx >= 0:
+			var point := lap * n + track_idx
+			if point < coast_times.size() and coast_times[point] == 0.0:
+				coast_times[point] = race_time
+				# A fast car can cross more than one sample between physics ticks.
+				var step := posmod(track_idx - prev,n)
+				if step > 1 and step <= 4 and point >= step:
+					for i in range(1,step):
+						if coast_times[point-i] == 0.0:
+							coast_times[point-i] = race_time - delta*i/step
 	# Ters yön algısı
 	if speed > 6.0 and linear_velocity.dot(track.tangents[track_idx]) < -4.0:
 		wrong_way_time += delta
 	else:
 		wrong_way_time = 0.0
+
+# Gate 0 is the start gantry. All four subsequent gates must be passed
+# in order, in the forward direction. Finishing never emits a lap record.
+func _sprint_progress(prev: int, n: int) -> void:
+	if frozen or is_finished or prev < 0:
+		return
+	if prev > n * 0.75 and track_idx < n * 0.25:
+		lap = 1
+		sprint_checkpoint = 1
+	elif prev < n * 0.25 and track_idx > n * 0.75:
+		lap = 0
+		sprint_checkpoint = 0
+	elif sprint_checkpoint > 0 and prev < track_idx:
+		var gate := roundi(track.sprint_end * sprint_checkpoint / 4.0)
+		if prev < gate and track_idx >= gate:
+			sprint_checkpoint += 1
+			if sprint_checkpoint == 5:
+				mark_finished()
+				sprint_completed.emit(self)
 
 func _cross_line() -> void:
 	var had_lap := lap > 0
@@ -1190,7 +1235,8 @@ func mark_finished() -> void:
 
 func reset_to_track() -> void:
 	var idx := track_idx if track_idx >= 0 else 0
-	var t := track.transform_at(idx, clampf(track.lateral_offset(global_position, idx), -5.0, 5.0), 0.6)
+	var limit := minf(5.0, track.half_width_at(idx)-1.2) if track.is_coast() else 5.0
+	var t := track.transform_at(idx, clampf(track.lateral_offset(global_position, idx), -limit, limit), 0.6)
 	global_transform = t
 	linear_velocity = track.tangents[idx] * 8.0
 	angular_velocity = Vector3.ZERO
@@ -1217,7 +1263,7 @@ func _recover(delta: float) -> void:
 	# 6.0 (sahip: "yola geri dönemiyorsa yolda yeniden belirsin"): bariyerin dışında, yan yatmış ya da yol dışında
 	# hareketsiz kalan araç kısa sürede yola geri konur (gaz basılmasa da)
 	var tilted := global_transform.basis.y.dot(Vector3.UP) < 0.8
-	var bad := (lat > duvar + 0.3) or (tilted and speed < 4.0) or (lat > track.road_w * 0.5 + 1.0 and speed < 2.0 and in_throttle < 0.1 and in_brake < 0.1 and not in_handbrake)
+	var bad := (lat > duvar + 0.3) or (tilted and speed < 4.0) or (lat > track.half_width_at(track_idx) + 1.0 and speed < 2.0 and in_throttle < 0.1 and in_brake < 0.1 and not in_handbrake)
 	if bad and not frozen and not is_finished:
 		_lost_time += delta
 	else:
@@ -1325,8 +1371,11 @@ func _ai_drive(delta: float) -> void:
 	lat = clampf(lat + clampf(curve_dir * 18.0, -2.5, 2.5), -5.8, 5.8)
 	if track.is_world():
 		# 8.6: gündüz pistlerinde ideal çizgi izlenir (şerit payı kadar yanında), çime taşılmaz
-		var kenar := track.road_w * 0.5 - 1.7
+		var kenar := track.half_width_at(ti) - 1.7
 		var hold := 0.62 if track.layout["id"] == "gt_forest" and race_time < 5.5 else 0.28
+		if track.is_coast():
+			# Keep three lines until the first braking zone has opened up.
+			hold = 1.0 - 0.48 * smoothstep(8.0, 18.0, race_time)
 		lat = clampf(track.ideal[ti] * (1.0 - hold) + _ai_lane_target * hold + _ai_avoid, -kenar, kenar)
 		var simdi := track.lateral_offset(global_position, track_idx)
 		if absf(simdi) > kenar:
@@ -1367,6 +1416,8 @@ func _ai_drive(delta: float) -> void:
 			vmax *= 1.0 - 0.05 * t2
 			ai_boost = 1.0 - 0.12 * t2
 	var takip := false
+	var coast := track.is_coast()
+	var follow := 5.8 + (minf(speed,60.0)*.06 if coast else 0.)
 	# 5.0: önündeki araç şeridi kapatıyorsa ve henüz yanından geçemiyorsa çarpmadan arkasında yavaşla
 	if role != "police":
 		for other in ai_neighbors:
@@ -1377,8 +1428,8 @@ func _ai_drive(delta: float) -> void:
 			if track.is_world():
 				# 8.6: takip mesafesi araç boyundan uzun; hızla yaklaşırken erken keser, arkadan vurup fırlatmaz
 				var kapanma := maxf(speed - other.speed, 0.0)
-				if (speed > 16.0 or track.layout["id"] == "gt_forest") and ah > 2.0 and ah < 9.0 + kapanma * 1.3 and absf(rel2.dot(global_transform.basis.x)) < 1.9:
-					vmax = minf(vmax, other.speed + (ah - 5.8) * 0.8)
+				if (speed > 16.0 or track.layout["id"] == "gt_forest" or coast) and ah > 2.0 and ah < (12.0 if coast else 9.0) + kapanma * 1.3 and absf(rel2.dot(global_transform.basis.x)) < (2.1 if coast else 1.9):
+					vmax = minf(vmax, other.speed + (ah - follow) * 0.8)
 					takip = true
 				continue
 			if ah > 2.0 and ah < 10.0 and absf(rel2.dot(global_transform.basis.x)) < 1.7:

@@ -122,7 +122,14 @@ static func malzemeler(id: String) -> Dictionary:
 				m[k].set_shader_parameter("gece", 1.0)
 	return m
 
-static func agac_malzemeleri() -> Dictionary:
+static func agac_malzemeleri(coast := false) -> Dictionary:
+	if coast:
+		var tint: Vector3 = [Vector3(.19,.25,.41),Vector3(.95,.76,.68),Vector3(1.22,1.28,1.04)][GameState.race_tod()]
+		return {
+			"yaprak": _sm("sahil_orman", {"atlas":_tx("yaprak.png"),"tint":tint,"near_leaves":true}),
+			"cam": _sm("sahil_orman", {"atlas":_tx("cam.png"),"tint":tint,"near_leaves":true}),
+			"uzak": _sm("sahil_orman", {"atlas":_tx("uzak.png"),"tint":tint}),
+			"kabuk": _sm("dokulu", {"doku":_tx("kabuk.jpg"),"puruz":.95,"ton":Vector3(.52,.52,.56)})}
 	var gr := _tx("gurultu.png")
 	return {
 		"yaprak": _sm("yaprak", {"doku": _tx("yaprak.png"), "gur": gr, "boy": 2048.0, "ton": Vector3(1.45, 1.42, 1.35)}),
@@ -132,9 +139,11 @@ static func agac_malzemeleri() -> Dictionary:
 
 static func kur(t: Track, q: int) -> void:
 	var id := str(t.layout["dunya"])
-	if id == "samandere" and GameState.low_gpu:
+	if (id == "samandere" or id == "sahil_sehri") and GameState.low_gpu:
 		q = 0
 	var m := malzemeler(id)
+	if t.is_coast():
+		preload("res://scripts/sahil_sehri.gd").materials(m)
 	t.road_mat = m["yol"]
 	var sahne: Node3D = (load(K + id + ".glb") as PackedScene).instantiate()
 	sahne.name = "Dunya"
@@ -144,11 +153,15 @@ static func kur(t: Track, q: int) -> void:
 	zemin.physics_material_override = PhysicsMaterial.new()
 	zemin.physics_material_override.friction = 0.9
 	t.add_child(zemin)
-	var agac_m := agac_malzemeleri()
+	var agac_m := agac_malzemeleri(t.is_coast())
 	for mi: MeshInstance3D in sahne.find_children("*", "MeshInstance3D", true, false):
 		var tur := mi.name.get_slice("_", 0)
 		if tur == "uzak":
 			_uzak_ag(mi, agac_m["uzak"], q)
+			if t.is_coast():
+				mi.visibility_range_end = 340. + clampi(q,0,2)*120.
+				if q == 0:
+					mi.visibility_range_begin = 0.
 			continue
 		if str(mi.name).begins_with("cam_bina"):
 			tur = "cam_bina"
@@ -173,9 +186,12 @@ static func kur(t: Track, q: int) -> void:
 			zemin.add_child(cs)
 	_duvar(t, _v3(veri(id)["duvar_sag"]), "WallR")
 	_duvar(t, _v3(veri(id)["duvar_sol"]), "WallL")
-	_agaclar(t, id, q, sahne)
+	if not t.is_coast() or q > 0:
+		_agaclar(t, id, q, sahne)
 	_kayalar(t, id, q)
 	_kenar(t, id, q)
+	if t.is_coast():
+		preload("res://scripts/sahil_sehri.gd").build(t, sahne, q)
 	if id == "samandere":
 		preload("res://scripts/samandere.gd").build(t, q, veri(id))
 		if t.layout["id"] == "gt_forest":
@@ -266,7 +282,7 @@ static func _agaclar(t: Track, id: String, q: int, sahne: Node3D) -> void:
 	var a: PackedFloat32Array = veri(id)["agac"]
 	var turler: Array = veri(id)["turler"]
 	var lib: Node = (load(K + "agac.glb") as PackedScene).instantiate()
-	var mat := agac_malzemeleri()
+	var mat := agac_malzemeleri(t.is_coast())
 	var ag := {}
 	for mi: MeshInstance3D in lib.find_children("*", "MeshInstance3D", true, false):
 		var me: Mesh = mi.mesh.duplicate()
@@ -307,7 +323,7 @@ static func _agaclar(t: Track, id: String, q: int, sahne: Node3D) -> void:
 		mi.position = mer
 		mi.custom_aabb = AABB(uz.custom_aabb.position - mer, uz.custom_aabb.size)
 		mi.visibility_range_end = _yakin(q)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q > 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q > 0 and not t.is_coast() else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		kok.add_child(mi)
 
 ## 8.7: yol kenarı (araclar/dunya/yolkenari.py): bariyerin hemen arkasında meşe, çalı ve taş; örnek videolardaki doluluk
@@ -316,7 +332,7 @@ static func _kenar(t: Track, id: String, q: int) -> void:
 	if a.is_empty():
 		return
 	var turler: Array = veri(id)["turler"]
-	var mat := agac_malzemeleri()
+	var mat := agac_malzemeleri(t.is_coast())
 	var ag := {}
 	var lib: Node = (load(K + "agac.glb") as PackedScene).instantiate()
 	for i in turler.size():
@@ -497,6 +513,23 @@ static func ortam(ana: Node) -> WorldEnvironment:
 		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		e.ambient_light_color = Color(0.37, 0.41, 0.54)
 		e.ambient_light_energy = 0.62
+	if id == "sahil_sehri" and RenderingServer.get_rendering_device() == null:
+		e.adjustment_contrast = 1.015
+		e.adjustment_saturation = 0.95
+		if saat == GameState.TOD_NIGHT:
+			sky.sky_material.set_shader_parameter("sahil_gecesi",true)
+			e.ambient_light_color = Color(.46,.54,.74)
+			e.ambient_light_energy = .84
+			e.fog_light_color = Color(.08,.14,.25)
+		if saat == GameState.TOD_DAY:
+			e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+			e.ambient_light_color = Color(.76,.84,.97)
+			e.ambient_light_energy = .61
+			e.tonemap_exposure = .92
+			e.fog_light_color = Color(.47,.59,.72)
+			e.fog_sun_scatter = .055
+			e.fog_density = .00176
+			ay["gunes"] = 2.36
 	var w := WorldEnvironment.new()
 	w.environment = e
 	ana.add_child(w)
@@ -540,6 +573,8 @@ const _GUNDUZ := {"gok_ad": "koru", "az": 214.2, "gok": 0.95, "doygun": 1.32, "u
 
 static var AYAR := {
 	"koru": _GUNDUZ,
+	"sahil_sehri": _birles({"gok_ad":"koru","gok":0.91,"doygun":1.34,"pus":0.00147,
+		"gunes":3.1,"ortam":0.83,"poz":0.98,"kaya_ton":Vector3(.79,.86,.82),"kaya_gri":0.46}),
 	"samandere": _birles({"kaya_ton": Vector3(1.13, 1.20, 1.22), "kaya_gri": 0.62,
 		"tas_ton": Vector3(0.86, 0.97, 0.98), "gok": 0.90, "doygun": 1.12, "ortam": 0.78,
 		"gunes": 3.25, "gunes_renk_isik": Color(1.0, 0.925, 0.81),
