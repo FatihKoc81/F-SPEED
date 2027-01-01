@@ -52,3 +52,6 @@ Grafikli kayıt için `SHOT_DIR` değerini mevcut bir mutlak klasöre ayarlayın
 - Nivalis'te yakında 3 kat döndürülmüş mevcut çam geometrisi; 3 düzlem uzak LOD, karın düşük frekanslı gölgesi ve tekrar deseni, belirgin çift lastik şeridi, yakın rakiplerde bile kar tozu, kar üzerinde giderken dinamik izler.
 - Kuru/yardımlı 512145b regresyonu için iki arabanın fizik izleri karşılaştırılır, 12 gerçek yarış sahnesinde tur tamamlanır. Performans çizim sayısı ve motorun render primitive sayısı ile ölçülür; yazılımsal masaüstü sonucu gerçek Android FPS değildir.
 - Android dışa aktarım imzasızdır. Hedef resimler karşılaştırma için kullanılır, pakete veya açık depoya eklenmez.
+
+### 8.9.0 mobil grafik optimizasyonu
+Düşük/Orta ayarda özgün çam dal geometrisinin iki çapraz kopyası (önceki orijinal tek modelden daha dolgun) ve biraz daha yakın LOD sınırı kullanılır. Yüksek ayar üç kopyayı korur. Karın yüzey dokusu, teker izi, kar tozu ve buzlu göl korunurken pahalı iç içe sinüsler mobil shader yolunda mevcut gürültü dokusuyla değiştirilmiştir. Yeni lisanslı kaynak yoktur.

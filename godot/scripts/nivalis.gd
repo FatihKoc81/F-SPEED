@@ -43,7 +43,7 @@ static func build(t: Track, quality: int) -> void:
 		var next := t.target_speed[t.widx(i+1)]
 		var decel := 2.35 if t.on_ice(i) else 4.6
 		t.target_speed[i] = minf(t.target_speed[i],sqrt(next*next+2.*decel*Track.SPACING))
-	var snow := Dunya._sm("nivalis_snow",{"grain":Dunya._tx("gurultu.png"),"stone":Dunya._tx("kaya_mountainside.jpg"),"cheap":q==0})
+	var snow := Dunya._sm("nivalis_snow",{"grain":Dunya._tx("gurultu.png"),"stone":Dunya._tx("kaya_mountainside.jpg"),"cheap":q==0,"mobile_fast":q<=1})
 	t.road_mat = snow.duplicate()
 	t.road_mat.set_shader_parameter("piste",true)
 	_corridor(t,snow)
@@ -207,7 +207,7 @@ static func _fir_card() -> ArrayMesh:
 
 # Reuse the original evergreen atlas and vertex attributes. Add rotated branch
 # volume to the same mesh surface (not another material draw per tree).
-static func _fuller_fir(original: Mesh) -> ArrayMesh:
+static func _fuller_fir(original: Mesh, copies: int) -> ArrayMesh:
 	var combined := ArrayMesh.new()
 	for n in original.get_surface_count():
 		var arr := original.surface_get_arrays(n)
@@ -219,8 +219,8 @@ static func _fuller_fir(original: Mesh) -> ArrayMesh:
 		var nn := PackedVector3Array()
 		var uu := PackedVector2Array()
 		var idx := PackedInt32Array()
-		for k in 3:
-			var rot := Basis(Vector3.UP, k*PI/3.)
+		for k in copies:
+			var rot := Basis(Vector3.UP, k*PI/float(copies))
 			var shift := Vector3(.12*k,-.18*k,-.08*k)
 			var start := verts.size()
 			for j in v.size():
@@ -241,7 +241,7 @@ static func _fuller_fir(original: Mesh) -> ArrayMesh:
 
 static func _forest(t: Track,q: int,rng: RandomNumberGenerator) -> void:
 	var lib := (load("res://assets/dunya/agac.glb") as PackedScene).instantiate()
-	var fir: Mesh = _fuller_fir(lib.find_child("cam_a",true,false).mesh)
+	var fir: Mesh = _fuller_fir(lib.find_child("cam_a",true,false).mesh,2 if q <= 1 else 3)
 	var night := GameState.race_tod() == GameState.TOD_NIGHT
 	var tint := Vector3(.18,.25,.45) if night else Vector3(.82,.9,1.)
 	for s in fir.get_surface_count():
@@ -272,7 +272,7 @@ static func _forest(t: Track,q: int,rng: RandomNumberGenerator) -> void:
 		pt.y = _height(pt)-2.7
 		_tree(cells,pt,rng)
 	# Batches cover 72 m tiles. The LOD is evaluated at the batch centre.
-	var cut: float = [40.,55.,66.,80.][q]
+	var cut: float = [36.,46.,66.,80.][q]
 	for key: Vector2i in cells:
 		var data: Array = cells[key]
 		var tag := str(forests.get_child_count())

@@ -53,6 +53,7 @@ func _run() -> void:
 		check(Track.WET > .80 and Track.WET < Track.DRY and Track.SNOW < Track.WET and Track.ICE < Track.SNOW,"moderate wet + surface ordering")
 	if course == 11 and not is_baseline and job != "lap":
 		var ids := {}
+		var count_sum := Vector3i.ZERO
 		for ai in race.cars:
 			if ai.is_ai:
 				var id: String = ai.car_spec.get("id","")
@@ -66,8 +67,14 @@ func _run() -> void:
 						real_mesh = true
 						break
 				check(real_mesh and vis is MeshInstance3D and vis.mesh != null and not ai.car_style.has("coast_body"),"real model "+id)
+				if vis != null and vis.has_meta("catalog_lod_counts"):
+					var count: Vector3i = vis.get_meta("catalog_lod_counts")
+					check(count.x >= count.y and count.y >= count.z and count.z > 0 and ai._vis.find_child("BodyRaceLOD",true,false) != null,"actual GLB indexed LOD "+id)
+					count_sum += count
 				ids[id] = true
 		check(ids.size()==20 and not ids.has(GameState.car_id),"20 unique actual non-player garage cars")
+		if count_sum.x > 0:
+			print("CATALOG_LOD total_source_near_far=",count_sum)
 		check(t.find_child("Spectators*",true,false) != null and t.find_child("Walkers*",true,false) != null,"3D crowd and walking bodies")
 	p.autopilot = true
 	var start := Time.get_ticks_msec()
@@ -171,6 +178,7 @@ func _capture(label: String) -> void:
 	var visible_tris := 0.
 	var shadow_tris := 0.
 	var view := get_viewport().get_viewport_rid()
+	var wall_begin := Time.get_ticks_usec()
 	for f in 12:
 		await RenderingServer.frame_post_draw
 		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
@@ -178,6 +186,7 @@ func _capture(label: String) -> void:
 		visible_draws += RenderingServer.viewport_get_render_info(view,RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
 		visible_tris += RenderingServer.viewport_get_render_info(view,RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
 		shadow_tris += RenderingServer.viewport_get_render_info(view,RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW,RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+	print("SOFTWARE_WALL_FPS ",course," ",q," ",label," ",12000000.0/maxf(float(Time.get_ticks_usec()-wall_begin),1.))
 	var name := "%s-t%d-q%d-%s%s" % ["baseline" if is_baseline else "current",course,q,label,"-night" if is_night else ""]
 	print("RENDER_METRIC ", name," draws=",draws/12.," primitives=",tris/12.," visible_draws=",visible_draws/12.," visible_triangles=",visible_tris/12.," shadow_triangles=",shadow_tris/12.," adapter=",RenderingServer.get_video_adapter_name()," view=",get_viewport().size)
 	check(draws>0 and tris>0,"actual rendered frame stats")

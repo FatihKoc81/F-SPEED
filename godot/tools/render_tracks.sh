@@ -36,7 +36,7 @@ capture_race() {
             --fixed-fps 60 "res://tools/$scene.tscn" >"$out" 2>&1; then
             head -3 "$out"
             if grep -E 'SCRIPT ERROR|SHADER ERROR|Shader compilation failed|^FAIL ' "$out"; then return 1; fi
-            grep -E '^RENDER_METRIC|^GRID |^FRAME |^SLIDE telemetry|^FINISH_QA|^NIVALIS_CHECK' "$out"
+            grep -E '^RENDER_METRIC|^SOFTWARE_WALL_FPS|^CATALOG_LOD|^GRID |^FRAME |^SLIDE telemetry|^FINISH_QA|^NIVALIS_CHECK' "$out"
             grep -qE '^FINISH_QA .*failures=0|^NIVALIS_CHECK failed=0' "$out" || return 1
             return 0
         else

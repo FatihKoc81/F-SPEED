@@ -5,6 +5,7 @@ uniform sampler2D stone : source_color, repeat_enable, filter_linear_mipmap;
 uniform bool ridge = false;
 uniform bool piste = false;
 uniform bool cheap = false;
+uniform bool mobile_fast = false;
 uniform float islak = 0.0;
 varying vec3 point;
 varying float incline;
@@ -18,7 +19,7 @@ void fragment(){
 	vec3 noise = texture(grain, u * .059).rgb;
 	float fine = cheap ? noise.g : texture(grain, u * .57).r;
 	float broad = texture(grain,u*.014).g;
-	float ripple = sin(u.x*4.8 + sin(u.y*.85 + noise.r*2.4)*1.2);
+	float ripple = mobile_fast ? (noise.b*2.0-1.0) : sin(u.x*4.8 + sin(u.y*.85 + noise.r*2.4)*1.2);
 	float drift = .65 + .31*noise.r + .18*fine + .10*broad;
 	// Packed ridges and blue ambient shadows along the sculpted snowbanks.
 	float crust = smoothstep(.28,.72,noise.b + .10*ripple);

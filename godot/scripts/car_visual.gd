@@ -537,6 +537,37 @@ static func build_model(root: Node3D, scene: Node3D, color: Color, with_lights: 
 				eye = (n as Node3D).position
 			elif nm2 == "SteeringPivot":
 				sw_pos = (n as Node3D).position
+	if coast_catalog and body_mesh != null and _q() <= 1:
+		# Screen-door swaps use the same GLB's imported LOD indices. Far trim
+		# is batched into six material groups, not another generic car shell.
+		var variants := preload("res://scripts/catalog_rival_lod.gd").variants(body_mesh.mesh,_q()==0)
+		var overrides: Array[Material] = []
+		for si in body_mesh.mesh.get_surface_count():
+			overrides.append(body_mesh.get_surface_override_material(si))
+		body_mesh.mesh = variants[0]
+		for si in overrides.size():
+			body_mesh.set_surface_override_material(si,overrides[si])
+		var split := 17.0 if _q()==0 else 24.0
+		body_mesh.visibility_range_end = split
+		body_mesh.visibility_range_end_margin = 0.0
+		var reduced := MeshInstance3D.new()
+		reduced.name = "BodyRaceLOD"
+		reduced.mesh = variants[1]
+		reduced.transform = body_mesh.transform
+		reduced.visibility_range_begin = split
+		reduced.visibility_range_end = 180.0 if _q()==0 else 250.0
+		reduced.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for si in reduced.mesh.get_surface_count():
+			var nm := String(reduced.mesh.surface_get_name(si))
+			var mat: Material
+			match nm:
+				"paint": mat = paint
+				"glass": mat = glass
+				"tail": mat = tail_mat
+				_: mat = _shared_mat(nm)
+			reduced.set_surface_override_material(si,mat)
+		body_mesh.get_parent().add_child(reduced)
+		body_mesh.set_meta("catalog_lod_counts",Vector3i(variants[2],variants[3],variants[4]))
 	paint.set_shader_parameter("body_box", Vector4(aabb.size.x * 0.5, aabb.position.y + 0.05, aabb.end.y, aabb.end.z))
 	paint.set_shader_parameter("livery", int(style.get("livery", 0)))
 	paint.set_shader_parameter("livery_color", style.get("lcolor", Color.WHITE))

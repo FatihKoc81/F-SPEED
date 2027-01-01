@@ -52,3 +52,6 @@ Otomatik sürüş denemelerinde kayıtların etkilenmemesi için ayrı kullanıc
 Paket **com.fatihkoc.fspeed**, sürüm **106 / 8.9.0**. [Varlıklar ve kullanım koşulları](../godot/assets/dunya/KAYNAKLAR.md).
 
 1 Ocak 2027 güncellemesi: yeni Veyra 3B seyirci, cephe ve balkon ayrıntıları, gerçek katalog rakip modelleri. Fiziğin eski kuru/yardımlı davranışı ve paket kimliği korunur; bkz. [Nivalis ve sürüş](NIVALIS-DRIFT.md).
+
+### 8.9.0 düşük ve orta araç LOD
+Veyra rakipleri özgün garaj GLB modellerini ve araç kimliklerini korur. Düşük/Orta ayarda Godot'nun içe aktardığı aynı geometriye ait sadeleştirilmiş indeksler kullanılır: yakın mesafede özgün malzeme ayrımı, uzakta altı malzeme grubu ve gölge çizimi yoktur. Yeni araç modeli, doku veya lisans eklenmemiştir. Oyuncunun ve garajın tam modeli ile Yüksek grafik ayarı korunur. Ekran karşılaştırması ve FPS ölçümü yazılımsal masaüstü render ile yapılır; telefon FPS'si değildir.
