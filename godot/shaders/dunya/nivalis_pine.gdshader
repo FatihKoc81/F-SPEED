@@ -5,23 +5,21 @@ uniform vec3 tint = vec3(1.);
 uniform bool cheap = false;
 uniform bool near_tree = false;
 varying float light;
-varying vec2 branch;
+varying float dusting;
 void vertex(){
-	branch = VERTEX.xy+VERTEX.z*.59;
-	light = .74 + .32 * INSTANCE_CUSTOM.r;
+	// The lower boughs stay dark under the snow cap. Evaluate once per vertex,
+	// including for the reflected trees, instead of three sines per fragment.
+	float phase = INSTANCE_CUSTOM.r;
+	float height = smoothstep(.25,12.,VERTEX.y);
+	dusting = .035*sin(VERTEX.y*4.5+VERTEX.x+phase*13.)+.052*height;
+	light = (.59+.25*phase) * (.74+.26*height);
 }
 void fragment(){
 	vec4 leaf = texture(atlas,UV);
 	if (leaf.a < .28) discard;
 	float l = dot(leaf.rgb,vec3(.22,.64,.14));
-	float band = 0.;
-	float fleck = 0.;
-	if (!cheap) {
-		band = sin(branch.y*7.3 + sin(branch.x*4.9 + light*13.)*2.4);
-		fleck = sin(branch.x*23.2 + branch.y*18.3 + band*4.6);
-	}
-	float cap = smoothstep(.06,.31,l*(OUTPUT_IS_SRGB ? 0.67 : 2.74)+.022*band+.023*fleck);
-	if (near_tree) cap = clamp(cap+.07,0.,1.);
-	vec3 fir = mix(vec3(.053,.13,.129),vec3(.73,.83,.94),cap*.90);
+	float cap = smoothstep(.085,.34,l*(OUTPUT_IS_SRGB ? .62 : 2.18)+dusting);
+	if (near_tree && !cheap) cap = min(1.,cap+.038);
+	vec3 fir = mix(vec3(.038,.078,.095),vec3(.65,.75,.87),cap);
 	ALBEDO = fir * light * tint;
 }

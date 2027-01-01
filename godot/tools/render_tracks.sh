@@ -4,6 +4,9 @@
 set -euo pipefail
 group="$1"
 revision="${2:-current}"
+driver="${3:-vulkan}"
+method=mobile
+if [[ $driver == opengl3 ]]; then method=gl_compatibility; fi
 mkdir -p evidence
 export SHOT_DIR="$PWD/evidence"
 export FS_QA_BASELINE=0
@@ -22,15 +25,16 @@ capture_race() {
     if [[ $mode == drift ]]; then scene=nivalis_test; export SLIDE=1; fi
     for attempt in 1 2; do
         local out="$log-$attempt.log"
-        local threads=2
+        local threads=4
         if [[ $attempt == 2 ]]; then threads=1; fi
-        echo "Capturing $revision $course $quality $night $mode attempt $attempt"
+        echo "Capturing $driver $revision $course $quality $night $mode attempt $attempt"
         # Keep a driver failure separate from a failed in-game assertion.
         if env XDG_DATA_HOME="$(mktemp -d)" LP_NUM_THREADS="$threads" \
-            timeout 360 xvfb-run -a -s '-screen 0 1280x720x24' godot --path "$revision/godot" \
-            --single-threaded-scene --render-thread safe --rendering-method mobile \
-            --rendering-driver vulkan --audio-driver Dummy --resolution 1280x720 \
+            timeout 720 xvfb-run -a -s '-screen 0 1280x720x24' godot --path "$revision/godot" \
+            --single-threaded-scene --render-thread safe --rendering-method "$method" \
+            --rendering-driver "$driver" --audio-driver Dummy --resolution 1280x720 \
             --fixed-fps 60 "res://tools/$scene.tscn" >"$out" 2>&1; then
+            head -3 "$out"
             if grep -E 'SCRIPT ERROR|SHADER ERROR|Shader compilation failed|^FAIL ' "$out"; then return 1; fi
             grep -E '^RENDER_METRIC|^GRID |^FRAME |^SLIDE telemetry|^FINISH_QA|^NIVALIS_CHECK' "$out"
             grep -qE '^FINISH_QA .*failures=0|^NIVALIS_CHECK failed=0' "$out" || return 1

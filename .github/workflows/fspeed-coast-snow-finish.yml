@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   render:
-    name: Renderer ${{ matrix.rev }} group ${{ matrix.track }}
+    name: OpenGL ${{ matrix.rev }} group ${{ matrix.track }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -36,20 +36,53 @@ jobs:
           ref: f6e6346c3e295451a6178efd4b39826d3aacecfb
           path: baseline
           persist-credentials: false
-      - name: Godot 4.3, virtual display and software Vulkan
+      - name: Godot 4.3, virtual display and software OpenGL
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers libgl1-mesa-dri
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri
           curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip
           unzip -oq /tmp/g.zip -d /tmp/g
           sudo ln -sf /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
       - name: Race screenshots and frame counters
-        run: bash current/godot/tools/render_tracks.sh "${{ matrix.track }}" "${{ matrix.rev }}"
+        run: bash current/godot/tools/render_tracks.sh "${{ matrix.track }}" "${{ matrix.rev }}" opengl3
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fspeed-render-${{ matrix.rev }}-${{ matrix.track }}
+          name: fspeed-gl-${{ matrix.rev }}-${{ matrix.track }}
+          path: evidence
+          retention-days: 14
+  render-mobile:
+    name: Mobile Vulkan group ${{ matrix.track }}
+    runs-on: ubuntu-24.04
+    # Keep Vulkan on Bookworm's software driver. The updated Ubuntu LLVM 20
+    # runner segfaults when rendering the coast on f6e6346 as well as 42dd6a7.
+    container: debian:bookworm-slim
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        track: [0, 5, 10, 11]
+    steps:
+      - name: Godot 4.3 and Mesa Vulkan
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates curl unzip xauth xvfb libgl1 libgl1-mesa-dri libvulkan1 mesa-vulkan-drivers libx11-6 libxext6 libxi6 libxrandr2 libxinerama1 libxcursor1 libxrender1 libxkbcommon0 libasound2 libpulse0 fontconfig
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -oq /tmp/g.zip -d /tmp/g
+          ln -s /tmp/g/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+      - uses: actions/checkout@v4
+        with:
+          path: current
+          persist-credentials: false
+      - name: Race screenshots and frame counters
+        run: bash current/godot/tools/render_tracks.sh "${{ matrix.track }}" current vulkan
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fspeed-vk-current-${{ matrix.track }}
           path: evidence
           retention-days: 14
   android:
